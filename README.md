@@ -1,32 +1,70 @@
 # Anvil Books
 
-A planned free, open-source bookkeeping and invoicing application for freelancers, consultants, creative studios, and small service businesses.
+Anvil Books is a free, open-source app for bookkeeping, invoicing and proposals. It is for freelancers, consultants, creative studios and small service businesses: one person, or a small team, who want to own their books and their software, run it on their own computer or their own web space, and never pay a subscription.
 
-## Project status
+> **Pre-release scaffold. Nothing is installable yet.**
+>
+> This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
+>
+> Version numbers will start at 0.1.0, and everything before 1.0 is pre-release: it may change without notice.
 
-This is a private planning repository containing documentation only. No application source has been imported, and there is no runnable product, installation package, or public release here yet. An open-source license has not been selected.
+## What it is meant to do
 
-## Intended capabilities
+All of this is planned. None of it is built or verified.
 
-- Invoices, proposals, estimates, rate cards, and milestone billing.
-- Payments, expenses, vendor bills, and check preparation.
-- Bank reconciliation, sales tax, and double-entry accounting.
-- Financial reports, cash-flow forecasting, equipment records, and year-end preparation.
-- Full data export and controlled backup and recovery.
+- Invoices and proposals, with PDFs on US Letter paper.
+- Payments, credits, expenses and vendor bills.
+- Importing bank statements and matching them to your records (reconciliation).
+- Double-entry accounting: a chart of accounts, journal entries and the standard financial reports.
+- Recurring invoices and payment reminders.
+- Time tracking, loans, equipment and year-end preparation.
+- Full export of your data, and encrypted backups you can restore.
 
-These are intended capabilities, not implemented functionality in this repository.
+## Principles
 
-## Design principles
+These are settled. They guide every decision, and the project's review rules enforce them.
 
-- Own your software and financial data.
-- No subscriptions, advertising, or telemetry.
-- A calm, uncluttered interface.
-- Permanent, auditable financial records.
-- Optional AI using local models or your own API key: suggestions and drafts require human review; AI cannot independently post transactions, finalize documents, or send financial records.
+- **Free and open source, with no paywall.** No feature sits behind a payment.
+- **You own your data.** You can export everything in plain formats and move it between installs.
+- **No telemetry and no ads.** The app does not phone home. Any check for updates is something you start, and it is documented.
+- **Money is exact.** Amounts use exact decimal math, never floating point, so totals always add up to the cent.
+- **AI is optional, and it only drafts.** It stays hidden until you turn it on. It never posts, finalizes, sends, pays, voids or deletes anything. A person always does that.
+- **A strict Content Security Policy.** This is a browser rule that lets the app load code and styles only from itself. There are no inline scripts or styles, and nothing comes from a CDN or any other outside website.
+- **Records are permanent.** Issued invoices and posted entries are not edited. A correction is a new record, and every important change is written to an audit trail.
 
-Self-hosted and local operation are goals. Supported databases, platforms, and installation paths will be documented after implementation and verification.
+## Install paths (all planned)
 
-## The Anvil family
+You cannot install Anvil Books today. These are the paths being designed, in priority order.
 
-- **Anvil Books:** business bookkeeping and invoicing.
-- **[Anvil Keep](https://github.com/eraser851/anvil-keep):** planned personal finance companion.
+| Path | What it will be | Status |
+|---|---|---|
+| Desktop app | One program you click to start. Windows and Linux first, macOS later. Your data stays in a folder on your own computer. | Planned |
+| Web-host ZIP | A ZIP file for ordinary web hosting. You upload it, then finish setup in your browser with a setup wizard. | Planned |
+| Docker Compose | An optional file for people who already run containers. It will never be required. | Planned |
+
+Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests are meant to run on all three. All planned.
+
+## Documentation
+
+Start with the [documentation index](docs/README.md). Every page is a stub for now and says so at the top.
+
+- Installing: [Windows](docs/install/windows.md), [Linux](docs/install/linux.md), [shared hosting](docs/install/shared-hosting.md), [Docker](docs/install/docker.md), [macOS](docs/install/macos.md)
+- Running it: [upgrading](docs/upgrade.md), [backup and restore](docs/backup-restore.md), [databases](docs/databases.md), [configuration](docs/configuration.md), [branding and themes](docs/branding-theming.md)
+- AI: [AI providers](docs/ai-providers.md), [the connector](docs/connector.md)
+- How it works: [security model](docs/security-model.md), [architecture](docs/architecture.md), [release process](docs/release-process.md), [FAQ](docs/faq.md)
+
+## License
+
+Anvil Books is licensed under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later). The full text is in [LICENSE](LICENSE).
+
+In plain words: you may use, study, change and share it for free. If you share a changed copy, or run a changed copy for other people over a network, you must offer them your source code under the same license. This summary is not legal advice. The license text is what counts.
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. Contributors sign off each commit under the [Developer Certificate of Origin](DCO). There is no contributor agreement. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+To report a security problem, follow [SECURITY.md](SECURITY.md). Please do not open a public issue for it.
+
+## Related project
+
+Anvil Keep is a planned personal finance companion. It is a separate project and is not part of this repository.

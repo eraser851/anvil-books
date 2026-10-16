@@ -1,0 +1,6 @@
+# Created by hand once the toolchain trial has passed. Never committed.
+/.toolchain-verified
+
+# Build work and output folders. Binaries never belong in the repository.
+/work/
+/out/

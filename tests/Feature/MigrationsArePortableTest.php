@@ -1,0 +1,56 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+/**
+ * Migrations describe tables with Laravel's schema builder and nothing else, so
+ * that the same files run on SQLite, MySQL and MariaDB. Raw SQL statements are
+ * for database/guards/ only (see docs/databases.md).
+ */
+class MigrationsArePortableTest extends TestCase
+{
+    public function test_migrations_contain_no_raw_sql_statements(): void
+    {
+        $files = glob(database_path('migrations/*.php')) ?: [];
+
+        $this->assertNotEmpty($files);
+
+        foreach ($files as $file) {
+            $code = (string) file_get_contents($file);
+
+            $this->assertDoesNotMatchRegularExpression(
+                '/::\s*(statement|unprepared)\s*\(|->\s*(statement|unprepared)\s*\(/i',
+                $code,
+                basename($file).' runs a raw SQL statement. Use the schema builder, or put engine-only SQL in database/guards/{mysql,mariadb}.'
+            );
+        }
+    }
+
+    public function test_migrations_do_not_branch_on_the_database_engine(): void
+    {
+        foreach (glob(database_path('migrations/*.php')) ?: [] as $file) {
+            $this->assertDoesNotMatchRegularExpression(
+                '/getDriverName\s*\(|DB_CONNECTION|config\(\s*[\'"]database\.default/',
+                (string) file_get_contents($file),
+                basename($file).' behaves differently per database engine. Migrations must be the same on all of them.'
+            );
+        }
+    }
+
+    public function test_the_only_table_anvil_adds_is_the_fingerprint_table(): void
+    {
+        $created = [];
+
+        foreach (glob(database_path('migrations/*.php')) ?: [] as $file) {
+            preg_match_all('/Schema::create\(\s*[\'"]([a-z0-9_]+)[\'"]/', (string) file_get_contents($file), $matches);
+
+            if (! str_starts_with(basename($file), '0001_01_01_')) {
+                array_push($created, ...$matches[1]);
+            }
+        }
+
+        $this->assertSame(['anvil_schema_fingerprint'], $created);
+    }
+}

@@ -1,0 +1,41 @@
+# Placeholder: nothing is built or published until the release process is approved.
+#
+# This workflow only prints the stages a release is planned to have. It checks out no
+# code, builds nothing, signs nothing and attaches nothing to any GitHub Release. It runs
+# only when someone starts it by hand from the Actions tab (workflow_dispatch), and even
+# then every step is an echo.
+#
+# When the release process is approved, the real steps replace the echo lines one stage
+# at a time. The last stage will then need permission to write to the repository's
+# releases, and that permission will be given to that one job only. See
+# docs/release-process.md.
+
+name: Release (placeholder)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Planned release stages (print only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Stage 1, build
+        run: echo "Planned, not run - build the release (the web-hosting ZIP, the installers and any desktop binaries)."
+
+      - name: Stage 2, software bill of materials
+        run: echo "Planned, not run - generate a CycloneDX software bill of materials listing every library in the release."
+
+      - name: Stage 3, signing
+        run: echo "Planned, not run - sign the Windows artifacts through the free open-source code-signing service, once it has been applied for and approved."
+
+      - name: Stage 4, GitHub Release
+        run: echo "Planned, not run - attach the artifacts, their checksums and the software bill of materials to a GitHub Release for a tag the maintainer created by hand."
+
+      - name: Nothing was published
+        run: echo "This workflow is a placeholder. Nothing was built, signed or published."

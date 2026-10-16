@@ -1,0 +1,411 @@
+{
+  "fingerprint": "dc1ab2016e3a69b5dcd7cee144d12b95c1d34f3c386947a33bc54492b2a1a495",
+  "description": {
+    "format": 1,
+    "tables": [
+      {
+        "name": "cache",
+        "columns": [
+          {
+            "name": "expiration",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "value",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "key"
+        ],
+        "unique": [],
+        "indexes": [
+          [
+            "expiration"
+          ]
+        ],
+        "foreign_keys": []
+      },
+      {
+        "name": "cache_locks",
+        "columns": [
+          {
+            "name": "expiration",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "owner",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "key"
+        ],
+        "unique": [],
+        "indexes": [
+          [
+            "expiration"
+          ]
+        ],
+        "foreign_keys": []
+      },
+      {
+        "name": "failed_jobs",
+        "columns": [
+          {
+            "name": "connection",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "exception",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "failed_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": "CURRENT_TIMESTAMP"
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "payload",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "queue",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "uuid",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "uuid"
+          ]
+        ],
+        "indexes": [
+          [
+            "connection",
+            "queue",
+            "failed_at"
+          ]
+        ],
+        "foreign_keys": []
+      },
+      {
+        "name": "job_batches",
+        "columns": [
+          {
+            "name": "cancelled_at",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "failed_job_ids",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "failed_jobs",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "finished_at",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "pending_jobs",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "total_jobs",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [],
+        "foreign_keys": []
+      },
+      {
+        "name": "jobs",
+        "columns": [
+          {
+            "name": "attempts",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "available_at",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "payload",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "queue",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reserved_at",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [
+          [
+            "queue"
+          ]
+        ],
+        "foreign_keys": []
+      },
+      {
+        "name": "password_reset_tokens",
+        "columns": [
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "email"
+        ],
+        "unique": [],
+        "indexes": [],
+        "foreign_keys": []
+      },
+      {
+        "name": "sessions",
+        "columns": [
+          {
+            "name": "id",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "ip_address",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "last_activity",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "payload",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "user_agent",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "user_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [
+          [
+            "last_activity"
+          ],
+          [
+            "user_id"
+          ]
+        ],
+        "foreign_keys": []
+      },
+      {
+        "name": "users",
+        "columns": [
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "email_verified_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "remember_token",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "email"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": []
+      }
+    ]
+  }
+}

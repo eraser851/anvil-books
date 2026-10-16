@@ -1,0 +1,96 @@
+; {{APP_NAME}} - Inno Setup script template.
+;
+; Status: planned; not built or tested. Nothing here claims that Windows is
+; supported.
+;
+; Replace every double-brace placeholder (the list is in build/desktop/README.md)
+; before giving this file to the Inno Setup compiler. Inno Setup reads a double
+; opening brace as an escape, so a file with unfilled placeholders will not
+; produce a working installer.
+;
+; What this installs: a per-user copy of the program, a Start-menu shortcut that
+; runs the launcher, and, only if the person ticks the box, a scheduled task
+; that starts the app at sign-in. It needs no administrator rights.
+;
+; Data: the app keeps its data in its own folder under the user's local
+; application data folder. This script never creates, moves or deletes that
+; folder, and the uninstaller leaves it alone.
+
+[Setup]
+AppId={{APP_ID}}
+AppName={{APP_NAME}}
+AppVersion={{VERSION}}
+AppPublisher={{PUBLISHER}}
+AppPublisherURL={{PROJECT_URL}}
+AppSupportURL={{SUPPORT_URL}}
+AppComments={{APP_SUMMARY}}
+
+; Per-user install. With "lowest", the {autopf} folder is inside the user's
+; profile, the Start-menu entry is the user's own, and no UAC prompt appears.
+; Do not add PrivilegesRequiredOverridesAllowed: nobody should be offered an
+; all-users install.
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\{{APP_DIR_NAME}}
+DefaultGroupName={{APP_NAME}}
+DisableProgramGroupPage=yes
+
+; A 64-bit program only. Needs Inno Setup 6.3 or newer.
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+
+; MinVersion is deliberately not set. Set it once the toolchain trial shows
+; which Windows versions the program really runs on.
+
+OutputDir={{OUTPUT_DIR}}
+OutputBaseFilename={{APP_ID}}-{{VERSION}}-windows-setup
+LicenseFile={{LICENSE_FILE}}
+SetupIconFile={{ICON_FILE}}
+UninstallDisplayName={{APP_NAME}}
+UninstallDisplayIcon={app}\{{BINARY_NAME}}.exe
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+; On an update, ask Windows to close the running program so its file can be
+; replaced. Untested.
+CloseApplications=yes
+RestartApplications=no
+
+; Code signing - placeholder only. Signing is planned through a free
+; open-source signing service, which is not set up. There are no credentials in
+; this file and none may be added. When the service exists, define a sign tool
+; with this name on the compiler's command line and remove the semicolons.
+;SignTool={{SIGN_TOOL_NAME}}
+;SignedUninstaller=yes
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
+Name: "signin"; Description: "Start {{APP_NAME}} in the background when I sign in to Windows"; GroupDescription: "Optional:"; Flags: unchecked
+
+[Files]
+Source: "{{STAGING_DIR}}\{{BINARY_NAME}}.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{{STAGING_DIR}}\launcher.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{{LICENSE_FILE}}"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+; The shortcut runs the launcher, not the program itself. The launcher starts the
+; program if needed, waits for it, then opens the app window.
+Name: "{autoprograms}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{BINARY_NAME}}.exe"; Comment: "{{APP_SUMMARY}}"
+Name: "{autodesktop}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{BINARY_NAME}}.exe"; Comment: "{{APP_SUMMARY}}"; Tasks: desktopicon
+
+[Run]
+; Optional sign-in task. The launcher creates it, for the signed-in person only,
+; at their normal privilege level, to start the program without opening a window.
+; Whether a standard user may create it is an open question (see the README).
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -RegisterSignInTask"; Flags: runhidden; Tasks: signin
+; Offer to start the app when the installer finishes.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; Description: "Start {{APP_NAME}} now"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; Stop the program, then remove the sign-in task if there is one. The data folder
+; is not touched.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -Stop"; Flags: runhidden; RunOnceId: "StopApp"
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -UnregisterSignInTask"; Flags: runhidden; RunOnceId: "RemoveSignInTask"

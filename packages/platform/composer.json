@@ -1,0 +1,16 @@
+{
+    "name": "anvil/platform",
+    "description": "Shared platform classes for Anvil applications.",
+    "type": "library",
+    "license": "AGPL-3.0-or-later",
+    "version": "0.1.0",
+    "require": {
+        "php": "^8.3",
+        "illuminate/support": "^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Anvil\\Platform\\": "src/"
+        }
+    }
+}

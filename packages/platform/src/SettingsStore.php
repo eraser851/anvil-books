@@ -1,0 +1,208 @@
+<?php
+
+namespace Anvil\Platform;
+
+use InvalidArgumentException;
+use JsonException;
+
+/**
+ * The settings the setup wizard collects, kept in `settings.json` in the data
+ * folder (config('anvil.data_dir')), never in the repository.
+ *
+ * The file holds only these fields, and nothing else can be written to it:
+ *
+ *     database            driver (sqlite, mysql or mariadb), then
+ *                           for sqlite: file (a file name in the data folder)
+ *                           for the others: host, port, database, username, password
+ *     business            name, address (optional)
+ *     chart_of_accounts   template, empty or import-later
+ *
+ * The database password is stored in the file, in plain text, because the
+ * application needs it to connect. That is why the file is private to its
+ * owner (mode 0600, where the platform supports it) and why it lives outside
+ * the web root. The owner's account is not in this file: it lives in the
+ * `users` table, with a hashed password.
+ *
+ * Writes are atomic: the file is either the old one or the whole new one.
+ */
+final class SettingsStore
+{
+    public const FILE = 'settings.json';
+
+    public const DRIVERS = ['sqlite', 'mysql', 'mariadb'];
+
+    public const CHARTS = ['template', 'empty', 'import-later'];
+
+    private const SERVER_FIELDS = ['driver', 'host', 'port', 'database', 'username', 'password'];
+
+    private const DATABASE_FIELDS = [
+        'sqlite' => ['driver', 'file'],
+        'mysql' => self::SERVER_FIELDS,
+        'mariadb' => self::SERVER_FIELDS,
+    ];
+
+    private const BUSINESS_FIELDS = ['name', 'address'];
+
+    /** Where the settings file is (or will be). */
+    public function path(): string
+    {
+        return DataDirectory::path(self::FILE);
+    }
+
+    public function exists(): bool
+    {
+        return is_file($this->path());
+    }
+
+    /**
+     * What is saved, or an empty array if there is no usable file.
+     *
+     * @return array<string, mixed>
+     */
+    public function read(): array
+    {
+        $path = $this->path();
+
+        if (! is_file($path)) {
+            return [];
+        }
+
+        $json = @file_get_contents($path);
+
+        if ($json === false) {
+            return [];
+        }
+
+        try {
+            $data = json_decode($json, true, 8, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return [];
+        }
+
+        return is_array($data) ? $data : [];
+    }
+
+    /**
+     * Save these settings, replacing the whole file.
+     *
+     * Anything that is not one of the fields named in the class description is
+     * refused. The exception names the field, never the value.
+     *
+     * @param  array<string, mixed>  $settings
+     *
+     * @throws InvalidArgumentException a field is unknown or has the wrong kind of value
+     * @throws StorageException the file could not be written
+     */
+    public function write(array $settings): void
+    {
+        $clean = $this->validated($settings);
+
+        AtomicFile::write($this->path(), json_encode(
+            $clean,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        ).PHP_EOL);
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings
+     * @return array<string, mixed>
+     */
+    private function validated(array $settings): array
+    {
+        $this->onlyKeys($settings, ['database', 'business', 'chart_of_accounts'], 'settings');
+
+        $clean = [];
+
+        if (array_key_exists('database', $settings)) {
+            $clean['database'] = $this->validatedDatabase($settings['database']);
+        }
+
+        if (array_key_exists('business', $settings)) {
+            $clean['business'] = $this->validatedBusiness($settings['business']);
+        }
+
+        if (array_key_exists('chart_of_accounts', $settings)) {
+            if (! in_array($settings['chart_of_accounts'], self::CHARTS, true)) {
+                throw new InvalidArgumentException('The setting "chart_of_accounts" must be one of: '.implode(', ', self::CHARTS).'.');
+            }
+
+            $clean['chart_of_accounts'] = $settings['chart_of_accounts'];
+        }
+
+        return $clean;
+    }
+
+    /** @return array<string, string|int> */
+    private function validatedDatabase(mixed $database): array
+    {
+        if (! is_array($database) || ! in_array($database['driver'] ?? null, self::DRIVERS, true)) {
+            throw new InvalidArgumentException('The setting "database.driver" must be one of: '.implode(', ', self::DRIVERS).'.');
+        }
+
+        $fields = self::DATABASE_FIELDS[$database['driver']];
+
+        $this->onlyKeys($database, $fields, 'database');
+
+        $clean = [];
+
+        foreach ($fields as $field) {
+            // A database user may have no password; every other field is needed.
+            if (! array_key_exists($field, $database)) {
+                if ($field === 'password') {
+                    $database[$field] = '';
+                } else {
+                    throw new InvalidArgumentException("The setting \"database.{$field}\" is missing.");
+                }
+            }
+
+            $value = $database[$field];
+
+            if ($field === 'port') {
+                if (! is_int($value) || $value < 1 || $value > 65535) {
+                    throw new InvalidArgumentException('The setting "database.port" must be a whole number from 1 to 65535.');
+                }
+            } elseif (! is_string($value) || ($field !== 'password' && $value === '')) {
+                throw new InvalidArgumentException("The setting \"database.{$field}\" must be text.");
+            }
+
+            $clean[$field] = $value;
+        }
+
+        return $clean;
+    }
+
+    /** @return array<string, string|null> */
+    private function validatedBusiness(mixed $business): array
+    {
+        if (! is_array($business)) {
+            throw new InvalidArgumentException('The setting "business" must be a list of fields.');
+        }
+
+        $this->onlyKeys($business, self::BUSINESS_FIELDS, 'business');
+
+        if (! is_string($business['name'] ?? null) || $business['name'] === '') {
+            throw new InvalidArgumentException('The setting "business.name" must be text.');
+        }
+
+        $address = $business['address'] ?? null;
+
+        if ($address !== null && ! is_string($address)) {
+            throw new InvalidArgumentException('The setting "business.address" must be text or empty.');
+        }
+
+        return ['name' => $business['name'], 'address' => $address === '' ? null : $address];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     * @param  list<string>  $allowed
+     */
+    private function onlyKeys(array $values, array $allowed, string $where): void
+    {
+        foreach (array_keys($values) as $key) {
+            if (! in_array($key, $allowed, true)) {
+                throw new InvalidArgumentException('The field "'.(is_string($key) ? $key : '#'.$key)."\" is not allowed in {$where}.");
+            }
+        }
+    }
+}

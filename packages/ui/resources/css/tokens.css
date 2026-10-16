@@ -1,0 +1,456 @@
+/* Anvil themes: eight palettes, each light and dark. Body text is Inter in every theme. */
+:root { --font-body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+/* Harbor: Deep navy and cobalt on crisp white. Calm and classic. */
+[data-palette="harbor"] {
+  color-scheme: light;
+  --surface: #f3f6fa;
+  --paper: #ffffff;
+  --line: #dbe3ec;
+  --ink: #142030;
+  --muted: #56677a;
+  --heading: #0b2a4f;
+  --accent: #1d5fbf;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8f0fb;
+  --sidebar: #0b2a4f;
+  --sidebar-ink: #f2f6fb;
+  --sidebar-muted: #a9bbd2;
+  --sidebar-active: #1a3d68;
+  --success: #11704f;
+  --warning: #8a5a00;
+  --danger: #b0313d;
+  --focus-ring: rgba(29, 95, 191, 0.35);
+  --radius: 12px;
+  --radius-md: 10px;
+  --radius-sm: 6px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+[data-palette="harbor"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #0a1220;
+  --paper: #111c2c;
+  --line: #263649;
+  --ink: #e8eef6;
+  --muted: #9aabbf;
+  --heading: #bcd6f5;
+  --accent: #6aa8f5;
+  --accent-ink: #08182b;
+  --accent-soft: #15294a;
+  --sidebar: #07101d;
+  --sidebar-ink: #e8eef6;
+  --sidebar-muted: #8ea2bb;
+  --sidebar-active: #16263d;
+  --success: #4cc79c;
+  --warning: #e2b04a;
+  --danger: #ff8a92;
+  --focus-ring: rgba(106, 168, 245, 0.35);
+  --radius: 12px;
+  --radius-md: 10px;
+  --radius-sm: 6px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Fern: Forest green on warm cream paper, with serif headings. Quiet and editorial. */
+[data-palette="fern"] {
+  color-scheme: light;
+  --surface: #f4f1e8;
+  --paper: #fffdf7;
+  --line: #e2dccb;
+  --ink: #1e2a22;
+  --muted: #5b665a;
+  --heading: #1f4a33;
+  --accent: #2b6644;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6efe3;
+  --sidebar: #1d3a2b;
+  --sidebar-ink: #f1f5ec;
+  --sidebar-muted: #a9c1ae;
+  --sidebar-active: #2a4e3b;
+  --success: #1f7a4d;
+  --warning: #875a00;
+  --danger: #a63a2f;
+  --focus-ring: rgba(43, 102, 68, 0.35);
+  --radius: 10px;
+  --radius-md: 8px;
+  --radius-sm: 5px;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+[data-palette="fern"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #10140f;
+  --paper: #171d16;
+  --line: #2c3829;
+  --ink: #e9eee3;
+  --muted: #a3b09f;
+  --heading: #b9dcb8;
+  --accent: #8fd19e;
+  --accent-ink: #0f1a12;
+  --accent-soft: #1f3122;
+  --sidebar: #0c110b;
+  --sidebar-ink: #e9eee3;
+  --sidebar-muted: #93a58f;
+  --sidebar-active: #1c2a1b;
+  --success: #7fd3a0;
+  --warning: #e3b65c;
+  --danger: #ff9b8f;
+  --focus-ring: rgba(143, 209, 158, 0.35);
+  --radius: 10px;
+  --radius-md: 8px;
+  --radius-sm: 5px;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+
+/* Clay: Terracotta and sand, with soft rounded corners. Warm and earthy. */
+[data-palette="clay"] {
+  color-scheme: light;
+  --surface: #f6eee5;
+  --paper: #fffaf5;
+  --line: #ead9c8;
+  --ink: #2b1d16;
+  --muted: #6b5749;
+  --heading: #5a2a18;
+  --accent: #a8402a;
+  --accent-ink: #ffffff;
+  --accent-soft: #f8e3d9;
+  --sidebar: #3b2219;
+  --sidebar-ink: #fbefe7;
+  --sidebar-muted: #d0b2a2;
+  --sidebar-active: #54322a;
+  --success: #2f7a52;
+  --warning: #875700;
+  --danger: #9e1f3b;
+  --focus-ring: rgba(168, 64, 42, 0.35);
+  --radius: 18px;
+  --radius-md: 14px;
+  --radius-sm: 9px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+[data-palette="clay"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #17110e;
+  --paper: #201814;
+  --line: #3a2c25;
+  --ink: #f3e9e2;
+  --muted: #bba79a;
+  --heading: #f2b9a1;
+  --accent: #f08a68;
+  --accent-ink: #2a120a;
+  --accent-soft: #3a2219;
+  --sidebar: #120d0a;
+  --sidebar-ink: #f3e9e2;
+  --sidebar-muted: #a99486;
+  --sidebar-active: #2b1e18;
+  --success: #79cf9f;
+  --warning: #e8b860;
+  --danger: #ff8fa0;
+  --focus-ring: rgba(240, 138, 104, 0.35);
+  --radius: 18px;
+  --radius-md: 14px;
+  --radius-sm: 9px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Glacier: Ice blue and teal with a light, frosted sidebar and sharp corners. Airy and minimal. */
+[data-palette="glacier"] {
+  color-scheme: light;
+  --surface: #f5f8fa;
+  --paper: #ffffff;
+  --line: #dde6ec;
+  --ink: #0f2530;
+  --muted: #516b7a;
+  --heading: #0b3a4a;
+  --accent: #0a6d82;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2f3f6;
+  --sidebar: #e9f1f5;
+  --sidebar-ink: #0f2a36;
+  --sidebar-muted: #4b6674;
+  --sidebar-active: #d3e6ee;
+  --success: #127556;
+  --warning: #8a5d00;
+  --danger: #b23a3a;
+  --focus-ring: rgba(10, 109, 130, 0.35);
+  --radius: 4px;
+  --radius-md: 4px;
+  --radius-sm: 2px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+[data-palette="glacier"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #0b1418;
+  --paper: #101c21;
+  --line: #22343c;
+  --ink: #e4f1f5;
+  --muted: #93aeb9;
+  --heading: #a9e3f0;
+  --accent: #4cc9e0;
+  --accent-ink: #04232b;
+  --accent-soft: #0f2f37;
+  --sidebar: #0d181c;
+  --sidebar-ink: #e4f1f5;
+  --sidebar-muted: #8aa6b1;
+  --sidebar-active: #16303a;
+  --success: #57d3a4;
+  --warning: #e6c063;
+  --danger: #ff8f8f;
+  --focus-ring: rgba(76, 201, 224, 0.35);
+  --radius: 4px;
+  --radius-md: 4px;
+  --radius-sm: 2px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Orchid: Plum and violet on a blush page. Bold and creative. */
+[data-palette="orchid"] {
+  color-scheme: light;
+  --surface: #f8f3f8;
+  --paper: #ffffff;
+  --line: #eadcea;
+  --ink: #241628;
+  --muted: #6a5770;
+  --heading: #4a1e5c;
+  --accent: #7a39b2;
+  --accent-ink: #ffffff;
+  --accent-soft: #f1e6fa;
+  --sidebar: #3a1748;
+  --sidebar-ink: #fbf2ff;
+  --sidebar-muted: #ccb0da;
+  --sidebar-active: #522463;
+  --success: #1e7a55;
+  --warning: #8d5b00;
+  --danger: #b0284a;
+  --focus-ring: rgba(122, 57, 178, 0.35);
+  --radius: 14px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+[data-palette="orchid"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #140d18;
+  --paper: #1c1322;
+  --line: #352640;
+  --ink: #f3eaf7;
+  --muted: #b7a3c1;
+  --heading: #e3c2f5;
+  --accent: #c99af2;
+  --accent-ink: #22102f;
+  --accent-soft: #2e1b3c;
+  --sidebar: #100914;
+  --sidebar-ink: #f3eaf7;
+  --sidebar-muted: #a58fb2;
+  --sidebar-active: #2a1934;
+  --success: #6fd4a6;
+  --warning: #e9bd60;
+  --danger: #ff8fae;
+  --focus-ring: rgba(201, 154, 242, 0.35);
+  --radius: 14px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Volt: Black, white and electric lime, with monospaced headings and square corners. Technical and sharp. */
+[data-palette="volt"] {
+  color-scheme: light;
+  --surface: #f2f2ef;
+  --paper: #fcfcfa;
+  --line: #d9d9d2;
+  --ink: #121212;
+  --muted: #5a5a53;
+  --heading: #121212;
+  --accent: #3d6a00;
+  --accent-ink: #f7ffe6;
+  --accent-soft: #ecf8cf;
+  --sidebar: #111111;
+  --sidebar-ink: #f4f4ef;
+  --sidebar-muted: #9a9a92;
+  --sidebar-active: #262626;
+  --success: #1f7a3d;
+  --warning: #8a5d00;
+  --danger: #b3261e;
+  --focus-ring: rgba(61, 106, 0, 0.35);
+  --radius: 2px;
+  --radius-md: 2px;
+  --radius-sm: 2px;
+  --font-heading: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+[data-palette="volt"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #0b0b0b;
+  --paper: #141414;
+  --line: #2a2a2a;
+  --ink: #ececec;
+  --muted: #a0a09a;
+  --heading: #f4f4f4;
+  --accent: #b8f22c;
+  --accent-ink: #0d1400;
+  --accent-soft: #1f2a0a;
+  --sidebar: #080808;
+  --sidebar-ink: #ececec;
+  --sidebar-muted: #8c8c86;
+  --sidebar-active: #1c1c1c;
+  --success: #6ee7a0;
+  --warning: #f0c75e;
+  --danger: #ff8a80;
+  --focus-ring: rgba(184, 242, 44, 0.35);
+  --radius: 2px;
+  --radius-md: 2px;
+  --radius-sm: 2px;
+  --font-heading: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+/* Saffron: Gold and ivory with a sunny parchment sidebar and serif headings. Bright and optimistic. */
+[data-palette="saffron"] {
+  color-scheme: light;
+  --surface: #fbf6e9;
+  --paper: #fffdf6;
+  --line: #ece2c6;
+  --ink: #26211a;
+  --muted: #685d4a;
+  --heading: #3d2f12;
+  --accent: #855400;
+  --accent-ink: #ffffff;
+  --accent-soft: #fbefc9;
+  --sidebar: #f3e7c4;
+  --sidebar-ink: #2e2510;
+  --sidebar-muted: #665733;
+  --sidebar-active: #ead79f;
+  --success: #2e7346;
+  --warning: #9a4a00;
+  --danger: #a8322d;
+  --focus-ring: rgba(133, 84, 0, 0.35);
+  --radius: 8px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+[data-palette="saffron"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #15120a;
+  --paper: #1d1910;
+  --line: #3a321f;
+  --ink: #f5eedc;
+  --muted: #b8ab8a;
+  --heading: #f6d98b;
+  --accent: #f2c14e;
+  --accent-ink: #231a03;
+  --accent-soft: #352a0e;
+  --sidebar: #1a160c;
+  --sidebar-ink: #f5eedc;
+  --sidebar-muted: #a99a73;
+  --sidebar-active: #2e2611;
+  --success: #7dd39a;
+  --warning: #f5a35c;
+  --danger: #ff8c80;
+  --focus-ring: rgba(242, 193, 78, 0.35);
+  --radius: 8px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+
+/* Lagoon: Deep teal with a coral accent on a mint-white page. Fresh and friendly. */
+[data-palette="lagoon"] {
+  color-scheme: light;
+  --surface: #eef6f4;
+  --paper: #ffffff;
+  --line: #d4e6e2;
+  --ink: #0f2826;
+  --muted: #4b6763;
+  --heading: #0c4743;
+  --accent: #bd3c11;
+  --accent-ink: #ffffff;
+  --accent-soft: #fde8df;
+  --sidebar: #0f3d3a;
+  --sidebar-ink: #effaf8;
+  --sidebar-muted: #9cc6c0;
+  --sidebar-active: #175451;
+  --success: #16775a;
+  --warning: #8a5c00;
+  --danger: #a3173a;
+  --focus-ring: rgba(189, 60, 17, 0.35);
+  --radius: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+[data-palette="lagoon"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #071615;
+  --paper: #0d201e;
+  --line: #1d3a37;
+  --ink: #e3f4f1;
+  --muted: #93b5b0;
+  --heading: #8fe0d5;
+  --accent: #ff8a65;
+  --accent-ink: #2a0c02;
+  --accent-soft: #3a1d14;
+  --sidebar: #061312;
+  --sidebar-ink: #e3f4f1;
+  --sidebar-muted: #85aaa5;
+  --sidebar-active: #12302d;
+  --success: #5fd6b0;
+  --warning: #ecc15e;
+  --danger: #ff8aa0;
+  --focus-ring: rgba(255, 138, 101, 0.35);
+  --radius: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * High contrast: an accessibility option, not one of the eight themes.
+ * Strong text and border contrast in both modes, plain corners, no tints that
+ * come close to the 7:1 line.
+ */
+[data-palette="contrast"] {
+  color-scheme: light;
+  --surface: #f2f4f7;
+  --paper: #ffffff;
+  --line: #5b6673;
+  --ink: #000000;
+  --muted: #2f3a48;
+  --heading: #001a4d;
+  --accent: #0a3f9e;
+  --accent-ink: #ffffff;
+  --accent-soft: #e4ecff;
+  --sidebar: #001233;
+  --sidebar-ink: #ffffff;
+  --sidebar-muted: #c8d2e0;
+  --sidebar-active: #12306b;
+  --success: #0b5d42;
+  --warning: #6b4500;
+  --danger: #8c1d27;
+  --focus-ring: rgba(10, 63, 158, 0.6);
+  --radius: 8px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+[data-palette="contrast"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #000000;
+  --paper: #02090f;
+  --line: #8a98ab;
+  --ink: #ffffff;
+  --muted: #c8d2e0;
+  --heading: #dce8ff;
+  --accent: #8db8ff;
+  --accent-ink: #000a1f;
+  --accent-soft: #0c2244;
+  --sidebar: #00112b;
+  --sidebar-ink: #ffffff;
+  --sidebar-muted: #c8d2e0;
+  --sidebar-active: #0a2a55;
+  --success: #6ee0b2;
+  --warning: #f5c451;
+  --danger: #ff9aa2;
+  --focus-ring: rgba(141, 184, 255, 0.6);
+  --radius: 8px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}

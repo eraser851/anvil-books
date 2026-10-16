@@ -1,0 +1,5 @@
+@echo off
+rem {{APP_NAME}} - start file for the portable ZIP.
+rem Status: planned; not built or tested.
+rem Runs the launcher that sits next to this file. No administrator rights.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0launcher.ps1" %*

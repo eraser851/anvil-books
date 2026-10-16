@@ -1,0 +1,22 @@
+# Dependabot checks once a month and opens a pull request for each newer version it finds.
+# It keeps three things current: the PHP packages (composer.json), the JavaScript packages
+# (package.json) and the GitHub Actions used by the workflows in .github/workflows.
+# Review each pull request like any other change; nothing is merged automatically.
+
+version: 2
+
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

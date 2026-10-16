@@ -1,0 +1,41 @@
+# {{APP_NAME}} - Docker Compose template. Optional; never required.
+#
+# Status: planned; not built or tested. There is no image yet. Replace every
+# double-brace placeholder first (list: build/desktop/README.md).
+#
+# One service and one named volume.
+#
+# - The port is published on the loopback address only, so only this computer
+#   can reach the app. To let other computers in, you would change the left
+#   side of the port line on purpose, and you should put a reverse proxy with
+#   HTTPS in front. That is not recommended.
+# - All the app's data (the SQLite file and uploads) lives in the named volume,
+#   not in the container, so removing or replacing the container keeps it.
+# - Inside the container the app listens on all addresses, because Docker's
+#   port publishing needs that. The loopback limit is applied on the host side.
+
+services:
+    app:
+        image: "{{IMAGE}}:{{VERSION}}"
+        container_name: "{{APP_ID}}"
+        restart: unless-stopped
+        command: ["php-server", "--listen", ":{{CONTAINER_PORT}}"]
+        ports:
+            - "127.0.0.1:{{PORT}}:{{CONTAINER_PORT}}"
+        environment:
+            APP_ENV: "production"
+            APP_DEBUG: "false"
+            APP_URL: "http://127.0.0.1:{{PORT}}"
+            ANVIL_DATA_DIR: "{{CONTAINER_DATA_DIR}}"
+            LARAVEL_STORAGE_PATH: "{{CONTAINER_DATA_DIR}}/storage"
+            DB_CONNECTION: "sqlite"
+            DB_DATABASE: "{{CONTAINER_DATA_DIR}}/database.sqlite"
+        volumes:
+            - "{{VOLUME_NAME}}:{{CONTAINER_DATA_DIR}}"
+        security_opt:
+            - "no-new-privileges:true"
+        cap_drop:
+            - ALL
+
+volumes:
+    "{{VOLUME_NAME}}":

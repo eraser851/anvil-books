@@ -1,0 +1,86 @@
+name: Bug report
+description: Something does not work the way it should.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report this.
+
+        Anvil Books is a pre-release scaffold, and nothing is installable yet. Reports are welcome if you built it from source or are testing a change.
+
+        **Do not paste real financial data, passwords, keys or tokens.** Use made-up examples. For a security problem, do not use this form. Follow SECURITY.md instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Say what you did and what went wrong, in plain words.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps so someone else can see the same problem.
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See the problem
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: The operating system of the computer or server where you ran it.
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other (please say which below)
+    validations:
+      required: true
+  - type: dropdown
+    id: install-path
+    attributes:
+      label: Install path
+      description: How you installed or ran it.
+      options:
+        - Built from source (developer setup)
+        - Desktop app
+        - Web-host ZIP
+        - Docker Compose
+        - Other (please say which below)
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - SQLite
+        - MySQL 8
+        - MariaDB 11.8
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version number, or the Git commit if you built from source.
+      placeholder: "0.1.0 or a commit ID"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Error messages, log lines or screenshots. Remove any private information first.

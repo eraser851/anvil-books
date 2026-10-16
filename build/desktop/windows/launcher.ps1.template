@@ -1,0 +1,333 @@
+<#
+.SYNOPSIS
+    Starts {{APP_NAME}} on this computer and opens it in its own window.
+
+.DESCRIPTION
+    Status: planned; not built or tested. This is a template. Replace every
+    double-brace placeholder before use (the list is in build/desktop/README.md).
+    It is written for Windows PowerShell 5.1 and needs no administrator rights.
+
+    In order, it:
+      1. Works out the port and the data folder.
+      2. Checks whether the app already answers on the loopback address.
+      3. If something else is using the port, stops with a message.
+      4. Otherwise starts the app program hidden and waits, with a time limit,
+         for its health page to answer.
+      5. Opens the app in Microsoft Edge app mode, or in the default browser if
+         Edge cannot be found.
+
+    It talks only to 127.0.0.1 and sends nothing anywhere else.
+
+.PARAMETER NoOpen
+    Start the app but do not open a window. The sign-in task uses this.
+
+.PARAMETER Stop
+    Stop the app program that lives next to this launcher, then exit.
+
+.PARAMETER RegisterSignInTask
+    Create a scheduled task that starts the app, without a window, each time
+    this person signs in. The installer calls this when the person ticks the
+    box. Whether a standard user may do this is unverified.
+
+.PARAMETER UnregisterSignInTask
+    Remove that scheduled task. The uninstaller calls this.
+
+.PARAMETER Port
+    Use this port instead of the default. If it is not given, the user
+    environment variable ANVIL_PORT is used, and then the default set when the
+    template was filled in.
+
+.PARAMETER TimeoutSeconds
+    How long to wait for the app to answer before giving up.
+#>
+[CmdletBinding()]
+param(
+    [switch]$NoOpen,
+    [switch]$Stop,
+    [switch]$RegisterSignInTask,
+    [switch]$UnregisterSignInTask,
+    [int]$Port = 0,
+    [int]$TimeoutSeconds = 30
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Values filled in when the template is rendered.
+$AppName = '{{APP_NAME}}'
+$AppDirName = '{{APP_DIR_NAME}}'
+$BinaryName = '{{BINARY_NAME}}'
+$TaskName = '{{TASK_NAME}}'
+$DefaultPortText = '{{PORT}}'
+
+function ConvertTo-PortNumber {
+    param([string]$Text)
+    $value = 0
+    if ([int]::TryParse($Text, [ref]$value) -and $value -ge 1 -and $value -le 65535) {
+        return $value
+    }
+    return 0
+}
+
+function Get-PortNumber {
+    if ($Port -gt 0) {
+        return $Port
+    }
+    $fromEnvironment = ConvertTo-PortNumber -Text $env:ANVIL_PORT
+    if ($fromEnvironment -gt 0) {
+        return $fromEnvironment
+    }
+    $fallback = ConvertTo-PortNumber -Text $DefaultPortText
+    if ($fallback -le 0) {
+        throw 'No valid port is set. Give one with -Port, or set the ANVIL_PORT environment variable.'
+    }
+    return $fallback
+}
+
+function Get-DataDirectory {
+    $base = $env:LOCALAPPDATA
+    if ([string]::IsNullOrWhiteSpace($base)) {
+        throw 'Cannot find your local application data folder.'
+    }
+    $directory = Join-Path $base $AppDirName
+    New-Item -ItemType Directory -Force -Path $directory | Out-Null
+    return $directory
+}
+
+function Test-PortInUse {
+    param([int]$PortNumber)
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $attempt = $client.BeginConnect('127.0.0.1', $PortNumber, $null, $null)
+        if (-not $attempt.AsyncWaitHandle.WaitOne(500, $false)) {
+            return $false
+        }
+        $client.EndConnect($attempt)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
+
+function Test-AppHealthy {
+    param([string]$BaseUrl)
+    try {
+        $response = Invoke-WebRequest -Uri ($BaseUrl + '/up') -UseBasicParsing -TimeoutSec 2
+        return ($response.StatusCode -eq 200)
+    } catch {
+        return $false
+    }
+}
+
+function Wait-ForApp {
+    param(
+        [string]$BaseUrl,
+        $Process,
+        [int]$Seconds
+    )
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-AppHealthy -BaseUrl $BaseUrl) {
+            return $true
+        }
+        if ($null -ne $Process -and $Process.HasExited) {
+            # Another launcher may have won the race to start the app.
+            return (Test-AppHealthy -BaseUrl $BaseUrl)
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+function Start-AppProcess {
+    param(
+        [string]$Binary,
+        [string]$DataDirectory,
+        [int]$PortNumber
+    )
+    $logDirectory = Join-Path $DataDirectory 'logs'
+    New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
+
+    # Point the app at the data folder. These names follow config/anvil.php and
+    # .env.example; the storage override is unverified (see the README).
+    $env:ANVIL_DATA_DIR = $DataDirectory
+    $env:LARAVEL_STORAGE_PATH = Join-Path $DataDirectory 'storage'
+    $env:DB_CONNECTION = 'sqlite'
+    $env:DB_DATABASE = Join-Path $DataDirectory 'database.sqlite'
+    $env:APP_ENV = 'production'
+    $env:APP_DEBUG = 'false'
+    $env:APP_URL = "http://127.0.0.1:$PortNumber"
+
+    # Bind to the loopback address only. The exact serve command is unverified.
+    $arguments = @('php-server', '--listen', "127.0.0.1:$PortNumber")
+
+    return Start-Process -FilePath $Binary `
+        -ArgumentList $arguments `
+        -WorkingDirectory $DataDirectory `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $logDirectory 'server.log') `
+        -RedirectStandardError (Join-Path $logDirectory 'server-error.log') `
+        -PassThru
+}
+
+function Stop-AppProcess {
+    param([string]$Binary)
+    $name = [System.IO.Path]::GetFileNameWithoutExtension($Binary)
+    foreach ($process in @(Get-Process -Name $name -ErrorAction SilentlyContinue)) {
+        try {
+            if ($process.Path -eq $Binary) {
+                Stop-Process -Id $process.Id -Force
+            }
+        } catch {
+            # Not ours to stop, or already gone.
+        }
+    }
+}
+
+function Register-SignInTask {
+    # Runs this launcher with -NoOpen each time this person signs in. It runs as
+    # that person at normal privilege. The time limit is turned off on purpose:
+    # a task made with schtasks.exe gets a 72-hour limit by default, and because
+    # the app is started by the task, the app would be stopped with it.
+    $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -NoOpen' -f $PSCommandPath
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
+}
+
+function Unregister-SignInTask {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+}
+
+function Find-Edge {
+    $registryKeys = @(
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe',
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe'
+    )
+    foreach ($key in $registryKeys) {
+        $item = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
+        if ($item) {
+            $path = $item.'(default)'
+            if ($path -and (Test-Path -LiteralPath $path)) {
+                return $path
+            }
+        }
+    }
+    foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+        if ($root) {
+            $candidate = Join-Path $root 'Microsoft\Edge\Application\msedge.exe'
+            if (Test-Path -LiteralPath $candidate) {
+                return $candidate
+            }
+        }
+    }
+    return $null
+}
+
+function Open-AppWindow {
+    param([string]$Url)
+    $edge = Find-Edge
+    if ($edge) {
+        try {
+            Start-Process -FilePath $edge -ArgumentList @("--app=$Url")
+            return
+        } catch {
+            # Fall through to the default browser.
+        }
+    }
+    Start-Process -FilePath $Url
+}
+
+function Write-LauncherLog {
+    param([string]$Message)
+    try {
+        $logDirectory = Join-Path (Get-DataDirectory) 'logs'
+        New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
+        $line = '{0}  {1}' -f (Get-Date -Format 's'), $Message
+        Add-Content -LiteralPath (Join-Path $logDirectory 'launcher.log') -Value $line
+    } catch {
+        # Logging must never hide the real error.
+    }
+}
+
+function Show-LauncherError {
+    param([string]$Message)
+    Write-LauncherLog -Message $Message
+    if ($NoOpen) {
+        return
+    }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [void][System.Windows.Forms.MessageBox]::Show($Message, $AppName, 'OK', 'Error')
+    } catch {
+        Write-Error $Message
+    }
+}
+
+function Invoke-Launcher {
+    $binary = Join-Path $PSScriptRoot ($BinaryName + '.exe')
+
+    if ($Stop) {
+        Stop-AppProcess -Binary $binary
+        return
+    }
+
+    if ($RegisterSignInTask) {
+        Register-SignInTask
+        return
+    }
+
+    if ($UnregisterSignInTask) {
+        Unregister-SignInTask
+        return
+    }
+
+    $portNumber = Get-PortNumber
+    $dataDirectory = Get-DataDirectory
+    $baseUrl = "http://127.0.0.1:$portNumber"
+
+    $running = Test-AppHealthy -BaseUrl $baseUrl
+
+    if (-not $running -and (Test-PortInUse -PortNumber $portNumber)) {
+        # Something is listening but does not answer as the app. It may be a
+        # second launcher still starting the app, so allow a few seconds.
+        $running = Wait-ForApp -BaseUrl $baseUrl -Process $null -Seconds 5
+        if (-not $running) {
+            throw "Port $portNumber on this computer is already in use by another program, so $AppName cannot start. Close that program, or choose another port with the -Port option or the ANVIL_PORT environment variable."
+        }
+    }
+
+    if (-not $running) {
+        if (-not (Test-Path -LiteralPath $binary)) {
+            throw "Cannot find $BinaryName.exe next to the launcher."
+        }
+        $process = Start-AppProcess -Binary $binary -DataDirectory $dataDirectory -PortNumber $portNumber
+        if (-not (Wait-ForApp -BaseUrl $baseUrl -Process $process -Seconds $TimeoutSeconds)) {
+            if (-not $process.HasExited) {
+                Stop-Process -Id $process.Id -Force
+            }
+            $logDirectory = Join-Path $dataDirectory 'logs'
+            throw "$AppName did not answer within $TimeoutSeconds seconds. Details are in the log folder: $logDirectory"
+        }
+    }
+
+    if (-not $NoOpen) {
+        Open-AppWindow -Url $baseUrl
+    }
+}
+
+# Run only when started as a script. Dot-sourcing the file loads the functions
+# without running anything, which makes them easy to test.
+if ($MyInvocation.InvocationName -ne '.') {
+    try {
+        Invoke-Launcher
+        exit 0
+    } catch {
+        Show-LauncherError -Message $_.Exception.Message
+        exit 1
+    }
+}

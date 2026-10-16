@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#
+# {{APP_NAME}} launcher for Linux (Omarchy included).
+#
+# Status: planned; not built or tested. Template: replace every double-brace
+# placeholder first (list: build/desktop/README.md).
+#
+# What it does, in order:
+#   1. Works out the port from the settings file, or the default.
+#   2. Starts the systemd user service (starting a running service is harmless).
+#   3. Waits, with a time limit, for the app's health page to answer.
+#   4. Opens the app in a Chromium-based browser in app mode, or in the default
+#      browser if that command is not installed.
+#
+# It talks only to 127.0.0.1. It needs no administrator rights.
+
+set -euo pipefail
+
+app_name='{{APP_NAME}}'
+service='{{APP_ID}}.service'
+default_port='{{PORT}}'
+default_browser='{{BROWSER_COMMAND}}'
+settings_file="${XDG_CONFIG_HOME:-$HOME/.config}/{{APP_DIR_NAME}}/settings.env"
+browser="${ANVIL_BROWSER:-$default_browser}"
+wait_tries=60
+
+fail() {
+    echo "$app_name: $1" >&2
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send "$app_name" "$1" || true
+    fi
+    exit 1
+}
+
+# The port comes from the same settings file the service reads, so the two agree.
+port="$default_port"
+if [ -r "$settings_file" ]; then
+    configured="$(sed -n 's/^ANVIL_PORT=//p' "$settings_file" | tail -n 1 | tr -cd '0-9')"
+    if [ -n "$configured" ]; then
+        port="$configured"
+    fi
+fi
+
+case "$port" in
+    '' | *[!0-9]*) fail "the port is not a number." ;;
+esac
+if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+    fail "the port must be between 1 and 65535."
+fi
+
+command -v curl >/dev/null 2>&1 || fail "curl is needed to check that the app is ready."
+command -v systemctl >/dev/null 2>&1 || fail "systemd is needed to start the app."
+
+url="http://127.0.0.1:${port}"
+
+systemctl --user start "$service" ||
+    fail "could not start the user service $service. Has it been installed?"
+
+ready=no
+for _ in $(seq 1 "$wait_tries"); do
+    if curl --silent --fail --max-time 2 --output /dev/null "$url/up"; then
+        ready=yes
+        break
+    fi
+    sleep 0.5
+done
+
+if [ "$ready" != yes ]; then
+    fail "did not answer in time. See: journalctl --user -u $service"
+fi
+
+if command -v "$browser" >/dev/null 2>&1; then
+    exec "$browser" "--app=$url"
+fi
+
+command -v xdg-open >/dev/null 2>&1 || fail "no browser found. Open $url yourself."
+exec xdg-open "$url"

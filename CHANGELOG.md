@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to Anvil Books are recorded in this file.
+
+The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Version numbers will follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), starting at 0.1.0. Everything before 1.0 is pre-release.
+
+No version has been released yet. This file lists only what exists in the repository now.
+
+## [Unreleased]
+
+### Added
+
+- A Laravel application skeleton for PHP 8.3 or newer, set up as "Anvil Books". It has no accounting features yet.
+- Product settings in `config/anvil.php` (name, logo, accent color, default palette and data folder), with `ANVIL_` environment variable names in `.env.example`.
+- Three internal packages, `packages/core`, `packages/ui` and `packages/platform`, as the starting places for shared code.
+- A starter set of feature tests, and a test configuration meant to choose the database (SQLite, MySQL or MariaDB) with `ANVIL_TEST_DB`.
+- The forbidden-content scan, as `scripts/scan-forbidden.ps1` and `scripts/scan-forbidden.sh`, described in `scripts/README.md`.
+- A link checker for Markdown files, `scripts/check-links.php`.
+- Editor and Git settings: `.editorconfig`, `.gitattributes` and `.gitignore`.
+- The AGPL-3.0-or-later license text in `LICENSE`.
+- Community files: `CONTRIBUTING.md`, `DCO`, `CODE_OF_CONDUCT.md` and `SECURITY.md`.
+- GitHub issue forms (bug, feature, install problem), a link for private security reports, and a pull request template.
+- Documentation stubs under `docs/`. Each one is marked "Status: planned", except `docs/databases.md`, which describes the database scaffold below.
+- A schema fingerprint: a hash of the database layout (`Anvil\Core\SchemaFingerprint`), an expected copy in `database/schema-fingerprint.json`, the command `php artisan anvil:schema:fingerprint` with `--write` and `--check`, and the table `anvil_schema_fingerprint`, which records the fingerprint after each migration run. The same migrations give the same fingerprint on SQLite, MySQL 8.0 and MariaDB 11.8 (checked on a developer machine).
+- Folders for optional MySQL-only and MariaDB-only SQL (`database/guards/`), both empty, and the command `php artisan anvil:guards:apply`, which applies only the folder that matches the connection and does nothing on SQLite.
+- A test switch for the database engine (`ANVIL_TEST_DB`), a test trait for tests that need a migrated database on any engine, and tests of the above. The MySQL and MariaDB legs skip unless a server is configured; on a developer machine the whole suite passed on all three engines.
+- Local check scripts, `scripts/ci-local.ps1` and `scripts/ci-local.sh`, that run the project's checks in order.
+- A skeleton of the first-run setup wizard at `/install` (welcome, database, owner, business, chart of accounts, review), with a placeholder sign-in page at `/login`. Until setup has finished every page goes to `/install`, and afterwards `/install` goes to the sign-in page. Finishing writes `settings.json` and `install.json` in the data folder and creates the owner in the `users` table. It builds no accounting tables and no chart of accounts, and the application does not use the saved database choice yet. See `docs/install/shared-hosting.md` and `docs/configuration.md`.
+- Tests for the wizard, and a test base class that gives every test its own temporary data folder and starts it as an installed application.
+- GitHub Actions workflows: `ci.yml` (the checks, plus the tests on PHP 8.3 and 8.4 against SQLite, MySQL 8.0 and MariaDB 11.8) and a placeholder `release.yml` that builds and publishes nothing. Dependabot settings for Composer, npm and the workflows. None of these has run on GitHub yet.
+- Dependencies are resolved for PHP 8.3 (`config.platform.php` in `composer.json`), so the lowest supported PHP version can install them.
+
+### Changed
+
+- `README.md` now describes the pre-release scaffold and its planned install paths, and states that nothing is installable yet.
+- Release archives made with `git archive` will now include `CHANGELOG.md`.

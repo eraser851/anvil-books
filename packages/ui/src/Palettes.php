@@ -1,0 +1,140 @@
+<?php
+
+namespace Anvil\Ui;
+
+/**
+ * The theme palettes: the eight themes from config/anvil.php, the high-contrast
+ * option, and the custom palette.
+ */
+final class Palettes
+{
+    /** The accessibility option. It is not one of the eight themes. */
+    public const CONTRAST = 'contrast';
+
+    /** The person's own colors, made by {@see ThemeDeriver}. */
+    public const CUSTOM = 'custom';
+
+    /**
+     * What each palette is called and what it starts from when it is used as
+     * the "Start from" choice for a custom theme. The colors are the ones in
+     * tokens.css (a test keeps the two in step).
+     *
+     * @var array<string, array{label: string, description: string, accent?: string, sidebar?: string, tone?: string, heading?: string, corners?: string}>
+     */
+    private const DETAILS = [
+        'harbor' => [
+            'label' => 'Harbor',
+            'description' => 'Deep navy and cobalt on crisp white. Calm and classic.',
+            'accent' => '#1d5fbf', 'sidebar' => '#0b2a4f', 'tone' => 'cool', 'heading' => 'inter', 'corners' => 'soft',
+        ],
+        'fern' => [
+            'label' => 'Fern',
+            'description' => 'Forest green on warm cream paper, with serif headings. Quiet and editorial.',
+            'accent' => '#2b6644', 'sidebar' => '#1d3a2b', 'tone' => 'warm', 'heading' => 'source-serif-4', 'corners' => 'soft',
+        ],
+        'clay' => [
+            'label' => 'Clay',
+            'description' => 'Terracotta and sand, with soft rounded corners. Warm and earthy.',
+            'accent' => '#a8402a', 'sidebar' => '#3b2219', 'tone' => 'warm', 'heading' => 'inter', 'corners' => 'round',
+        ],
+        'glacier' => [
+            'label' => 'Glacier',
+            'description' => 'Ice blue and teal with a light, frosted sidebar and sharp corners. Airy and minimal.',
+            'accent' => '#0a6d82', 'sidebar' => '#e9f1f5', 'tone' => 'cool', 'heading' => 'inter', 'corners' => 'square',
+        ],
+        'orchid' => [
+            'label' => 'Orchid',
+            'description' => 'Plum and violet on a blush page. Bold and creative.',
+            'accent' => '#7a39b2', 'sidebar' => '#3a1748', 'tone' => 'neutral', 'heading' => 'montserrat', 'corners' => 'soft',
+        ],
+        'volt' => [
+            'label' => 'Volt',
+            'description' => 'Black, white and electric lime, with monospaced headings and square corners. Technical and sharp.',
+            'accent' => '#3d6a00', 'sidebar' => '#111111', 'tone' => 'neutral', 'heading' => 'jetbrains-mono', 'corners' => 'square',
+        ],
+        'saffron' => [
+            'label' => 'Saffron',
+            'description' => 'Gold and ivory with a sunny parchment sidebar and serif headings. Bright and optimistic.',
+            'accent' => '#855400', 'sidebar' => '#f3e7c4', 'tone' => 'warm', 'heading' => 'source-serif-4', 'corners' => 'soft',
+        ],
+        'lagoon' => [
+            'label' => 'Lagoon',
+            'description' => 'Deep teal with a coral accent on a mint-white page. Fresh and friendly.',
+            'accent' => '#bd3c11', 'sidebar' => '#0f3d3a', 'tone' => 'cool', 'heading' => 'montserrat', 'corners' => 'round',
+        ],
+        self::CONTRAST => [
+            'label' => 'High contrast',
+            'description' => 'Strong text and borders for the clearest reading.',
+        ],
+        self::CUSTOM => [
+            'label' => 'Custom',
+            'description' => 'Your own accent, sidebar, tone, heading font and corners.',
+        ],
+    ];
+
+    /**
+     * The keys of the eight themes, in display order.
+     *
+     * @return list<string>
+     */
+    public static function keys(): array
+    {
+        return array_values((array) config('anvil.palettes'));
+    }
+
+    /**
+     * The eight themes plus the high-contrast option: every palette that has a
+     * stylesheet in tokens.css.
+     *
+     * @return list<string>
+     */
+    public static function shipped(): array
+    {
+        return [...self::keys(), self::CONTRAST];
+    }
+
+    /** The palette used when no choice has been made. */
+    public static function default(): string
+    {
+        return (string) config('anvil.palette');
+    }
+
+    /** Whether the given key is one of the eight themes or the high-contrast option. */
+    public static function has(string $key): bool
+    {
+        return in_array($key, self::shipped(), true);
+    }
+
+    /** The name shown to people, for example "Harbor". */
+    public static function label(string $key): string
+    {
+        return self::DETAILS[$key]['label'] ?? ucfirst($key);
+    }
+
+    /** One line about the palette. */
+    public static function description(string $key): string
+    {
+        return self::DETAILS[$key]['description'] ?? '';
+    }
+
+    /**
+     * The choices that make a custom theme look like the given theme.
+     * Null for the high-contrast option and for unknown keys.
+     */
+    public static function startingPoint(string $key): ?CustomTheme
+    {
+        $details = self::DETAILS[$key] ?? null;
+
+        if ($details === null || ! isset($details['accent'])) {
+            return null;
+        }
+
+        return CustomTheme::make(
+            $details['accent'],
+            $details['sidebar'] ?? null,
+            $details['tone'] ?? 'neutral',
+            $details['heading'] ?? 'inter',
+            $details['corners'] ?? 'soft',
+        );
+    }
+}

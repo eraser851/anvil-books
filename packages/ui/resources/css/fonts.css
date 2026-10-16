@@ -1,0 +1,51 @@
+/*
+ * Font choices from Settings > Appearance, which work with every theme.
+ *
+ * The server writes data-font-heading and data-font-body on the page from the
+ * person's cookies. These rules swap three variables and nothing else:
+ *
+ *   --font-heading  headings (the theme sets its own; a choice here overrides it)
+ *   --font-body     everything else
+ *   --font-numbers  amounts and table figures
+ *
+ * Components use the variables and never name a font. Figures use tabular
+ * numerals (font-variant-numeric: tabular-nums) so columns line up. Inter,
+ * Source Serif 4 and Atkinson Hyperlegible all have them. The system font may
+ * not, so numbers stay in Inter when it is chosen.
+ *
+ * "html[data-palette]" in the heading rules makes them win over the palette
+ * rules in tokens.css and over the stylesheet generated for a custom theme.
+ */
+
+:root {
+  --font-numbers: var(--font-body);
+}
+
+html[data-palette][data-font-heading="inter"] {
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+html[data-palette][data-font-heading="montserrat"] {
+  --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+html[data-palette][data-font-heading="source-serif-4"] {
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+
+html[data-palette][data-font-heading="jetbrains-mono"] {
+  --font-heading: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+html[data-font-body="source-serif-4"] {
+  --font-body: "Source Serif 4", Georgia, ui-serif, serif;
+}
+
+html[data-font-body="atkinson"] {
+  --font-body: "Atkinson Hyperlegible Next", Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+html[data-font-body="system"] {
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-numbers: Inter, system-ui, sans-serif;
+}

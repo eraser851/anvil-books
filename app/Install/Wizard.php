@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Install;
+
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+
+/**
+ * What the setup wizard has collected so far, and which step comes next.
+ *
+ * Each step keeps its part under the session key "install". The session holds
+ * no secret in plain text:
+ *
+ *  - the database password is encrypted (key "secret"), and is read back only
+ *    to test a connection or to write the settings file at the end;
+ *  - the owner's password is stored as a bcrypt hash, never as typed.
+ *
+ * The steps run in a fixed order. A step is open only when every step before it
+ * is done, so a later address typed by hand sends the person back to the first
+ * step that is still missing.
+ */
+final class Wizard
+{
+    /** Every page, in order. "welcome" collects nothing. */
+    public const STEPS = ['welcome', 'database', 'owner', 'business', 'chart', 'done'];
+
+    /** How many numbered steps there are (database to review). */
+    public const TOTAL = 5;
+
+    /** The steps that collect something. The wizard is finished when all of these are stored. */
+    private const COLLECTING = ['database', 'owner', 'business', 'chart'];
+
+    private const KEY = 'install';
+
+    public function __construct(private readonly Session $session) {}
+
+    public static function for(Request $request): self
+    {
+        return new self($request->session());
+    }
+
+    /** The route name of a step. */
+    public static function route(string $step): string
+    {
+        return 'install.'.$step;
+    }
+
+    /** "Step 2" for the owner step: its place among the numbered steps. "welcome" is 0. */
+    public static function number(string $step): int
+    {
+        $index = array_search($step, self::STEPS, true);
+
+        return is_int($index) ? $index : 0;
+    }
+
+    /**
+     * What a step stored, or null if it has not been completed.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function data(string $step): ?array
+    {
+        $data = $this->session->get(self::KEY.'.steps.'.$step);
+
+        return is_array($data) ? $data : null;
+    }
+
+    /**
+     * Store a completed step.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function remember(string $step, array $data): void
+    {
+        $this->session->put(self::KEY.'.steps.'.$step, $data);
+    }
+
+    /**
+     * What a step was last given without being completed (for example the
+     * database values after "Test connection"). It never opens a later step.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function draft(string $step): ?array
+    {
+        $data = $this->session->get(self::KEY.'.drafts.'.$step);
+
+        return is_array($data) ? $data : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function rememberDraft(string $step, array $data): void
+    {
+        $this->session->put(self::KEY.'.drafts.'.$step, $data);
+    }
+
+    /** The first step that is not finished, or "done" when all the collecting steps are stored. */
+    public function firstIncomplete(): string
+    {
+        foreach (self::COLLECTING as $step) {
+            if ($this->data($step) === null) {
+                return $step;
+            }
+        }
+
+        return 'done';
+    }
+
+    /** Whether the person may open this step now. */
+    public function canVisit(string $step): bool
+    {
+        return self::number($step) <= self::number($this->firstIncomplete());
+    }
+
+    /**
+     * The database password saved for the same server, database and user as
+     * these details, or an empty string. This lets someone come back to the
+     * database step, or test the connection, and leave the password box empty.
+     *
+     * @param  array<string, mixed>  $target  driver, host, port, database and username
+     */
+    public function savedDatabasePassword(array $target): string
+    {
+        foreach ([$this->draft('database'), $this->data('database')] as $saved) {
+            if (! is_array($saved) || ! is_string($saved['secret'] ?? null) || ! self::sameServer($saved, $target)) {
+                continue;
+            }
+
+            return self::unseal($saved['secret']) ?? '';
+        }
+
+        return '';
+    }
+
+    /** Forget everything the wizard stored. */
+    public function forget(): void
+    {
+        $this->session->forget(self::KEY);
+    }
+
+    /** Encrypt a secret for the session. */
+    public static function seal(#[\SensitiveParameter] string $secret): string
+    {
+        return Crypt::encryptString($secret);
+    }
+
+    /** Decrypt a secret from the session, or null if it cannot be read. */
+    public static function unseal(string $sealed): ?string
+    {
+        try {
+            return Crypt::decryptString($sealed);
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $a
+     * @param  array<string, mixed>  $b
+     */
+    private static function sameServer(array $a, array $b): bool
+    {
+        foreach (['driver', 'host', 'port', 'database', 'username'] as $field) {
+            if (($a[$field] ?? null) !== ($b[$field] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

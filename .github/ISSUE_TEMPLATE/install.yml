@@ -1,0 +1,67 @@
+name: Install problem
+description: You could not install, set up or update Anvil Books.
+title: "[Install]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Anvil Books is a pre-release scaffold, and the install paths are still planned. Nothing is installable yet. This form is for people building from source, or trying an install path once one exists.
+
+        **Do not paste passwords, keys, tokens or real financial data.** Use made-up examples.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What were you trying to do, and what went wrong?
+      description: Say which step failed, in plain words.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error message or output
+      description: Paste the text you saw. Remove any private information first.
+      render: text
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other (please say which below)
+    validations:
+      required: true
+  - type: dropdown
+    id: install-path
+    attributes:
+      label: Install path
+      options:
+        - Built from source (developer setup)
+        - Desktop app
+        - Web-host ZIP
+        - Docker Compose
+        - Other (please say which below)
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - SQLite
+        - MySQL 8
+        - MariaDB 11.8
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: The Anvil Books version or Git commit, and the PHP version if you know it.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Your web host or Linux distribution (if it matters), what you already tried, or anything unusual about your setup.

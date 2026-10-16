@@ -1,0 +1,48 @@
+# Environment files and secrets. Only the example file is committed.
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+/vendor/
+/node_modules/
+/public/build/
+/public/hot
+
+# Local databases, archives, logs and backups
+*.sqlite
+*.sqlite-journal
+*.zip
+*.log
+*.bak
+
+# Files the setup wizard writes into the data folder. settings.json can hold a
+# database password, so it must never be committed, wherever the folder is.
+settings.json
+install.json
+
+# Private working folder, never committed
+/.private/
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+/.idea/
+/.vscode/
+
+# Laravel: framework, tooling and editor files
+.phpactor.json
+.phpunit.result.cache
+/.codex
+/.cursor/
+/.nova
+/.phpunit.cache
+/.zed
+/auth.json
+/public/fonts-manifest.dev.json
+/public/storage
+/storage/*.key
+/storage/pail
+_ide_helper.php
+Homestead.json
+Homestead.yaml

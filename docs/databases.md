@@ -1,0 +1,135 @@
+# Databases
+
+Status: partly built. The database scaffold exists. The whole test suite has passed on SQLite, MySQL 8.0 and MariaDB 11.8 on a developer machine (October 16, 2026). Nothing has run in public CI yet.
+
+Anvil Books is planned to run on three databases. **SQLite** is the default: it is a single file on your computer and needs no server, and it suits one person on one machine. **MySQL 8** and **MariaDB 11.8** are database servers, and they are the recommended choice for web hosting and for several people using one install. Other databases are not part of the plan for the first full release.
+
+This page describes what exists today in the repository, and what has and has not been checked. There are no accounting tables yet. The only table Anvil adds is the one that records the schema fingerprint, described below.
+
+## What exists, and what has been checked
+
+| Part | What it is | Checked on SQLite | Checked on MySQL or MariaDB |
+|---|---|---|---|
+| Portable migrations | Laravel schema-builder migrations only, with a test that rejects raw SQL | Yes | No |
+| Schema fingerprint | A hash of the live database layout, an expected copy committed in the repository, and a command to compare them | Yes | No |
+| Guard packs | Folders for optional MySQL-only and MariaDB-only SQL, and a command to apply them. The folders are empty. | The command does nothing, as designed | No: the command has never run against a server |
+| Three-engine test switch | `ANVIL_TEST_DB` chooses SQLite, MySQL or MariaDB for the test suite | Yes | No: those legs skip until a server is configured |
+| Local CI script | `scripts/ci-local.ps1` and `scripts/ci-local.sh` run every check in order | Yes | The MySQL and MariaDB legs skip until a server is configured |
+
+"No" means that no one has run it yet, not that it fails. The first run on a server may show differences that the unit tests, which use hand-written samples, could not.
+
+## Choosing a database
+
+- **SQLite** is for one person on one computer. It is the default and the desktop app is planned to use it.
+- **MySQL 8 or MariaDB 11.8** is for web hosting and for several people using the same install. Use the `mariadb` connection (`DB_CONNECTION=mariadb`) for a MariaDB server and `mysql` for a MySQL server. Using the `mysql` driver against a MariaDB server is refused by the guard pack command, so that the right pack is chosen.
+
+## Migrations
+
+The database layout is described by Laravel migrations in `database/migrations/`. These rules keep one set of files working on all three databases:
+
+- Migrations use Laravel's schema builder only. They contain no raw SQL statements and do not branch on the database engine. A test (`tests/Feature/MigrationsArePortableTest.php`) fails if one does.
+- SQL that only one database accepts, such as a trigger, does not go in a migration. It goes in a guard pack (below).
+- Rules about the data, such as "a finalized invoice cannot change", belong in the application code. A guard pack can repeat them as a second line of defense on MySQL and MariaDB, but the application does not depend on it.
+- The migrations today are Laravel's defaults (users, cache, jobs, sessions) and one table of Anvil's own, `anvil_schema_fingerprint`.
+
+## Schema fingerprint
+
+The schema fingerprint is a check that the database has the layout the application expects. It makes a half-applied upgrade visible, because a missing table, a missing column or a changed index changes the hash.
+
+### How it works
+
+`Anvil\Core\SchemaFingerprint` (in [`packages/core/src/SchemaFingerprint.php`](../packages/core/src/SchemaFingerprint.php)) reads the live database with Laravel's schema inspection, writes an engine-neutral description of it, and takes the SHA-256 hash of that description written as canonical JSON (fixed key order, sorted lists, no whitespace).
+
+The description holds, for every table except Laravel's `migrations` table and the fingerprint table:
+
+- the columns, sorted by name, each with its name, type family, whether it can be null, and its default;
+- the primary key (the list of columns);
+- the unique indexes and the plain indexes (lists of columns);
+- the foreign keys: columns, the table and columns they point to, and the on-delete rule.
+
+It leaves out names of indexes and constraints, collations, comments, column order, views, triggers and CHECK constraints, because the three engines disagree about them or report nothing.
+
+### The expected fingerprint
+
+[`database/schema-fingerprint.json`](../database/schema-fingerprint.json) is committed. It holds the hash and the full description it was made from, so a mismatch can be compared line by line.
+
+| Command | What it does |
+|---|---|
+| `php artisan anvil:schema:fingerprint` | Prints the fingerprint of the live database. |
+| `php artisan anvil:schema:fingerprint --check` | Compares the live database with the committed file. When they match it says so and exits 0. When they do not, it exits 1 and lists what changed: `-` for something expected but missing, `+` for something in the database that is not expected, `~` for something that changed. |
+| `php artisan anvil:schema:fingerprint --write` | Regenerates the committed file. It runs all migrations on a scratch SQLite database held in memory, so the result never depends on the state or the engine of your real database. Run it, and commit the file, whenever you change a migration on purpose. |
+
+`--check` also refuses a file that has been edited by hand, because its hash would no longer match its description.
+
+After every `php artisan migrate` (and every rollback) a listener records the live fingerprint as a new row in `anvil_schema_fingerprint`: an `id`, the `fingerprint` (64 characters), `recorded_at`, and an `app_version` that stays empty until the application has a version setting (`anvil.version`). A run with nothing to migrate, and `migrate --pretend`, record nothing. A problem while recording is written to the log and never makes the migration fail. Showing the comparison in Settings, About is planned and is not built.
+
+### Normalization rules
+
+SQLite remembers only loose type names, so the type families below exist only where all three engines can tell the difference. Native types are matched in lower case, ignoring length, precision, and the words unsigned, signed and zerofill.
+
+| Family | Native types | Not part of the fingerprint |
+|---|---|---|
+| integer | tinyint (any width except 1), smallint, mediumint, int, integer, bigint, year | the width and whether it is signed (SQLite declares every width as integer) |
+| boolean | tinyint(1), bool, boolean | |
+| decimal | decimal, numeric, dec, fixed | the precision and scale (SQLite keeps neither) |
+| float | float, double, double precision, real | |
+| string | char, varchar, nchar, nvarchar, character varying, enum, set, uuid, inet4, inet6 | the length and the allowed enum values |
+| text | tinytext, text, mediumtext, longtext, clob, json, jsonb | the size, and whether it is JSON (SQLite stores JSON as text and MariaDB as longtext) |
+| date | date | |
+| time | time | |
+| datetime | datetime, timestamp | fractional-second precision |
+| binary | binary, varbinary, blob, tinyblob, mediumblob, longblob | |
+| geometry | geometry, point, linestring, polygon and the multi and collection forms | |
+| other:name | anything else, kept under its own name so that it shows up in a comparison | |
+
+Other rules:
+
+- **Defaults.** No default and `DEFAULT NULL` are the same (null). One pair of surrounding single quotes is removed, because SQLite and MariaDB quote values and MySQL does not. Numbers in integer, decimal and float columns are written without a plus sign or trailing zeros (MySQL reports `0.00` for a decimal default of 0). In boolean columns `true` and `false` become `1` and `0`. In date, time and datetime columns `CURRENT_TIMESTAMP`, `now()`, `current_timestamp()` and their precision forms become `CURRENT_TIMESTAMP` (and likewise `CURRENT_DATE` and `CURRENT_TIME`).
+- **Indexes.** MySQL and MariaDB add an index for each foreign key that has none, named like the constraint. SQLite does not. That implicit index is left out. An index that you declare yourself is kept.
+- **Foreign key rules.** The on-delete rule is lower case, and `no action` and `restrict` count as one rule (`restrict`), because MySQL reports an unspecified rule as NO ACTION and MariaDB as RESTRICT and both behave the same.
+- **Table prefix.** A configured table prefix is removed from table names.
+
+These rules are version 1 of the description. Changing a rule changes the format number inside it, so the committed file must then be regenerated on purpose.
+
+### What it cannot see
+
+Because SQLite keeps so little, a change that only SQLite cannot represent goes unnoticed on every engine: a column that moves from `varchar(100)` to `varchar(255)`, from `int` to `bigint`, from `decimal(12,2)` to `decimal(10,2)`, or from `text` to `json`. Review migrations for those. Triggers and CHECK constraints are not part of the fingerprint either.
+
+### Status
+
+The same migrations produce the same fingerprint on SQLite, MySQL 8 and MariaDB 11.8. This was checked on October 16, 2026, on a developer machine running MySQL 8.0.36 and MariaDB 11.8.9: the test `a fresh migrate matches the committed fingerprint` passed on all three engines, together with the rest of the suite. It covers today's tables only. A new kind of column or index may need a new normalization rule; if the fingerprints ever differ between engines, the fix is in the normalization rules, not in the data, and that test is the one to look at first.
+
+## Guard packs
+
+A guard pack is a folder of optional SQL files that only one engine understands, such as triggers (rules the database enforces itself) and CHECK constraints. They are a second line of defense behind the application code. There is one folder for MySQL ([`database/guards/mysql/`](../database/guards/mysql/README.md)) and one for MariaDB ([`database/guards/mariadb/`](../database/guards/mariadb/README.md)). Both are empty for now.
+
+`php artisan anvil:guards:apply` applies the pack that matches the connection:
+
+- It applies the `*.sql` files of that one folder in name order, and stops at the first file that fails.
+- On SQLite it reports that there is nothing to apply and exits 0. If the folder has no SQL files it says so and exits 0.
+- It never runs SQL from a folder that does not match the connection's driver: not the MariaDB folder on MySQL, not the MySQL folder on MariaDB, and nothing at all on SQLite.
+- `--pretend` lists the files without running them. `--database=` chooses another connection. `--path=` chooses another folder of packs (used by the tests).
+- Nothing applies a guard pack automatically. `php artisan migrate` never does.
+
+The file selection and the refusal to cross engines are tested without a server. Applying SQL to a real MySQL or MariaDB server has not been tried.
+
+## Running the tests on each database
+
+The test suite runs on SQLite in memory by default. Set `ANVIL_TEST_DB` in the shell (not in `.env`) to choose another engine:
+
+| Variable | Meaning |
+|---|---|
+| `ANVIL_TEST_DB` | `sqlite` (the default), `mysql` or `mariadb` |
+| `DB_HOST`, `DB_DATABASE`, `DB_USERNAME` | Required for `mysql` and `mariadb` |
+| `DB_PORT`, `DB_PASSWORD` | Optional |
+| `ANVIL_TEST_DB_ALLOW_WIPE` | Set to `1` to allow tests to empty a database whose name does not contain `test` |
+
+If a required value is missing, every test is skipped with a message that names what to set. A skipped run is not a pass.
+
+Tests that need a migrated database use the trait `Tests\Concerns\RunsOnEngines`. It runs `migrate:fresh` before each test, which **drops every table** in `DB_DATABASE` on MySQL and MariaDB. For that reason it refuses to run unless the database name contains `test` or `ANVIL_TEST_DB_ALLOW_WIPE=1` is set. Use a database that exists only for testing. The same trait has helpers that skip a test on SQLite when it needs MySQL or MariaDB.
+
+`scripts/ci-local.ps1` and `scripts/ci-local.sh` run the suite on SQLite, and on MySQL and MariaDB when you set `ANVIL_CI_MYSQL_*` and `ANVIL_CI_MARIADB_*` variables. See [the local CI scripts](../scripts/README.md#local-ci-scripts).
+
+## See also
+
+[Shared hosting](install/shared-hosting.md), [backup and restore](backup-restore.md), [architecture](architecture.md).
