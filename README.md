@@ -38,7 +38,7 @@ You cannot install Anvil Books today. These are the paths being designed, in pri
 
 | Path | What it will be | Status |
 |---|---|---|
-| Desktop app | One program you click to start. Windows and Linux first, macOS later. Your data stays in a folder on your own computer. | Planned |
+| Desktop app | An app you click to start: a folder with an installer or a portable ZIP on Windows, one program on Linux. macOS later. Your data stays in a folder on your own computer. | Planned |
 | Web-host ZIP | A ZIP file for ordinary web hosting. You upload it, then finish setup in your browser with a setup wizard. | Planned |
 | Docker Compose | An optional file for people who already run containers. It will never be required. | Planned |
 

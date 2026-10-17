@@ -7,7 +7,8 @@
 # placeholder first (list: build/desktop/README.md).
 #
 # Run it from the unpacked tarball. It:
-#   1. copies the program and the launcher into ~/.local/bin;
+#   1. copies the program, the runner (first-run steps, then the server) and the
+#      launcher into ~/.local/bin;
 #   2. offers to add a menu entry that opens the app in its own window
 #      (Chromium app mode);
 #   3. installs the systemd user service, and offers to start it at sign-in.
@@ -90,7 +91,7 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 
 install_app() {
-    for needed in '{{BINARY_NAME}}' '{{APP_ID}}-launch' '{{APP_ID}}.desktop' '{{APP_ID}}.service'; do
+    for needed in '{{BINARY_NAME}}' '{{APP_ID}}-run' '{{APP_ID}}-launch' '{{APP_ID}}.desktop' '{{APP_ID}}.service'; do
         if [ ! -f "$here/$needed" ]; then
             echo "Missing $needed next to this script. Run it from the unpacked tarball." >&2
             exit 1
@@ -103,6 +104,7 @@ install_app() {
     }
 
     run install -Dm755 "$here/{{BINARY_NAME}}" "$bin_dir/{{BINARY_NAME}}"
+    run install -Dm755 "$here/{{APP_ID}}-run" "$bin_dir/{{APP_ID}}-run"
     run install -Dm755 "$here/{{APP_ID}}-launch" "$bin_dir/{{APP_ID}}-launch"
 
     if ask "Add a menu entry that opens $app_name in its own window?"; then
@@ -154,7 +156,7 @@ uninstall_app() {
     fi
     run rm -f "$apps_dir/{{APP_ID}}.desktop"
     run rm -f "$icons_dir/{{APP_ID}}.svg"
-    run rm -f "$bin_dir/{{APP_ID}}-launch" "$bin_dir/{{BINARY_NAME}}"
+    run rm -f "$bin_dir/{{APP_ID}}-launch" "$bin_dir/{{APP_ID}}-run" "$bin_dir/{{BINARY_NAME}}"
 
     echo "Removed. Your data is still in $app_data_dir. Delete that folder yourself if you want it gone."
 }

@@ -4,13 +4,16 @@
 # (AUR) package that repackages the prebuilt Linux tarball. Replace every
 # double-brace placeholder first (list: build/desktop/README.md).
 #
-# The tarball is flat (no parent folder) and holds: the program, the launcher,
-# the menu entry, the user service, the license, and optionally an icon. See
-# the README for the exact file names.
+# The tarball is flat (no parent folder) and holds: the program, the runner
+# script (first-run steps, then the server), the launcher, the menu entry, the
+# user service, the license, and optionally an icon. See the README for the
+# exact file names.
 #
 # After installing, a person turns the service on for themselves with
 # "systemctl --user enable --now" and the service name. The package never does
-# that, and never touches anyone's home folder.
+# that, and never touches anyone's home folder. The first-run steps (storage
+# folders, SQLite file, application key, migrations) are done by the runner in
+# the person's own data folder when the service first starts.
 
 pkgname={{APP_ID}}-bin
 pkgver={{VERSION}}
@@ -37,13 +40,15 @@ sha256sums_aarch64=('{{SHA256_AARCH64}}')
 prepare() {
     cd "$srcdir"
     # The service in the tarball points at the per-user program folder. A package
-    # installs the program under /usr/bin, so point the service there.
+    # installs the runner under /usr/bin (next to the program, which the runner
+    # looks for in its own folder), so point the service there.
     sed 's|%h/.local/bin/|/usr/bin/|' '{{APP_ID}}.service' > '{{APP_ID}}.packaged.service'
 }
 
 package() {
     cd "$srcdir"
     install -Dm755 '{{BINARY_NAME}}' "$pkgdir/usr/bin/{{BINARY_NAME}}"
+    install -Dm755 '{{APP_ID}}-run' "$pkgdir/usr/bin/{{APP_ID}}-run"
     install -Dm755 '{{APP_ID}}-launch' "$pkgdir/usr/bin/{{APP_ID}}-launch"
     install -Dm644 '{{APP_ID}}.desktop' "$pkgdir/usr/share/applications/{{APP_ID}}.desktop"
     install -Dm644 '{{APP_ID}}.packaged.service' "$pkgdir/usr/lib/systemd/user/{{APP_ID}}.service"

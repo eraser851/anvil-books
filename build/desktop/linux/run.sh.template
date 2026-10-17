@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+#
+# {{APP_NAME}} runner for Linux (Omarchy included): the first-run steps, then the
+# server. The systemd user service runs this file as {{APP_ID}}-run.
+#
+# Status: planned; not built or tested. Template: replace every double-brace
+# placeholder first (list: build/desktop/README.md).
+#
+# In order, it:
+#   1. Works out the port and the data folder.
+#   2. Creates the storage folders and the log folder; creates the SQLite file if
+#      it is missing; creates the application key once, in app.key in the data
+#      folder, readable only by you.
+#   3. Runs the migrations ("<program> php-cli artisan migrate --force") on the
+#      first run, when the SQLite file was just created, and when the app version
+#      differs from the one recorded in migrated-version.txt in the data folder.
+#   4. Starts the server as this same process (exec), so the service manager
+#      sees the real server and starting the service never waits for it.
+#
+# Every step is safe to repeat, so this runs at every start. Each step is written
+# to logs/launcher.log in the data folder.
+#
+# The app version is the one filled in for {{VERSION}} when the template was
+# rendered. The app is inside the program, so there is no RELEASE.json to read.
+#
+# The server has two ways to find the app:
+#   - Embedded (the normal way). The app is inside the program, and the Caddyfile
+#     sits in the root of the embedded app, where "php-server" loads it. The
+#     Caddyfile takes over the whole configuration; the listen flag below is only
+#     a safety net that keeps the server on the loopback address if the Caddyfile
+#     is ever missing.
+#   - An app folder. Set ANVIL_APP_DIR to the folder that holds artisan and
+#     public/. The Caddyfile next to this file is copied into the data folder, and
+#     the program runs "run --config" on the copy. The desktop trial uses this.
+#
+# Options:
+#   --prepare-only  do steps 1 to 3 and stop, without starting the server
+#
+# Exit codes: 0 prepare-only finished, 2 a bad option, 78 a first-run step failed
+# (the service file tells systemd not to restart after 78, so a failing step is
+# not repeated every few seconds).
+
+set -euo pipefail
+umask 077
+
+app_name='{{APP_NAME}}'
+app_version='{{VERSION}}'
+default_port='{{PORT}}'
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+program="$here/{{BINARY_NAME}}"
+key_pattern='^base64:[A-Za-z0-9+/]{43}=$'
+log_limit=1048576
+
+prepare_only=no
+for argument in "$@"; do
+    case "$argument" in
+        --prepare-only) prepare_only=yes ;;
+        *)
+            echo "unknown option: $argument" >&2
+            exit 2
+            ;;
+    esac
+done
+
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+data="$data_home/{{APP_DIR_NAME}}"
+mkdir -p "$data/logs"
+log_file="$data/logs/launcher.log"
+
+if [ -f "$log_file" ] && [ "$(wc -c < "$log_file")" -gt "$log_limit" ]; then
+    mv -f "$log_file" "$log_file.1"
+fi
+
+log() {
+    printf '%s  %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$log_file"
+}
+
+fail() {
+    log "$1"
+    echo "$app_name: $1" >&2
+    exit 78
+}
+
+# 1. The port. It comes from the same settings file the service reads.
+port="${ANVIL_PORT:-$default_port}"
+case "$port" in
+    '' | *[!0-9]*) fail "the port is not a number." ;;
+esac
+if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+    fail "the port must be between 1 and 65535."
+fi
+log "Starting $app_name on port $port."
+
+# 2a. The storage folders Laravel needs, the log folder, and the folders Caddy is
+# told to use. Creating a folder that exists changes nothing.
+mkdir -p \
+    "$data/storage/app/private" \
+    "$data/storage/framework/cache/data" \
+    "$data/storage/framework/sessions" \
+    "$data/storage/framework/views" \
+    "$data/storage/logs" \
+    "$data/caddy" \
+    "$data/xdg/data" \
+    "$data/xdg/config"
+log "First run: storage folders are in place."
+
+# 2b. The SQLite file. Laravel will not create it.
+database="$data/database.sqlite"
+database_created=no
+if [ ! -e "$database" ]; then
+    : > "$database"
+    database_created=yes
+    log "First run: created the SQLite file."
+fi
+
+# 2c. The application key, made once. If app.key exists but does not hold a key,
+# stop instead of making a new one: a new key could not read what the old one
+# protected.
+key_file="$data/app.key"
+if [ ! -e "$key_file" ]; then
+    command -v base64 > /dev/null 2>&1 || fail "the base64 command is needed to make the application key."
+    printf 'base64:%s\n' "$(head -c 32 /dev/urandom | base64 | tr -d '\n')" > "$key_file.new"
+    mv -f "$key_file.new" "$key_file"
+    log "First run: created the application key (readable by you only)."
+fi
+chmod 600 "$key_file"
+app_key="$(head -n 1 "$key_file")"
+if ! [[ $app_key =~ $key_pattern ]]; then
+    fail "$key_file does not hold a valid key. It was not replaced. Restore it from a backup, or move it away to start with a new key."
+fi
+
+# The app folder, when there is one: work from it, and drop any cached
+# configuration, which holds the paths of the machine that built it.
+app_dir="${ANVIL_APP_DIR:-}"
+if [ -n "$app_dir" ]; then
+    [ -f "$app_dir/artisan" ] || fail "ANVIL_APP_DIR is set, but there is no app in $app_dir."
+    cd "$app_dir"
+    if [ -e bootstrap/cache/config.php ]; then
+        rm -f bootstrap/cache/config.php
+        log "Removed a cached configuration from the app."
+    fi
+    export ANVIL_APP_DIR="$app_dir"
+fi
+
+# The environment the server and artisan both get. Names follow config/anvil.php
+# and .env.example, plus the storage override. XDG_DATA_HOME and XDG_CONFIG_HOME
+# move the files Caddy would otherwise keep in your own data and config folders.
+export ANVIL_DATA_DIR="$data"
+export ANVIL_PORT="$port"
+export LARAVEL_STORAGE_PATH="$data/storage"
+export DB_CONNECTION=sqlite
+export DB_DATABASE="$database"
+export APP_ENV=production
+export APP_DEBUG=false
+export APP_URL="http://127.0.0.1:$port"
+export APP_KEY="$app_key"
+export XDG_DATA_HOME="$data/xdg/data"
+export XDG_CONFIG_HOME="$data/xdg/config"
+
+# There must be an app to run: inside the program, or in the app folder. Without
+# one, "php-server" would serve whatever folder it was started in.
+if ! "$program" php-cli artisan --version > /dev/null 2>&1; then
+    fail "there is no app to run: \"$program php-cli artisan\" did not work. Is the app embedded in the program, or ANVIL_APP_DIR set?"
+fi
+
+# 3. The migrations.
+marker="$data/migrated-version.txt"
+reason=''
+if [ "$database_created" = yes ]; then
+    reason='the SQLite file is new'
+elif [ ! -f "$marker" ]; then
+    reason='this is the first run'
+elif [ "$(head -n 1 "$marker")" != "$app_version" ]; then
+    reason="the app version changed from $(head -n 1 "$marker") to $app_version"
+fi
+
+if [ -z "$reason" ]; then
+    log "Migrations: already done for version $app_version; skipped."
+else
+    log "Migrations: running, because $reason."
+    if ! "$program" php-cli artisan migrate --force >> "$log_file" 2>&1; then
+        fail "updating the database failed. Details are in $log_file"
+    fi
+    printf '%s\n' "$app_version" > "$marker"
+    log "Migrations: done; recorded version $app_version."
+fi
+
+if [ "$prepare_only" = yes ]; then
+    log "First-run steps are done (prepare only)."
+    exit 0
+fi
+
+# 4. The server.
+if [ -n "$app_dir" ]; then
+    [ -f "$here/Caddyfile" ] || fail "cannot find the Caddyfile next to $0."
+    cp -f "$here/Caddyfile" "$data/Caddyfile.new"
+    mv -f "$data/Caddyfile.new" "$data/Caddyfile"
+    log "Starting the server from the app folder."
+    exec "$program" run --config "$data/Caddyfile"
+fi
+
+log "Starting the embedded server."
+exec "$program" php-server --listen "127.0.0.1:$port"

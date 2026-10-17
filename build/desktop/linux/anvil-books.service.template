@@ -6,15 +6,23 @@
 # This is a per-user service: install it in the user's own systemd folder and
 # manage it with "systemctl --user". It needs no administrator rights.
 #
-# - It listens on the loopback address only (127.0.0.1).
+# - ExecStart runs the runner script ({{APP_ID}}-run). The runner does the first-run
+#   steps (storage folders, SQLite file, application key, migrations) and then
+#   starts the server as its own process. Because the service type is "simple",
+#   "systemctl --user start" returns as soon as the runner has been launched; it
+#   does not wait for the first-run steps or for the server.
+# - The server listens on the loopback address only (127.0.0.1).
 # - The port comes from ANVIL_PORT. The default is set below, and a person can
 #   change it in the settings file named by EnvironmentFile (one line:
 #   ANVIL_PORT= followed by the number).
 # - The data folder is $XDG_DATA_HOME/{{APP_DIR_NAME}}, or
-#   ~/.local/share/{{APP_DIR_NAME}} when XDG_DATA_HOME is not set. The program
-#   itself is expected in ~/.local/bin; a package rewrites that to its own folder.
-# - In ExecStart, "$$" is how systemd writes a literal dollar sign, so the
-#   shell, not systemd, expands those variables.
+#   ~/.local/share/{{APP_DIR_NAME}} when XDG_DATA_HOME is not set. The runner works
+#   that out itself. The program and the runner are expected in ~/.local/bin; a
+#   package rewrites that to its own folder.
+# - The runner exits with code 78 when a first-run step fails. systemd is told
+#   not to restart after that, so a failing step is not repeated every few
+#   seconds. The reason is in logs/launcher.log in the data folder and in
+#   "journalctl --user -u {{APP_ID}}".
 
 [Unit]
 Description={{APP_NAME}} (local server, loopback only)
@@ -23,8 +31,9 @@ Description={{APP_NAME}} (local server, loopback only)
 Type=simple
 Environment=ANVIL_PORT={{PORT}}
 EnvironmentFile=-%E/{{APP_DIR_NAME}}/settings.env
-ExecStart=/bin/sh -c 'data="$${XDG_DATA_HOME:-$$HOME/.local/share}/{{APP_DIR_NAME}}"; mkdir -p "$$data"; export ANVIL_DATA_DIR="$$data" LARAVEL_STORAGE_PATH="$$data/storage" DB_CONNECTION=sqlite DB_DATABASE="$$data/database.sqlite" APP_ENV=production APP_DEBUG=false APP_URL="http://127.0.0.1:$$ANVIL_PORT"; exec "%h/.local/bin/{{BINARY_NAME}}" php-server --listen "127.0.0.1:$$ANVIL_PORT"'
+ExecStart=%h/.local/bin/{{APP_ID}}-run
 Restart=on-failure
+RestartPreventExitStatus=78
 RestartSec=5
 NoNewPrivileges=yes
 PrivateTmp=yes

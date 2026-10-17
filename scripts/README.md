@@ -105,7 +105,7 @@ When all links work it prints `PASS: N relative links and images checked in M Ma
 
 ### What it checks
 
-It reads every file under `build/` whose name contains `.template`, plus every file called `build.sh`. A file fails if it contains:
+It reads every file under `build/` whose name contains `.template` (the Caddyfile, `php.ini`, launcher, runner and service templates are among them), plus every file called `build.sh`. The smoke test and trial scripts under `build/desktop/trial/` are not templates and are not checked. A file fails if it contains:
 
 1. an absolute user path (`C:\Users\`, `/home/` or `/Users/`), or any other Windows drive path;
 2. a hard-coded port number, in an address such as `localhost:3000`, a `--port 3000` style flag, a `PORT=3000` setting, a `:3000` listen address or a `3000:80` mapping (a port inside a placeholder is fine);
@@ -145,6 +145,34 @@ When everything is clean it prints `PASS: N template files checked (M lines); ..
 | 0 | Every template passes. |
 | 1 | One or more problems. |
 | 2 | Setup or usage error: unknown option, the folder cannot be found, no placeholder table in the README, or no template files found. |
+
+## The desktop trial scripts
+
+These belong to the desktop toolchain trial described in [`build/desktop/README.md`](../build/desktop/README.md). Nothing here builds, downloads or publishes anything by itself.
+
+### The smoke test
+
+`build/desktop/trial/smoke.sh` checks a running Anvil Books with bash and curl only:
+
+```
+bash build/desktop/trial/smoke.sh <base-url> <data-dir>
+```
+
+`base-url` is where the app answers (for example the loopback address and its port, with no slash at the end), and `data-dir` is the app's data folder (`ANVIL_DATA_DIR`). It checks that `/up` answers 200 with the body `OK`; that `/` redirects to `/install`; that every response carries the exact Content-Security-Policy and the other security headers; that the pages it fetches have no inline `<script>`, no `<style>`, no `style=` or `on...=` attribute and no `javascript:` link; and a whole walk through the setup wizard with a cookie jar and the page tokens (SQLite with `anvil.sqlite`, an owner with a throwaway password made at run time and never printed, a business name and address, the standard chart, and finish). It then checks that finishing redirects to `/login`, that `install.json` and `settings.json` exist in the data folder, that `settings.json` does not hold the password, and that `/install` now redirects to `/login`.
+
+Run it once, against an app that has not been set up: it finishes setup, so a second run against the same data folder fails at the first wizard step.
+
+It prints one `PASS:` or `FAIL:` line per check, then a summary. Exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | Every check passed. |
+| 1 | At least one check failed (or the app did not answer). |
+| 2 | Setup or usage error: wrong arguments, or `curl` or another tool is missing. |
+
+### The trial steps
+
+`build/desktop/trial/run-trial.sh` holds the steps of the Linux trial, one subcommand each: `prepare`, `extensions`, `first-run`, `serve`, `note` and `summary`. The manually started workflow `.github/workflows/desktop-trial.yml` calls them; the header of the script says what each does. `serve` runs the smoke test above. Everything goes into one trial folder (by default `$RUNNER_TEMP/anvil-trial`, or `/tmp/anvil-trial`), and the program it tries is put there by the workflow. It never uploads anything.
 
 ## Local CI scripts
 
@@ -227,7 +255,7 @@ A failing step prints `FAIL:` with its name, then the last 60 lines of that step
 - **`checks`** runs on PHP 8.4. It is steps 1 to 5 and 8 to 13 of the table above: composer validate, PHP syntax, code style, compiled views, the tests on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end build, the palette contrast check, the Markdown link check and the build-template check (two separate steps there), the forbidden-content scan, and the composer and npm audits.
 - **`tests`** runs the test suite on PHP 8.3 and on PHP 8.4, each against SQLite, MySQL 8.0 and MariaDB 11.8: six runs. MySQL and MariaDB run as service containers that exist only for the job, with passwords that are marked in the file as CI-only. Their database is named `anvil_books_test`. The runs set `ANVIL_TEST_DB`, the `DB_*` variables and `ANVIL_TEST_DB_ALLOW_WIPE=1`, the same values the local scripts copy from the `ANVIL_CI_*` variables.
 
-Two other files belong with it. `.github/workflows/release.yml` is a placeholder: started by hand, it only prints the planned release stages and builds, signs and publishes nothing. `.github/dependabot.yml` asks for monthly update pull requests for Composer, npm and the GitHub Actions the workflows use. Neither workflow holds a secret, a token or a signing credential, and both can only read the repository.
+Three other files belong with it. `.github/workflows/release.yml` is a placeholder: started by hand, it only prints the planned release stages and builds, signs and publishes nothing. `.github/workflows/desktop-trial.yml` is the Linux half of the desktop toolchain trial: also started by hand only, it downloads the official FrankenPHP release program (checking its SHA-256), builds a second program with the app embedded, runs the first-run steps and the smoke test against both, writes the results to the run's summary page, and uploads only log files, kept for 3 days. It publishes nothing and creates no release; the embedded build takes a long time, and its input `run_embedded` switches it off. `.github/dependabot.yml` asks for monthly update pull requests for Composer, npm and the GitHub Actions the workflows use. None of the workflows holds a secret, a token of its own or a signing credential, and all of them can only read the repository (the desktop trial passes the job's automatic read-only token to read the data of a public release).
 
 ### The private denylist is not in CI
 

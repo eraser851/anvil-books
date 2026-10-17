@@ -29,6 +29,8 @@ No version has been released yet. This file lists only what exists in the reposi
 - Tests for the wizard, and a test base class that gives every test its own temporary data folder and starts it as an installed application.
 - GitHub Actions workflows: `ci.yml` (the checks, plus the tests on PHP 8.3 and 8.4 against SQLite, MySQL 8.0 and MariaDB 11.8) and a placeholder `release.yml` that builds and publishes nothing. Dependabot settings for Composer, npm and the workflows. None of these has run on GitHub yet.
 - Dependencies are resolved for PHP 8.3 (`config.platform.php` in `composer.json`), so the lowest supported PHP version can install them.
+- Templates for the planned desktop app under `build/desktop/` (nothing built or tested): a Windows folder app (launcher, `php.ini`, installer script) and a Linux single program (runner, service, launcher, package recipe), both started from a Caddyfile template with first-run steps for the storage folders, the SQLite file, the application key and the migrations. They follow the October 16, 2026 Windows trial of the official FrankenPHP release; the changes made after the trial have not been tried.
+- A smoke test, `build/desktop/trial/smoke.sh`, and the trial steps in `build/desktop/trial/run-trial.sh`, with a manually started workflow, `.github/workflows/desktop-trial.yml`, for the Linux half of the desktop trial. The workflow has not run on GitHub.
 
 ### Changed
 

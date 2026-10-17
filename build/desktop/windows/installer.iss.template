@@ -8,13 +8,17 @@
 ; opening brace as an escape, so a file with unfilled placeholders will not
 ; produce a working installer.
 ;
-; What this installs: a per-user copy of the program, a Start-menu shortcut that
-; runs the launcher, and, only if the person ticks the box, a scheduled task
-; that starts the app at sign-in. It needs no administrator rights.
+; What this installs: a per-user copy of the whole folder app (the program, PHP's
+; DLLs and its ext folder, php.exe, php.ini, the Caddyfile, the launcher and the
+; app folder; see "The Windows folder" in build/desktop/README.md), a Start-menu
+; shortcut that runs the launcher, and, only if the person ticks the box, a
+; scheduled task that starts the app at sign-in. It needs no administrator
+; rights.
 ;
 ; Data: the app keeps its data in its own folder under the user's local
 ; application data folder. This script never creates, moves or deletes that
-; folder, and the uninstaller leaves it alone.
+; folder, and the uninstaller leaves it alone. (The app folder itself holds one
+; thing made at run time, bootstrap\cache; the uninstaller removes that, below.)
 
 [Setup]
 AppId={{APP_ID}}
@@ -71,9 +75,9 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 Name: "signin"; Description: "Start {{APP_NAME}} in the background when I sign in to Windows"; GroupDescription: "Optional:"; Flags: unchecked
 
 [Files]
-Source: "{{STAGING_DIR}}\{{BINARY_NAME}}.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{{STAGING_DIR}}\launcher.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{{LICENSE_FILE}}"; DestDir: "{app}"; Flags: ignoreversion
+; The staging folder is the complete folder app, laid out as the README describes.
+; Everything in it is copied, with its sub-folders (ext, app and the rest).
+Source: "{{STAGING_DIR}}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 ; The shortcut runs the launcher, not the program itself. The launcher starts the
@@ -88,6 +92,12 @@ Name: "{autodesktop}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powe
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -RegisterSignInTask"; Flags: runhidden; Tasks: signin
 ; Offer to start the app when the installer finishes.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; Description: "Start {{APP_NAME}} now"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+; Laravel writes small files into bootstrap\cache the first time the app runs.
+; They are not part of the installer's file list, so remove them here. This is
+; inside the install folder; the data folder is never touched.
+Type: filesandordirs; Name: "{app}\app\bootstrap\cache"
 
 [UninstallRun]
 ; Stop the program, then remove the sign-in task if there is one. The data folder

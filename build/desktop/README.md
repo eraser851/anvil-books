@@ -2,27 +2,28 @@
 
 Status: planned; not built or tested. Toolchain not verified.
 
-This folder holds templates and notes for the planned Anvil Books desktop app. There is no binary here, nothing downloads, and nothing builds. Nothing in this folder claims that any platform works. Every file is a plan written down so the toolchain trial (see [Open verification items](#open-verification-items)) has somewhere to start.
+This folder holds templates and notes for the planned Anvil Books desktop app. There is no binary here, nothing downloads, and nothing builds. Nothing in this folder claims that any platform works. Every file is a plan written down so the toolchain trial (see [Open verification items](#open-verification-items)) has somewhere to start. A first trial on Windows was done on October 16, 2026; this folder was changed to follow what it found, and the changes themselves have not been tried.
 
 ## The plan in plain English
 
 The desktop app is meant to be "click an icon and it loads".
 
-- **One program.** A single FrankenPHP static binary with PHP and the app embedded in it. There is nothing else to install.
+- **Windows: a folder. Linux: one program.** On Windows the server is the official FrankenPHP release, which comes as a folder (the program, PHP's own DLLs, a folder of extensions, a `php.ini`), so the app ships as a folder too, in an installer or a portable ZIP. The single embedded file, with PHP and the app inside one program, applies to Linux only. See [The Windows folder](#the-windows-folder).
 - **Private to your computer.** It listens only on the loopback address, 127.0.0.1, on a port you can change. Other computers on your network cannot reach it.
 - **SQLite.** The database is one SQLite file in your own data folder (see [Data folder rules](#data-folder-rules)).
 - **No admin rights, no telemetry.** Nothing is written outside your user profile, and the app sends nothing anywhere on its own.
 
 ### Windows
 
-- An installer made with Inno Setup, and a portable ZIP that needs no installation.
-- A Start-menu shortcut that runs a small launcher script. The launcher starts the binary if it is not running, waits for it to answer, then opens Microsoft Edge in app mode (`msedge --app=http://127.0.0.1:{{PORT}}`). If Edge cannot be found it opens your default browser.
+- An installer made with Inno Setup, and a portable ZIP that needs no installation. Both hold the same folder.
+- A Start-menu shortcut that runs a small launcher script. The launcher does the [first-run steps](#first-run), starts the server if it is not running, waits for it to answer, then opens Microsoft Edge in app mode (`msedge --app=http://127.0.0.1:{{PORT}}`). If Edge cannot be found it opens your default browser.
 - An optional scheduled task that starts the app in the background when you sign in to Windows.
-- Code signing comes later, through a free open-source signing service. The installer template has a commented placeholder and nothing else: there are no credentials, and none belong in this repository.
+- Code signing comes later, through a free open-source signing service. Until releases are signed, Windows SmartScreen is expected to warn when the program is first run. The installer template has a commented placeholder and nothing else: there are no credentials, and none belong in this repository.
 
 ### Linux, including Omarchy
 
-- A `.desktop` entry (the menu icon) and a systemd `--user` service (a per-user background service that needs no administrator rights).
+- One program with PHP and the app embedded in it, built with FrankenPHP's static builder.
+- A `.desktop` entry (the menu icon) and a systemd `--user` service (a per-user background service that needs no administrator rights). The service runs a small runner script that does the [first-run steps](#first-run) and then starts the server.
 - A `PKGBUILD` for the Arch User Repository (AUR), and a plain tarball.
 - An install helper for Omarchy (an Arch Linux based desktop). It installs the menu entry, which opens the app in a Chromium app-mode window, and offers to enable the user service. It writes only inside your home folder and never changes system files.
 
@@ -34,29 +35,99 @@ Optional and never required. One service, one named volume for data, and the por
 
 Later. It follows Windows and Linux, and there are no macOS templates yet.
 
+## The Windows folder
+
+The install folder (and the folder inside the portable ZIP) is laid out like this. The launcher works out every path from where `launcher.ps1` sits, so the folder can be anywhere.
+
+```
+<install folder>\
+    {{BINARY_NAME}}.exe     the server (FrankenPHP)
+    php.exe                 PHP for command-line work: the launcher runs artisan with it
+    *.dll                   PHP's and the server's libraries
+    ext\                    PHP extension DLLs
+    php.ini                 from windows\php.ini.template
+    Caddyfile               from Caddyfile.template
+    launcher.ps1            from windows\launcher.ps1.template
+    start.cmd               from windows\start.cmd.template (the portable ZIP's double-click file)
+    LICENSE                 the license text
+    app\                    the Anvil Books application: artisan, public\, vendor\, and the rest
+```
+
+- `{{BINARY_NAME}}` is the program's file name **without `.exe`**. The launcher adds the `.exe` itself, so the placeholder and the launcher's setting must never include it.
+- The server serves `app\public`, and its working directory is `app`. `PHPRC` is set to the install folder so that the server and `php.exe` both read `php.ini` there.
+- `php.exe` runs artisan, not `{{BINARY_NAME}}.exe php-cli`: the trial found that `php-cli` on Windows needs a newer PHP than the release has.
+- `php.ini` loads exactly these extensions: curl, fileinfo, gd, intl, mbstring, openssl, pdo_sqlite, sqlite3, sodium and zip, with `extension_dir = "ext"`, plus OPcache, `date.timezone = UTC` and a 256 MB memory limit. That a `php.ini` like this one loads the ten extensions was verified in the October 16 Windows trial; the other settings were not part of it.
+- The installer puts this folder under the user's profile and never in a system folder. The app folder is never written to except for `app\bootstrap\cache`, which Laravel fills the first time the app runs (the uninstaller removes it).
+
+## How the server is started
+
+Both platforms start the server from a Caddyfile ([Caddyfile.template](Caddyfile.template)), so that Caddy (the web server inside FrankenPHP) is configured in one place and keeps its own files in the data folder.
+
+- **Windows:** at every start the launcher copies the `Caddyfile` from the install folder into the data folder and runs `{{BINARY_NAME}}.exe run --config <data folder>\Caddyfile`, with the app folder as its working directory.
+- **Linux, single binary:** the rendered `Caddyfile` goes into the root of the app before the app is embedded. The runner starts the program with `php-server`, which loads a Caddyfile found in the root of the embedded app. (FrankenPHP's own source loads it and then ignores the command-line flags, so the runner also passes a loopback listen flag as a safety net.)
+- **Linux, an app folder instead of an embedded app:** set `ANVIL_APP_DIR` for the runner. It copies the `Caddyfile` next to it into the data folder and runs `run --config`. The desktop trial workflow uses this to try the official release program with the app outside it.
+
+The file turns off the admin endpoint and automatic HTTPS, binds to 127.0.0.1 only, puts Caddy's storage and its log in the data folder, and serves `public` with `php_server`. A site address alone does not limit Caddy to the loopback address, so the file also says `bind 127.0.0.1`. The trial ran the server with `php-server --listen 127.0.0.1:<port> --root <app>\public`, which listened only on 127.0.0.1 with no admin port open (verified in the October 16 Windows trial); running it from a Caddyfile with `run --config` has not been tried.
+
+Nothing in the Caddyfile is specific to one computer. Caddy fills in `{$ANVIL_DATA_DIR}`, `{$ANVIL_APP_DIR}` and `{$ANVIL_PORT}` from the environment when it reads the file, so the launcher does no text substitution. The launcher and the runner also set `XDG_DATA_HOME` and `XDG_CONFIG_HOME` to folders inside the data folder, because Caddy keeps some files (such as an instance identifier) in its own data and config folders, which the `storage` setting does not move. The trial found Caddy writing to the Caddy folder inside the roaming application data on Windows; whether these settings stop all of that is still to be checked.
+
+## First run
+
+The app needs a few things in place before the server starts. The trial found that without the storage folders Laravel stops with "Please provide a valid cache path". The launcher (Windows) and the runner (Linux) do these steps at **every** start, and each is safe to repeat. They log each step to `logs/launcher.log` in the data folder.
+
+1. **Storage folders** in the data folder: `storage/app/private`, `storage/framework/cache/data`, `storage/framework/sessions`, `storage/framework/views` and `storage/logs`, plus the log folder and the folders Caddy is told to use.
+2. **The SQLite file** (`database.sqlite`), created empty if it is missing. Laravel will not create it.
+3. **The application key**, made once: `base64:` followed by 32 random bytes, kept in `app.key` in the data folder and readable only by you (an access list on Windows, mode 0600 on Linux). If `app.key` exists but does not hold a valid key, the launcher stops and does not replace it, because a new key could not read data the old one protected.
+4. **Cached configuration removed.** A cached configuration holds the paths of the machine that made it. The build ships none (see [Building the app](#building-the-app)); the launcher removes one if it finds it.
+5. **Migrations**, run with `php.exe artisan migrate --force` on Windows and `{{BINARY_NAME}} php-cli artisan migrate --force` on Linux, with the same environment as the server. They run on the first run, when the SQLite file was just created, and when the app version differs from the version recorded in `migrated-version.txt` in the data folder. The version is recorded only after the migrations succeed, so a failed migration is tried again at the next start.
+   - **Windows** reads the app version from `app\RELEASE.json` (written by the build step: `{"version": "..."}`), and if that file has none, from the `version` in `app\composer.json`. `composer.json` has no `version` field today, so the build has to write `RELEASE.json`. If neither has a version, the version is unknown and the migrations run at every start.
+   - **Linux** has the app inside the program, so it uses the `{{VERSION}}` filled into the runner when the template was rendered.
+
+Then the server starts **detached**. On Windows the launcher starts it with `Start-Process` and no `-Redirect` option, so the server inherits no handles from the launcher; the trial found that a caller waiting on the launcher stayed attached until the server exited, about 248 seconds in the trial. The server's own log comes from the Caddyfile (`logs/server.log`). On Linux the runner `exec`s the server and the service is `Type=simple`, and the launcher asks systemd to start it with `--no-block`, so starting never waits for the first-run steps or the server. Neither has been checked from a real shortcut.
+
+The environment both platforms set for the server and for artisan: `ANVIL_DATA_DIR`, `ANVIL_APP_DIR`, `ANVIL_PORT`, `LARAVEL_STORAGE_PATH`, `DB_CONNECTION`, `DB_DATABASE`, `APP_ENV` (production), `APP_DEBUG` (false), `APP_URL` and `APP_KEY`, plus `PHPRC` on Windows and `XDG_DATA_HOME` and `XDG_CONFIG_HOME` on both.
+
 ## What is in this folder
 
 | File | What it is |
 |---|---|
+| [Caddyfile.template](Caddyfile.template) | The server configuration, used by both platforms (see [How the server is started](#how-the-server-is-started)). |
 | [frankenphp/build.sh](frankenphp/build.sh) | Build entry point. It stops with exit code 3 until the toolchain has been verified. After that gate it holds commented steps only. |
-| [windows/installer.iss.template](windows/installer.iss.template) | Inno Setup script: per-user install, Start-menu shortcut, optional sign-in task. |
-| [windows/launcher.ps1.template](windows/launcher.ps1.template) | The launcher (PowerShell 5.1 compatible). |
+| [trial/smoke.sh](trial/smoke.sh) | The smoke test: a bash and curl script that checks the health page, the redirect, the headers, the markup, and a full setup wizard walk. It is the check the toolchain trial runs. |
+| [trial/run-trial.sh](trial/run-trial.sh) | The steps of the Linux trial, called by the manually started workflow `.github/workflows/desktop-trial.yml`. |
+| [windows/installer.iss.template](windows/installer.iss.template) | Inno Setup script: per-user install of the whole folder, Start-menu shortcut, optional sign-in task. |
+| [windows/launcher.ps1.template](windows/launcher.ps1.template) | The launcher (PowerShell 5.1 compatible): first-run steps, then the server, then the window. |
+| [windows/php.ini.template](windows/php.ini.template) | The `php.ini` that sits next to the program. |
 | [windows/start.cmd.template](windows/start.cmd.template) | A double-clickable start file for the portable ZIP, because a `.ps1` file opens in an editor when double-clicked. |
 | [linux/anvil-books.desktop.template](linux/anvil-books.desktop.template) | The menu entry. |
-| [linux/anvil-books.service.template](linux/anvil-books.service.template) | The systemd `--user` service. |
-| [linux/launch.sh.template](linux/launch.sh.template) | The Linux launcher: starts the service, waits for it, opens the app window. |
+| [linux/anvil-books.service.template](linux/anvil-books.service.template) | The systemd `--user` service. It runs the runner. |
+| [linux/run.sh.template](linux/run.sh.template) | The Linux runner: first-run steps, then the server. |
+| [linux/launch.sh.template](linux/launch.sh.template) | The Linux launcher: starts the service without waiting, waits for the app, opens the app window. |
 | [linux/PKGBUILD.template](linux/PKGBUILD.template) | An AUR package recipe for the prebuilt tarball. |
 | [linux/install-omarchy.sh.template](linux/install-omarchy.sh.template) | The per-user install helper. |
 | [../docker/compose.yml.template](../docker/compose.yml.template) | The optional Compose file. |
 
 ### Naming rule
 
-A rendered file keeps its template name without the `.template` ending. The Linux file names that start with `anvil-books` stand in for `{{APP_ID}}`, so `anvil-books.desktop.template` becomes `{{APP_ID}}.desktop`. `launch.sh.template` becomes `{{APP_ID}}-launch`, with no extension.
+A rendered file keeps its template name without the `.template` ending. `Caddyfile.template` becomes `Caddyfile` and `php.ini.template` becomes `php.ini`. The Linux file names that start with `anvil-books` stand in for `{{APP_ID}}`, so `anvil-books.desktop.template` becomes `{{APP_ID}}.desktop`. `launch.sh.template` becomes `{{APP_ID}}-launch` and `run.sh.template` becomes `{{APP_ID}}-run`, with no extension.
 
 ### What the packages contain
 
-- **Windows staging folder:** `{{BINARY_NAME}}.exe`, `launcher.ps1`, `start.cmd`, the license text and the icon.
-- **Linux tarball (flat, no parent folder):** the binary `{{BINARY_NAME}}`, `{{APP_ID}}-launch`, `{{APP_ID}}.desktop`, `{{APP_ID}}.service`, `install-omarchy.sh`, `LICENSE` and, if there is one, `{{APP_ID}}.svg`.
+- **Windows staging folder (the installer's source, and the portable ZIP):** the folder shown in [The Windows folder](#the-windows-folder): `{{BINARY_NAME}}.exe`, the DLLs, `php.exe`, `ext\`, `php.ini`, `Caddyfile`, `launcher.ps1`, `start.cmd`, the license text, the icon and `app\`.
+- **Linux tarball (flat, no parent folder):** the program `{{BINARY_NAME}}` (with the app and the `Caddyfile` inside it), `{{APP_ID}}-run`, `{{APP_ID}}-launch`, `{{APP_ID}}.desktop`, `{{APP_ID}}.service`, `install-omarchy.sh`, `LICENSE` and, if there is one, `{{APP_ID}}.svg`.
+
+## Building the app
+
+The notes below apply to both platforms. The steps are written as comments in [frankenphp/build.sh](frankenphp/build.sh), which builds nothing yet.
+
+- **Install and build:** `composer install --no-dev --optimize-autoloader`, then `npm ci` and `npm run build`.
+- **Do not run `config:cache`, and never ship `bootstrap/cache/config.php`.** A cached configuration records absolute paths. In the trial it captured the trial machine's paths, and the launcher's environment then had no effect until `config:clear`. The launcher also removes one if it finds it.
+- **Route and view caching are optional.** If they are used, make them on the person's own computer, not in the build: compiled views go into the data folder under names made from the view's full path, so views compiled elsewhere would not be found.
+- **Resolve the symbolic links.** Composer links `packages/*` into `vendor/anvil` as symbolic links (`composer.json` asks for that), sometimes with absolute targets. Copy the finished app with the links resolved into real folders, or the copy points back at the build machine.
+- **Write `RELEASE.json`** into the app folder, with the release version (see [First run](#first-run), step 5).
+- **Leave out** tests, `node_modules`, development files, local `.env` files, local databases and the `storage` folder.
+- **Linux extension list.** The single binary is built with the extensions named explicitly, not guessed from `composer.json`: ctype, curl, dom, fileinfo, filter, gd, iconv, intl, mbstring, opcache, openssl, pdo, pdo_sqlite, phar, session, simplexml, sodium, sqlite3, tokenizer, xml, xmlreader, xmlwriter, zip and zlib. The workflow checks that the program reports the ones Anvil needs.
+- **Linux, embedding.** Use FrankenPHP's static builder as its embedding documentation describes; the `embedded` job of the trial workflow is the working draft.
 
 ## Data folder rules
 
@@ -68,12 +139,13 @@ The program files and the data are kept apart. The program files are read-only a
 | Linux | `$XDG_DATA_HOME/{{APP_DIR_NAME}}`, and if `XDG_DATA_HOME` is unset or empty, `~/.local/share/{{APP_DIR_NAME}}` |
 | Docker | a named volume (see the Docker templates) |
 
-- The data folder holds the SQLite database file, uploaded files, the app's storage folder and the logs.
-- The installer and the portable ZIP use the same Windows folder, so changing between them keeps your data.
+- The data folder holds the SQLite database file (`database.sqlite`), the application key (`app.key`), the migration marker (`migrated-version.txt`), the setup wizard's `install.json` and `settings.json`, the app's `storage` folder, a copy of the `Caddyfile`, Caddy's own files (`caddy`, `xdg`) and the logs (`logs/launcher.log`, `logs/server.log`; the app's own log is in `storage/logs`).
+- Back up the whole folder, and treat `app.key` and `settings.json` like passwords: without the key, encrypted data cannot be read.
+- The installer and the portable ZIP use the same Windows data folder, so changing between them keeps your data.
 - On Windows the installer puts the program files in a different folder, still inside the user profile and never a system folder. Uninstalling, or removing the Linux package, leaves the data folder alone. Deleting it is something you do yourself.
 - On Linux the one setting a person may want to change, the port, lives in a small settings file at `$XDG_CONFIG_HOME/{{APP_DIR_NAME}}/settings.env` (default `~/.config/{{APP_DIR_NAME}}/settings.env`). That is configuration, not data. It holds one line, `ANVIL_PORT=` followed by the number.
 - On Windows the port can be set with the user environment variable `ANVIL_PORT` or with the launcher's `-Port` option.
-- Environment variable names in the templates (`ANVIL_DATA_DIR`, `ANVIL_PORT`, `DB_CONNECTION`, `DB_DATABASE`, `LARAVEL_STORAGE_PATH`, `APP_ENV`, `APP_DEBUG`, `APP_URL`) follow `config/anvil.php` and `.env.example` as they are today, plus the storage override. They are not placeholders. Confirm them in the toolchain trial.
+- Environment variable names in the templates (`ANVIL_DATA_DIR`, `ANVIL_APP_DIR`, `ANVIL_PORT`, `DB_CONNECTION`, `DB_DATABASE`, `LARAVEL_STORAGE_PATH`, `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_KEY`, `PHPRC`) follow `config/anvil.php` and `.env.example` as they are today, plus the storage override, the server's folders and the application key. They are not placeholders.
 
 ## Placeholders
 
@@ -85,9 +157,9 @@ Every changeable value in a template is a `{{PLACEHOLDER}}`: two opening braces,
 | `{{APP_ID}}` | A short lowercase name for file names, the service, the package and the desktop entry. Letters, digits and hyphens only. |
 | `{{APP_DIR_NAME}}` | The folder name used for the install folder and under the user's data folder. |
 | `{{APP_SUMMARY}}` | A one-line description of the app. |
-| `{{BINARY_NAME}}` | The file name of the single program, without `.exe`. |
-| `{{VERSION}}` | The release version, with no leading `v`. For the PKGBUILD it must not contain a hyphen. |
-| `{{PORT}}` | The default loopback port on the host. The user can change it. |
+| `{{BINARY_NAME}}` | The file name of the server program, **without `.exe`**: the Windows launcher adds `.exe` itself. On Linux it is the name of the single program. |
+| `{{VERSION}}` | The release version, with no leading `v`. For the PKGBUILD it must not contain a hyphen. The Linux runner also records it after the migrations. |
+| `{{PORT}}` | The default loopback port on the host. The user can change it; the Caddyfile and the launchers take the port from `ANVIL_PORT` and fall back to this one. |
 | `{{PUBLISHER}}` | The publisher's name, shown by Windows in the installer and in Installed apps. |
 | `{{PROJECT_URL}}` | The project's home page address. |
 | `{{SUPPORT_URL}}` | Where people get help. |
@@ -95,7 +167,7 @@ Every changeable value in a template is a `{{PLACEHOLDER}}`: two opening braces,
 | `{{LICENSE_FILE}}` | The path to the license text shown by the Windows installer. |
 | `{{ICON_FILE}}` | The path to the Windows icon file used by the installer. |
 | `{{TASK_NAME}}` | The name of the Windows scheduled task that starts the app at sign-in. |
-| `{{STAGING_DIR}}` | The folder holding the files the Windows installer packs. |
+| `{{STAGING_DIR}}` | The folder holding the whole Windows folder app that the installer packs. |
 | `{{OUTPUT_DIR}}` | The folder where the compiler writes the installer. |
 | `{{SIGN_TOOL_NAME}}` | The name of a signing tool defined on the compiler's command line. A placeholder only; no credentials. |
 | `{{BROWSER_COMMAND}}` | The command that starts a Chromium-based browser on Linux. |
@@ -112,7 +184,7 @@ Every changeable value in a template is a `{{PLACEHOLDER}}`: two opening braces,
 
 ## How the templates are filled in
 
-A later build step replaces each `{{NAME}}` with its value and writes the result under the naming rule above. That step does not exist yet, and nothing in this repository is rendered. The commented steps in `frankenphp/build.sh` sketch where it fits. Keep this table and the templates in step: the checker reads this table.
+A later build step replaces each `{{NAME}}` with its value and writes the result under the naming rule above. That step does not exist yet, and nothing in this repository is rendered by a build. The commented steps in `frankenphp/build.sh` sketch where it fits. Keep this table and the templates in step: the checker reads this table. Every placeholder is filled at build time. Values that change on each computer (the data folder, the app folder, the port) are not placeholders: they come from the environment at run time.
 
 ## Checking the templates
 
@@ -122,25 +194,42 @@ From the repository root:
 php scripts/check-templates.php
 ```
 
-It fails if a template contains a user path, a hard-coded port, a literal host name or address, a version number, an email address, a placeholder that is not in the table above, or an unclosed `{{`. See [the scripts page](../../scripts/README.md). The templates are also covered by the forbidden-content scan.
+It fails if a template contains a user path, a hard-coded port, a literal host name or address, a version number, an email address, a placeholder that is not in the table above, or an unclosed `{{`. It reads every file under `build/` whose name contains `.template`, so the Caddyfile, `php.ini` and runner templates are covered. See [the scripts page](../../scripts/README.md). The templates are also covered by the forbidden-content scan.
 
 ## Open verification items
 
-None of this has been checked. These are the questions the toolchain trial has to answer. Until it does, treat every template as a guess.
+Treat every template as a guess until the item that concerns it is checked. Two trials answer these: the Windows trial of October 16, 2026, which was done by hand and has been reported, and the Linux trial, which is the manually started workflow `.github/workflows/desktop-trial.yml` and has not run yet.
 
-1. **FrankenPHP's Windows static build with the embedded app.** Is there a Windows build that embeds a Laravel app in one file? Which PHP extensions does it include (everything the app needs, such as the SQLite driver, the PDF library's needs, and the encryption and string extensions)? What is the exact command line that serves the embedded app on the loopback address and a chosen port (the templates assume `php-server --listen 127.0.0.1:{{PORT}}`)? Does it run as a standard user with no extra runtime install? If not, the fallbacks are a binary plus an app folder, or a native wrapper.
-2. **SQLite inside the binary.** Is the SQLite driver compiled in, at a version the framework accepts? Does a database file in the user's data folder work, including locking and write-ahead mode, next to a virus scanner?
-3. **Edge app mode.** Does `msedge --app=<address>` open a window without browser chrome? What happens when Edge is already running? Is Edge present on every Windows version we target, and does the fallback to the default browser work? How does the window appear in the taskbar?
-4. **Signing.** Does the app qualify for a free open-source signing service, what does that service need (a public repository and public builds), and what does an unsigned build show to users in the meantime? The installer template only has a commented placeholder.
-5. **Start at sign-in without admin rights.** The launcher's `-RegisterSignInTask` option creates the scheduled task with the PowerShell task commands. Can a standard user create a sign-in task for themselves that way? The task is created with no time limit because a task made with `schtasks.exe` gets a 72-hour limit by default, and the app is started by the task so it would be stopped with it. Is that enough to keep the app running? If a standard user cannot create the task, use a shortcut in the Startup folder instead.
-6. **Loopback only, and quiet.** Are the web server's admin endpoint and automatic certificates off? Does a packet capture of the idle app show no outbound traffic at all? The "no telemetry" statement stays a plan until it does.
-7. **First run.** Who creates the application key, the SQLite file and the storage folders on first start, and who runs the migrations? The templates deliberately do none of this. They only point the app at the data folder (and assume the storage-path override works in an embedded build).
-8. **Background work.** Can the scheduler and the queue workers run inside the one process?
-9. **Stopping.** The app keeps running after its window is closed. Windows has `launcher.ps1 -Stop`; Linux has `systemctl --user stop`. Is that acceptable, or does the app need an in-app Quit?
-10. **Windows console flash.** Starting the launcher through PowerShell may flash a console window. A small compiled launcher would avoid it.
-11. **Linux.** Does the static binary run on both glibc and musl systems and on arm64? Does the user service work as written, including the `$XDG_DATA_HOME` fallback? Does the app-mode window group correctly under Omarchy? Would Omarchy's own web-app helpers be a better fit than a plain menu entry? Does the PKGBUILD need `!strip`? Are `%E` and `%h` available in the systemd version Omarchy ships?
-12. **Docker.** There is no image and no Dockerfile yet. The Compose file assumes the image listens on all addresses inside the container and that a stock health check is possible.
-13. **Updates.** The in-app updater is a separate work package and is not in these templates.
+### What the October 16 Windows trial showed
+
+These were verified in the October 16 Windows trial, using the official FrankenPHP release for Windows from its public releases page:
+
+- The Windows release is a folder (the program, PHP's DLLs, a folder of extension DLLs, `php.exe`), not a single file.
+- With a `php.ini` beside the program and `extension_dir = "ext"`, the ten extensions Anvil needs loaded, with OPcache.
+- Laravel ran on it in production mode, and the migrations ran on SQLite through the bundled `php.exe`.
+- `php-server --listen 127.0.0.1:<port> --root <app>\public` served the app, listened only on 127.0.0.1, and had no admin port open.
+- Every page carried the strict Content Security Policy and the other headers, and the setup wizard ran from the welcome page to the sign-in page.
+- A rendered launcher started the server, and `-Stop` stopped it.
+
+It found the problems this folder was changed for: no single file on Windows, the paths and the working directory, the `{{BINARY_NAME}}` name, the missing first-run steps, the launcher staying attached to a waiting caller, Caddy writing to the roaming application data, cached configuration, `php-cli` needing a newer PHP on Windows, and the unsigned program. It did not cover opening the Edge app window, the sign-in task, or a per-user install under the user's local programs folder.
+
+### Still open
+
+1. **The Caddyfile on Windows.** The trial used `php-server`. Does `run --config` with the Caddyfile start, serve the app, listen on 127.0.0.1 only with no admin port, and leave the Caddy folder in the roaming application data untouched? Do `XDG_DATA_HOME` and `XDG_CONFIG_HOME` help or get in the way? Does the data folder's `logs/server.log` fill as intended, and do PHP errors reach it?
+2. **The Windows folder details.** Can the program be renamed from its release file name? Is the `zend_extension=opcache` line right for the release, or is OPcache already built in? Does a relative `extension_dir` work whatever the working directory is (the trial's `php.ini` used it)? Does the folder work from `%LOCALAPPDATA%\Programs`, and with a space in the user name?
+3. **The launcher from a real shortcut.** Does the detached start really release the caller (the trial's caller stayed attached for about 248 seconds; the launcher was changed to start the server with no redirected handles, which is untried)? Does the lock stop two launchers colliding? Does the key file end up readable by one user only? Does a failed migration leave a clear message?
+4. **SQLite inside the user's data folder.** Does a database file there work, including locking and write-ahead mode, next to a virus scanner?
+5. **Edge app mode.** Does `msedge --app=<address>` open a window without browser chrome? What happens when Edge is already running? Is Edge present on every Windows version we target, and does the fallback to the default browser work? How does the window appear in the taskbar?
+6. **Signing.** Does the app qualify for a free open-source signing service, what does that service need (a public repository and public builds), and what does an unsigned build show to users in the meantime? The installer template only has a commented placeholder.
+7. **Start at sign-in without admin rights.** The launcher's `-RegisterSignInTask` option creates the scheduled task with the PowerShell task commands. Can a standard user create a sign-in task for themselves that way? The task is created with no time limit because a task made with `schtasks.exe` gets a 72-hour limit by default, and the app is started by the task so it would be stopped with it. Is that enough to keep the app running? If a standard user cannot create the task, use a shortcut in the Startup folder instead.
+8. **Quiet.** Does a packet capture of the idle app show no outbound traffic at all? The "no telemetry" statement stays a plan until it does.
+9. **Background work.** Can the scheduler and the queue workers run inside the one process?
+10. **Stopping.** The app keeps running after its window is closed. Windows has `launcher.ps1 -Stop`; Linux has `systemctl --user stop`. Is that acceptable, or does the app need an in-app Quit?
+11. **Windows console flash.** Starting the launcher through PowerShell may flash a console window. A small compiled launcher would avoid it.
+12. **Linux: the single binary.** The Linux workflow asks these: does the static builder produce a program with the extensions the app needs, and how big is it? Does `php-server` load the Caddyfile embedded in the app and ignore the flags, as FrankenPHP's source suggests? Does `php-cli artisan` work from any working directory against the embedded app? Does the program stay on 127.0.0.1 with no admin port? Where does the embedded app get unpacked on each start, and how long does that take? Does the program run on both glibc and musl systems and on arm64 (the workflow tries the glibc build of the single binary, and the official musl release as the app-folder program, on x86_64 only)?
+13. **Linux: the service and Omarchy.** Does the user service work as written, including the `$XDG_DATA_HOME` fallback and the exit code 78 that stops restarts? Does the app-mode window group correctly under Omarchy? Would Omarchy's own web-app helpers be a better fit than a plain menu entry? Does the PKGBUILD need `!strip`? Are `%E` and `%h` available in the systemd version Omarchy ships?
+14. **Docker.** There is no image and no Dockerfile yet. The Compose file assumes the image listens on all addresses inside the container and that a stock health check is possible. It also does not do the first-run steps (the application key and the migrations).
+15. **Updates.** The in-app updater is a separate work package and is not in these templates.
 
 ## Toolchain not verified
 

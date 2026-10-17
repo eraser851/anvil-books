@@ -1,0 +1,280 @@
+# The Linux half of the desktop toolchain trial.
+#
+# Status: planned; not built or tested on GitHub. This file has not run yet: a
+# green run is verified only after someone starts it.
+#
+# It runs only when someone starts it by hand from the Actions tab
+# (workflow_dispatch). It publishes nothing, creates no release, uses no secret and
+# can only read the repository. The only thing it keeps is a small set of log
+# files, uploaded as an artifact that is deleted after 3 days. The binaries are
+# never uploaded.
+#
+# Two jobs try the same checks on two ways of holding the app:
+#   folder    the official release program for Linux (x86_64), downloaded with its
+#             SHA-256 checked, with the app next to it in a folder. This is the
+#             Linux twin of the Windows folder app.
+#   embedded  one program with the app inside it, built with FrankenPHP's static
+#             builder as its embedding documentation describes. This is the planned
+#             Linux package. It compiles PHP, so it takes a long time and can be
+#             switched off with the run_embedded input.
+#
+# Each job runs, in order (the steps are in build/desktop/trial/run-trial.sh):
+#   1. prepare     a clean copy of the app (installed without development packages,
+#                  front end built, no cached configuration, symbolic links
+#                  resolved), and the Caddyfile and the Linux runner rendered
+#                  from build/desktop/*.template
+#   2. extensions  the program's PHP must have every extension Anvil needs
+#   3. first-run   the runner's first-run steps (storage folders, SQLite file,
+#                  application key, migrations), then again to show a repeat
+#                  changes nothing
+#   4. serve       start the server, time the first /up, check it listens on
+#                  127.0.0.1 only, make 50 requests and read its memory use, run
+#                  build/desktop/trial/smoke.sh (which walks the setup wizard), stop
+#   5. summary     the results, in the run's summary page
+#
+# The "embedded" job may use a different FrankenPHP version from the "folder" job:
+# the static builder image is not pinned to the version input. The version each
+# program reports is in the summary.
+
+name: Desktop trial (Linux)
+
+on:
+  workflow_dispatch:
+    inputs:
+      frankenphp_version:
+        description: 'FrankenPHP release tag for the folder job (for example v1.13.0)'
+        required: true
+        default: 'v1.13.0'
+        type: string
+      run_embedded:
+        description: 'Also build and try the single program with the app embedded (slow)'
+        required: true
+        default: true
+        type: boolean
+
+# The jobs only read the repository. Nothing here can write to it or publish anything.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The one release whose SHA-256 is known in advance, for the Linux x86_64 program.
+  # For this version the download must match this digest as well as the digest GitHub
+  # publishes for the release; any difference stops the job. For any other version
+  # only the digest GitHub publishes is checked.
+  PINNED_VERSION: 'v1.13.0'
+  PINNED_DIGEST: '486673e20c014bfc4c9d27d5d3e78929f811c2834534f8117a56ab14de09e656'
+
+jobs:
+  folder:
+    name: Folder (release program, app next to it)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # PHP is here only to run Composer. The trial uses the program's own PHP.
+      - name: Set up PHP 8.4 (for Composer only)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, pdo_mysql, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # No "php artisan config:cache": a cached configuration records absolute paths.
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Build the front end
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare the app and render the templates
+        run: bash build/desktop/trial/run-trial.sh prepare folder
+
+      - name: Download the release program and check its digest
+        env:
+          VERSION: ${{ inputs.frankenphp_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The version must be a release tag such as v1.13.0." >&2
+            exit 1
+          fi
+          asset=frankenphp-linux-x86_64
+          target="$RUNNER_TEMP/anvil-trial/install/frankenphp"
+
+          # The digest GitHub publishes for this release asset.
+          curl --fail --silent --show-error --location \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header 'Accept: application/vnd.github+json' \
+            --output "$RUNNER_TEMP/release.json" \
+            "https://api.github.com/repos/php/frankenphp/releases/tags/$VERSION"
+          expected="$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest // empty' "$RUNNER_TEMP/release.json")"
+          expected="${expected#sha256:}"
+          if ! [[ "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "GitHub's release data has no SHA-256 digest for $asset in $VERSION." >&2
+            exit 1
+          fi
+          if [ "$VERSION" = "$PINNED_VERSION" ] && [ "$expected" != "$PINNED_DIGEST" ]; then
+            echo "The digest GitHub publishes for $VERSION differs from the pinned digest. Stopping." >&2
+            exit 1
+          fi
+
+          # The download itself, checked against the digest (and the pinned one).
+          curl --fail --silent --show-error --location --output "$target" \
+            "https://github.com/php/frankenphp/releases/download/$VERSION/$asset"
+          echo "$expected  $target" | sha256sum --check --strict -
+          if [ "$VERSION" = "$PINNED_VERSION" ]; then
+            echo "$PINNED_DIGEST  $target" | sha256sum --check --strict -
+          fi
+          chmod +x "$target"
+
+          if [ "$VERSION" = "$PINNED_VERSION" ]; then
+            how="matches the pinned digest and the digest GitHub publishes"
+          else
+            how="matches the digest GitHub publishes (not pinned)"
+          fi
+          bash build/desktop/trial/run-trial.sh note "FrankenPHP release" "$VERSION $asset, SHA-256 $expected $how"
+
+      - name: PHP extensions
+        run: bash build/desktop/trial/run-trial.sh extensions
+
+      - name: First-run steps
+        run: bash build/desktop/trial/run-trial.sh first-run
+
+      - name: Start, measure and smoke test
+        timeout-minutes: 10
+        run: bash build/desktop/trial/run-trial.sh serve
+
+      - name: Summary
+        if: always()
+        run: bash build/desktop/trial/run-trial.sh summary
+
+      - name: Upload the logs (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: folder-logs
+          path: ${{ runner.temp }}/anvil-trial/logs
+          retention-days: 3
+          if-no-files-found: ignore
+
+  embedded:
+    name: Embedded (one program, app inside)
+    if: ${{ inputs.run_embedded }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.4 (for Composer only)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, pdo_mysql, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Build the front end
+        run: |
+          npm ci
+          npm run build
+
+      # The Caddyfile is rendered into the root of the staged app, where the
+      # embedded server loads it from.
+      - name: Prepare the app and render the templates
+        run: bash build/desktop/trial/run-trial.sh prepare embedded
+
+      # The static builder image and a build of PHP need more room than a runner
+      # has free. These folders hold tools this job does not use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # FrankenPHP's documented way to embed an app: a Dockerfile that starts from
+      # the static-builder image, puts the prepared app in dist/app and runs
+      # build-static.sh with EMBED pointing at it; the program is then copied out of
+      # the image. The extensions are listed rather than guessed from composer.json.
+      # The image tag is the one in the documentation (the glibc builder); it is
+      # not pinned to a FrankenPHP version.
+      - name: Build the single program with the app embedded
+        timeout-minutes: 100
+        run: |
+          set -euo pipefail
+          trial="$RUNNER_TEMP/anvil-trial"
+          embed="$trial/embed"
+          cat > "$embed/static-build.Dockerfile" <<'DOCKERFILE'
+          FROM --platform=linux/amd64 dunglas/frankenphp:static-builder-gnu
+
+          WORKDIR /go/src/app/dist/app
+          COPY app/ .
+
+          WORKDIR /go/src/app/
+          RUN EMBED=dist/app/ \
+              PHP_EXTENSIONS="ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sodium,sqlite3,tokenizer,xml,xmlreader,xmlwriter,zip,zlib" \
+              PHP_EXTENSION_LIBS="libjpeg,libwebp" \
+              ./build-static.sh
+          DOCKERFILE
+
+          started="$(date +%s)"
+          docker build --tag anvil-static --file "$embed/static-build.Dockerfile" "$embed"
+          docker create --name anvil-static-tmp anvil-static
+          docker cp anvil-static-tmp:/go/src/app/dist/frankenphp-linux-x86_64 "$trial/install/anvil-books"
+          docker rm anvil-static-tmp
+          chmod +x "$trial/install/anvil-books"
+          minutes="$(( ($(date +%s) - started) / 60 ))"
+          bash build/desktop/trial/run-trial.sh note "Build of the single program" "$minutes minutes (the binary is not uploaded)"
+
+      - name: PHP extensions
+        run: bash build/desktop/trial/run-trial.sh extensions
+
+      - name: First-run steps
+        run: bash build/desktop/trial/run-trial.sh first-run
+
+      - name: Start, measure and smoke test
+        timeout-minutes: 10
+        run: bash build/desktop/trial/run-trial.sh serve
+
+      - name: Summary
+        if: always()
+        run: bash build/desktop/trial/run-trial.sh summary
+
+      - name: Upload the logs (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: embedded-logs
+          path: ${{ runner.temp }}/anvil-trial/logs
+          retention-days: 3
+          if-no-files-found: ignore

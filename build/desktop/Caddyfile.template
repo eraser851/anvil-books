@@ -1,0 +1,60 @@
+# {{APP_NAME}} - Caddyfile template for the FrankenPHP server.
+#
+# Status: planned; not built or tested. Replace every double-brace placeholder
+# first (list: build/desktop/README.md). The rendered file is called Caddyfile.
+#
+# Where it is used:
+# - Windows folder app, and a Linux app folder: the launcher copies the rendered
+#   file into the data folder at every start and runs
+#       <program> run --config <data folder>/Caddyfile
+# - Linux single binary: the rendered file sits in the root of the app before the
+#   app is embedded, and "php-server" loads it from there.
+#
+# Nothing in this file is specific to one computer. Before it reads the file, Caddy
+# replaces an environment variable written with a dollar sign and braces by the
+# variable's value, and, when the name is followed by a colon and a value, uses that
+# value if the variable is not set. (It does this everywhere in the text, comments
+# included, so the comments here do not spell the form out.) The launcher or the
+# runner sets:
+#   ANVIL_DATA_DIR  the data folder
+#   ANVIL_APP_DIR   the app folder (not set for an embedded app, where "." is the app)
+#   ANVIL_PORT      the loopback port (the default below is the one filled in at build time)
+# Paths are in double quotes because a folder name may hold spaces.
+#
+# What the global block does:
+# - admin off: no admin endpoint, so nothing listens on a second port.
+# - auto_https off and skip_install_trust: no certificates, and no change to the
+#   system's trust store. The site below is plain HTTP on the loopback address.
+# - persist_config off: Caddy does not save the running configuration into the
+#   user's config folder.
+# - storage: Caddy's own files go into the data folder, not into the user's
+#   Caddy folder (on Windows, the Caddy folder inside the roaming application data).
+# - default_bind, and bind in the site: listen on 127.0.0.1 only. A site address
+#   alone does not do this: without a bind, Caddy listens on every address.
+# - log: Caddy's own log (start-up messages, errors, and PHP errors that PHP sends
+#   to its error log) goes to a file in the data folder, kept small by rolling.
+#   There is no access log, so the pages a person visits are not recorded.
+{
+    admin off
+    auto_https off
+    skip_install_trust
+    persist_config off
+    storage file_system "{$ANVIL_DATA_DIR}/caddy"
+    default_bind 127.0.0.1
+
+    log {
+        output file "{$ANVIL_DATA_DIR}/logs/server.log" {
+            roll_size 5mb
+            roll_keep 3
+        }
+        level INFO
+    }
+}
+
+# Open the app at 127.0.0.1, not localhost: a site address that is an IP address
+# only answers requests that use that address.
+http://127.0.0.1:{$ANVIL_PORT:{{PORT}}} {
+    bind 127.0.0.1
+    root * "{$ANVIL_APP_DIR:.}/public"
+    php_server
+}

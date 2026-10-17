@@ -1,0 +1,56 @@
+; {{APP_NAME}} - php.ini template for the Windows folder app.
+;
+; Status: planned; not built or tested. Replace every double-brace placeholder
+; first (list: build/desktop/README.md). The rendered file is called php.ini and
+; sits next to the program. The launcher points PHPRC at that folder so that both
+; the server and php.exe read it.
+;
+; That a php.ini like this one, with extension_dir = "ext", loads the ten
+; extensions below was verified in the October 16 Windows trial. The rest of the
+; settings were not part of that trial.
+;
+; These are exactly the extensions Anvil needs that are not built into PHP. Add
+; one only when the application starts to need it.
+
+extension_dir = "ext"
+
+extension=curl
+extension=fileinfo
+extension=gd
+extension=intl
+extension=mbstring
+extension=openssl
+extension=pdo_sqlite
+extension=sqlite3
+extension=sodium
+extension=zip
+
+; OPcache keeps compiled PHP in memory. If the bundle turns out to have it built in
+; already, remove the zend_extension line: PHP would log that it is loaded twice.
+zend_extension=opcache
+
+[PHP]
+memory_limit = 256M
+date.timezone = UTC
+
+; Laravel reads LARAVEL_STORAGE_PATH from $_ENV, so $_ENV must be filled in.
+; This is PHP's own default; it is written down so a copied production template
+; cannot change it.
+variables_order = "EGPCS"
+
+; Errors go to the log, never into a page. PHP's error log is not set, so errors
+; go to the server's log (see Caddyfile.template).
+display_errors = Off
+log_errors = On
+error_reporting = E_ALL
+expose_php = Off
+zend.assertions = -1
+
+[opcache]
+opcache.enable = 1
+opcache.enable_cli = 0
+opcache.memory_consumption = 128
+opcache.interned_strings_buffer = 16
+opcache.max_accelerated_files = 10000
+opcache.validate_timestamps = 1
+opcache.revalidate_freq = 2

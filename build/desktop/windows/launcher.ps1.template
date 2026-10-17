@@ -7,14 +7,35 @@
     double-brace placeholder before use (the list is in build/desktop/README.md).
     It is written for Windows PowerShell 5.1 and needs no administrator rights.
 
+    The launcher sits in the install folder, next to the server program, php.exe,
+    php.ini and the Caddyfile. The app is in the "app" folder beside it, and the
+    server serves "app\public".
+
     In order, it:
-      1. Works out the port and the data folder.
+      1. Works out the port, the install folder and the data folder.
       2. Checks whether the app already answers on the loopback address.
       3. If something else is using the port, stops with a message.
-      4. Otherwise starts the app program hidden and waits, with a time limit,
-         for its health page to answer.
+      4. Otherwise, with a lock so two launchers cannot do this at once:
+           a. runs the first-run steps (each one is safe to repeat);
+           b. copies the Caddyfile into the data folder;
+           c. starts the server detached, and waits, with a time limit, for the
+              health page to answer.
       5. Opens the app in Microsoft Edge app mode, or in the default browser if
          Edge cannot be found.
+
+    The first-run steps are: create the storage folders and the log folder in the
+    data folder; create the SQLite file if it is missing; create the application
+    key once and keep it in app.key in the data folder, readable only by this
+    person where Windows allows; remove any cached configuration from the app;
+    and run "php.exe artisan migrate --force". The migration runs on the first
+    run, when the SQLite file was just created, and when the app version differs
+    from the version recorded in migrated-version.txt in the data folder. The app
+    version is the "version" in the app's RELEASE.json (written by the build);
+    if that file has none, the "version" in the app's composer.json; if neither
+    has one, the version is unknown and the migration runs at every start.
+
+    Every step is written to logs\launcher.log in the data folder. The server's
+    own log is logs\server.log (Caddy writes it; see the Caddyfile).
 
     It talks only to 127.0.0.1 and sends nothing anywhere else.
 
@@ -22,7 +43,7 @@
     Start the app but do not open a window. The sign-in task uses this.
 
 .PARAMETER Stop
-    Stop the app program that lives next to this launcher, then exit.
+    Stop the server program that lives next to this launcher, then exit.
 
 .PARAMETER RegisterSignInTask
     Create a scheduled task that starts the app, without a window, each time
@@ -38,7 +59,7 @@
     template was filled in.
 
 .PARAMETER TimeoutSeconds
-    How long to wait for the app to answer before giving up.
+    How long to wait for the server to answer before giving up.
 #>
 [CmdletBinding()]
 param(
@@ -47,17 +68,21 @@ param(
     [switch]$RegisterSignInTask,
     [switch]$UnregisterSignInTask,
     [int]$Port = 0,
-    [int]$TimeoutSeconds = 30
+    [int]$TimeoutSeconds = 60
 )
 
 $ErrorActionPreference = 'Stop'
 
-# Values filled in when the template is rendered.
+# Values filled in when the template is rendered. BinaryName has no ".exe":
+# the launcher adds it.
 $AppName = '{{APP_NAME}}'
 $AppDirName = '{{APP_DIR_NAME}}'
 $BinaryName = '{{BINARY_NAME}}'
 $TaskName = '{{TASK_NAME}}'
 $DefaultPortText = '{{PORT}}'
+
+# The longest the launcher log may grow before it is moved aside.
+$LogLimitBytes = 1048576
 
 function ConvertTo-PortNumber {
     param([string]$Text)
@@ -83,6 +108,20 @@ function Get-PortNumber {
     return $fallback
 }
 
+function Get-LauncherPaths {
+    # The launcher's own folder is the install folder.
+    $app = Join-Path $PSScriptRoot 'app'
+    return [pscustomobject]@{
+        Install   = $PSScriptRoot
+        App       = $app
+        Public    = (Join-Path $app 'public')
+        Server    = (Join-Path $PSScriptRoot ($BinaryName + '.exe'))
+        Php       = (Join-Path $PSScriptRoot 'php.exe')
+        PhpIni    = (Join-Path $PSScriptRoot 'php.ini')
+        Caddyfile = (Join-Path $PSScriptRoot 'Caddyfile')
+    }
+}
+
 function Get-DataDirectory {
     $base = $env:LOCALAPPDATA
     if ([string]::IsNullOrWhiteSpace($base)) {
@@ -91,6 +130,22 @@ function Get-DataDirectory {
     $directory = Join-Path $base $AppDirName
     New-Item -ItemType Directory -Force -Path $directory | Out-Null
     return $directory
+}
+
+function Write-LauncherLog {
+    param([string]$Message)
+    try {
+        $logDirectory = Join-Path (Get-DataDirectory) 'logs'
+        New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
+        $logFile = Join-Path $logDirectory 'launcher.log'
+        if ((Test-Path -LiteralPath $logFile) -and ((Get-Item -LiteralPath $logFile).Length -gt $LogLimitBytes)) {
+            Move-Item -LiteralPath $logFile -Destination ($logFile + '.1') -Force
+        }
+        $line = '{0}  {1}' -f (Get-Date -Format 's'), $Message
+        Add-Content -LiteralPath $logFile -Value $line
+    } catch {
+        # Logging must never hide the real error.
+    }
 }
 
 function Test-PortInUse {
@@ -140,34 +195,324 @@ function Wait-ForApp {
     return $false
 }
 
-function Start-AppProcess {
+# Runs a short-lived program, waits for it, and returns its exit code and its
+# output. The output is captured here so it can go into the launcher log. This
+# is only for programs that finish; the server is started by Start-AppProcess.
+function Invoke-ProcessCapture {
     param(
-        [string]$Binary,
-        [string]$DataDirectory,
-        [int]$PortNumber
+        [string]$FilePath,
+        [string]$Arguments,
+        [string]$WorkingDirectory,
+        [int]$LimitSeconds
     )
-    $logDirectory = Join-Path $DataDirectory 'logs'
-    New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $FilePath
+    $info.Arguments = $Arguments
+    $info.WorkingDirectory = $WorkingDirectory
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
 
-    # Point the app at the data folder. These names follow config/anvil.php and
-    # .env.example; the storage override is unverified (see the README).
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $info
+    [void]$process.Start()
+    # Read both streams while waiting, so a full pipe cannot stall the program.
+    $standardOutput = $process.StandardOutput.ReadToEndAsync()
+    $standardError = $process.StandardError.ReadToEndAsync()
+
+    if (-not $process.WaitForExit($LimitSeconds * 1000)) {
+        try {
+            $process.Kill()
+        } catch {
+            # Already gone.
+        }
+        throw "A step did not finish within $LimitSeconds seconds and was stopped."
+    }
+    $process.WaitForExit()
+
+    return [pscustomobject]@{
+        ExitCode = $process.ExitCode
+        Output   = ($standardOutput.Result + $standardError.Result)
+    }
+}
+
+function Write-OutputToLog {
+    param([string]$Text)
+    $lines = @(($Text -split "`r?`n") | Where-Object { $_.Trim() -ne '' })
+    if ($lines.Count -gt 40) {
+        $lines = $lines[($lines.Count - 40)..($lines.Count - 1)]
+    }
+    foreach ($line in $lines) {
+        Write-LauncherLog -Message ('    ' + $line)
+    }
+}
+
+# Makes a file readable by the signed-in person only, where Windows allows it.
+# Returns $false (and logs why) when it cannot; the file is still in the person's
+# own profile folder, which other people cannot normally read.
+function Set-PrivateFileAcl {
+    param([string]$Path)
+    try {
+        $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+        $acl = Get-Acl -LiteralPath $Path
+        # Stop inheriting from the folder, and drop the inherited rules.
+        $acl.SetAccessRuleProtection($true, $false)
+        foreach ($rule in @($acl.Access)) {
+            [void]$acl.RemoveAccessRule($rule)
+        }
+        $own = New-Object System.Security.AccessControl.FileSystemAccessRule($user, 'FullControl', 'Allow')
+        $acl.AddAccessRule($own)
+        Set-Acl -LiteralPath $Path -AclObject $acl
+        return $true
+    } catch {
+        Write-LauncherLog -Message ('Could not restrict who can read ' + (Split-Path -Leaf $Path) + ': ' + $_.Exception.Message)
+        return $false
+    }
+}
+
+# First-run step 1. The storage folders Laravel needs (without them it stops
+# with "Please provide a valid cache path"), the log folder, and the folders
+# Caddy is told to use. Creating a folder that exists changes nothing.
+function Initialize-StorageFolders {
+    param([string]$DataDirectory)
+    $folders = @(
+        'storage\app\private',
+        'storage\framework\cache\data',
+        'storage\framework\sessions',
+        'storage\framework\views',
+        'storage\logs',
+        'logs',
+        'caddy',
+        'xdg\data',
+        'xdg\config'
+    )
+    foreach ($folder in $folders) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $DataDirectory $folder) | Out-Null
+    }
+    Write-LauncherLog -Message 'First run: storage folders are in place.'
+}
+
+# First-run step 2. Creates the empty SQLite file when it is missing, because
+# Laravel will not create it. Returns $true when it had to create the file.
+function Initialize-Database {
+    param([string]$DataDirectory)
+    $file = Join-Path $DataDirectory 'database.sqlite'
+    if (Test-Path -LiteralPath $file) {
+        Write-LauncherLog -Message 'First run: the SQLite file exists.'
+        return $false
+    }
+    New-Item -ItemType File -Path $file | Out-Null
+    Write-LauncherLog -Message 'First run: created the SQLite file.'
+    return $true
+}
+
+# First-run step 3. The application key encrypts things the app stores. It is
+# created once and kept in app.key in the data folder. If the file exists but
+# does not hold a key, this stops instead of making a new one, because a new key
+# could not read what the old one encrypted.
+function Get-AppKey {
+    param([string]$DataDirectory)
+    $path = Join-Path $DataDirectory 'app.key'
+
+    if (Test-Path -LiteralPath $path) {
+        $key = ([System.IO.File]::ReadAllText($path)).Trim()
+        if ($key -notmatch '^base64:[A-Za-z0-9+/]{43}=$') {
+            throw "The application key file does not hold a valid key: $path. It was not replaced, because a new key could not read data the old one protected. Restore it from a backup, or move it away to start with a new key."
+        }
+        return $key
+    }
+
+    $bytes = New-Object byte[] 32
+    $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $random.GetBytes($bytes)
+    } finally {
+        $random.Dispose()
+    }
+    $key = 'base64:' + [Convert]::ToBase64String($bytes)
+
+    # Create the empty file and restrict it first, then write the key into it.
+    New-Item -ItemType File -Path $path | Out-Null
+    $restricted = Set-PrivateFileAcl -Path $path
+    [System.IO.File]::WriteAllText($path, $key, (New-Object System.Text.ASCIIEncoding))
+    if ($restricted) {
+        Write-LauncherLog -Message 'First run: created the application key (readable by this person only).'
+    } else {
+        Write-LauncherLog -Message 'First run: created the application key.'
+    }
+    return $key
+}
+
+# Reads the app's version. RELEASE.json (written by the build) comes first, then
+# composer.json. Returns $null when neither has a version.
+function Get-AppVersion {
+    param([string]$AppDirectory)
+    foreach ($name in @('RELEASE.json', 'composer.json')) {
+        $file = Join-Path $AppDirectory $name
+        if (-not (Test-Path -LiteralPath $file)) {
+            continue
+        }
+        try {
+            $data = [System.IO.File]::ReadAllText($file) | ConvertFrom-Json
+            $text = ''
+            if ($null -ne $data.version) {
+                $text = ([string]$data.version).Trim()
+            }
+            if ($text -ne '') {
+                return [pscustomobject]@{ Version = $text; Source = $name }
+            }
+        } catch {
+            Write-LauncherLog -Message ("Could not read the version from $name" + ': ' + $_.Exception.Message)
+        }
+    }
+    return $null
+}
+
+# A cached configuration holds the paths of the machine that made it, and it
+# makes the app ignore the environment this launcher sets. The build ships none;
+# this removes one if it is there anyway.
+function Clear-CachedConfig {
+    param([string]$AppDirectory)
+    $file = Join-Path $AppDirectory 'bootstrap\cache\config.php'
+    if (Test-Path -LiteralPath $file) {
+        Remove-Item -LiteralPath $file -Force
+        Write-LauncherLog -Message 'Removed a cached configuration from the app.'
+    }
+}
+
+# The environment the server and php.exe both get. Names follow config/anvil.php
+# and .env.example, plus the storage override. PHPRC makes both programs read the
+# php.ini in the install folder. XDG_DATA_HOME and XDG_CONFIG_HOME move the files
+# Caddy would otherwise keep in its own folder inside the roaming application data.
+function Set-AppEnvironment {
+    param(
+        $Paths,
+        [string]$DataDirectory,
+        [int]$PortNumber,
+        [string]$AppKey
+    )
+    $env:PHPRC = $Paths.Install
     $env:ANVIL_DATA_DIR = $DataDirectory
+    $env:ANVIL_APP_DIR = $Paths.App
+    $env:ANVIL_PORT = [string]$PortNumber
     $env:LARAVEL_STORAGE_PATH = Join-Path $DataDirectory 'storage'
     $env:DB_CONNECTION = 'sqlite'
     $env:DB_DATABASE = Join-Path $DataDirectory 'database.sqlite'
     $env:APP_ENV = 'production'
     $env:APP_DEBUG = 'false'
     $env:APP_URL = "http://127.0.0.1:$PortNumber"
+    $env:APP_KEY = $AppKey
+    $env:XDG_DATA_HOME = Join-Path $DataDirectory 'xdg\data'
+    $env:XDG_CONFIG_HOME = Join-Path $DataDirectory 'xdg\config'
+}
 
-    # Bind to the loopback address only. The exact serve command is unverified.
-    $arguments = @('php-server', '--listen', "127.0.0.1:$PortNumber")
+# First-run step 4. Runs the migrations with the bundled php.exe ("frankenphp
+# php-cli" needs a newer PHP on Windows). Skipped when the recorded version
+# matches the app's version and the database file was not just created.
+function Invoke-MigrationIfNeeded {
+    param(
+        $Paths,
+        [string]$DataDirectory,
+        [bool]$DatabaseCreated
+    )
+    $version = Get-AppVersion -AppDirectory $Paths.App
+    $versionText = $null
+    if ($null -ne $version) {
+        $versionText = $version.Version
+    }
 
-    return Start-Process -FilePath $Binary `
+    $markerFile = Join-Path $DataDirectory 'migrated-version.txt'
+    $marker = $null
+    if (Test-Path -LiteralPath $markerFile) {
+        $marker = ([System.IO.File]::ReadAllText($markerFile)).Trim()
+    }
+
+    $reason = $null
+    if ($DatabaseCreated) {
+        $reason = 'the SQLite file is new'
+    } elseif ($null -eq $marker) {
+        $reason = 'this is the first run'
+    } elseif ($null -eq $versionText) {
+        $reason = 'the app version is unknown'
+    } elseif ($marker -ne $versionText) {
+        $reason = "the app version changed from $marker to $versionText"
+    }
+
+    if ($null -eq $reason) {
+        Write-LauncherLog -Message "Migrations: already done for version $versionText ($($version.Source)); skipped."
+        return
+    }
+
+    Write-LauncherLog -Message "Migrations: running, because $reason."
+    $result = Invoke-ProcessCapture -FilePath $Paths.Php -Arguments 'artisan migrate --force' -WorkingDirectory $Paths.App -LimitSeconds 300
+    Write-OutputToLog -Text $result.Output
+    if ($result.ExitCode -ne 0) {
+        throw "Updating the database failed (exit code $($result.ExitCode)). Details are in logs\launcher.log in the data folder."
+    }
+
+    if ($null -ne $versionText) {
+        [System.IO.File]::WriteAllText($markerFile, $versionText, (New-Object System.Text.ASCIIEncoding))
+        Write-LauncherLog -Message "Migrations: done; recorded version $versionText ($($version.Source))."
+    } else {
+        Write-LauncherLog -Message 'Migrations: done; the version is unknown, so they will run again at the next start.'
+    }
+}
+
+# Everything that has to be true before the server starts. Each step can be
+# repeated safely, so this runs at every start.
+function Invoke-FirstRun {
+    param(
+        $Paths,
+        [string]$DataDirectory,
+        [int]$PortNumber
+    )
+    foreach ($needed in @($Paths.Server, $Paths.Php, $Paths.PhpIni, $Paths.Caddyfile, (Join-Path $Paths.App 'artisan'), (Join-Path $Paths.Public 'index.php'))) {
+        if (-not (Test-Path -LiteralPath $needed)) {
+            throw "The install is incomplete: cannot find $needed"
+        }
+    }
+
+    Initialize-StorageFolders -DataDirectory $DataDirectory
+    $databaseCreated = Initialize-Database -DataDirectory $DataDirectory
+    $appKey = Get-AppKey -DataDirectory $DataDirectory
+    Set-AppEnvironment -Paths $Paths -DataDirectory $DataDirectory -PortNumber $PortNumber -AppKey $appKey
+    Clear-CachedConfig -AppDirectory $Paths.App
+    Invoke-MigrationIfNeeded -Paths $Paths -DataDirectory $DataDirectory -DatabaseCreated $databaseCreated
+}
+
+# Copies the Caddyfile that came with the program into the data folder, so the
+# server always reads the copy that matches this install. The file has no text to
+# fill in: Caddy reads the paths and the port from the environment set above.
+function Copy-ServerConfig {
+    param(
+        $Paths,
+        [string]$DataDirectory
+    )
+    $text = [System.IO.File]::ReadAllText($Paths.Caddyfile)
+    if ($text -match '\{\{[A-Z]') {
+        throw 'The Caddyfile next to the launcher still has unfilled placeholders.'
+    }
+    $target = Join-Path $DataDirectory 'Caddyfile'
+    [System.IO.File]::WriteAllText($target, $text, (New-Object System.Text.UTF8Encoding($false)))
+    Write-LauncherLog -Message 'Copied the Caddyfile into the data folder.'
+    return $target
+}
+
+function Start-AppProcess {
+    param(
+        $Paths,
+        [string]$Caddyfile
+    )
+    # No -Redirect* parameter on purpose. Redirecting would give the server
+    # handles from this process, and a caller waiting on this launcher would then
+    # stay attached until the server exits. The server writes its own log (see the
+    # Caddyfile). The environment set earlier is inherited.
+    $arguments = 'run --config "{0}"' -f $Caddyfile
+    return Start-Process -FilePath $Paths.Server `
         -ArgumentList $arguments `
-        -WorkingDirectory $DataDirectory `
+        -WorkingDirectory $Paths.App `
         -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $logDirectory 'server.log') `
-        -RedirectStandardError (Join-Path $logDirectory 'server-error.log') `
         -PassThru
 }
 
@@ -242,18 +587,6 @@ function Open-AppWindow {
     Start-Process -FilePath $Url
 }
 
-function Write-LauncherLog {
-    param([string]$Message)
-    try {
-        $logDirectory = Join-Path (Get-DataDirectory) 'logs'
-        New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
-        $line = '{0}  {1}' -f (Get-Date -Format 's'), $Message
-        Add-Content -LiteralPath (Join-Path $logDirectory 'launcher.log') -Value $line
-    } catch {
-        # Logging must never hide the real error.
-    }
-}
-
 function Show-LauncherError {
     param([string]$Message)
     Write-LauncherLog -Message $Message
@@ -268,11 +601,66 @@ function Show-LauncherError {
     }
 }
 
+# Two launchers can start at the same moment (a shortcut and the sign-in task).
+# Only one may run the first-run steps and start the server; the other waits.
+function Enter-LauncherLock {
+    $safe = $AppDirName -replace '[^A-Za-z0-9_.-]', '_'
+    $mutex = New-Object System.Threading.Mutex($false, ('Local\' + $safe + '-launcher'))
+    $acquired = $false
+    try {
+        $acquired = $mutex.WaitOne(120000)
+    } catch [System.Threading.AbandonedMutexException] {
+        # A launcher that held the lock was stopped. Carry on.
+        $acquired = $true
+    }
+    if (-not $acquired) {
+        $mutex.Dispose()
+        throw "Another copy of the launcher is still starting $AppName. Try again in a minute."
+    }
+    return $mutex
+}
+
+function Exit-LauncherLock {
+    param($Lock)
+    if ($null -eq $Lock) {
+        return
+    }
+    try {
+        $Lock.ReleaseMutex()
+    } catch {
+        # Not held by this thread.
+    }
+    $Lock.Dispose()
+}
+
+function Start-App {
+    param(
+        $Paths,
+        [string]$DataDirectory,
+        [int]$PortNumber,
+        [string]$BaseUrl
+    )
+    Write-LauncherLog -Message "Starting $AppName on port $PortNumber."
+    Invoke-FirstRun -Paths $Paths -DataDirectory $DataDirectory -PortNumber $PortNumber
+    $caddyfile = Copy-ServerConfig -Paths $Paths -DataDirectory $DataDirectory
+
+    $process = Start-AppProcess -Paths $Paths -Caddyfile $caddyfile
+    Write-LauncherLog -Message "Started the server (process $($process.Id)); waiting for it to answer."
+    if (-not (Wait-ForApp -BaseUrl $BaseUrl -Process $process -Seconds $TimeoutSeconds)) {
+        if (-not $process.HasExited) {
+            Stop-Process -Id $process.Id -Force
+        }
+        $logDirectory = Join-Path $DataDirectory 'logs'
+        throw "$AppName did not answer within $TimeoutSeconds seconds. Details are in the log folder: $logDirectory"
+    }
+    Write-LauncherLog -Message 'The server answers.'
+}
+
 function Invoke-Launcher {
-    $binary = Join-Path $PSScriptRoot ($BinaryName + '.exe')
+    $paths = Get-LauncherPaths
 
     if ($Stop) {
-        Stop-AppProcess -Binary $binary
+        Stop-AppProcess -Binary $paths.Server
         return
     }
 
@@ -290,29 +678,24 @@ function Invoke-Launcher {
     $dataDirectory = Get-DataDirectory
     $baseUrl = "http://127.0.0.1:$portNumber"
 
-    $running = Test-AppHealthy -BaseUrl $baseUrl
+    $lock = Enter-LauncherLock
+    try {
+        $running = Test-AppHealthy -BaseUrl $baseUrl
 
-    if (-not $running -and (Test-PortInUse -PortNumber $portNumber)) {
-        # Something is listening but does not answer as the app. It may be a
-        # second launcher still starting the app, so allow a few seconds.
-        $running = Wait-ForApp -BaseUrl $baseUrl -Process $null -Seconds 5
-        if (-not $running) {
-            throw "Port $portNumber on this computer is already in use by another program, so $AppName cannot start. Close that program, or choose another port with the -Port option or the ANVIL_PORT environment variable."
-        }
-    }
-
-    if (-not $running) {
-        if (-not (Test-Path -LiteralPath $binary)) {
-            throw "Cannot find $BinaryName.exe next to the launcher."
-        }
-        $process = Start-AppProcess -Binary $binary -DataDirectory $dataDirectory -PortNumber $portNumber
-        if (-not (Wait-ForApp -BaseUrl $baseUrl -Process $process -Seconds $TimeoutSeconds)) {
-            if (-not $process.HasExited) {
-                Stop-Process -Id $process.Id -Force
+        if (-not $running -and (Test-PortInUse -PortNumber $portNumber)) {
+            # Something is listening but does not answer as the app. It may be a
+            # second launcher still starting the app, so allow a few seconds.
+            $running = Wait-ForApp -BaseUrl $baseUrl -Process $null -Seconds 5
+            if (-not $running) {
+                throw "Port $portNumber on this computer is already in use by another program, so $AppName cannot start. Close that program, or choose another port with the -Port option or the ANVIL_PORT environment variable."
             }
-            $logDirectory = Join-Path $dataDirectory 'logs'
-            throw "$AppName did not answer within $TimeoutSeconds seconds. Details are in the log folder: $logDirectory"
         }
+
+        if (-not $running) {
+            Start-App -Paths $paths -DataDirectory $dataDirectory -PortNumber $portNumber -BaseUrl $baseUrl
+        }
+    } finally {
+        Exit-LauncherLock -Lock $lock
     }
 
     if (-not $NoOpen) {

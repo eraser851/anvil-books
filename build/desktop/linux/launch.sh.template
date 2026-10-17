@@ -7,8 +7,12 @@
 #
 # What it does, in order:
 #   1. Works out the port from the settings file, or the default.
-#   2. Starts the systemd user service (starting a running service is harmless).
-#   3. Waits, with a time limit, for the app's health page to answer.
+#   2. Asks systemd to start the user service, without waiting for it (starting a
+#      running service is harmless). The service runs {{APP_ID}}-run, which does the
+#      first-run steps and then starts the server, so the first start takes a
+#      little longer than later ones.
+#   3. Waits, with a time limit, for the app's health page to answer. It stops
+#      early if the service has failed.
 #   4. Opens the app in a Chromium-based browser in app mode, or in the default
 #      browser if that command is not installed.
 #
@@ -22,7 +26,7 @@ default_port='{{PORT}}'
 default_browser='{{BROWSER_COMMAND}}'
 settings_file="${XDG_CONFIG_HOME:-$HOME/.config}/{{APP_DIR_NAME}}/settings.env"
 browser="${ANVIL_BROWSER:-$default_browser}"
-wait_tries=60
+wait_tries=120
 
 fail() {
     echo "$app_name: $1" >&2
@@ -53,7 +57,9 @@ command -v systemctl >/dev/null 2>&1 || fail "systemd is needed to start the app
 
 url="http://127.0.0.1:${port}"
 
-systemctl --user start "$service" ||
+# Forget an earlier failure, so the check below sees only this start.
+systemctl --user reset-failed "$service" > /dev/null 2>&1 || true
+systemctl --user start --no-block "$service" ||
     fail "could not start the user service $service. Has it been installed?"
 
 ready=no
@@ -62,11 +68,14 @@ for _ in $(seq 1 "$wait_tries"); do
         ready=yes
         break
     fi
+    if systemctl --user is-failed --quiet "$service"; then
+        break
+    fi
     sleep 0.5
 done
 
 if [ "$ready" != yes ]; then
-    fail "did not answer in time. See: journalctl --user -u $service"
+    fail "did not start. See logs/launcher.log in the data folder, and: journalctl --user -u $service"
 fi
 
 if command -v "$browser" >/dev/null 2>&1; then
