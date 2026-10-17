@@ -36,11 +36,9 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement through the private route described below. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at trose3@gmail.com. All complaints will be reviewed and investigated promptly and fairly.
 
-**How to report, for now.** A dedicated contact address has not been set up yet. Until it is, use GitHub's private reporting on this repository: open the repository's Security tab, choose "Report a vulnerability", and start the title with "Conduct report". Only the maintainers can see what you send. That form was built for security problems, so treat this as a stand-in until a proper address is published here. If the behavior also breaks GitHub's own rules, you can use GitHub's "Report content" option too.
-
-<!-- TODO(maintainer): add a contact address -->
+**How to report.** Email trose3@gmail.com and start the subject with "Conduct report". If the behavior also breaks GitHub's own rules, you can use GitHub's "Report content" option too.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 
