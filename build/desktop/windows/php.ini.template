@@ -25,9 +25,10 @@ extension=sqlite3
 extension=sodium
 extension=zip
 
-; OPcache keeps compiled PHP in memory. If the bundle turns out to have it built in
-; already, remove the zend_extension line: PHP would log that it is loaded twice.
-zend_extension=opcache
+; OPcache keeps compiled PHP in memory. PHP 8.5 has it built in, so it needs no
+; zend_extension line: in the October 18 Windows re-trial (the FrankenPHP release with PHP 8.5)
+; that line only made PHP warn that it could not load opcache. For a bundle with PHP 8.4
+; or older, add zend_extension=opcache here.
 
 [PHP]
 memory_limit = 256M

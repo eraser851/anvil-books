@@ -213,11 +213,33 @@ These were verified in the October 16 Windows trial, using the official FrankenP
 
 It found the problems this folder was changed for: no single file on Windows, the paths and the working directory, the `{{BINARY_NAME}}` name, the missing first-run steps, the launcher staying attached to a waiting caller, Caddy writing to the roaming application data, cached configuration, `php-cli` needing a newer PHP on Windows, and the unsigned program. It did not cover opening the Edge app window, the sign-in task, or a per-user install under the user's local programs folder.
 
+### Windows re-trial (October 18, 2026)
+
+The same FrankenPHP 1.13.0 release (digest checked) was assembled into an install folder from these templates. The folder name had a space in it, the data folder was redirected to a scratch location, and the launcher was run with `-NoOpen`. Verified:
+
+- **`run --config` with the Caddyfile:** it starts and serves the app.
+  - It listens on 127.0.0.1 only, and the admin port is closed.
+  - Caddy's files stay in the data folder (`caddy\`, `xdg\`); nothing is written under the roaming application data.
+  - Caddy's own log fills `logs\server.log`. Laravel's errors go to `storage\logs\laravel.log` in the data folder.
+- **The first-run step:**
+  - it created the storage skeleton, the SQLite file and `app.key`, whose access list is the current user only;
+  - it ran the migrations and recorded the version from `RELEASE.json`.
+  - A second start skipped the migrations and kept the same key.
+- **The detached start:** the launcher returned while the server kept running, even though its caller captured the launcher's output.
+  - It took about 20 s on the first run, including migrations, and about 4 s afterwards.
+  - `-Stop` left no server process behind.
+- **The smoke test** (`trial/smoke.sh`): 26 of 26 checks passed against the launcher-started server, including the full setup wizard, the strict security headers on every response and no inline code.
+- **The relative `extension_dir`** works from `php.exe` (the migrations need `pdo_sqlite`) and from the server.
+- **OPcache is built into PHP 8.5.** The `zend_extension` line was removed from `php.ini.template`; it only caused a warning.
+- **Memory:** about 122 MB once serving.
+
+**A build lesson from the re-trial:** when assembling the app folder, exclude only the repository's top-level `build\` folder. `app\public\build`, the compiled styles and scripts, must ship; without it every page fails with "Vite manifest not found".
+
 ### Still open
 
-1. **The Caddyfile on Windows.** The trial used `php-server`. Does `run --config` with the Caddyfile start, serve the app, listen on 127.0.0.1 only with no admin port, and leave the Caddy folder in the roaming application data untouched? Do `XDG_DATA_HOME` and `XDG_CONFIG_HOME` help or get in the way? Does the data folder's `logs/server.log` fill as intended, and do PHP errors reach it?
-2. **The Windows folder details.** Can the program be renamed from its release file name? Is the `zend_extension=opcache` line right for the release, or is OPcache already built in? Does a relative `extension_dir` work whatever the working directory is (the trial's `php.ini` used it)? Does the folder work from `%LOCALAPPDATA%\Programs`, and with a space in the user name?
-3. **The launcher from a real shortcut.** Does the detached start really release the caller (the trial's caller stayed attached for about 248 seconds; the launcher was changed to start the server with no redirected handles, which is untried)? Does the lock stop two launchers colliding? Does the key file end up readable by one user only? Does a failed migration leave a clear message?
+1. **The Caddyfile on Windows:** verified on October 18 (above). Still open: whether PHP warnings and errors from the server process reach a log the user can find.
+2. **The Windows folder details:** OPcache, the relative `extension_dir` and a folder name with a space were verified on October 18. Still open: can the program be renamed from its release file name, and does the folder work from `%LOCALAPPDATA%\Programs`?
+3. **The launcher from a real shortcut:** the detached start and the key file's access list were verified on October 18, from a PowerShell caller. Still open: a real Start-menu shortcut, the lock that stops two launchers colliding, and the message after a failed migration.
 4. **SQLite inside the user's data folder.** Does a database file there work, including locking and write-ahead mode, next to a virus scanner?
 5. **Edge app mode.** Does `msedge --app=<address>` open a window without browser chrome? What happens when Edge is already running? Is Edge present on every Windows version we target, and does the fallback to the default browser work? How does the window appear in the taskbar?
 6. **Signing.** Does the app qualify for a free open-source signing service, what does that service need (a public repository and public builds), and what does an unsigned build show to users in the meantime? The installer template only has a commented placeholder.
