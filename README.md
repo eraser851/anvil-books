@@ -2,6 +2,8 @@
 
 Anvil Books is a free, open-source app for bookkeeping, invoicing and proposals. It is for freelancers, consultants, creative studios and small service businesses: one person, or a small team, who want to own their books and their software, run it on their own computer or their own web space, and never pay a subscription.
 
+Anvil Books is not affiliated with any other product or company named Anvil.
+
 > **Pre-release scaffold. Nothing is installable yet.**
 >
 > This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
