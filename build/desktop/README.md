@@ -258,7 +258,9 @@ With FrankenPHP v1.13.1 (digest pinned) and the changes above, the **folder job*
 
 The smoke test failed only because the trial had first loaded a setup page 50 times to time it, and the smoke test's walk through setup then went past the limit of 60 setup requests a minute ("Too many requests" at the review step). The trial now runs the smoke test first, then times 50 loads of the sign-in page, which has no such limit.
 
-The **embedded job** failed when linking the program: 567 undefined references from curl (HTTP/2, HTTP/3, SSH, LDAP) and libzip (zstd). The builder image ships libraries already built for its own, much longer list of extensions, and the trial's shorter list leaves out what they need. The trial's Dockerfile now empties the image's build folder first, so every library is built again for exactly the extensions listed. The build takes longer as a result.
+The **embedded job** failed when linking the program: 567 undefined references, all from the image's prebuilt curl (HTTP/2, HTTP/3, SSH, LDAP) and libzip (zstd, xz, bzip2). The builder image ships libraries already built for its own, much longer list of extensions, and the trial's shorter list leaves out what those two need.
+
+A third run (folder job: passed) tried emptying the image's whole build folder, which also removed tools the builder needs: it stopped at "re2c not installed". The trial's Dockerfile now deletes only `libcurl.a` and `libzip.a`. static-php-cli's source shows that a missing library file makes it build that library again, and that it then passes an explicit "off" for every optional library not in the build (for curl: nghttp2, nghttp3, ngtcp2, libssh2, LDAP, zstd; for libzip: zstd, xz, bzip2), even when leftover files for them are in the build folder.
 
 ### Still open
 

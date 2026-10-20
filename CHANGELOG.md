@@ -47,6 +47,6 @@ No version has been released yet. This file lists only what exists in the reposi
 - Email addresses are kept in lower case, so signing in does not depend on how the address was typed.
 - The smoke test enters the setup code from the data folder and signs in and out after setup.
 - The Linux desktop trial asks for the PHP version and the extension list with `php-cli -r` code, because `php-cli` on PHP 8.5 cannot run `-v` or `-m` (the first trial run on GitHub stopped there). It now uses FrankenPHP v1.13.1, with its digest pinned, and the Linux runner calls `artisan.php`.
-- The Linux desktop trial runs the smoke test before its 50 timing requests, which now load the sign-in page, so the setup pages' rate limit is not used up first. Its single-program build rebuilds every library for the listed extensions instead of reusing the builder image's, which could not be linked with a shorter list.
+- The Linux desktop trial runs the smoke test before its 50 timing requests, which now load the sign-in page, so the setup pages' rate limit is not used up first. Its single-program build rebuilds the builder image's curl and libzip for the listed extensions, because the image's own copies could not be linked with a shorter list.
 - `README.md` now describes the pre-release scaffold and its planned install paths, and states that nothing is installable yet.
 - Release archives made with `git archive` will now include `CHANGELOG.md`.

@@ -234,11 +234,15 @@ jobs:
       # not pinned to a FrankenPHP version.
       #
       # The image comes with libraries already built for its own, much longer list
-      # of extensions (curl with HTTP/2 and HTTP/3, SSH and LDAP, libzip with zstd).
-      # Built with our shorter list, the program then cannot be linked: the first
-      # trial run (October 20, 2026) ended with 567 undefined references. So the
-      # Dockerfile empties the image's build folder first, and every library is
-      # built again for exactly this list. That takes longer.
+      # of extensions. Two of them, curl (with HTTP/2 and HTTP/3, SSH and LDAP) and
+      # libzip (with zstd, xz and bzip2), then cannot be linked into a program built
+      # with our shorter list: the second trial run (October 20, 2026) ended with
+      # 567 undefined references, all from those two. So the Dockerfile deletes just
+      # those two files. static-php-cli then builds them again, and it turns off
+      # every optional library that is not in this build. Emptying the whole build
+      # folder instead also removed tools it needs (the third run stopped at re2c).
+      # The second RUN only prints whether the image's download lock marks curl or
+      # libzip as a pre-built download, which would bring the old files back.
       - name: Build the single program with the app embedded
         timeout-minutes: 100
         run: |
@@ -252,7 +256,8 @@ jobs:
           COPY app/ .
 
           WORKDIR /go/src/app/
-          RUN rm -rf dist/static-php-cli/buildroot
+          RUN rm -f dist/static-php-cli/buildroot/lib/libcurl.a dist/static-php-cli/buildroot/lib/libzip.a
+          RUN grep -o '"\(curl\|libzip\)[^}]*' dist/static-php-cli/downloads/.lock.json || echo "no lock entries for curl or libzip"
           RUN EMBED=dist/app/ \
               PHP_EXTENSIONS="ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sodium,sqlite3,tokenizer,xml,xmlreader,xmlwriter,zip,zlib" \
               PHP_EXTENSION_LIBS="libjpeg,libwebp" \
