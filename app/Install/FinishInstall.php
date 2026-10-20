@@ -4,32 +4,39 @@ namespace App\Install;
 
 use Anvil\Platform\InstallState;
 use Anvil\Platform\SettingsStore;
+use Anvil\Platform\SetupCode;
 use Anvil\Platform\StorageException;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * The last step of setup. It does these things, in this order, as one unit:
+ * The last step of setup. In this order:
  *
- *  1. creates the owner in the `users` table (the password is already hashed);
- *  2. writes `settings.json` in the data folder: the database choice, the
- *     business name and address, and the chart-of-accounts choice;
- *  3. writes the `install.json` marker, which is what makes the site count as
- *     installed.
+ *  1. gets the database ready (see SetupDatabase): the one the environment
+ *     names, or the one chosen in the wizard; it is created if it is a SQLite
+ *     file, and the migrations run;
+ *  2. then, as one unit:
+ *       - creates the owner in its `users` table (the password is already hashed);
+ *       - writes `settings.json` in the data folder: the chosen database (unless
+ *         the environment names one), the business name and address, and the
+ *         chart-of-accounts choice;
+ *       - writes the `install.json` marker, which makes the site count as installed;
+ *  3. deletes the setup code.
  *
- * If any of the three fails, the owner is not kept and no marker is written, so
- * setup can simply be tried again. Nothing else happens here: no accounting
- * tables are created and no chart of accounts is built. The saved database
- * choice is not applied to the running application either; it still uses the
- * connection from its environment.
+ * If step 2 fails, the owner is not kept and no marker is written, so setup can
+ * simply be tried again: the migrations that already ran are skipped the next
+ * time. No chart of accounts is built yet.
  */
 final class FinishInstall
 {
     public function __construct(
         private readonly SettingsStore $settings,
         private readonly InstallState $state,
+        private readonly SetupDatabase $database,
+        private readonly SetupCode $code,
     ) {}
 
     /**
@@ -47,54 +54,64 @@ final class FinishInstall
             throw new InstallException('Some of the steps are not finished yet.');
         }
 
-        $this->checkUsersTable();
+        $chosen = Wizard::databaseIsChosenByEnvironment() ? null : $this->databaseSettings($database);
+
+        $connection = $this->database->prepare($chosen);
+
+        $this->checkUsersTable($connection);
 
         $settings = [
-            'database' => $this->databaseSettings($database),
+            ...($chosen === null ? [] : ['database' => $chosen]),
             'business' => ['name' => $business['name'], 'address' => $business['address'] ?? null],
             'chart_of_accounts' => $chart['choice'],
         ];
 
-        DB::transaction(function () use ($owner, $settings): void {
-            User::query()->create([
+        DB::connection($connection)->transaction(function () use ($connection, $owner, $settings): void {
+            User::on($connection)->create([
                 'name' => $owner['name'],
-                'email' => $owner['email'],
+                'email' => Str::lower($owner['email']),
                 'password' => $owner['password_hash'],
             ]);
 
             $this->settings->write($settings);
             $this->state->markInstalled();
         });
+
+        $this->code->forget();
     }
 
-    /** The application's own database must be ready, and must not have an owner yet. */
-    private function checkUsersTable(): void
+    /** The database must have the `users` table now, and no owner yet. */
+    private function checkUsersTable(string $connection): void
     {
         try {
-            $hasTable = Schema::hasTable('users');
-            $hasUsers = $hasTable && DB::table('users')->exists();
+            $hasTable = Schema::connection($connection)->hasTable('users');
+            $hasUsers = $hasTable && DB::connection($connection)->table('users')->exists();
         } catch (Throwable) {
             // The text of a database error can name the host and the user, so it is not shown.
-            throw new InstallException('The database the application uses could not be reached. Check its settings in the environment file, then finish setup again.');
+            throw new InstallException('The database could not be read after its tables were made. Try finishing setup again.');
         }
 
         if (! $hasTable) {
-            throw new InstallException('The application database has no tables yet, so the owner account cannot be saved. Run "php artisan migrate", then finish setup again.');
+            throw new InstallException('The database has no users table, so the owner account cannot be saved. Try finishing setup again.');
         }
 
         if ($hasUsers) {
-            throw new InstallException('The application database already has a user account. Setup will not add a second owner to it. Use an empty database, or remove the account first.');
+            throw new InstallException('This database already has a user account. Setup will not add a second owner to it. Use an empty database, or remove the account first.');
         }
     }
 
     /**
-     * The database section of settings.json.
+     * The database section of settings.json, from the database step.
      *
      * @param  array<string, mixed>  $database
      * @return array<string, string|int>
      */
     private function databaseSettings(array $database): array
     {
+        if (! in_array($database['driver'] ?? null, SettingsStore::DRIVERS, true)) {
+            throw new InstallException('The database step needs to be done again. Go back to it, choose where your data is kept, then finish setup.');
+        }
+
         if ($database['driver'] === 'sqlite') {
             return ['driver' => 'sqlite', 'file' => $database['file']];
         }

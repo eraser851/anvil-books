@@ -22,8 +22,10 @@
                     <tr>
                         <th scope="row">Database</th>
                         <td>
-                            @if ($database['driver'] === 'sqlite')
-                                SQLite, in the file {{ $database['file'] }}
+                            @if ($chosenByEnvironment)
+                                {{ $environmentLabel }}, as named by this installation's environment
+                            @elseif ($database['driver'] === 'sqlite')
+                                SQLite, in the file {{ $database['file'] }} in the data folder
                             @else
                                 {{ $database['driver'] === 'mariadb' ? 'MariaDB' : 'MySQL' }} on {{ $database['host'] }}, port {{ $database['port'] }}, database {{ $database['database'] }}, user {{ $database['username'] }}
                                 <br><span class="muted">{{ isset($database['secret']) ? 'Password: saved' : 'Password: none' }}</span>
@@ -51,7 +53,7 @@
 
         <div class="notice info">
             <strong>What finishing does</strong>
-            It saves these answers in the data folder and creates your account. The chart of accounts will be created in a later version. Your database choice is saved, but this pre-release keeps using the database named in its environment file.
+            It creates the application's tables in the database, creates your account there, and saves these answers in the data folder. Then you sign in. The chart of accounts will be created in a later version.
         </div>
 
         <div class="cluster">

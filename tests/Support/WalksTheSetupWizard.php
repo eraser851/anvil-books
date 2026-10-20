@@ -2,17 +2,50 @@
 
 namespace Tests\Support;
 
+use Anvil\Platform\SetupCode;
+use App\Install\SetupDatabase;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Helpers for tests that go through the setup wizard: sample answers for each
  * step, a way to post them, and a way to read the log.
  *
+ * Each test starts the way setup starts on web hosting, with the setup code
+ * already entered:
+ *
+ *  - the environment names no database, so the wizard asks for one;
+ *  - the database chosen in the wizard is only recorded, and the owner is made
+ *    in the test database (see FakeSetupDatabase and $setupDatabase).
+ *
+ * Tests of the code itself, of a database named by the environment and of the
+ * real database preparation live in their own classes.
+ *
  * The passwords below are made up for these tests. Tests look for them in
  * pages, sessions, files and logs to prove they are never leaked.
  */
 trait WalksTheSetupWizard
 {
+    /** Records the databases the wizard asked to prepare. */
+    protected FakeSetupDatabase $setupDatabase;
+
+    /** Laravel runs this before each test, because of the trait's name. */
+    protected function setUpWalksTheSetupWizard(): void
+    {
+        config(['anvil.database_from_environment' => false]);
+
+        $this->setupDatabase = new FakeSetupDatabase;
+        $this->app->instance(SetupDatabase::class, $this->setupDatabase);
+
+        $this->unlockSetup();
+    }
+
+    /** Enter the setup code on the welcome page. */
+    protected function unlockSetup(): void
+    {
+        $this->post(route('install.unlock'), ['code' => app(SetupCode::class)->current()])
+            ->assertRedirect(route('install.database'));
+    }
+
     protected const OWNER_PASSWORD = 'correct horse battery staple';
 
     protected const DATABASE_PASSWORD = 'Zx9-database-pass-Qw3';

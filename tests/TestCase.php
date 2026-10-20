@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Anvil\Platform\InstallState;
+use App\Models\User;
 use FilesystemIterator;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use RecursiveDirectoryIterator;
@@ -28,18 +29,35 @@ abstract class TestCase extends BaseTestCase
         // Pages are tested without a built front end, so tests do not need
         // "npm run build" first.
         $this->withoutVite();
+    }
 
+    /**
+     * Runs once the application exists and before the traits' own set-up
+     * methods (setUpRunsOnEngines and the like), so those already see the
+     * test's data folder.
+     *
+     * @return array<class-string, class-string>
+     */
+    protected function setUpTraits()
+    {
         // Every test gets its own empty data folder, so nothing is read from
         // or written to a real one, and tests cannot affect each other.
         $this->dataDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'anvil-test-'.bin2hex(random_bytes(8));
         mkdir($this->dataDirectory, 0700, true);
         config(['anvil.data_dir' => $this->dataDirectory]);
 
-        // Most tests are about an installed application. The setup wizard's
-        // tests opt out with Tests\Concerns\StartsUninstalled.
+        // Most tests are about an installed application with someone signed in.
+        // The setup wizard's tests opt out with Tests\Concerns\StartsUninstalled,
+        // and the sign-in tests with Tests\Concerns\StartsSignedOut.
         if ($this->startsInstalled()) {
             app(InstallState::class)->markInstalled();
+
+            if ($this->startsSignedIn()) {
+                $this->actingAs($this->signedInUser());
+            }
         }
+
+        return parent::setUpTraits();
     }
 
     protected function tearDown(): void
@@ -60,6 +78,24 @@ abstract class TestCase extends BaseTestCase
     protected function startsInstalled(): bool
     {
         return true;
+    }
+
+    /** Whether someone is signed in when the test starts (only on an installed application). */
+    protected function startsSignedIn(): bool
+    {
+        return true;
+    }
+
+    /**
+     * The person signed in at the start of a test. Not saved in the database,
+     * so tests that have no tables can still open pages that need a sign-in.
+     */
+    protected function signedInUser(): User
+    {
+        $user = new User(['name' => 'Sam Signed-In', 'email' => 'sam@example.test']);
+        $user->id = 1;
+
+        return $user;
     }
 
     /** The temporary data folder of the running test. */

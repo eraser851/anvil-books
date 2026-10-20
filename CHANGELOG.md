@@ -25,14 +25,25 @@ No version has been released yet. This file lists only what exists in the reposi
 - Folders for optional MySQL-only and MariaDB-only SQL (`database/guards/`), both empty, and the command `php artisan anvil:guards:apply`, which applies only the folder that matches the connection and does nothing on SQLite.
 - A test switch for the database engine (`ANVIL_TEST_DB`), a test trait for tests that need a migrated database on any engine, and tests of the above. The MySQL and MariaDB legs skip unless a server is configured; on a developer machine the whole suite passed on all three engines.
 - Local check scripts, `scripts/ci-local.ps1` and `scripts/ci-local.sh`, that run the project's checks in order.
-- A skeleton of the first-run setup wizard at `/install` (welcome, database, owner, business, chart of accounts, review), with a placeholder sign-in page at `/login`. Until setup has finished every page goes to `/install`, and afterwards `/install` goes to the sign-in page. Finishing writes `settings.json` and `install.json` in the data folder and creates the owner in the `users` table. It builds no accounting tables and no chart of accounts, and the application does not use the saved database choice yet. See `docs/install/shared-hosting.md` and `docs/configuration.md`.
+- The first-run setup wizard at `/install` (welcome, database, owner, business, chart of accounts, review). Until setup has finished every page goes to `/install`, and afterwards `/install` goes to the sign-in page. Finishing writes `settings.json` and `install.json` in the data folder and creates the owner in the `users` table. It builds no accounting tables and no chart of accounts yet. See `docs/install/shared-hosting.md` and `docs/configuration.md`.
 - Tests for the wizard, and a test base class that gives every test its own temporary data folder and starts it as an installed application.
 - GitHub Actions workflows: `ci.yml` (the checks, plus the tests on PHP 8.3 and 8.4 against SQLite, MySQL 8.0 and MariaDB 11.8) and a placeholder `release.yml` that builds and publishes nothing. Dependabot settings for Composer, npm and the workflows. None of these has run on GitHub yet.
 - Dependencies are resolved for PHP 8.3 (`config.platform.php` in `composer.json`), so the lowest supported PHP version can install them.
 - Templates for the planned desktop app under `build/desktop/` (nothing built or tested): a Windows folder app (launcher, `php.ini`, installer script) and a Linux single program (runner, service, launcher, package recipe), both started from a Caddyfile template with first-run steps for the storage folders, the SQLite file, the application key and the migrations. They follow the October 16, 2026 Windows trial of the official FrankenPHP release; the changes made after the trial have not been tried.
 - A smoke test, `build/desktop/trial/smoke.sh`, and the trial steps in `build/desktop/trial/run-trial.sh`, with a manually started workflow, `.github/workflows/desktop-trial.yml`, for the Linux half of the desktop trial. The workflow has not run on GitHub.
 
+- A setup code that locks first-run setup: no step of the wizard opens until the code has been entered. It is kept in `setup-code.txt` in the data folder, shown by `php artisan anvil:setup-code`, and deleted when setup finishes. The desktop templates read it and open setup with it already entered (`/install/unlock?code=...`).
+- Rate limits per network address on the setup pages (60 a minute), on entering the setup code (5 a minute), on "Test connection" (6 a minute) and on the sign-in form (20 a minute), plus five wrong passwords a minute per account.
+- Signing in and out with the owner's email address and password. Every page except signing in, the health check, the built assets and the custom-theme stylesheet now needs a signed-in person. The home page shows the business name from setup.
+- An application key kept in `app.key` in the data folder for installs whose environment does not set `APP_KEY`, made on the first page visit.
+- Tests for all of the above. On a developer machine the whole suite (894 tests) passed on SQLite, MySQL 8.0.36 and MariaDB 11.8.9.
+
 ### Changed
 
+- Finishing setup now gets the database ready by itself: it creates the SQLite file if needed and runs the migrations, then makes the owner. When the environment does not name a database, the database chosen in the wizard is saved in `settings.json` and used by the application from then on. When the environment names one (`DB_CONNECTION`, as the desktop app and a development `.env` do), the database step only says which one it is. See `docs/configuration.md`.
+- Until setup has finished, the debug error page is off whatever `APP_DEBUG` says, and a site with no application key shows a page that explains it.
+- "Test connection" and the database step refuse ports below 1024.
+- Email addresses are kept in lower case, so signing in does not depend on how the address was typed.
+- The smoke test enters the setup code from the data folder and signs in and out after setup.
 - `README.md` now describes the pre-release scaffold and its planned install paths, and states that nothing is installable yet.
 - Release archives made with `git archive` will now include `CHANGELOG.md`.

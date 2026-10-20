@@ -22,12 +22,16 @@
 #   - the pages it fetches have no inline <script> or <style>, no style
 #     attribute, no on... event attribute and no javascript: link;
 #   - a full walk through the setup wizard with a cookie jar and the page tokens:
-#     database (SQLite, anvil.sqlite), owner (name, email and a throwaway
-#     password made here and never printed), business (name and address),
-#     chart of accounts (template), and finish;
+#     the setup code (read from setup-code.txt in the data folder, never
+#     printed), database (whatever the environment names; if it names none,
+#     SQLite in anvil.sqlite), owner (name, email and a throwaway password made
+#     here and never printed), business (name and address), chart of accounts
+#     (template), and finish;
 #   - finishing redirects to /login, install.json and settings.json exist in the
-#     data folder, settings.json does not hold the password, and /install now
-#     redirects to /login.
+#     data folder, settings.json does not hold the password, the setup code is
+#     gone, and /install now redirects to /login;
+#   - signing in with the owner's email and password goes to the home page,
+#     which loads, and signing out goes back to the sign-in page.
 #
 # Run it ONCE against an app that has not been set up. It finishes setup, so a
 # second run against the same data folder fails at the first wizard step.
@@ -67,9 +71,12 @@ for tool in curl grep sed tr head mktemp base64; do
 done
 
 work="$(mktemp -d)" || exit 2
+# The setup code, which curl reads straight from its file.
+code_file="$data/setup-code.txt"
 # Git Bash on Windows: give curl paths in the form Windows programs understand.
 if command -v cygpath > /dev/null 2>&1; then
     work="$(cygpath -m "$work")"
+    code_file="$(cygpath -m "$code_file")"
 fi
 trap 'rm -rf "$work"' EXIT
 
@@ -168,11 +175,13 @@ request() {
 # without the scheme and host in front). $1 is the name of the check.
 expect() {
     local name="$1" want="$2" target="${3:-}"
+    # "/" and "" both mean the home page, so the pattern drops the last slash.
+    local pattern="${target%/}"
     if [ "$status" != "$want" ]; then
         fail "$name (expected HTTP $want, got $status)"
         return 1
     fi
-    if [ -n "$target" ] && ! printf '%s' "$location" | grep -Eq "^(https?://[^/]+)?${target}/?\$"; then
+    if [ -n "$target" ] && ! printf '%s' "$location" | grep -Eq "^(https?://[^/]+)?${pattern}/?\$"; then
         fail "$name (expected a redirect to $target, got '${location:-none}')"
         return 1
     fi
@@ -238,12 +247,24 @@ make_password() {
 }
 
 wizard_walk() {
-    open_page /install "welcome page" || return 1
+    open_page /install "welcome page" form || return 1
 
+    # Opening the welcome page makes the setup code. It goes to the server
+    # straight from its file, so it is not printed or on a command line.
+    if [ ! -s "$data/setup-code.txt" ]; then
+        fail "the welcome page made setup-code.txt in the data folder"
+        return 1
+    fi
+    pass "the welcome page made setup-code.txt in the data folder"
+    request POST /install/unlock --data-urlencode "_token=$token" --data-urlencode "code@$code_file"
+    expect "the setup code opens setup" 302 /install/database || return 1
+
+    # When the environment names the database (the desktop app does), the step
+    # ignores these fields; otherwise they choose SQLite in anvil.sqlite.
     open_page /install/database "database step" form || return 1
     request POST /install/database \
         --data-urlencode "_token=$token" --data-urlencode "driver=sqlite" --data-urlencode "file=anvil.sqlite"
-    expect "database step accepts SQLite and anvil.sqlite" 302 /install/owner || return 1
+    expect "database step continues" 302 /install/owner || return 1
 
     open_page /install/owner "owner step" form || return 1
     request POST /install/owner \
@@ -316,12 +337,26 @@ else
     fail "settings.json exists in the data folder ($data/settings.json)"
 fi
 
+if [ -e "$data/setup-code.txt" ]; then
+    fail "finishing setup removed setup-code.txt"
+else
+    pass "finishing setup removed setup-code.txt"
+fi
+
 # After setup the wizard is closed, and the sign-in page is a page like the rest.
 request GET /install
 expect "/install redirects to /login once setup is finished" 302 /login
-request GET /login
-if expect "the sign-in page loads" 200; then
-    check_markup /login
+if open_page /login "the sign-in page" form; then
+    request POST /login \
+        --data-urlencode "_token=$token" \
+        --data-urlencode "email=smoke-test@example.com" \
+        --data-urlencode "password@$password_file"
+    if expect "signing in as the owner goes to the home page" 302 /; then
+        if open_page / "the home page" form; then
+            request POST /logout --data-urlencode "_token=$token"
+            expect "signing out goes to the sign-in page" 302 /login
+        fi
+    fi
 fi
 
 # Totals that cover every response and page above.

@@ -4,9 +4,9 @@ Anvil Books is a free, open-source app for bookkeeping, invoicing and proposals.
 
 Anvil Books is not affiliated with any other product or company named Anvil.
 
-> **Pre-release scaffold. Nothing is installable yet.**
+> **Pre-release. Nothing is installable yet.**
 >
-> This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
+> This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; there is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
 >
 > Version numbers will start at 0.1.0, and everything before 1.0 is pre-release: it may change without notice.
 
@@ -44,7 +44,7 @@ You cannot install Anvil Books today. These are the paths being designed, in pri
 | Web-host ZIP | A ZIP file for ordinary web hosting. You upload it, then finish setup in your browser with a setup wizard. | Planned |
 | Docker Compose | An optional file for people who already run containers. It will never be required. | Planned |
 
-Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests are meant to run on all three. All planned.
+Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests run on all three; so far that has been checked on a developer machine, not yet on GitHub.
 
 ## Documentation
 

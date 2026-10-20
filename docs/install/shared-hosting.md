@@ -1,21 +1,33 @@
 # Install on shared web hosting
 
-Status: the setup wizard skeleton exists; nothing is installable yet.
+Status: the setup wizard and signing in exist; nothing is installable yet.
 
-This page will explain how to run Anvil Books on ordinary shared web hosting. The plan is a ZIP file that you upload to your web space. You point the site's document root (the folder the web server shows to visitors) at the `public/` folder, then open the site in your browser and finish setup with a setup wizard. The wizard asks for the owner account, your business details, the database and how to start your chart of accounts. The page will also cover the scheduled jobs your host must run (cron lines), choosing between SQLite, MySQL 8 and MariaDB 11.8, and updating from inside the app. For several people using one install, a MySQL or MariaDB database is the recommended choice. The ZIP, the cron lines and the updater are not built yet.
+This page will explain how to run Anvil Books on ordinary shared web hosting. The plan is a ZIP file that you upload to your web space. You point the site's document root (the folder the web server shows to visitors) at the `public/` folder, then open the site in your browser and finish setup with a setup wizard. The wizard asks for the database, the owner account, your business details and how to start your chart of accounts. The page will also cover the scheduled jobs your host must run (cron lines), choosing between SQLite, MySQL 8 and MariaDB 11.8, and updating from inside the app. For several people using one install, a MySQL or MariaDB database is the recommended choice. The ZIP, the cron lines and the updater are not built yet.
 
-## The setup wizard skeleton
+## The setup wizard
 
-What exists today is the skeleton of the wizard at `/install`: the pages, the order of the steps, the checks on each answer, and the files it writes. It has no accounting behind it. There is no ZIP to upload, no sign-in, and no way to use the books after setup, so nothing is installable yet.
+What exists today is the wizard at `/install` and signing in afterwards. There are no accounting features behind them yet. There is no ZIP to upload, and nothing to do in the books after you sign in, so nothing is installable yet.
 
 Until setup has finished, every page of the site goes to `/install`. After it has finished, `/install` and every step go to the sign-in page instead. The health check at `/up` and the built assets work in both states.
+
+### The setup code
+
+The first page asks for a **setup code** before any step opens. It proves that you look after the site, so whoever reaches an unfinished site first cannot set it up for themselves.
+
+- The code is made the first time someone opens `/install`. It is kept in `setup-code.txt` in the data folder: with the default data folder, that is `storage/app/setup-code.txt` inside the folder where you uploaded the app. Open the file with your host's file manager or an FTP program.
+- If you can run commands on the server, `php artisan anvil:setup-code` shows it too.
+- It looks like `7KQ2-M9XD-4TBW-HC3F`. Capitals, spaces and dashes do not matter when you type it.
+- It is entered once per browser session. It is deleted when setup finishes. Deleting the file makes a new code, and anyone who entered the old one has to enter the new one.
+- Five tries a minute are allowed from one network address.
+
+The desktop app enters the code for you.
 
 ### What it asks
 
 The steps run in this order. A step opens only when the ones before it are done, and "Back" keeps what you entered.
 
-1. **Welcome.** Says what setup does and warns if the data folder cannot be written.
-2. **Database.** SQLite is the default, and you give a file name that is kept in the data folder (for example `anvil.sqlite`). For MySQL or MariaDB you give the host, port, database name, user name and password, and a "Test connection" button tries to connect with them and says in plain words whether it worked. Nothing is created or changed by the test.
+1. **Welcome.** Asks for the setup code, and warns if the data folder cannot be written.
+2. **Database.** If the site's environment file names a database, this step only says which one, and asks nothing. Otherwise you choose: SQLite (the default), with a file name that is kept in the data folder (for example `anvil.sqlite`), or MySQL or MariaDB, with the host, port, database name, user name and password. The port must be 1024 or higher. A "Test connection" button tries to connect with the details and says in plain words whether it worked; nothing is created or changed by the test.
 3. **Owner.** Your name, your email address, and a password of at least 12 characters, typed twice.
 4. **Business.** The business name, and an address if you want to give one.
 5. **Chart of accounts.** One of three choices: start from a standard chart, start empty, or import your own chart later.
@@ -23,31 +35,32 @@ The steps run in this order. A step opens only when the ones before it are done,
 
 It asks for nothing else.
 
-### What finishing does, and what it does not do
+### What finishing does
 
-Finishing, as one unit that is undone if any part fails:
+Finishing, in this order:
 
-- creates the owner as the first row of the `users` table, with the password stored only as a hash;
-- writes `settings.json` in the data folder;
-- writes `install.json` in the data folder, which is what makes the site count as installed;
-- forgets the wizard's answers and sends you to the sign-in page. Signing in does not exist yet, so that page says so.
+- gets the database ready: creates the SQLite file if you chose one, then creates the application's tables (it runs the migrations, so no command line is needed);
+- then, as one unit that is undone if any part fails: creates the owner as the first row of the `users` table, with the password stored only as a hash; writes `settings.json` in the data folder; and writes `install.json`, which is what makes the site count as installed;
+- deletes the setup code, forgets the wizard's answers, and sends you to the sign-in page.
 
-It does not create the chart of accounts. It creates no accounting tables. It does not run the migrations either: the `users` table has to exist already, so run `php artisan migrate` first. If the table is missing, or already holds an account, setup says so and changes nothing.
+From then on the application uses the database you chose. Sign in with the email address and password you gave. The home page says that setup and signing in work and that the bookkeeping arrives in later versions.
 
-The database you choose in the wizard is saved, but the application does not use it yet. It keeps connecting with the database named in its own environment file (`.env`). Connecting the saved choice to the running application is future work.
+It does not create the chart of accounts yet. If the database cannot be reached, if the tables cannot be made (for example because the database user may not create tables), or if the database already holds an account, setup says so in plain words and nothing is kept. Finishing again later is safe.
 
 ### Where things are kept
 
-- The wizard keeps your answers in your browser session while you go through the steps. Before setup finishes, if the application is set to keep sessions in the database, it keeps them in files under `storage/framework/sessions` instead, because there may be no database tables yet. The database password in the session is encrypted with the application key (`APP_KEY`), and the owner's password is kept only as a hash. The application key has to be set before the wizard can run.
-- When you finish, the answers go to two files in the data folder (`ANVIL_DATA_DIR`, which is `storage/app` unless you set it): `settings.json` and `install.json`. [Configuration](../configuration.md#the-data-folder) lists exactly what is in each.
+- The wizard keeps your answers in your browser session while you go through the steps. Before setup finishes, if the application is set to keep sessions in the database, it keeps them in files under `storage/framework/sessions` instead, because there may be no database tables yet. The database password in the session is encrypted with the application key, and the owner's password is kept only as a hash. The session remembers that the setup code was entered, but not the code itself.
+- **The application key** protects cookies and sessions. If the environment file does not set `APP_KEY`, the first visit makes one and keeps it in `app.key` in the data folder. If the data folder cannot be written, no key can be made, and every page says so instead of opening the wizard.
+- When you finish, the answers go to `settings.json` and `install.json` in the data folder (`ANVIL_DATA_DIR`, which is `storage/app` unless you set it). [Configuration](../configuration.md#the-data-folder) lists every file and exactly what is in each.
 - None of it belongs in version control. The repository's `.gitignore` ignores `settings.json` and `install.json`, and everything in `storage/app`.
 
 **The database password is stored in `settings.json`, in plain text,** because the application needs it to connect. The file is private to its owner (mode 0600) on systems that support file modes, the data folder is outside `public/`, and the password is never shown on a page or written to a log. Protect the data folder like a password.
 
-### Know this before you run it
+### Safeguards while setup is open
 
-- **The wizard is open to anyone who can reach the site until it is finished.** There is no install token or password yet. Do not put an unfinished install on the open internet; finish setup straight away, or keep the site private until you have.
-- "Test connection" makes the server open a connection to whatever host and port are typed. That is what it is for, but it is another reason not to leave setup open.
-- Keep `APP_DEBUG` set to `false` on a real site, so an error never shows what was typed.
+- No step opens without the setup code.
+- Every setup page is limited to 60 requests a minute from one network address, entering the code to 5 a minute, and "Test connection" to 6 a minute.
+- Until setup has finished, the debug error page is switched off whatever `APP_DEBUG` says, so an error never shows what was typed. Keep `APP_DEBUG` set to `false` on a real site afterwards too.
+- Signing in allows five wrong passwords a minute for one email address from one network address, and 20 sign-in attempts a minute from one network address.
 
 See also: [documentation index](../README.md), [configuration](../configuration.md), [databases](../databases.md), [upgrading](../upgrade.md).

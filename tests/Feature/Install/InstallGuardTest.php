@@ -3,6 +3,7 @@
 namespace Tests\Feature\Install;
 
 use Anvil\Platform\InstallState;
+use Anvil\Platform\SetupCode;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\StartsUninstalled;
@@ -68,9 +69,17 @@ class InstallGuardTest extends TestCase
     }
 
     #[DataProvider('setupPages')]
-    public function test_the_setup_pages_are_reachable(string $address): void
+    public function test_the_setup_pages_are_reachable_once_the_code_is_entered(string $address): void
     {
+        $this->post(route('install.unlock'), ['code' => app(SetupCode::class)->current()]);
+
         $this->get($address)->assertOk();
+    }
+
+    public function test_without_the_code_only_the_welcome_page_opens(): void
+    {
+        $this->get('/install')->assertOk();
+        $this->get('/install/database')->assertRedirect(route('install.welcome'));
     }
 
     public function test_the_health_check_is_reachable_before_setup(): void
@@ -122,7 +131,7 @@ class InstallGuardTest extends TestCase
 
         config(['session.driver' => 'database', 'session.files' => $sessions]);
 
-        $this->get(route('install.database'))->assertOk();
+        $this->get(route('install.welcome'))->assertOk();
 
         $this->assertSame('file', config('session.driver'));
     }
@@ -131,7 +140,7 @@ class InstallGuardTest extends TestCase
     {
         config(['session.driver' => 'array']);
 
-        $this->get(route('install.database'))->assertOk();
+        $this->get(route('install.welcome'))->assertOk();
 
         $this->assertSame('array', config('session.driver'));
     }
@@ -157,8 +166,9 @@ class InstallGuardTest extends TestCase
             ->assertOk()
             ->assertSee('Welcome to '.config('anvil.name'))
             ->assertSee('Pre-release')
-            ->assertSee('Start setup')
-            ->assertSee(route('install.database'), false);
+            ->assertSee('Enter the setup code')
+            ->assertSee(route('install.unlock'), false)
+            ->assertDontSee('Start setup');
     }
 
     public function test_the_welcome_page_warns_when_the_data_folder_cannot_be_written(): void

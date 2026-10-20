@@ -11,7 +11,9 @@ use JsonException;
  *
  * The file holds only these fields, and nothing else can be written to it:
  *
- *     database            driver (sqlite, mysql or mariadb), then
+ *     database            (only when setup asked for the database; see
+ *                         config('anvil.database_from_environment'))
+ *                         driver (sqlite, mysql or mariadb), then
  *                           for sqlite: file (a file name in the data folder)
  *                           for the others: host, port, database, username, password
  *     business            name, address (optional)
@@ -80,6 +82,47 @@ final class SettingsStore
         }
 
         return is_array($data) ? $data : [];
+    }
+
+    /**
+     * The saved database section, checked as write() checks it, or null when
+     * there is none or it is not usable.
+     *
+     * @return array<string, string|int>|null
+     */
+    public function database(): ?array
+    {
+        $saved = $this->read();
+
+        if (! array_key_exists('database', $saved)) {
+            return null;
+        }
+
+        try {
+            return $this->validatedDatabase($saved['database']);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
+    /**
+     * The saved business section, or null when there is none or it is not usable.
+     *
+     * @return array{name: string, address: string|null}|null
+     */
+    public function business(): ?array
+    {
+        $saved = $this->read();
+
+        if (! array_key_exists('business', $saved)) {
+            return null;
+        }
+
+        try {
+            return $this->validatedBusiness($saved['business']);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
     }
 
     /**

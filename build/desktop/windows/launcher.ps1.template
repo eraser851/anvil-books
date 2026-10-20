@@ -21,21 +21,31 @@
            c. starts the server detached, and waits, with a time limit, for the
               health page to answer.
       5. Opens the app in Microsoft Edge app mode, or in the default browser if
-         Edge cannot be found.
+         Edge cannot be found. Until setup has finished, it opens the setup
+         wizard with the setup code already entered (see below).
 
     The first-run steps are: create the storage folders and the log folder in the
     data folder; create the SQLite file if it is missing; create the application
     key once and keep it in app.key in the data folder, readable only by this
     person where Windows allows; remove any cached configuration from the app;
-    and run "php.exe artisan migrate --force". The migration runs on the first
+    run "php.exe artisan migrate --force"; and, until setup has finished, make
+    sure there is a setup code ("php.exe artisan anvil:setup-code", which keeps
+    it in setup-code.txt in the data folder). The migration runs on the first
     run, when the SQLite file was just created, and when the app version differs
     from the version recorded in migrated-version.txt in the data folder. The app
     version is the "version" in the app's RELEASE.json (written by the build);
     if that file has none, the "version" in the app's composer.json; if neither
     has one, the version is unknown and the migration runs at every start.
 
-    Every step is written to logs\launcher.log in the data folder. The server's
-    own log is logs\server.log (Caddy writes it; see the Caddyfile).
+    Every step is written to logs\launcher.log in the data folder, except the
+    setup code itself, which is never logged. The server's own log is
+    logs\server.log (Caddy writes it; see the Caddyfile).
+
+    The setup wizard asks for the setup code, so that only someone who can
+    read this person's data folder can set the app up. The launcher reads the
+    code from setup-code.txt and opens /install/unlock?code=<code>, which
+    enters it and moves on to the first step. Once setup has finished there is
+    no code, and the launcher opens the app's home page.
 
     It talks only to 127.0.0.1 and sends nothing anywhere else.
 
@@ -459,6 +469,45 @@ function Invoke-MigrationIfNeeded {
     }
 }
 
+# First-run step 5. Until setup has finished (there is no install.json in the
+# data folder), makes sure a setup code exists, so the window can open setup
+# with it. The command prints the code; that output is not logged.
+function Initialize-SetupCode {
+    param(
+        $Paths,
+        [string]$DataDirectory
+    )
+    if (Test-Path -LiteralPath (Join-Path $DataDirectory 'install.json')) {
+        return
+    }
+    $result = Invoke-ProcessCapture -FilePath $Paths.Php -Arguments 'artisan anvil:setup-code --raw' -WorkingDirectory $Paths.App -LimitSeconds 60
+    if ($result.ExitCode -ne 0) {
+        throw "Making the setup code failed (exit code $($result.ExitCode))."
+    }
+    Write-LauncherLog -Message 'First run: setup has not finished; a setup code is ready.'
+}
+
+# The address the window opens. Until setup has finished, the setup wizard
+# with the code from setup-code.txt; after that, the home page.
+function Get-OpenUrl {
+    param(
+        [string]$BaseUrl,
+        [string]$DataDirectory
+    )
+    if (Test-Path -LiteralPath (Join-Path $DataDirectory 'install.json')) {
+        return $BaseUrl
+    }
+    $codeFile = Join-Path $DataDirectory 'setup-code.txt'
+    if (-not (Test-Path -LiteralPath $codeFile)) {
+        return ($BaseUrl + '/install')
+    }
+    $code = ([System.IO.File]::ReadAllText($codeFile)).Trim()
+    if ($code -notmatch '^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$') {
+        return ($BaseUrl + '/install')
+    }
+    return ($BaseUrl + '/install/unlock?code=' + [System.Uri]::EscapeDataString($code))
+}
+
 # Everything that has to be true before the server starts. Each step can be
 # repeated safely, so this runs at every start.
 function Invoke-FirstRun {
@@ -479,6 +528,7 @@ function Invoke-FirstRun {
     Set-AppEnvironment -Paths $Paths -DataDirectory $DataDirectory -PortNumber $PortNumber -AppKey $appKey
     Clear-CachedConfig -AppDirectory $Paths.App
     Invoke-MigrationIfNeeded -Paths $Paths -DataDirectory $DataDirectory -DatabaseCreated $databaseCreated
+    Initialize-SetupCode -Paths $Paths -DataDirectory $DataDirectory
 }
 
 # Copies the Caddyfile that came with the program into the data folder, so the
@@ -699,7 +749,7 @@ function Invoke-Launcher {
     }
 
     if (-not $NoOpen) {
-        Open-AppWindow -Url $baseUrl
+        Open-AppWindow -Url (Get-OpenUrl -BaseUrl $baseUrl -DataDirectory $dataDirectory)
     }
 }
 

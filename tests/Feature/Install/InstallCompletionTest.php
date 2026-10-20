@@ -95,8 +95,13 @@ class InstallCompletionTest extends TestCase
         $this->get(route('install.welcome'))->assertRedirect(route('login'));
         $this->get(route('install.done'))->assertRedirect(route('login'));
         $this->post(route('install.finish'))->assertRedirect(route('login'));
-        $this->get('/')->assertOk();
-        $this->get(route('login'))->assertOk()->assertSee('Signing in is not available yet');
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get(route('login'))->assertOk()->assertSee('Sign in to '.config('anvil.name'));
+
+        // The owner can sign in with the password chosen in the wizard.
+        $this->post(route('login.store'), ['email' => 'pat@example.test', 'password' => self::OWNER_PASSWORD])
+            ->assertRedirect(route('home'));
+        $this->get('/')->assertOk()->assertSee('You are signed in as Pat Owner.')->assertSee('Test Studio');
 
         $this->assertSame(1, User::query()->count());
     }
@@ -191,14 +196,12 @@ class InstallCompletionTest extends TestCase
         $this->assertNotNull(session('install.steps.owner'));
     }
 
-    public function test_nothing_is_kept_if_the_data_folder_cannot_be_written(): void
+    public function test_nothing_is_kept_if_the_settings_file_cannot_be_written(): void
     {
         $this->completeEverySetupStep();
 
-        // A folder that would have to be made inside a file can never be created.
-        $blocker = $this->dataDirectory().DIRECTORY_SEPARATOR.'a-file';
-        file_put_contents($blocker, 'x');
-        config(['anvil.data_dir' => $blocker.DIRECTORY_SEPARATOR.'data']);
+        // A folder where settings.json should go: the file can never replace it.
+        mkdir($this->settingsPath());
 
         $this->post(route('install.finish'))->assertRedirect(route('install.done'));
 
@@ -206,10 +209,10 @@ class InstallCompletionTest extends TestCase
         $this->assertSame(0, User::query()->count());
         $this->assertFalse(app(InstallState::class)->isInstalled());
 
-        $this->get(route('install.done'))->assertSee('The data folder could not be created.');
+        $this->get(route('install.done'))->assertSee('A file in the data folder could not be replaced.');
 
         // Fix the folder and try again: it works.
-        config(['anvil.data_dir' => $this->dataDirectory()]);
+        rmdir($this->settingsPath());
         $this->post(route('install.finish'))->assertRedirect(route('login'));
         $this->assertSame(1, User::query()->count());
         $this->assertTrue(app(InstallState::class)->isInstalled());

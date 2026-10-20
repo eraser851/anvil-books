@@ -2,6 +2,7 @@
 
 namespace App\Install;
 
+use Anvil\Platform\SetupCode;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
@@ -19,7 +20,9 @@ use Illuminate\Support\Facades\Crypt;
  *
  * The steps run in a fixed order. A step is open only when every step before it
  * is done, so a later address typed by hand sends the person back to the first
- * step that is still missing.
+ * step that is still missing. Before any step opens, the setup code has to be
+ * entered on the welcome page (see Anvil\Platform\SetupCode); the session keeps
+ * a fingerprint of the code, never the code.
  */
 final class Wizard
 {
@@ -53,6 +56,46 @@ final class Wizard
         $index = array_search($step, self::STEPS, true);
 
         return is_int($index) ? $index : 0;
+    }
+
+    /** Whether the setup code was entered in this session, and is still the current code. */
+    public function isUnlocked(SetupCode $code): bool
+    {
+        $fingerprint = $code->fingerprint();
+        $entered = $this->session->get(self::KEY.'.unlocked');
+
+        return $fingerprint !== null && is_string($entered) && hash_equals($fingerprint, $entered);
+    }
+
+    /** Remember that the setup code was entered. */
+    public function unlock(SetupCode $code): void
+    {
+        $this->session->put(self::KEY.'.unlocked', $code->fingerprint());
+    }
+
+    /**
+     * Whether the environment names the database, so the database step only
+     * says which one it is instead of asking (see config/anvil.php).
+     */
+    public static function databaseIsChosenByEnvironment(): bool
+    {
+        return (bool) config('anvil.database_from_environment');
+    }
+
+    /**
+     * The kind of database the environment names, for the person to read:
+     * "SQLite", "MySQL", "MariaDB", or the driver's own name.
+     */
+    public static function environmentDatabaseLabel(): string
+    {
+        $driver = (string) config('database.connections.'.config('database.default').'.driver');
+
+        return match ($driver) {
+            'sqlite' => 'SQLite',
+            'mysql' => 'MySQL',
+            'mariadb' => 'MariaDB',
+            default => $driver,
+        };
     }
 
     /**

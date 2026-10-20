@@ -114,12 +114,29 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Database chosen by the environment
+    |--------------------------------------------------------------------------
+    |
+    | True when the environment names the database with DB_CONNECTION, as the
+    | desktop app and a developer's .env file do. Setup then uses that
+    | database and does not ask for one. When it is false, setup asks, saves
+    | the answer in settings.json in the data folder, and the application
+    | connects to that database from then on.
+    |
+    */
+
+    'database_from_environment' => env('DB_CONNECTION') !== null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Data directory
     |--------------------------------------------------------------------------
     |
     | The folder where this installation keeps its own files. Setup writes
     | install.json and settings.json here (settings.json can hold the
-    | database password), so it must be outside the web root.
+    | database password), and keeps setup-code.txt here until it finishes. An
+    | install without APP_KEY keeps its application key in app.key here. It
+    | must be outside the web root.
     |
     */
 

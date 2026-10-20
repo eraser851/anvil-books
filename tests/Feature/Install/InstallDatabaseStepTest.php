@@ -47,10 +47,31 @@ class InstallDatabaseStepTest extends TestCase
             ->assertSee(route('install.database.test'), false);
     }
 
-    public function test_the_page_says_the_choice_is_only_saved_for_now(): void
+    public function test_the_page_no_longer_says_the_choice_is_only_saved(): void
     {
         $this->get(route('install.database'))
-            ->assertSee('your choice is saved but the application keeps using the database named in its environment file');
+            ->assertOk()
+            ->assertDontSee('Saved for later')
+            ->assertDontSee('keeps using the database named in its environment file')
+            ->assertSee('Ports below 1024 are not accepted.');
+    }
+
+    public function test_a_port_below_1024_is_refused_for_saving_and_for_testing(): void
+    {
+        $this->app->instance(ConnectionTester::class, FakeConnectionTester::succeeding());
+
+        foreach ([1, 22, 25, 80, 443, 1023] as $port) {
+            $this->post(route('install.database.store'), [...$this->serverAnswers(), 'port' => (string) $port])
+                ->assertSessionHasErrors(['port' => 'The port must be a number from 1024 to 65535. MySQL and MariaDB usually use 3306.']);
+            $this->post(route('install.database.test'), [...$this->serverAnswers(), 'port' => (string) $port])
+                ->assertSessionHasErrors('port');
+        }
+
+        $this->assertNull(session('install.steps.database'));
+        $this->assertNull(session('connection'));
+
+        $this->post(route('install.database.store'), [...$this->serverAnswers(), 'port' => '1024'])->assertRedirect(route('install.owner'));
+        $this->assertSame(1024, session('install.steps.database.port'));
     }
 
     public function test_continuing_with_sqlite_keeps_the_file_name_only(): void

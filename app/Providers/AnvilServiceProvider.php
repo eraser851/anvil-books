@@ -7,11 +7,15 @@ use Anvil\Core\RecordSchemaFingerprint;
 use Anvil\Platform\ConnectionTester;
 use Anvil\Platform\PdoConnectionTester;
 use Anvil\Ui\Palettes;
+use App\Support\LiveConfiguration;
 use App\Support\RequestAppearance;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Foundation\Console\AboutCommand;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +29,11 @@ class AnvilServiceProvider extends ServiceProvider
         // The setup wizard tests a database connection through this interface,
         // so tests can swap in a fake.
         $this->app->bind(ConnectionTester::class, fn (): ConnectionTester => new PdoConnectionTester);
+
+        // The application key, the database setup chose, and where rate limits
+        // are counted before setup: read from the data folder, before anything
+        // connects or encrypts.
+        LiveConfiguration::apply($this->app);
     }
 
     /**
@@ -38,6 +47,8 @@ class AnvilServiceProvider extends ServiceProvider
             'Default palette' => Palettes::default(),
         ]);
 
+        $this->defineRateLimits();
+
         // After a migration run, record the live schema fingerprint.
         Event::listen(MigrationsEnded::class, [RecordSchemaFingerprint::class, 'handle']);
 
@@ -46,5 +57,25 @@ class AnvilServiceProvider extends ServiceProvider
         View::composer('layouts.*', function (ViewContract $view): void {
             $view->with('appearance', RequestAppearance::from(request()));
         });
+    }
+
+    /**
+     * Limits per network address. A page that goes over them answers "Too many
+     * requests" until the minute is up.
+     *
+     *  - install: every setup page and form, 60 a minute, for a person
+     *    clicking through and going back.
+     *  - install-code: entering the setup code, 5 a minute.
+     *  - install-connection-test: "Test connection", 6 a minute, because each
+     *    one makes the server open a connection elsewhere.
+     *  - sign-in: posting the sign-in form, 20 a minute. Wrong passwords are
+     *    also limited per account (see SignInRequest).
+     */
+    private function defineRateLimits(): void
+    {
+        RateLimiter::for('install', fn (Request $request) => Limit::perMinute(60)->by((string) $request->ip()));
+        RateLimiter::for('install-code', fn (Request $request) => Limit::perMinute(5)->by((string) $request->ip()));
+        RateLimiter::for('install-connection-test', fn (Request $request) => Limit::perMinute(6)->by((string) $request->ip()));
+        RateLimiter::for('sign-in', fn (Request $request) => Limit::perMinute(20)->by((string) $request->ip()));
     }
 }

@@ -4,14 +4,16 @@ namespace Tests\Feature\Install;
 
 use Anvil\Platform\InstallState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\StartsUninstalled;
 use Tests\Support\WalksTheSetupWizard;
 use Tests\TestCase;
 
 /**
- * Finishing setup creates the owner in the `users` table, so the application's
- * own database has to be ready. If it is not, setup says so in plain language
- * and changes nothing.
+ * Finishing setup makes the application's tables and then the owner, so the
+ * database has to be reachable. An empty one is fine: setup runs the
+ * migrations. One that cannot be reached is explained in plain language, and
+ * nothing changes.
  *
  * Both tests use a SQLite database in memory (or one that cannot be opened), whatever
  * engine ANVIL_TEST_DB selects, so no database server is touched.
@@ -21,22 +23,21 @@ class InstallFinishNeedsADatabaseTest extends TestCase
     use StartsUninstalled;
     use WalksTheSetupWizard;
 
-    public function test_a_database_without_tables_is_explained_and_nothing_is_written(): void
+    public function test_a_database_without_tables_gets_them_when_setup_finishes(): void
     {
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
 
+        $this->assertFalse(Schema::hasTable('users'));
+
         $this->completeEverySetupStep();
 
-        $this->post(route('install.finish'))->assertRedirect(route('install.done'));
+        $this->post(route('install.finish'))->assertRedirect(route('login'));
 
-        $this->get(route('install.done'))
-            ->assertSee('Setup could not finish')
-            ->assertSee('The application database has no tables yet')
-            ->assertSee('php artisan migrate');
-
-        $this->assertFileDoesNotExist($this->dataDirectory().DIRECTORY_SEPARATOR.'settings.json');
-        $this->assertFalse(app(InstallState::class)->isInstalled());
+        $this->assertTrue(Schema::hasTable('users'));
+        $this->assertTrue(Schema::hasTable('anvil_schema_fingerprint'));
+        $this->assertSame(1, DB::table('users')->count());
+        $this->assertTrue(app(InstallState::class)->isInstalled());
     }
 
     public function test_a_database_that_cannot_be_opened_is_explained_without_the_driver_error(): void

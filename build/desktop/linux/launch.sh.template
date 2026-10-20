@@ -14,7 +14,9 @@
 #   3. Waits, with a time limit, for the app's health page to answer. It stops
 #      early if the service has failed.
 #   4. Opens the app in a Chromium-based browser in app mode, or in the default
-#      browser if that command is not installed.
+#      browser if that command is not installed. Until setup has finished, it
+#      opens the setup wizard with the setup code from setup-code.txt in the
+#      data folder already entered (/install/unlock?code=...).
 #
 # It talks only to 127.0.0.1. It needs no administrator rights.
 
@@ -25,6 +27,7 @@ service='{{APP_ID}}.service'
 default_port='{{PORT}}'
 default_browser='{{BROWSER_COMMAND}}'
 settings_file="${XDG_CONFIG_HOME:-$HOME/.config}/{{APP_DIR_NAME}}/settings.env"
+data="${XDG_DATA_HOME:-$HOME/.local/share}/{{APP_DIR_NAME}}"
 browser="${ANVIL_BROWSER:-$default_browser}"
 wait_tries=120
 
@@ -78,9 +81,23 @@ if [ "$ready" != yes ]; then
     fail "did not start. See logs/launcher.log in the data folder, and: journalctl --user -u $service"
 fi
 
+# Until setup has finished, open setup with its code. A code has only capital
+# letters, digits and dashes, so it needs no escaping in the address.
+open_url="$url"
+if [ ! -e "$data/install.json" ]; then
+    open_url="$url/install"
+    if [ -r "$data/setup-code.txt" ]; then
+        code="$(head -n 1 "$data/setup-code.txt" | tr -d '\r\n ')"
+        if [[ $code =~ ^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$ ]]; then
+            open_url="$url/install/unlock?code=$code"
+        fi
+        code=''
+    fi
+fi
+
 if command -v "$browser" >/dev/null 2>&1; then
-    exec "$browser" "--app=$url"
+    exec "$browser" "--app=$open_url"
 fi
 
 command -v xdg-open >/dev/null 2>&1 || fail "no browser found. Open $url yourself."
-exec xdg-open "$url"
+exec xdg-open "$open_url"

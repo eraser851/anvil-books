@@ -19,7 +19,7 @@
     <div class="app-shell">
         <aside class="sidebar">
             @php($logo = config('anvil.logo'))
-            <a class="brand" href="{{ url('/') }}">
+            <a class="brand" href="{{ route('home') }}">
                 {{-- A logo must be a path on this site: remote images are not allowed. --}}
                 @if (is_string($logo) && $logo !== '' && ! preg_match('~^([a-z][a-z0-9+.-]*:|//)~i', $logo))
                     <img src="{{ asset($logo) }}" alt="">
@@ -30,7 +30,7 @@
             <nav class="main-nav" aria-label="Main">
                 <p class="nav-label">Workspace</p>
                 <ul>
-                    <li><a href="{{ url('/') }}" @if (request()->is('/')) aria-current="page" @endif>Home</a></li>
+                    <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>Home</a></li>
                     <li><a href="{{ route('appearance.edit') }}" @if (request()->routeIs('appearance.edit')) aria-current="page" @endif>Appearance</a></li>
                     @if (config('anvil.design_page'))
                         <li><a href="{{ route('design') }}" @if (request()->routeIs('design')) aria-current="page" @endif>Design system</a></li>
@@ -53,6 +53,14 @@
                 <button type="button" data-theme-toggle aria-label="Color mode: {{ $appearance->mode }}.">
                     Mode: <span data-theme-label>{{ ucfirst($appearance->mode) }}</span>
                 </button>
+
+                @auth
+                    <form method="post" action="{{ route('logout') }}" class="stack-sm">
+                        @csrf
+                        <p class="signed-in">Signed in as {{ auth()->user()->name }}</p>
+                        <button type="submit">Sign out</button>
+                    </form>
+                @endauth
             </div>
         </aside>
 

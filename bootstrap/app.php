@@ -34,6 +34,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [InstallGuard::class]);
         $middleware->alias(['install.step' => EnsureInstallStep::class]);
 
+        // Signed-out people go to the sign-in page; signed-in people who open it go home.
+        $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->redirectUsersTo(fn () => route('home'));
+
         // The page script can write these cookies, so the server must read
         // them as plain text. The custom theme cookie stays encrypted.
         $middleware->encryptCookies(except: [

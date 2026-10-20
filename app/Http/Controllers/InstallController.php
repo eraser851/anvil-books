@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Anvil\Platform\ConnectionTester;
 use Anvil\Platform\DatabaseTarget;
 use Anvil\Platform\DataDirectory;
+use Anvil\Platform\SetupCode;
 use Anvil\Platform\StorageException;
 use App\Http\Requests\Install\BusinessRequest;
 use App\Http\Requests\Install\ChartRequest;
@@ -17,17 +18,21 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * The first-run setup wizard at /install: welcome, database, owner, business,
- * chart of accounts, then a review page that finishes setup.
+ * The first-run setup wizard at /install: welcome (with the setup code),
+ * database, owner, business, chart of accounts, then a review page that
+ * finishes setup.
  *
  * Each step checks its form, keeps its part in the session (see Wizard) and
- * moves on. The routes keep the steps in order and keep the whole wizard
- * closed once setup is finished (see InstallGuard and EnsureInstallStep).
+ * moves on. The routes keep the steps closed until the setup code is entered,
+ * keep them in order, limit how often they can be used, and close the whole
+ * wizard once setup is finished (see InstallGuard, EnsureInstallStep and the
+ * rate limits in AnvilServiceProvider).
  *
- * No password is ever shown, logged or put back into a form.
+ * No password and no setup code is ever shown, logged or put back into a form.
  */
 class InstallController extends Controller
 {
@@ -47,9 +52,37 @@ class InstallController extends Controller
         ],
     ];
 
-    public function welcome(): View
+    public function welcome(Request $request, SetupCode $code): View
     {
-        return view('install.welcome', ['writable' => DataDirectory::isWritable()]);
+        $unlocked = Wizard::for($request)->isUnlocked($code);
+        $saved = true;
+
+        if (! $unlocked) {
+            // Make the code now if there is none, so there is a file to look in.
+            try {
+                $code->current();
+            } catch (StorageException) {
+                $saved = false;
+            }
+        }
+
+        return view('install.welcome', [
+            'writable' => DataDirectory::isWritable(),
+            'unlocked' => $unlocked,
+            ...$this->codeFileLocation($code, $saved),
+        ]);
+    }
+
+    /** The setup code typed on the welcome page. */
+    public function unlock(Request $request, SetupCode $code): RedirectResponse
+    {
+        return $this->tryCode($request, $code, $request->input('code'));
+    }
+
+    /** The setup code in a link, as the desktop app opens setup: /install/unlock?code=... */
+    public function unlockFromLink(Request $request, SetupCode $code): RedirectResponse
+    {
+        return $this->tryCode($request, $code, $request->query('code'));
     }
 
     // Database ----------------------------------------------------------------
@@ -60,6 +93,8 @@ class InstallController extends Controller
         $saved = $wizard->draft('database') ?? $wizard->data('database') ?? [];
 
         return view('install.database', [
+            'chosenByEnvironment' => Wizard::databaseIsChosenByEnvironment(),
+            'environmentLabel' => Wizard::environmentDatabaseLabel(),
             'values' => [
                 'driver' => (string) old('driver', $saved['driver'] ?? 'sqlite'),
                 'file' => (string) old('file', $saved['file'] ?? 'anvil.sqlite'),
@@ -77,7 +112,10 @@ class InstallController extends Controller
     {
         $wizard = Wizard::for($request);
 
-        $wizard->remember('database', $this->databaseStep($request, $wizard));
+        // When the environment names the database there is nothing to collect.
+        $wizard->remember('database', Wizard::databaseIsChosenByEnvironment()
+            ? ['chosen_by' => 'environment']
+            : $this->databaseStep($request, $wizard));
 
         return redirect()->route('install.owner');
     }
@@ -85,6 +123,10 @@ class InstallController extends Controller
     /** "Test connection": tries the entered details and comes back to the same page with the result. */
     public function testDatabase(DatabaseRequest $request, ConnectionTester $tester): RedirectResponse
     {
+        if (Wizard::databaseIsChosenByEnvironment()) {
+            return redirect()->route('install.database');
+        }
+
         $wizard = Wizard::for($request);
         $step = $this->databaseStep($request, $wizard);
 
@@ -124,7 +166,8 @@ class InstallController extends Controller
 
         $wizard->remember('owner', [
             'name' => $request->validated('name'),
-            'email' => $request->validated('email'),
+            // Kept in lower case, so signing in does not depend on how it was typed.
+            'email' => Str::lower($request->validated('email')),
             'password_hash' => $hash,
         ]);
 
@@ -181,6 +224,8 @@ class InstallController extends Controller
         $wizard = Wizard::for($request);
 
         return view('install.done', [
+            'chosenByEnvironment' => Wizard::databaseIsChosenByEnvironment(),
+            'environmentLabel' => Wizard::environmentDatabaseLabel(),
             'database' => $wizard->data('database'),
             'owner' => $wizard->data('owner'),
             'business' => $wizard->data('business'),
@@ -208,6 +253,49 @@ class InstallController extends Controller
     }
 
     // Helpers -----------------------------------------------------------------
+
+    /**
+     * Unlocks the wizard for this session if the code is right. The session gets
+     * a new identity at that moment, so an identity from before cannot be reused.
+     */
+    private function tryCode(Request $request, SetupCode $code, mixed $typed): RedirectResponse
+    {
+        if (is_string($typed) && strlen($typed) <= 64 && $code->matches($typed)) {
+            $request->session()->regenerate();
+            Wizard::for($request)->unlock($code);
+
+            return redirect()->route('install.database');
+        }
+
+        $message = is_string($typed) && trim($typed) !== ''
+            ? 'That is not the setup code. Check it and try again.'
+            : 'Enter the setup code.';
+
+        return redirect()->route('install.welcome')->withErrors(['code' => $message]);
+    }
+
+    /**
+     * Where the welcome page says the code file is. Inside the application's own
+     * folder, the path from there (such as storage/app/setup-code.txt); anywhere
+     * else, only the file name, so the page never shows a full server path.
+     *
+     * @return array{codeFile: string|null, codeFileIsRelative: bool}
+     */
+    private function codeFileLocation(SetupCode $code, bool $saved): array
+    {
+        if (! $saved) {
+            return ['codeFile' => null, 'codeFileIsRelative' => false];
+        }
+
+        $base = rtrim(base_path(), '/\\').DIRECTORY_SEPARATOR;
+        $path = $code->path();
+
+        if (str_starts_with($path, $base)) {
+            return ['codeFile' => str_replace('\\', '/', substr($path, strlen($base))), 'codeFileIsRelative' => true];
+        }
+
+        return ['codeFile' => SetupCode::FILE, 'codeFileIsRelative' => false];
+    }
 
     /**
      * What the database step stores for a form that passed validation. The

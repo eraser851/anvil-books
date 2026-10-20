@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AppearanceController;
+use App\Http\Controllers\Auth\SignInController;
 use App\Http\Controllers\DesignController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\NotFoundController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -9,20 +11,23 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
-Route::get('/', function () {
-    return view('welcome');
-});
-
 // First-run setup. Until setup has finished, every other page sends people here;
 // once it has finished, these pages send people to the sign-in page (see InstallGuard).
-// A step opens only when the steps before it are done (see EnsureInstallStep).
-Route::prefix('install')->name('install.')->controller(InstallController::class)->group(function (): void {
+// The steps open only after the setup code has been entered, and each one only
+// when the steps before it are done (see EnsureInstallStep). Every address here is
+// rate-limited; the code and the connection test more tightly (see AnvilServiceProvider).
+Route::prefix('install')->name('install.')->middleware('throttle:install')->controller(InstallController::class)->group(function (): void {
     Route::get('/', 'welcome')->name('welcome');
+
+    Route::middleware('throttle:install-code')->group(function (): void {
+        Route::get('/unlock', 'unlockFromLink')->name('unlock.link');
+        Route::post('/unlock', 'unlock')->name('unlock');
+    });
 
     Route::middleware('install.step:database')->group(function (): void {
         Route::get('/database', 'database')->name('database');
         Route::post('/database', 'storeDatabase')->name('database.store');
-        Route::post('/database/test', 'testDatabase')->name('database.test');
+        Route::post('/database/test', 'testDatabase')->name('database.test')->middleware('throttle:install-connection-test');
     });
 
     Route::middleware('install.step:owner')->group(function (): void {
@@ -46,26 +51,37 @@ Route::prefix('install')->name('install.')->controller(InstallController::class)
     });
 });
 
-// Signing in is not built yet. This page says so honestly, and gives
-// the framework a "login" route to send people to.
-Route::view('/login', 'auth.login')->name('login');
+// Signing in and out. Wrong passwords are limited per account (see SignInRequest)
+// and every sign-in attempt per network address (see AnvilServiceProvider).
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [SignInController::class, 'create'])->name('login');
+    Route::post('/login', [SignInController::class, 'store'])->name('login.store')->middleware('throttle:sign-in');
+});
+
+Route::post('/logout', [SignInController::class, 'destroy'])->name('logout')->middleware('auth');
+
+// Everything else needs a signed-in person.
+Route::middleware('auth')->group(function (): void {
+    Route::get('/', HomeController::class)->name('home');
+
+    // The design page lists every component. It is off in production unless asked for.
+    if (config('anvil.design_page')) {
+        Route::get('/design', DesignController::class)->name('design');
+    }
+
+    Route::get('/settings/appearance', [AppearanceController::class, 'edit'])->name('appearance.edit');
+    Route::post('/settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
+    Route::get('/settings/appearance/preview', [AppearanceController::class, 'preview'])->name('appearance.preview');
+});
+
+// A stylesheet: no session, so fetching it writes nothing and sets no cookie. It
+// only repeats the colors saved in the visitor's own cookie, so it needs no sign-in.
+Route::get('/appearance/custom.css', [AppearanceController::class, 'stylesheet'])
+    ->name('appearance.custom')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
 
 // Addresses that match nothing still pass through the web middleware, so
 // before setup finishes they go to /install instead of showing a 404. This is
 // Route::fallback() for every request method, so a form posted to an address
 // that does not exist still gets a 404 and not a 405.
 Route::any('{fallbackPlaceholder}', NotFoundController::class)->where('fallbackPlaceholder', '.*')->fallback();
-
-// The design page lists every component. It is off in production unless asked for.
-if (config('anvil.design_page')) {
-    Route::get('/design', DesignController::class)->name('design');
-}
-
-Route::get('/settings/appearance', [AppearanceController::class, 'edit'])->name('appearance.edit');
-Route::post('/settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
-Route::get('/settings/appearance/preview', [AppearanceController::class, 'preview'])->name('appearance.preview');
-
-// A stylesheet: no session, so fetching it writes nothing and sets no cookie.
-Route::get('/appearance/custom.css', [AppearanceController::class, 'stylesheet'])
-    ->name('appearance.custom')
-    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);

@@ -319,6 +319,13 @@ hr {
   cursor: pointer;
 }
 
+.sidebar-footer .signed-in {
+  margin: 8px 0 0;
+  color: var(--sidebar-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
 .sidebar-footer select option {
   background: var(--sidebar);
   color: var(--sidebar-ink);

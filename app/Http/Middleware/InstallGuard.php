@@ -20,6 +20,14 @@ use Symfony\Component\HttpFoundation\Response;
  * Before setup there may be no database tables, so sessions cannot live in
  * the database yet. While not installed, a "database" session driver is
  * swapped for the "file" driver. After setup the configured driver applies again.
+ *
+ * Also while not installed:
+ *
+ *  - the debug error page is off, whatever APP_DEBUG says, so an error during
+ *    setup can never show what was typed;
+ *  - if there is no application key (no APP_KEY, and none could be made in the
+ *    data folder), a plain page explains that, instead of the error every page
+ *    would otherwise end in.
  */
 final class InstallGuard
 {
@@ -41,8 +49,17 @@ final class InstallGuard
         }
 
         $this->keepSessionsOutOfTheDatabase();
+        config(['app.debug' => false]);
 
-        if ($isSetupPage || $request->is(...self::OPEN_BEFORE_SETUP)) {
+        if ($request->is(...self::OPEN_BEFORE_SETUP)) {
+            return $next($request);
+        }
+
+        if ((string) config('app.key') === '') {
+            return response()->view('install.no-key', [], 503);
+        }
+
+        if ($isSetupPage) {
             return $next($request);
         }
 

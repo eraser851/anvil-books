@@ -56,27 +56,17 @@ class InstalledSiteTest extends TestCase
 
     public function test_the_rest_of_the_site_works_as_before(): void
     {
-        $this->get('/')->assertOk()->assertSee('Pre-release scaffold. Nothing here is installable yet.');
+        $this->get('/')->assertOk()->assertSee('You are signed in as');
         $this->get('/settings/appearance')->assertOk();
         $this->get('/up')->assertOk();
         $this->get('/no/such/page')->assertNotFound();
         $this->post('/no/such/page')->assertNotFound();
     }
 
-    public function test_the_sign_in_page_is_honest_that_signing_in_does_not_exist_yet(): void
-    {
-        $response = $this->get(route('login'));
-
-        $response->assertOk()
-            ->assertSee('Signing in is not available yet')
-            ->assertSee('Signing in arrives in a later version.')
-            ->assertDontSee('<form', false)
-            ->assertDontSee('type="password"', false);
-        $this->assertStrictMarkup($response->getContent(), 'sign-in placeholder');
-    }
-
     public function test_the_sign_in_page_carries_the_security_headers(): void
     {
+        auth()->logout();
+
         $this->get(route('login'))
             ->assertHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
             ->assertHeader('X-Frame-Options', 'DENY');

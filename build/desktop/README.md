@@ -82,8 +82,11 @@ The app needs a few things in place before the server starts. The trial found th
 5. **Migrations**, run with `php.exe artisan migrate --force` on Windows and `{{BINARY_NAME}} php-cli artisan migrate --force` on Linux, with the same environment as the server. They run on the first run, when the SQLite file was just created, and when the app version differs from the version recorded in `migrated-version.txt` in the data folder. The version is recorded only after the migrations succeed, so a failed migration is tried again at the next start.
    - **Windows** reads the app version from `app\RELEASE.json` (written by the build step: `{"version": "..."}`), and if that file has none, from the `version` in `app\composer.json`. `composer.json` has no `version` field today, so the build has to write `RELEASE.json`. If neither has a version, the version is unknown and the migrations run at every start.
    - **Linux** has the app inside the program, so it uses the `{{VERSION}}` filled into the runner when the template was rendered.
+6. **The setup code**, until setup has finished (there is no `install.json` in the data folder): `artisan anvil:setup-code --raw` makes sure `setup-code.txt` holds one. The setup wizard asks for this code, so that only someone who can read the data folder can set the app up. Its output is thrown away, so the code never reaches the launcher log.
 
 Then the server starts **detached**. On Windows the launcher starts it with `Start-Process` and no `-Redirect` option, so the server inherits no handles from the launcher; the trial found that a caller waiting on the launcher stayed attached until the server exited, about 248 seconds in the trial. The server's own log comes from the Caddyfile (`logs/server.log`). On Linux the runner `exec`s the server and the service is `Type=simple`, and the launcher asks systemd to start it with `--no-block`, so starting never waits for the first-run steps or the server. Neither has been checked from a real shortcut.
+
+When it opens the window, the launcher (Windows) or `launch.sh` (Linux) checks whether setup has finished. If it has not, it reads the code from `setup-code.txt` and opens `/install/unlock?code=<code>`, which enters the code and goes straight to the first step, so a desktop user never has to type it. Once setup has finished, it opens the home page. Setup deletes the code when it finishes. This step has not been tried in a desktop trial yet; the smoke test does enter the code from the data folder.
 
 The environment both platforms set for the server and for artisan: `ANVIL_DATA_DIR`, `ANVIL_APP_DIR`, `ANVIL_PORT`, `LARAVEL_STORAGE_PATH`, `DB_CONNECTION`, `DB_DATABASE`, `APP_ENV` (production), `APP_DEBUG` (false), `APP_URL` and `APP_KEY`, plus `PHPRC` on Windows and `XDG_DATA_HOME` and `XDG_CONFIG_HOME` on both.
 
@@ -93,7 +96,7 @@ The environment both platforms set for the server and for artisan: `ANVIL_DATA_D
 |---|---|
 | [Caddyfile.template](Caddyfile.template) | The server configuration, used by both platforms (see [How the server is started](#how-the-server-is-started)). |
 | [frankenphp/build.sh](frankenphp/build.sh) | Build entry point. It stops with exit code 3 until the toolchain has been verified. After that gate it holds commented steps only. |
-| [trial/smoke.sh](trial/smoke.sh) | The smoke test: a bash and curl script that checks the health page, the redirect, the headers, the markup, and a full setup wizard walk. It is the check the toolchain trial runs. |
+| [trial/smoke.sh](trial/smoke.sh) | The smoke test: a bash and curl script that checks the health page, the redirect, the headers, the markup, a full setup wizard walk (with the setup code read from the data folder), and signing in and out. It is the check the toolchain trial runs. |
 | [trial/run-trial.sh](trial/run-trial.sh) | The steps of the Linux trial, called by the manually started workflow `.github/workflows/desktop-trial.yml`. |
 | [windows/installer.iss.template](windows/installer.iss.template) | Inno Setup script: per-user install of the whole folder, Start-menu shortcut, optional sign-in task. |
 | [windows/launcher.ps1.template](windows/launcher.ps1.template) | The launcher (PowerShell 5.1 compatible): first-run steps, then the server, then the window. |
@@ -139,7 +142,7 @@ The program files and the data are kept apart. The program files are read-only a
 | Linux | `$XDG_DATA_HOME/{{APP_DIR_NAME}}`, and if `XDG_DATA_HOME` is unset or empty, `~/.local/share/{{APP_DIR_NAME}}` |
 | Docker | a named volume (see the Docker templates) |
 
-- The data folder holds the SQLite database file (`database.sqlite`), the application key (`app.key`), the migration marker (`migrated-version.txt`), the setup wizard's `install.json` and `settings.json`, the app's `storage` folder, a copy of the `Caddyfile`, Caddy's own files (`caddy`, `xdg`) and the logs (`logs/launcher.log`, `logs/server.log`; the app's own log is in `storage/logs`).
+- The data folder holds the SQLite database file (`database.sqlite`), the application key (`app.key`), the migration marker (`migrated-version.txt`), the setup wizard's `install.json` and `settings.json` (and `setup-code.txt` until setup finishes), the app's `storage` folder, a copy of the `Caddyfile`, Caddy's own files (`caddy`, `xdg`) and the logs (`logs/launcher.log`, `logs/server.log`; the app's own log is in `storage/logs`).
 - Back up the whole folder, and treat `app.key` and `settings.json` like passwords: without the key, encrypted data cannot be read.
 - The installer and the portable ZIP use the same Windows data folder, so changing between them keeps your data.
 - On Windows the installer puts the program files in a different folder, still inside the user profile and never a system folder. Uninstalling, or removing the Linux package, leaves the data folder alone. Deleting it is something you do yourself.
