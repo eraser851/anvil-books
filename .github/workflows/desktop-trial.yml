@@ -42,9 +42,9 @@ on:
   workflow_dispatch:
     inputs:
       frankenphp_version:
-        description: 'FrankenPHP release tag for the folder job (for example v1.13.0)'
+        description: 'FrankenPHP release tag for the folder job (for example v1.13.1)'
         required: true
-        default: 'v1.13.0'
+        default: 'v1.13.1'
         type: string
       run_embedded:
         description: 'Also build and try the single program with the app embedded (slow)'
@@ -65,8 +65,11 @@ env:
   # For this version the download must match this digest as well as the digest GitHub
   # publishes for the release; any difference stops the job. For any other version
   # only the digest GitHub publishes is checked.
-  PINNED_VERSION: 'v1.13.0'
-  PINNED_DIGEST: '486673e20c014bfc4c9d27d5d3e78929f811c2834534f8117a56ab14de09e656'
+  # v1.13.1 is the first release whose php-cli hands a script its command line as
+  # the native CLI does (FrankenPHP issue 2690); artisan.php copes with v1.13.0 too.
+  # The digest is the one GitHub publishes for the asset (read on October 20, 2026).
+  PINNED_VERSION: 'v1.13.1'
+  PINNED_DIGEST: '0b5c93c63f02f796716287790028171dbe3af4740d76e1706e20e731312c4086'
 
 jobs:
   folder:
@@ -114,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "The version must be a release tag such as v1.13.0." >&2
+            echo "The version must be a release tag such as v1.13.1." >&2
             exit 1
           fi
           asset=frankenphp-linux-x86_64

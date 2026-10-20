@@ -20,7 +20,8 @@
 #         embedded  the app is embedded in one program; the staged app is in
 #                   <trial dir>/embed/app, with the Caddyfile in its root
 #   extensions    asks the program which PHP extensions it has, and fails unless
-#                 every extension Anvil needs is there
+#                 every extension Anvil needs is there. It asks with "php-cli -r",
+#                 because php-cli on PHP 8.5 cannot run "-m" or "-v"
 #   first-run     runs the rendered Linux runner with --prepare-only twice and
 #                 checks what the first-run steps made, and that the second run
 #                 changes nothing
@@ -203,11 +204,15 @@ step_extensions() {
     "$program" version > "$logs/version.txt" 2>&1 || true
     row "Program version" "$(head -n 1 "$logs/version.txt" | tr -d '|')"
 
-    "$program" php-cli -v > "$logs/php-version.txt" 2>&1 || true
+    # php-cli on PHP 8.5 runs only a script or "-r" code, so the version and the
+    # extension list come from code, not from "-v" and "-m". The list holds the
+    # PHP extensions and then the Zend extensions (OPcache is one), as "-m" does.
+    "$program" php-cli -r 'echo PHP_VERSION, PHP_EOL;' > "$logs/php-version.txt" 2>&1 || true
     row "PHP" "$(head -n 1 "$logs/php-version.txt" | tr -d '|')"
 
-    if ! "$program" php-cli -m 2> "$logs/modules-error.txt" | tr -d '\015' > "$logs/modules.txt"; then
-        row "Extensions" "FAIL: php-cli -m did not run"
+    if ! "$program" php-cli -r 'foreach ([...get_loaded_extensions(), ...get_loaded_extensions(true)] as $name) { echo $name, PHP_EOL; }' \
+        2> "$logs/modules-error.txt" | tr -d '\015' > "$logs/modules.txt" || [ ! -s "$logs/modules.txt" ]; then
+        row "Extensions" "FAIL: php-cli -r did not run"
         cat "$logs/modules-error.txt" >&2 || true
         die "the program's php-cli did not run."
     fi

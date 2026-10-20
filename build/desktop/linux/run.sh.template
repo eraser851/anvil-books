@@ -11,14 +11,22 @@
 #   2. Creates the storage folders and the log folder; creates the SQLite file if
 #      it is missing; creates the application key once, in app.key in the data
 #      folder, readable only by you.
-#   3. Runs the migrations ("<program> php-cli artisan migrate --force") on the
-#      first run, when the SQLite file was just created, and when the app version
-#      differs from the one recorded in migrated-version.txt in the data folder.
-#      Then, until setup has finished, makes sure there is a setup code
-#      ("artisan anvil:setup-code", kept in setup-code.txt in the data folder),
-#      which the launcher uses to open setup. The code is never logged.
+#   3. Runs the migrations ("<program> php-cli artisan.php migrate --force") on
+#      the first run, when the SQLite file was just created, and when the app
+#      version differs from the one recorded in migrated-version.txt in the data
+#      folder. Then, until setup has finished, makes sure there is a setup code
+#      ("artisan.php anvil:setup-code", kept in setup-code.txt in the data
+#      folder), which the launcher uses to open setup. The code is never logged.
 #   4. Starts the server as this same process (exec), so the service manager
 #      sees the real server and starting the service never waits for it.
+#
+# Artisan runs as artisan.php, not artisan: with the app embedded, php-cli finds
+# the app's own copy of a script only when its name ends in .php. artisan.php
+# also copes with the FrankenPHP release that passed its own name before the
+# script's (see build/desktop/README.md, "php-cli on Linux"). php-cli on the
+# PHP inside the official binaries cannot run "-m", "-v" or other options without a
+# script, and does not read options such as "-d" before the script, so none are
+# used here.
 #
 # Every step is safe to repeat, so this runs at every start. Each step is written
 # to logs/launcher.log in the data folder.
@@ -162,8 +170,9 @@ export XDG_CONFIG_HOME="$data/xdg/config"
 
 # There must be an app to run: inside the program, or in the app folder. Without
 # one, "php-server" would serve whatever folder it was started in.
-if ! "$program" php-cli artisan --version > /dev/null 2>&1; then
-    fail "there is no app to run: \"$program php-cli artisan\" did not work. Is the app embedded in the program, or ANVIL_APP_DIR set?"
+# "env" is a command, so this fails if the command line arrives garbled too.
+if ! "$program" php-cli artisan.php env > /dev/null 2>&1; then
+    fail "there is no app to run: \"$program php-cli artisan.php env\" did not work. Is the app embedded in the program, or ANVIL_APP_DIR set?"
 fi
 
 # 3. The migrations.
@@ -181,7 +190,7 @@ if [ -z "$reason" ]; then
     log "Migrations: already done for version $app_version; skipped."
 else
     log "Migrations: running, because $reason."
-    if ! "$program" php-cli artisan migrate --force >> "$log_file" 2>&1; then
+    if ! "$program" php-cli artisan.php migrate --force >> "$log_file" 2>&1; then
         fail "updating the database failed. Details are in $log_file"
     fi
     printf '%s\n' "$app_version" > "$marker"
@@ -191,7 +200,7 @@ fi
 # 3b. The setup code, until setup has finished. The command prints the code,
 # so its output is thrown away; only its errors go to the log.
 if [ ! -e "$data/install.json" ]; then
-    if ! "$program" php-cli artisan anvil:setup-code --raw > /dev/null 2>> "$log_file"; then
+    if ! "$program" php-cli artisan.php anvil:setup-code --raw > /dev/null 2>> "$log_file"; then
         fail "making the setup code failed. Details are in $log_file"
     fi
     log "First run: setup has not finished; a setup code is ready."

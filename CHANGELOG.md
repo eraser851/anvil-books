@@ -37,6 +37,7 @@ No version has been released yet. This file lists only what exists in the reposi
 - Signing in and out with the owner's email address and password. Every page except signing in, the health check, the built assets and the custom-theme stylesheet now needs a signed-in person. The home page shows the business name from setup.
 - An application key kept in `app.key` in the data folder for installs whose environment does not set `APP_KEY`, made on the first page visit.
 - Tests for all of the above. On a developer machine the whole suite (894 tests) passed on SQLite, MySQL 8.0.36 and MariaDB 11.8.9.
+- `artisan.php`, the artisan command line for the Linux desktop runner. FrankenPHP's `php-cli` finds the embedded app's own copy of a script only when the name ends in `.php`, and FrankenPHP 1.13.0 passes its own name before the script's; `artisan.php` handles both. See "php-cli on Linux" in `build/desktop/README.md`.
 
 ### Changed
 
@@ -45,5 +46,6 @@ No version has been released yet. This file lists only what exists in the reposi
 - "Test connection" and the database step refuse ports below 1024.
 - Email addresses are kept in lower case, so signing in does not depend on how the address was typed.
 - The smoke test enters the setup code from the data folder and signs in and out after setup.
+- The Linux desktop trial asks for the PHP version and the extension list with `php-cli -r` code, because `php-cli` on PHP 8.5 cannot run `-v` or `-m` (the first trial run on GitHub stopped there). It now uses FrankenPHP v1.13.1, with its digest pinned, and the Linux runner calls `artisan.php`.
 - `README.md` now describes the pre-release scaffold and its planned install paths, and states that nothing is installable yet.
 - Release archives made with `git archive` will now include `CHANGELOG.md`.
