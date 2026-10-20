@@ -26,8 +26,9 @@
 #                 checks what the first-run steps made, and that the second run
 #                 changes nothing
 #   serve         starts the rendered runner in the background, times the first
-#                 answer from /up, checks it listens on 127.0.0.1 only, makes 50
-#                 requests and reads the memory use, runs smoke.sh, and stops it
+#                 answer from /up, checks it listens on 127.0.0.1 only, runs
+#                 smoke.sh, makes 50 requests to the sign-in page and reads the
+#                 memory use, and stops it
 #   note <label> <value>   adds a row to the summary
 #   summary       prints the summary (and adds it to the GitHub step summary)
 #
@@ -377,23 +378,8 @@ step_serve() {
         row "Listening" "not checked (ss is not available here)"
     fi
 
-    # 50 page loads, then the memory use.
-    local i times="$logs/request-times.txt"
-    : > "$times"
-    for i in $(seq 1 50); do
-        curl --silent --output /dev/null --max-time 30 --write-out '%{time_total}\n' "$base/install" >> "$times" || true
-    done
-    row "Average of 50 page loads" "$(awk '{ s += $1; n++ } END { if (n > 0) printf "%.0f ms", s * 1000 / n; else print "n/a" }' "$times")"
-    if [ -n "$pid" ] && [ -r "/proc/$pid/status" ]; then
-        local rss_kb threads
-        rss_kb="$(awk '/^VmRSS:/ { print $2 }' "/proc/$pid/status")"
-        threads="$(awk '/^Threads:/ { print $2 }' "/proc/$pid/status")"
-        row "Memory (RSS) after 50 page loads" "$(awk -v k="${rss_kb:-0}" 'BEGIN { printf "%.0f MB", k / 1024 }')${threads:+, $threads threads}"
-    else
-        row "Memory (RSS) after 50 page loads" "not measured (no /proc for the server process)"
-    fi
-
-    # The smoke test, including the whole setup wizard.
+    # The smoke test, including the whole setup wizard. It runs before the timing
+    # below, because the setup pages allow 60 requests a minute from one address.
     local smoke_rc=0
     bash "$here/smoke.sh" "$base" "$data" > "$logs/smoke.txt" 2>&1 || smoke_rc=$?
     cat "$logs/smoke.txt"
@@ -402,6 +388,23 @@ step_serve() {
     else
         row "Smoke test" "FAIL: $(grep -c '^FAIL:' "$logs/smoke.txt") failed, $(grep -c '^PASS:' "$logs/smoke.txt") passed"
         failures=$((failures + 1))
+    fi
+
+    # 50 loads of the sign-in page (a whole page, and not rate-limited), then the
+    # memory use.
+    local i times="$logs/request-times.txt"
+    : > "$times"
+    for i in $(seq 1 50); do
+        curl --silent --output /dev/null --max-time 30 --write-out '%{time_total}\n' "$base/login" >> "$times" || true
+    done
+    row "Average of 50 loads of the sign-in page" "$(awk '{ s += $1; n++ } END { if (n > 0) printf "%.0f ms", s * 1000 / n; else print "n/a" }' "$times")"
+    if [ -n "$pid" ] && [ -r "/proc/$pid/status" ]; then
+        local rss_kb threads
+        rss_kb="$(awk '/^VmRSS:/ { print $2 }' "/proc/$pid/status")"
+        threads="$(awk '/^Threads:/ { print $2 }' "/proc/$pid/status")"
+        row "Memory (RSS) after 50 page loads" "$(awk -v k="${rss_kb:-0}" 'BEGIN { printf "%.0f MB", k / 1024 }')${threads:+, $threads threads}"
+    else
+        row "Memory (RSS) after 50 page loads" "not measured (no /proc for the server process)"
     fi
 
     stop_server

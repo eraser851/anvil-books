@@ -28,8 +28,9 @@
 #                  application key, migrations), then again to show a repeat
 #                  changes nothing
 #   4. serve       start the server, time the first /up, check it listens on
-#                  127.0.0.1 only, make 50 requests and read its memory use, run
-#                  build/desktop/trial/smoke.sh (which walks the setup wizard), stop
+#                  127.0.0.1 only, run build/desktop/trial/smoke.sh (which walks
+#                  the setup wizard and signs in), make 50 requests to the sign-in
+#                  page and read its memory use, stop
 #   5. summary     the results, in the run's summary page
 #
 # The "embedded" job may use a different FrankenPHP version from the "folder" job:
@@ -231,6 +232,13 @@ jobs:
       # the image. The extensions are listed rather than guessed from composer.json.
       # The image tag is the one in the documentation (the glibc builder); it is
       # not pinned to a FrankenPHP version.
+      #
+      # The image comes with libraries already built for its own, much longer list
+      # of extensions (curl with HTTP/2 and HTTP/3, SSH and LDAP, libzip with zstd).
+      # Built with our shorter list, the program then cannot be linked: the first
+      # trial run (October 20, 2026) ended with 567 undefined references. So the
+      # Dockerfile empties the image's build folder first, and every library is
+      # built again for exactly this list. That takes longer.
       - name: Build the single program with the app embedded
         timeout-minutes: 100
         run: |
@@ -244,6 +252,7 @@ jobs:
           COPY app/ .
 
           WORKDIR /go/src/app/
+          RUN rm -rf dist/static-php-cli/buildroot
           RUN EMBED=dist/app/ \
               PHP_EXTENSIONS="ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sodium,sqlite3,tokenizer,xml,xmlreader,xmlwriter,zip,zlib" \
               PHP_EXTENSION_LIBS="libjpeg,libwebp" \

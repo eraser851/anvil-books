@@ -248,6 +248,18 @@ The Linux program has no separate `php`, so the runner runs artisan with the pro
 
 So the runner calls `artisan.php`, a copy of `artisan`'s few lines kept in the app's root folder under a name that ends in `.php`. It also drops the extra first item when FrankenPHP v1.13.0 passes one, so it works with both releases. Its app check is `php-cli artisan.php env`, a real command, so a garbled command line fails there and not halfway through the migrations. Windows is not affected: it runs artisan with the bundled `php.exe`.
 
+### Linux trial, second run (October 20, 2026)
+
+With FrankenPHP v1.13.1 (digest pinned) and the changes above, the **folder job** got through every step except the smoke test:
+- the extensions: all 24 present, with OPcache;
+- the first run, and its repeat changing nothing;
+- `/up` in 0.67 s, listening on 127.0.0.1 only;
+- page loads averaging 6 ms, at 130 MB.
+
+The smoke test failed only because the trial had first loaded a setup page 50 times to time it, and the smoke test's walk through setup then went past the limit of 60 setup requests a minute ("Too many requests" at the review step). The trial now runs the smoke test first, then times 50 loads of the sign-in page, which has no such limit.
+
+The **embedded job** failed when linking the program: 567 undefined references from curl (HTTP/2, HTTP/3, SSH, LDAP) and libzip (zstd). The builder image ships libraries already built for its own, much longer list of extensions, and the trial's shorter list leaves out what they need. The trial's Dockerfile now empties the image's build folder first, so every library is built again for exactly the extensions listed. The build takes longer as a result.
+
 ### Still open
 
 1. **The Caddyfile on Windows:** verified on October 18 (above). Still open: whether PHP warnings and errors from the server process reach a log the user can find.
