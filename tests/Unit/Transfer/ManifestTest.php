@@ -1,0 +1,159 @@
+<?php
+
+namespace Tests\Unit\Transfer;
+
+use App\Transfer\ExportFormat;
+use App\Transfer\Manifest;
+use App\Transfer\TransferException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * The manifest as text, and the checks an import makes on it before it trusts
+ * a single field. (Refusals of whole files are in the import tests.)
+ */
+class ManifestTest extends TestCase
+{
+    private function manifest(): Manifest
+    {
+        return new Manifest(
+            'books',
+            '0.1.0',
+            str_repeat('a', 64),
+            1,
+            'sqlite',
+            '2026-10-20T12:00:00Z',
+            ['0001_01_01_000000_create_users_table'],
+            [
+                ['name' => 'users', 'rows' => 3, 'columns' => ['id', 'name'], 'binary_columns' => [], 'file' => 'tables/users.jsonl'],
+                ['name' => 'files', 'rows' => 0, 'columns' => ['id', 'data'], 'binary_columns' => ['data'], 'file' => 'tables/files.jsonl'],
+            ],
+            ['tables/users.jsonl' => str_repeat('b', 64), 'tables/files.jsonl' => str_repeat('c', 64), 'data/settings.json' => str_repeat('d', 64)],
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function decoded(?Manifest $manifest = null): array
+    {
+        return json_decode(($manifest ?? $this->manifest())->toJson(), true, 16, JSON_THROW_ON_ERROR);
+    }
+
+    public function test_a_manifest_survives_being_written_and_read(): void
+    {
+        $manifest = $this->manifest();
+        $read = Manifest::fromJson($manifest->toJson());
+
+        $this->assertEquals($manifest, $read);
+        $this->assertSame(['users', 'files'], $read->tableNames());
+        $this->assertSame(3, $read->table('users')['rows']);
+        $this->assertNull($read->table('missing'));
+    }
+
+    public function test_the_text_names_the_format_and_every_field(): void
+    {
+        $data = $this->decoded();
+
+        $this->assertSame(
+            ['format', 'format_version', 'product', 'app_version', 'schema_fingerprint', 'schema_format', 'database_driver', 'created_at', 'migrations', 'tables', 'files'],
+            array_keys($data)
+        );
+        $this->assertSame(ExportFormat::NAME, $data['format']);
+        $this->assertSame(ExportFormat::VERSION, $data['format_version']);
+    }
+
+    public function test_no_files_still_make_an_object_not_a_list(): void
+    {
+        $empty = new Manifest('books', null, str_repeat('a', 64), 1, 'sqlite', '2026-10-20T12:00:00Z', [], [], []);
+
+        $this->assertStringContainsString('"files": {}', $empty->toJson());
+        $this->assertNull(Manifest::fromJson($empty->toJson())->appVersion);
+    }
+
+    public function test_a_newer_format_version_is_reported_as_a_newer_format_even_if_the_rest_is_unknown(): void
+    {
+        try {
+            Manifest::fromJson(json_encode(['format' => 'anvil-export', 'format_version' => 7, 'brand_new_field' => true]));
+            $this->fail('A newer version was accepted.');
+        } catch (TransferException $exception) {
+            $this->assertStringContainsString('format version 7', $exception->getMessage());
+            $this->assertStringNotContainsString('damaged', $exception->getMessage());
+        }
+    }
+
+    /** @return array<string, array{0: callable(array<string, mixed>&): void, 1: string}> */
+    public static function spoilings(): array
+    {
+        return [
+            'a fingerprint with capital letters' => [static function (array &$data): void {
+                $data['schema_fingerprint'] = str_repeat('A', 64);
+            }, 'schema_fingerprint'],
+            'a version longer than a label' => [static function (array &$data): void {
+                $data['app_version'] = str_repeat('1', 65);
+            }, 'app_version'],
+            'a schema format that is text' => [static function (array &$data): void {
+                $data['schema_format'] = 'one';
+            }, 'schema_format'],
+            'a row count that is text' => [static function (array &$data): void {
+                $data['tables'][0]['rows'] = '3';
+            }, 'row count'],
+            'tables as an object' => [static function (array &$data): void {
+                $data['tables'] = ['users' => $data['tables'][0]];
+            }, '"tables"'],
+            'a table name with a dollar sign' => [static function (array &$data): void {
+                $data['tables'][0]['name'] = 'users$';
+            }, 'no usable name'],
+            'a file name with a dot dot' => [static function (array &$data): void {
+                $data['files']['tables/../x.jsonl'] = str_repeat('a', 64);
+            }, 'never holds'],
+            'a table file no table owns' => [static function (array &$data): void {
+                $data['files']['tables/orphan.jsonl'] = str_repeat('a', 64);
+            }, 'no table in the list owns'],
+        ];
+    }
+
+    /** @param callable(array<string, mixed>&): void $spoil */
+    #[DataProvider('spoilings')]
+    public function test_a_field_of_the_wrong_kind_is_refused_and_named(callable $spoil, string $named): void
+    {
+        $data = $this->decoded();
+        $spoil($data);
+
+        try {
+            Manifest::fromJson(json_encode($data));
+            $this->fail('The manifest was accepted.');
+        } catch (TransferException $exception) {
+            $this->assertStringContainsString('The manifest in this file is damaged', $exception->getMessage());
+            $this->assertStringContainsString($named, $exception->getMessage());
+        }
+    }
+
+    public function test_a_label_is_repeated_only_when_it_is_plain(): void
+    {
+        $this->assertSame('0.1.0-beta+3', Manifest::label('0.1.0-beta+3'));
+        $this->assertSame('books', Manifest::label('books'));
+        $this->assertNull(Manifest::label(null));
+        $this->assertNull(Manifest::label(''));
+        $this->assertNull(Manifest::label('has space'));
+        $this->assertNull(Manifest::label("line\nbreak"));
+        $this->assertNull(Manifest::label('<b>'));
+        $this->assertNull(Manifest::label(str_repeat('a', 65)));
+    }
+
+    public function test_only_names_an_export_holds_are_known(): void
+    {
+        foreach (['data/settings.json', 'data/branding.json', 'data/branding/logo.png', 'tables/users.jsonl', 'tables/zz_test_accounts.jsonl'] as $path) {
+            $this->assertTrue(ExportFormat::isKnownFile($path), $path);
+        }
+
+        foreach (['manifest.json', 'tables/', 'tables/a.b.jsonl', 'tables/a/b.jsonl', 'data/app.key', '../tables/users.jsonl', 'tables/users.jsonl/', 'tables/users.jsonl.php', "tables/users.jsonl\n"] as $path) {
+            $this->assertFalse(ExportFormat::isKnownFile($path), $path);
+        }
+
+        $this->assertTrue(ExportFormat::isTableName('users'));
+        $this->assertTrue(ExportFormat::isTableName('Table_9'));
+        $this->assertFalse(ExportFormat::isTableName(''));
+        $this->assertFalse(ExportFormat::isTableName('a-b'));
+        $this->assertFalse(ExportFormat::isTableName(str_repeat('a', 65)));
+        $this->assertFalse(ExportFormat::isTableName("users\n"));
+    }
+}

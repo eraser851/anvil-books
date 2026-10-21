@@ -35,6 +35,8 @@ The steps run in this order. A step opens only when the ones before it are done,
 
 It asks for nothing else.
 
+**Moving from another install instead.** If you have an export from another install of the same version (see [backup and restore](../backup-restore.md)), the owner step has a link, "import it", that opens `/install/import`. Choose the export file there, and the import brings in the accounts, the data, the business details and the logo instead of steps 3 to 5. It is available once the setup code has been entered and the database step is done, and it goes only into a database that holds no data. The tables are made first, as when setup finishes, and then the file is checked against them; if the file is refused, nothing is imported and the empty tables stay, so setup can go on the usual way. A finished import deletes the setup code and sends you to the sign-in page, where you sign in with an account from the old install.
+
 ### What finishing does
 
 Finishing, in this order:

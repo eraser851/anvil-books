@@ -10,6 +10,11 @@
 
         <p class="muted">This is the owner account for {{ config('anvil.name') }}. Signing in arrives in a later version, so for now the account is only saved.</p>
 
+        <div class="notice info">
+            <strong>Moving from another install?</strong>
+            If you have an export from another install of the same version, <a href="{{ route('install.import') }}">import it</a> instead of creating a new account. The accounts and data come with it.
+        </div>
+
         @include('install.partials.errors')
 
         <div class="stack">

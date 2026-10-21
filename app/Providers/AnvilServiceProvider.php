@@ -77,12 +77,18 @@ class AnvilServiceProvider extends ServiceProvider
      *    one makes the server open a connection elsewhere.
      *  - sign-in: posting the sign-in form, 20 a minute. Wrong passwords are
      *    also limited per account (see SignInRequest).
+     *  - install-import: uploading an export on the setup page, 6 a minute,
+     *    because each one makes the server open and read a whole ZIP file.
+     *  - export: downloading an export (Settings > Export), 6 a minute per
+     *    signed-in person, because each one reads the whole database.
      */
     private function defineRateLimits(): void
     {
         RateLimiter::for('install', fn (Request $request) => Limit::perMinute(60)->by((string) $request->ip()));
         RateLimiter::for('install-code', fn (Request $request) => Limit::perMinute(5)->by((string) $request->ip()));
         RateLimiter::for('install-connection-test', fn (Request $request) => Limit::perMinute(6)->by((string) $request->ip()));
+        RateLimiter::for('install-import', fn (Request $request) => Limit::perMinute(6)->by((string) $request->ip()));
         RateLimiter::for('sign-in', fn (Request $request) => Limit::perMinute(20)->by((string) $request->ip()));
+        RateLimiter::for('export', fn (Request $request) => Limit::perMinute(6)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }

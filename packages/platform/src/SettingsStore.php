@@ -150,6 +150,22 @@ final class SettingsStore
     }
 
     /**
+     * Check settings exactly as write() would, without saving anything, and
+     * return them in the form write() would save. An import uses this to refuse
+     * a settings file it would not be allowed to write, before it changes
+     * anything.
+     *
+     * @param  array<string, mixed>  $settings
+     * @return array<string, mixed>
+     *
+     * @throws InvalidArgumentException a field is unknown or has the wrong kind of value
+     */
+    public function check(array $settings): array
+    {
+        return $this->validated($settings);
+    }
+
+    /**
      * Change the business name and address and nothing else.
      *
      * The saved file is read, only its `business` section is replaced, and the

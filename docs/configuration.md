@@ -18,6 +18,7 @@ These files can be in it. Each is written in one step, so a file is either the o
 | `settings.json` | The answers from the wizard, and nothing else (see below). Settings > Branding can change the business name and address in it later. |
 | `branding.json` | The install's accent color, set in Settings > Branding (see [branding](#branding)). It holds only the fields it knows, today just `accent`, and is deleted when the accent goes back to the default. Not there until an accent has been saved. |
 | `branding/logo.png` | The logo uploaded in Settings > Branding, already checked and redrawn as a PNG of at most 1024 pixels on its longest side. It is served by the app and is never in `public/`. Not there until a logo has been uploaded. |
+| `exports/` | Exports made by `php artisan anvil:export` when you do not name a file, and the hidden temporary files (names start with `.anvil-export-`) of an export in progress, which the next export deletes once they are an hour old. An export holds the password hashes of the accounts and all of your business data, so treat the folder like a backup. Not there until an export has been made. See [backup and restore](backup-restore.md). |
 | The SQLite file | If you chose SQLite in the wizard, the database file you named, such as `anvil.sqlite`. |
 
 `settings.json` has these fields and no others:
@@ -33,7 +34,9 @@ These files can be in it. Each is written in one step, so a file is either the o
 
 **The database password is stored in `settings.json` in plain text,** because the application needs it to connect. Treat the file, and any backup of it, like a password. It is never shown on a page or written to a log. The owner's name, email address and password are not in this file: the owner is a row in the `users` table, with the password stored only as a hash.
 
-**Starting setup again.** Deleting `install.json` makes the site open the setup wizard again, with a new setup code. Setup will not finish while the database already holds an account, so it cannot add a second owner to a database that has one.
+**Starting setup again.** Deleting `install.json` makes the site open the setup wizard again, with a new setup code. Setup will not finish while the database already holds an account, so it cannot add a second owner to a database that has one. Importing an export (see [backup and restore](backup-restore.md)) has the same rule: it only goes into a database that holds no data.
+
+**Exports do not carry `settings.json` whole.** An export holds its `business` and `chart_of_accounts` fields and never its `database` section, so the database password is never in an export. An import writes the importing install's own `database` section back into the new `settings.json`.
 
 The repository's `.gitignore` ignores `settings.json`, `install.json` and `branding.json` wherever they are, and everything in `storage/app` (which is where `branding/logo.png` is by default). They must never be committed.
 

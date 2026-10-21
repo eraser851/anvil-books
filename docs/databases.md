@@ -15,6 +15,7 @@ This page describes what exists today in the repository, and what has and has no
 | Guard packs | Folders for optional MySQL-only and MariaDB-only SQL, and a command to apply them. The folders are empty. | The command does nothing, as designed | No: the command has never run against a server |
 | Three-engine test switch | `ANVIL_TEST_DB` chooses SQLite, MySQL or MariaDB for the test suite | Yes | No: those legs skip until a server is configured |
 | Local CI script | `scripts/ci-local.ps1` and `scripts/ci-local.sh` run every check in order | Yes | The MySQL and MariaDB legs skip until a server is configured |
+| Export and import | A ZIP of every table, found from the live schema, that an install of the same version imports in foreign-key order | Yes | No: those legs have not been run for this change |
 
 "No" means that no one has run it yet, not that it fails. The first run on a server may show differences that the unit tests, which use hand-written samples, could not.
 
@@ -61,7 +62,7 @@ It leaves out names of indexes and constraints, collations, comments, column ord
 
 `--check` also refuses a file that has been edited by hand, because its hash would no longer match its description.
 
-After every `php artisan migrate` (and every rollback) a listener records the live fingerprint as a new row in `anvil_schema_fingerprint`: an `id`, the `fingerprint` (64 characters), `recorded_at`, and an `app_version` that stays empty until the application has a version setting (`anvil.version`). A run with nothing to migrate, and `migrate --pretend`, record nothing. A problem while recording is written to the log and never makes the migration fail. Showing the comparison in Settings, About is planned and is not built.
+After every `php artisan migrate` (and every rollback) a listener records the live fingerprint as a new row in `anvil_schema_fingerprint`: an `id`, the `fingerprint` (64 characters), `recorded_at`, and an `app_version` that stays empty until the application has a version setting (`anvil.version`). A run with nothing to migrate, and `migrate --pretend`, record nothing. A problem while recording is written to the log and never makes the migration fail. Showing the comparison in Settings, About is planned and is not built. Export and import use the same fingerprint: an export records it in its manifest, and an import refuses a database whose fingerprint differs (see [backup and restore](backup-restore.md)).
 
 ### Normalization rules
 

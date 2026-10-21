@@ -32,6 +32,7 @@ class InstalledSiteTest extends TestCase
             'owner' => ['/install/owner'],
             'business' => ['/install/business'],
             'chart' => ['/install/chart'],
+            'import an export' => ['/install/import'],
             'review' => ['/install/done'],
             'an address under install that matches nothing' => ['/install/whatever'],
         ];

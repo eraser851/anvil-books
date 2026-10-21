@@ -6,7 +6,7 @@ Anvil Books is not affiliated with any other product or company named Anvil.
 
 > **Pre-release. Nothing is installable yet.**
 >
-> This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB, and settings for how the app looks (themes and fonts, your business name, logo and accent color); there is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
+> This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; settings for how the app looks (themes and fonts, your business name, logo and accent color); and export and import, which together move an install's data to another install of the same version. There is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
 >
 > Version numbers will start at 0.1.0, and everything before 1.0 is pre-release: it may change without notice.
 
@@ -20,7 +20,7 @@ All of this is planned. None of it is built or verified.
 - Double-entry accounting: a chart of accounts, journal entries and the standard financial reports.
 - Recurring invoices and payment reminders.
 - Time tracking, loans, equipment and year-end preparation.
-- Full export of your data, and encrypted backups you can restore.
+- Encrypted backups you can restore, and scheduled backups. (A full export, and an import of it into another install of the same version, already work: see [backup and restore](docs/backup-restore.md).)
 
 ## Principles
 

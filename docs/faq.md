@@ -18,7 +18,7 @@ The plan is that it does not. There is no telemetry and there are no ads. Any up
 
 ## Who owns my data?
 
-You do. The plan includes a full export in plain formats, so you can leave at any time.
+You do. An export of everything in an install, in plain files (a ZIP of JSON Lines files and a manifest), is built, so you can keep a copy or move to another install of the same version. See [backup and restore](backup-restore.md).
 
 ## Does it use AI?
 

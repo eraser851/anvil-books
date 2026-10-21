@@ -4,8 +4,10 @@ use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\Auth\SignInController;
 use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\DesignController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstallController;
+use App\Http\Controllers\InstallImportController;
 use App\Http\Controllers\NotFoundController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\StartSession;
@@ -34,6 +36,11 @@ Route::prefix('install')->name('install.')->middleware('throttle:install')->cont
     Route::middleware('install.step:owner')->group(function (): void {
         Route::get('/owner', 'owner')->name('owner');
         Route::post('/owner', 'storeOwner')->name('owner.store');
+
+        // Instead of making an owner: bring in an export from another install of the
+        // same version. Open once the database is chosen, closed when setup is finished.
+        Route::get('/import', [InstallImportController::class, 'show'])->name('import');
+        Route::post('/import', [InstallImportController::class, 'store'])->name('import.store')->middleware('throttle:install-import');
     });
 
     Route::middleware('install.step:business')->group(function (): void {
@@ -81,6 +88,10 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/settings/branding/logo', [BrandingController::class, 'storeLogo'])->name('branding.logo.update');
     Route::delete('/settings/branding/logo', [BrandingController::class, 'destroyLogo'])->name('branding.logo.destroy');
     Route::post('/settings/branding/accent', [BrandingController::class, 'updateAccent'])->name('branding.accent.update');
+
+    // Export: everything in this install as one ZIP file. The download is limited to a few a minute.
+    Route::get('/settings/export', [ExportController::class, 'show'])->name('export.show');
+    Route::post('/settings/export', [ExportController::class, 'download'])->name('export.download')->middleware('throttle:export');
 });
 
 // A stylesheet: no session, so fetching it writes nothing and sets no cookie. It

@@ -54,7 +54,7 @@ final class FinishInstall
             throw new InstallException('Some of the steps are not finished yet.');
         }
 
-        $chosen = Wizard::databaseIsChosenByEnvironment() ? null : $this->databaseSettings($database);
+        $chosen = Wizard::databaseIsChosenByEnvironment() ? null : self::databaseSettings($database);
 
         $connection = $this->database->prepare($chosen);
 
@@ -101,12 +101,13 @@ final class FinishInstall
     }
 
     /**
-     * The database section of settings.json, from the database step.
+     * The database section of settings.json, from the database step. Importing
+     * an export during setup (see ImportInstall) saves the same section.
      *
      * @param  array<string, mixed>  $database
      * @return array<string, string|int>
      */
-    private function databaseSettings(array $database): array
+    public static function databaseSettings(array $database): array
     {
         if (! in_array($database['driver'] ?? null, SettingsStore::DRIVERS, true)) {
             throw new InstallException('The database step needs to be done again. Go back to it, choose where your data is kept, then finish setup.');
