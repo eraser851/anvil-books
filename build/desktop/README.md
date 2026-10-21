@@ -262,6 +262,15 @@ The **embedded job** failed when linking the program: 567 undefined references, 
 
 A third run (folder job: passed) tried emptying the image's whole build folder, which also removed tools the builder needs: it stopped at "re2c not installed". The trial's Dockerfile now deletes only `libcurl.a` and `libzip.a`. static-php-cli's source shows that a missing library file makes it build that library again, and that it then passes an explicit "off" for every optional library not in the build (for curl: nghttp2, nghttp3, ngtcp2, libssh2, LDAP, zstd; for libzip: zstd, xz, bzip2), even when leftover files for them are in the build folder.
 
+### Linux trial passed (October 20, 2026)
+
+The fourth run, after commit 5d5f823, passed **both jobs** on GitHub's Ubuntu runner (reported by Tony). The job summaries' figures (program size, build time, timings, memory) were not copied here. Passing means every check in `trial/run-trial.sh` passed for each way of holding the app:
+
+- **Folder** (the official FrankenPHP v1.13.1 program, digest pinned, with the app beside it), and **embedded** (one program built with FrankenPHP's static builder, the app inside it, the image's curl and libzip rebuilt for Anvil's extension list).
+- In both: every extension Anvil needs is present; the runner's first-run steps (storage folders, SQLite file, application key with mode 600, migrations and the setup code, all through `php-cli artisan.php`) work, and a repeat changes nothing; the server answers on 127.0.0.1 only, with no admin port; the smoke test passes: setup with the code read from the data folder, then signing in and out; and Caddy writes nothing into the home folder.
+
+What this does not cover yet: a real desktop session (the menu entry, the user service under systemd, the app-mode window, Omarchy), arm64, musl systems other than the official program's, and the AUR package.
+
 ### Still open
 
 1. **The Caddyfile on Windows:** verified on October 18 (above). Still open: whether PHP warnings and errors from the server process reach a log the user can find.
@@ -275,7 +284,7 @@ A third run (folder job: passed) tried emptying the image's whole build folder, 
 9. **Background work.** Can the scheduler and the queue workers run inside the one process?
 10. **Stopping.** The app keeps running after its window is closed. Windows has `launcher.ps1 -Stop`; Linux has `systemctl --user stop`. Is that acceptable, or does the app need an in-app Quit?
 11. **Windows console flash.** Starting the launcher through PowerShell may flash a console window. A small compiled launcher would avoid it.
-12. **Linux: the single binary.** The Linux workflow asks these: does the static builder produce a program with the extensions the app needs, and how big is it? Does `php-server` load the Caddyfile embedded in the app and ignore the flags, as FrankenPHP's source suggests? Does `php-cli artisan.php` work from any working directory against the embedded app (FrankenPHP's source says it should; see [php-cli on Linux](#php-cli-on-linux))? Does the program stay on 127.0.0.1 with no admin port? Where does the embedded app get unpacked on each start, and how long does that take? Does the program run on both glibc and musl systems and on arm64 (the workflow tries the glibc build of the single binary, and the official musl release as the app-folder program, on x86_64 only)?
+12. **Linux: the single binary.** Partly answered by the trial that passed on October 20 (above): the static builder makes a working program with the extensions the app needs, `php-cli artisan.php` works against the embedded app from the install folder, and the program stays on 127.0.0.1 with no admin port. Still open: how big is the program (the summary has the figure; it is not recorded here)? Does `php-server` use the Caddyfile embedded in the app, or only its own `--listen` flag (both keep it on 127.0.0.1)? Where does the embedded app get unpacked on each start, and how long does that take? Does the program run on musl systems and on arm64 (the trial builds the glibc single program, and uses the official release as the app-folder program, on x86_64 only)?
 13. **Linux: the service and Omarchy.** Does the user service work as written, including the `$XDG_DATA_HOME` fallback and the exit code 78 that stops restarts? Does the app-mode window group correctly under Omarchy? Would Omarchy's own web-app helpers be a better fit than a plain menu entry? Does the PKGBUILD need `!strip`? Are `%E` and `%h` available in the systemd version Omarchy ships?
 14. **Docker.** There is no image and no Dockerfile yet. The Compose file assumes the image listens on all addresses inside the container and that a stock health check is possible. It also does not do the first-run steps (the application key and the migrations).
 15. **Updates.** The in-app updater is a separate work package and is not in these templates.
