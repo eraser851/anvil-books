@@ -11,7 +11,12 @@
 @section('body')
     <main class="plain-body" id="main">
         <div class="plain-card">
-            <a class="brand" href="{{ url('/') }}">{{ config('anvil.name') }}</a>
+            <a class="brand" href="{{ url('/') }}">
+                @if ($brandLogo !== null)
+                    <img src="{{ $brandLogo }}" alt="">
+                @endif
+                <span>{{ config('anvil.name') }}</span>
+            </a>
             <div class="panel">
                 @yield('content')
             </div>

@@ -7,6 +7,7 @@ use Anvil\Core\RecordSchemaFingerprint;
 use Anvil\Platform\ConnectionTester;
 use Anvil\Platform\PdoConnectionTester;
 use Anvil\Ui\Palettes;
+use App\Support\BrandLogo;
 use App\Support\LiveConfiguration;
 use App\Support\RequestAppearance;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -56,6 +57,12 @@ class AnvilServiceProvider extends ServiceProvider
         // is drawn with, read from the request's cookies.
         View::composer('layouts.*', function (ViewContract $view): void {
             $view->with('appearance', RequestAppearance::from(request()));
+        });
+
+        // The two layouts that show the brand get $brandLogo: the address of the
+        // logo to show beside the name, or null (see BrandLogo for which logo wins).
+        View::composer(['layouts.app', 'layouts.plain'], function (ViewContract $view): void {
+            $view->with('brandLogo', BrandLogo::url());
         });
     }
 

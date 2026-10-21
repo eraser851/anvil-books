@@ -18,11 +18,10 @@
 
     <div class="app-shell">
         <aside class="sidebar">
-            @php($logo = config('anvil.logo'))
             <a class="brand" href="{{ route('home') }}">
-                {{-- A logo must be a path on this site: remote images are not allowed. --}}
-                @if (is_string($logo) && $logo !== '' && ! preg_match('~^([a-z][a-z0-9+.-]*:|//)~i', $logo))
-                    <img src="{{ asset($logo) }}" alt="">
+                {{-- The logo is from this site only (the upload, or a path in public/): remote images are not allowed. --}}
+                @if ($brandLogo !== null)
+                    <img src="{{ $brandLogo }}" alt="">
                 @endif
                 <span>{{ config('anvil.name') }}</span>
             </a>
@@ -32,6 +31,7 @@
                 <ul>
                     <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>Home</a></li>
                     <li><a href="{{ route('appearance.edit') }}" @if (request()->routeIs('appearance.edit')) aria-current="page" @endif>Appearance</a></li>
+                    <li><a href="{{ route('branding.edit') }}" @if (request()->routeIs('branding.edit')) aria-current="page" @endif>Branding</a></li>
                     @if (config('anvil.design_page'))
                         <li><a href="{{ route('design') }}" @if (request()->routeIs('design')) aria-current="page" @endif>Design system</a></li>
                     @endif

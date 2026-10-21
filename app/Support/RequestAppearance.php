@@ -2,11 +2,14 @@
 
 namespace App\Support;
 
+use Anvil\Platform\Branding;
 use Anvil\Ui\Appearance;
 use Illuminate\Http\Request;
 
 /**
- * Reads the look of the page out of a request's cookies, once per request.
+ * Reads the look of the page out of a request's cookies, once per request, and
+ * adds the accent color the install chose in Settings > Branding (the default
+ * a person's first Custom theme starts from).
  */
 final class RequestAppearance
 {
@@ -26,6 +29,7 @@ final class RequestAppearance
             $request->cookie(Appearance::CUSTOM_COOKIE),
             $request->cookie(Appearance::FONT_HEADING_COOKIE),
             $request->cookie(Appearance::FONT_BODY_COOKIE),
+            app(Branding::class)->accent(),
         );
 
         $request->attributes->set(self::ATTRIBUTE, $appearance);

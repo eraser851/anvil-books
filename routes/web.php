@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\Auth\SignInController;
+use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\DesignController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstallController;
@@ -72,12 +73,27 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/settings/appearance', [AppearanceController::class, 'edit'])->name('appearance.edit');
     Route::post('/settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
     Route::get('/settings/appearance/preview', [AppearanceController::class, 'preview'])->name('appearance.preview');
+
+    // Branding: the business name and address, the logo and the accent color.
+    // Each part has its own form, so a mistake in one does not hold back another.
+    Route::get('/settings/branding', [BrandingController::class, 'edit'])->name('branding.edit');
+    Route::post('/settings/branding/business', [BrandingController::class, 'updateBusiness'])->name('branding.business.update');
+    Route::post('/settings/branding/logo', [BrandingController::class, 'storeLogo'])->name('branding.logo.update');
+    Route::delete('/settings/branding/logo', [BrandingController::class, 'destroyLogo'])->name('branding.logo.destroy');
+    Route::post('/settings/branding/accent', [BrandingController::class, 'updateAccent'])->name('branding.accent.update');
 });
 
 // A stylesheet: no session, so fetching it writes nothing and sets no cookie. It
 // only repeats the colors saved in the visitor's own cookie, so it needs no sign-in.
 Route::get('/appearance/custom.css', [AppearanceController::class, 'stylesheet'])
     ->name('appearance.custom')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
+
+// The uploaded logo, as an image: no session, so fetching it writes nothing and
+// sets no cookie. It needs no sign-in, because the sign-in page shows it. Before
+// setup has finished it is not reachable: like every page, it goes to /install.
+Route::get('/branding/logo', [BrandingController::class, 'logo'])
+    ->name('branding.logo')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
 
 // Addresses that match nothing still pass through the web middleware, so

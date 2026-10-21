@@ -26,6 +26,9 @@ use JsonException;
  * `users` table, with a hashed password.
  *
  * Writes are atomic: the file is either the old one or the whole new one.
+ * Setup writes the whole file once (write()); afterwards Settings > Branding
+ * can change the business name and address (updateBusiness()) without touching
+ * anything else in it.
  */
 final class SettingsStore
 {
@@ -144,6 +147,65 @@ final class SettingsStore
             $clean,
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
         ).PHP_EOL);
+    }
+
+    /**
+     * Change the business name and address and nothing else.
+     *
+     * The saved file is read, only its `business` section is replaced, and the
+     * whole file is written again through write(), so every other field, the
+     * database section and its password included, comes back exactly as it was
+     * and the file is still either the old one or the whole new one. The values
+     * are checked as write() checks them; this does not loosen that check.
+     *
+     * A file that is there but cannot be read is never replaced: it may hold
+     * the only copy of the database password, and writing over it would lose
+     * that. The same goes for a file with a field write() would refuse.
+     *
+     * @param  string|null  $address  null or empty for no address
+     *
+     * @throws InvalidArgumentException the name or address is not usable, or the saved file holds something write() refuses
+     * @throws StorageException the saved file cannot be read, or the new file could not be written
+     */
+    public function updateBusiness(string $name, ?string $address): void
+    {
+        $saved = $this->readForUpdate();
+        $saved['business'] = ['name' => $name, 'address' => $address];
+
+        $this->write($saved);
+    }
+
+    /**
+     * The saved settings for read-modify-write. No file at all is the same as an
+     * empty one; a file that cannot be read as settings is an error.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws StorageException
+     */
+    private function readForUpdate(): array
+    {
+        $path = $this->path();
+
+        clearstatcache(true, $path);
+
+        if (! is_file($path)) {
+            return [];
+        }
+
+        $json = @file_get_contents($path);
+
+        try {
+            $data = $json === false ? null : json_decode($json, true, 8, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            $data = null;
+        }
+
+        if (! is_array($data)) {
+            throw new StorageException('The settings file in the data folder could not be read, so it was left as it is.');
+        }
+
+        return $data;
     }
 
     /**

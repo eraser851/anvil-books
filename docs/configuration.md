@@ -1,8 +1,8 @@
 # Configuration
 
-Status: planned, except [the data folder](#the-data-folder) and [the database](#the-database), which describe what setup does today.
+Status: planned, except [the data folder](#the-data-folder), [the database](#the-database) and [branding](#branding), which describe what works today.
 
-This page will list the settings you can change and where to change them. The plan has two kinds. Most settings will live inside the app, in Settings, and be changed with a click. A few low-level settings will live in a settings file, using names that start with `ANVIL_`: the product name, the logo, the accent color, the default theme and the data folder. The page will say what each one does, what it defaults to, and which are safe to change. It will never ask you to put a password anywhere except where the app says to. The scaffold already has a few of these names, but none are supported yet. Apart from the two sections below, nothing on this page is built yet.
+This page will list the settings you can change and where to change them. The plan has two kinds. Most settings will live inside the app, in Settings, and be changed with a click. A few low-level settings will live in a settings file, using names that start with `ANVIL_`: the product name, the logo, the accent color, the default theme and the data folder. The page will say what each one does, what it defaults to, and which are safe to change. It will never ask you to put a password anywhere except where the app says to. The scaffold already has a few of these names, but none are supported yet. Apart from the three sections below, nothing on this page is built yet.
 
 ## The data folder
 
@@ -15,7 +15,9 @@ These files can be in it. Each is written in one step, so a file is either the o
 | `setup-code.txt` | The setup code the setup wizard asks for, such as `7KQ2-M9XD-4TBW-HC3F`. It is made on the first visit to the wizard (or by `php artisan anvil:setup-code`, which also shows it) and deleted when setup finishes. Only someone who can read this folder, or run commands on the server, can see it. |
 | `app.key` | The application key, for installs whose environment does not set `APP_KEY`. The first page visit makes it: `base64:` followed by 32 random bytes. It is never replaced; a damaged one is left as it is, because a new key could not read what the old one protected. Back it up with the rest of the folder. The desktop app keeps its key here too. |
 | `install.json` | When setup finished and for which product: `installed_at` (UTC, like `2026-10-16T12:00:00Z`) and `product` (`books`). The site counts as installed only if this file exists, can be read as JSON, has both fields and names this product. Until then, every page goes to `/install`. |
-| `settings.json` | The answers from the wizard, and nothing else (see below). |
+| `settings.json` | The answers from the wizard, and nothing else (see below). Settings > Branding can change the business name and address in it later. |
+| `branding.json` | The install's accent color, set in Settings > Branding (see [branding](#branding)). It holds only the fields it knows, today just `accent`, and is deleted when the accent goes back to the default. Not there until an accent has been saved. |
+| `branding/logo.png` | The logo uploaded in Settings > Branding, already checked and redrawn as a PNG of at most 1024 pixels on its longest side. It is served by the app and is never in `public/`. Not there until a logo has been uploaded. |
 | The SQLite file | If you chose SQLite in the wizard, the database file you named, such as `anvil.sqlite`. |
 
 `settings.json` has these fields and no others:
@@ -33,7 +35,24 @@ These files can be in it. Each is written in one step, so a file is either the o
 
 **Starting setup again.** Deleting `install.json` makes the site open the setup wizard again, with a new setup code. Setup will not finish while the database already holds an account, so it cannot add a second owner to a database that has one.
 
-The repository's `.gitignore` ignores `settings.json` and `install.json` wherever they are, and everything in `storage/app`. They must never be committed.
+The repository's `.gitignore` ignores `settings.json`, `install.json` and `branding.json` wherever they are, and everything in `storage/app` (which is where `branding/logo.png` is by default). They must never be committed.
+
+## Branding
+
+Settings > Branding (open it from the sidebar, signed in) changes how this install looks to everyone who uses it. It has three parts:
+
+- **Business name and address.** Saved in the `business` part of `settings.json`. Only that part changes; every other field in the file, the database section and its password included, is written back exactly as it was. A settings file that cannot be read is never overwritten.
+- **Logo.** A PNG, JPEG or WebP picture of 1 MB or less, checked from its contents, redrawn as a PNG of at most 1024 pixels on its longest side (which removes everything but the picture), and saved as `branding/logo.png`. It needs PHP's gd extension. Served at `/branding/logo` without a sign-in, once setup has finished.
+- **Accent color.** A hex color that passes the same contrast rules as the Custom theme, saved in `branding.json`. It is the color a person's first Custom theme starts from.
+
+Where an environment setting and a choice made in the app both exist, **the choice made in the app wins**, and removing it brings the environment's value back:
+
+| | In the app | Environment | Built in |
+|---|---|---|---|
+| Logo | the uploaded logo | `ANVIL_LOGO`, a path to a file inside `public/` (a web address is ignored) | the product name on its own |
+| Accent color | the accent in `branding.json` | `ANVIL_ACCENT` | `#1d5fbf` |
+
+The product name (`ANVIL_PRODUCT_NAME`) is not changed from the app: the sidebar and the browser tab show it, and the business name is the heading of the home page. See [branding and themes](branding-theming.md) for the details of each part.
 
 ## The database
 

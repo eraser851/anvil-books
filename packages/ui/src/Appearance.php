@@ -39,6 +39,7 @@ final class Appearance
      * @param  CustomTheme|null  $saved  the custom choices stored in the cookie, if valid
      * @param  string  $fontHeading  a key of Fonts::HEADINGS
      * @param  string  $fontBody  a key of Fonts::BODIES
+     * @param  string|null  $installAccent  the accent the install chose in Settings > Branding, as "#rrggbb", or null to use config('anvil.accent')
      */
     public function __construct(
         public readonly string $mode,
@@ -47,6 +48,7 @@ final class Appearance
         public readonly ?CustomTheme $saved,
         public readonly string $fontHeading = Fonts::DEFAULT_HEADING,
         public readonly string $fontBody = Fonts::DEFAULT_BODY,
+        public readonly ?string $installAccent = null,
     ) {}
 
     /**
@@ -55,6 +57,7 @@ final class Appearance
      * @param  mixed  $customCookie  the decrypted anvil_custom cookie
      * @param  mixed  $fontHeadingCookie  the anvil_font_heading cookie
      * @param  mixed  $fontBodyCookie  the anvil_font_body cookie
+     * @param  mixed  $installAccent  the accent saved in Settings > Branding; anything that is not a hex color is ignored
      */
     public static function resolve(
         mixed $themeCookie,
@@ -62,6 +65,7 @@ final class Appearance
         mixed $customCookie,
         mixed $fontHeadingCookie = null,
         mixed $fontBodyCookie = null,
+        mixed $installAccent = null,
     ): self {
         $mode = is_string($themeCookie) && in_array($themeCookie, self::MODES, true)
             ? $themeCookie
@@ -81,7 +85,15 @@ final class Appearance
             $palette = Palettes::default();
         }
 
-        return new self($mode, $theme, $palette, $saved, Fonts::heading($fontHeadingCookie), Fonts::body($fontBodyCookie));
+        return new self(
+            $mode,
+            $theme,
+            $palette,
+            $saved,
+            Fonts::heading($fontHeadingCookie),
+            Fonts::body($fontBodyCookie),
+            Color::isHex($installAccent) ? Color::normalize($installAccent) : null,
+        );
     }
 
     /** The mode used when the person has not chosen one. */
@@ -94,10 +106,19 @@ final class Appearance
 
     /**
      * The choices a first custom theme starts from: the install's own accent.
+     *
+     * That is the accent chosen in Settings > Branding when there is one, and
+     * otherwise the default from config('anvil.accent') (ANVIL_ACCENT).
+     *
+     * @param  string|null  $installAccent  the accent chosen in Settings > Branding
      */
-    public static function seedCustom(): CustomTheme
+    public static function seedCustom(?string $installAccent = null): CustomTheme
     {
-        $accent = config('anvil.accent');
+        $accent = $installAccent;
+
+        if (! is_string($accent) || ! Color::isHex($accent)) {
+            $accent = config('anvil.accent');
+        }
 
         return CustomTheme::make(is_string($accent) && Color::isHex($accent) ? $accent : '#1d5fbf');
     }
@@ -105,7 +126,7 @@ final class Appearance
     /** The custom choices to show in a form: the saved ones, or the seed. */
     public function formCustom(): CustomTheme
     {
-        return $this->saved ?? self::seedCustom();
+        return $this->saved ?? self::seedCustom($this->installAccent);
     }
 
     /** Whether the page uses the custom palette. */

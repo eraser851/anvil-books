@@ -52,7 +52,7 @@ It does not create the chart of accounts yet. If the database cannot be reached,
 - The wizard keeps your answers in your browser session while you go through the steps. Before setup finishes, if the application is set to keep sessions in the database, it keeps them in files under `storage/framework/sessions` instead, because there may be no database tables yet. The database password in the session is encrypted with the application key, and the owner's password is kept only as a hash. The session remembers that the setup code was entered, but not the code itself.
 - **The application key** protects cookies and sessions. If the environment file does not set `APP_KEY`, the first visit makes one and keeps it in `app.key` in the data folder. If the data folder cannot be written, no key can be made, and every page says so instead of opening the wizard.
 - When you finish, the answers go to `settings.json` and `install.json` in the data folder (`ANVIL_DATA_DIR`, which is `storage/app` unless you set it). [Configuration](../configuration.md#the-data-folder) lists every file and exactly what is in each.
-- None of it belongs in version control. The repository's `.gitignore` ignores `settings.json` and `install.json`, and everything in `storage/app`.
+- None of it belongs in version control. The repository's `.gitignore` ignores `settings.json`, `install.json` and `branding.json`, and everything in `storage/app`.
 
 **The database password is stored in `settings.json`, in plain text,** because the application needs it to connect. The file is private to its owner (mode 0600) on systems that support file modes, the data folder is outside `public/`, and the password is never shown on a page or written to a log. Protect the data folder like a password.
 

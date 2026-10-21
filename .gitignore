@@ -16,10 +16,12 @@
 *.log
 *.bak
 
-# Files the setup wizard writes into the data folder. settings.json can hold a
-# database password, so it must never be committed, wherever the folder is.
+# Files the app writes into the data folder. settings.json can hold a database
+# password, so it must never be committed, wherever the folder is. branding.json
+# is one install's own choice of accent color.
 settings.json
 install.json
+branding.json
 
 # Private working folder, never committed
 /.private/

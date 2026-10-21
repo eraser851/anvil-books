@@ -46,7 +46,7 @@ class NoInlineCodeTest extends TestCase
     {
         $names = array_map(static fn (string $path): string => basename($path), $this->bladeFiles());
 
-        foreach (['base.blade.php', 'app.blade.php', 'plain.blade.php', 'design.blade.php', 'appearance.blade.php', 'welcome.blade.php', '404.blade.php', '500.blade.php', 'minimal.blade.php'] as $expected) {
+        foreach (['base.blade.php', 'app.blade.php', 'plain.blade.php', 'design.blade.php', 'appearance.blade.php', 'branding.blade.php', 'welcome.blade.php', '404.blade.php', '500.blade.php', 'minimal.blade.php'] as $expected) {
             $this->assertContains($expected, $names);
         }
     }
@@ -91,6 +91,7 @@ class NoInlineCodeTest extends TestCase
             'home' => ['/'],
             'design page' => ['/design'],
             'appearance page' => ['/settings/appearance'],
+            'branding page' => ['/settings/branding'],
             'a page that does not exist' => ['/no/such/page'],
         ];
     }
@@ -113,7 +114,7 @@ class NoInlineCodeTest extends TestCase
     {
         $custom = CustomTheme::make('#fff59d', '#808080', 'warm', 'jetbrains-mono', 'square');
 
-        foreach (['/', '/design', '/settings/appearance'] as $address) {
+        foreach (['/', '/design', '/settings/appearance', '/settings/branding'] as $address) {
             $html = $this->withCookie('anvil_custom', $custom->toJson())
                 ->withUnencryptedCookies(['anvil_palette' => 'custom', 'anvil_theme' => 'dark', 'anvil_font_heading' => 'montserrat', 'anvil_font_body' => 'atkinson'])
                 ->get($address)

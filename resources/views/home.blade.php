@@ -11,9 +11,10 @@
             <strong>Pre-release</strong>
             Setup and signing in work. Clients, invoices, payments and the rest of the bookkeeping arrive in later versions.
         </div>
-        <p class="muted">The look of the application can already be changed: pick a theme, light or dark mode, and fonts.</p>
+        <p class="muted">The look of the application can already be changed: pick a theme, light or dark mode, and fonts, and set your business name, logo and accent color.</p>
         <div class="cluster">
             <a class="button primary" href="{{ route('appearance.edit') }}">Appearance settings</a>
+            <a class="button secondary" href="{{ route('branding.edit') }}">Branding settings</a>
             @if (config('anvil.design_page'))
                 <a class="button secondary" href="{{ route('design') }}">See every component</a>
             @endif

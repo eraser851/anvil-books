@@ -233,6 +233,123 @@ class SettingsStoreTest extends TestCase
         }
     }
 
+    public function test_updating_the_business_changes_only_the_business_and_keeps_the_rest_byte_for_byte(): void
+    {
+        // A password with characters that JSON writes in a special way, to prove the round trip is exact.
+        $password = 'p@ss/w\\rd "quoted" café ü 日本語 {}[]';
+        $settings = $this->serverSettings();
+        $settings['database']['password'] = $password;
+        $this->store()->write($settings);
+
+        $before = (string) file_get_contents($this->store()->path());
+
+        $this->store()->updateBusiness('Harbor Light Studio', '9 Dock Road');
+
+        $after = (string) file_get_contents($this->store()->path());
+
+        $this->assertSame($settings['database'], $this->store()->read()['database']);
+        $this->assertSame($password, $this->store()->read()['database']['password']);
+        $this->assertSame('empty', $this->store()->read()['chart_of_accounts']);
+        $this->assertSame(['name' => 'Harbor Light Studio', 'address' => '9 Dock Road'], $this->store()->business());
+
+        // Everything but the two business values is the same text as before.
+        $this->assertSame(
+            str_replace(['Test Studio', '1 Test Lane'], ['Harbor Light Studio', '9 Dock Road'], $before),
+            $after,
+        );
+    }
+
+    public function test_updating_the_business_can_clear_the_address(): void
+    {
+        $this->store()->write($this->serverSettings());
+
+        $this->store()->updateBusiness('Test Studio', null);
+        $this->assertSame(['name' => 'Test Studio', 'address' => null], $this->store()->business());
+
+        $this->store()->updateBusiness('Test Studio', '5 Other Street');
+        $this->store()->updateBusiness('Test Studio', '');
+        $this->assertSame(['name' => 'Test Studio', 'address' => null], $this->store()->business());
+    }
+
+    public function test_updating_the_business_keeps_a_sqlite_database_section_and_a_missing_section_stays_missing(): void
+    {
+        $this->store()->write(['database' => ['driver' => 'sqlite', 'file' => 'books.sqlite'], 'business' => ['name' => 'Old', 'address' => null]]);
+
+        $this->store()->updateBusiness('New', null);
+
+        $this->assertSame(
+            ['database' => ['driver' => 'sqlite', 'file' => 'books.sqlite'], 'business' => ['name' => 'New', 'address' => null]],
+            $this->store()->read(),
+        );
+        $this->assertArrayNotHasKey('chart_of_accounts', $this->store()->read());
+    }
+
+    public function test_updating_the_business_works_when_there_is_no_settings_file_yet(): void
+    {
+        $this->store()->updateBusiness('First Name', null);
+
+        $this->assertSame(['business' => ['name' => 'First Name', 'address' => null]], $this->store()->read());
+    }
+
+    public function test_updating_the_business_is_checked_like_any_write(): void
+    {
+        $this->store()->write($this->serverSettings());
+        $before = (string) file_get_contents($this->store()->path());
+
+        try {
+            $this->store()->updateBusiness('', 'x');
+            $this->fail('An empty name should have been refused.');
+        } catch (InvalidArgumentException) {
+            // Expected.
+        }
+
+        $this->assertSame($before, file_get_contents($this->store()->path()));
+    }
+
+    public function test_updating_the_business_never_replaces_a_file_it_cannot_read(): void
+    {
+        // This file may hold the only copy of the database password, so it must not be written over.
+        foreach (['{ "database": { "password": "'.self::SECRET.'"', '"just text"', '', '[1,2'] as $damaged) {
+            file_put_contents($this->store()->path(), $damaged);
+
+            try {
+                $this->store()->updateBusiness('New Name', null);
+                $this->fail('A damaged file should not have been replaced.');
+            } catch (StorageException $exception) {
+                $this->assertStringNotContainsString(self::SECRET, $exception->getMessage());
+            }
+
+            $this->assertSame($damaged, file_get_contents($this->store()->path()));
+        }
+    }
+
+    public function test_updating_the_business_never_replaces_a_file_that_holds_something_it_would_refuse(): void
+    {
+        $text = json_encode(['business' => ['name' => 'Old', 'address' => null], 'something_else' => self::SECRET]);
+        file_put_contents($this->store()->path(), $text);
+
+        try {
+            $this->store()->updateBusiness('New Name', null);
+            $this->fail('A file with an unknown field should not have been replaced.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringNotContainsString(self::SECRET, $exception->getMessage());
+        }
+
+        $this->assertSame($text, file_get_contents($this->store()->path()));
+    }
+
+    public function test_updating_the_business_leaves_no_temporary_file_and_a_private_file(): void
+    {
+        $this->store()->write($this->serverSettings());
+        $this->store()->updateBusiness('Another Name', null);
+
+        $this->assertSame(['settings.json'], array_values(array_diff(scandir($this->dataDirectory()) ?: [], ['.', '..'])));
+
+        if (DIRECTORY_SEPARATOR !== '\\') {
+            $this->assertSame('0600', substr(sprintf('%o', fileperms($this->store()->path())), -4));
+        }
+    }
+
     public function test_reading_a_damaged_file_gives_nothing(): void
     {
         file_put_contents($this->store()->path(), '{ not json');

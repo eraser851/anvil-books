@@ -6,7 +6,7 @@ Anvil Books is not affiliated with any other product or company named Anvil.
 
 > **Pre-release. Nothing is installable yet.**
 >
-> This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; there is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
+> This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB, and settings for how the app looks (themes and fonts, your business name, logo and accent color); there is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
 >
 > Version numbers will start at 0.1.0, and everything before 1.0 is pre-release: it may change without notice.
 
@@ -48,7 +48,7 @@ Databases: SQLite (the default, for one person on one computer), MySQL 8 and Mar
 
 ## Documentation
 
-Start with the [documentation index](docs/README.md). Every page is a stub for now and says so at the top.
+Start with the [documentation index](docs/README.md). Most pages are stubs for now and say so at the top.
 
 - Installing: [Windows](docs/install/windows.md), [Linux](docs/install/linux.md), [shared hosting](docs/install/shared-hosting.md), [Docker](docs/install/docker.md), [macOS](docs/install/macos.md)
 - Running it: [upgrading](docs/upgrade.md), [backup and restore](docs/backup-restore.md), [databases](docs/databases.md), [configuration](docs/configuration.md), [branding and themes](docs/branding-theming.md)
