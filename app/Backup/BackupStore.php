@@ -7,6 +7,8 @@ use App\Transfer\Exporter;
 use App\Transfer\ExportFormat;
 use App\Transfer\TransferException;
 use Carbon\CarbonInterface;
+use Illuminate\Http\UploadedFile;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 
 /**
  * The folder where backups are kept: backups/ in the data folder, or the folder
@@ -167,6 +169,40 @@ final class BackupStore
     public function scratchName(string $kind): string
     {
         return $this->scratchPath().DIRECTORY_SEPARATOR.BackupFormat::TEMPORARY_PREFIX.bin2hex(random_bytes(8)).'.'.$kind;
+    }
+
+    /**
+     * Move a backup that was uploaded in a browser out of the system's temporary
+     * folder and into the private scratch folder, under a hidden name, at once.
+     * It holds only sealed bytes, but it is still the whole install, so it is
+     * kept in the one folder that is private to its owner (mode 0700 and 0600
+     * where the platform has modes), never in the backups folder, and is deleted
+     * at shutdown even after a fatal error. The caller deletes it when it is
+     * done; the next backup, check or restore deletes one that is an hour old.
+     *
+     * @throws BackupException
+     */
+    public function stageUpload(UploadedFile $upload): string
+    {
+        if (! $upload->isValid()) {
+            throw new BackupException('The backup file did not arrive whole. Try uploading it again.');
+        }
+
+        $this->prepareScratch();
+        $this->sweepStale();
+
+        $path = $this->scratchName('upload');
+        $this->deleteAtShutdown($path);
+
+        try {
+            $upload->move(dirname($path), basename($path));
+        } catch (FileException) {
+            throw new BackupException('The uploaded backup could not be stored. Check that this site may write to the data folder and that it has free space.');
+        }
+
+        @chmod($path, 0600);
+
+        return $path;
     }
 
     /**

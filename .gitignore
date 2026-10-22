@@ -24,6 +24,7 @@ settings.json
 install.json
 branding.json
 backup-runs.json
+backup-key.json
 # The backup key opens every backup. It must never be committed, wherever the data folder is.
 backup.key
 

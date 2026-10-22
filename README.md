@@ -20,7 +20,7 @@ All of this is planned. None of it is built or verified.
 - Double-entry accounting: a chart of accounts, journal entries and the standard financial reports.
 - Recurring invoices and payment reminders.
 - Time tracking, loans, equipment and year-end preparation.
-- Backups of your whole install. (Encrypted backups, a daily schedule, checking a backup and restoring one already work, as do a full export and an import of it into another install of the same version: see [backup and restore](docs/backup-restore.md).)
+- Backups of your whole install. (Encrypted backups, a daily schedule with a catch-up for a missed day, saving a copy of the key, checking a backup and restoring one, on the command line or on the setup pages, already work, as do a full export and an import of it into another install of the same version: see [backup and restore](docs/backup-restore.md).)
 
 ## Principles
 

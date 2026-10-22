@@ -8,11 +8,14 @@
     Given by BackupsController:
       missing    a sentence when PHP lacks what backups need (sodium, zip), else null
       key        where the key comes from and whether it can be used (never the key itself)
+      copy       about a copy of the key file: offer (the app made the key file, so it can give a
+                 copy), grant (one download without the password is allowed now), saved (when the
+                 owner said a copy is saved, or null), downloads and lastDownload
       folder     where backups are kept
       backups    the backups in the folder: name, made, size
       last       the last run, or null
       runs       the latest runs
-      schedule   enabled, time, timezone
+      schedule   enabled, time, timezone, catchUp (the check for a missed backup is on), catchUpHours
       retention  how many days, weeks and months are kept
 --}}
 
@@ -71,12 +74,18 @@
                 @endif
 
                 @if ($schedule['enabled'])
-                    <p>A backup is scheduled every day at {{ $schedule['time'] }} ({{ $schedule['timezone'] }}). It happens only if something runs the scheduler at that time: a cron line that runs <code>php artisan schedule:run</code> every minute, or the desktop app while it is open. A computer that is switched off makes no backup that day.</p>
+                    <p>A backup is scheduled every day at {{ $schedule['time'] }} ({{ $schedule['timezone'] }}). It happens only if something runs the scheduler at that time: a cron line that runs <code>php artisan schedule:run</code> every minute, or the desktop app while it is open.</p>
+
+                    @if ($schedule['catchUp'])
+                        <p>If the computer was switched off at that time, a catch-up check makes the missed backup later: every hour while the scheduler runs, and each time the desktop app starts. It makes one only when today's time has passed and there is no backup from the last {{ $schedule['catchUpHours'] }} {{ $schedule['catchUpHours'] === 1 ? 'hour' : 'hours' }}, and it tries once a day at most. A catch-up shows in the history below as "Catch-up".</p>
+                    @else
+                        <p class="muted">The catch-up check is switched off (<code>ANVIL_BACKUP_CATCH_UP</code>), so a computer that is switched off at that time makes no backup that day.</p>
+                    @endif
                 @else
                     <p>The daily backup is switched off (<code>ANVIL_BACKUP_SCHEDULE</code>). Backups are made only when you ask.</p>
                 @endif
 
-                <p class="muted">After each scheduled backup, old ones are cleaned up: the newest backup of each of the last {{ $retention->daily }} days, {{ $retention->weekly }} weeks and {{ $retention->monthly }} months is kept. The newest backup is always kept. "Back up now" never deletes anything itself, but the next scheduled backup applies these rules to what it made, so copy a backup you want to keep for good somewhere else.</p>
+                <p class="muted">After each scheduled or catch-up backup, old ones are cleaned up: the newest backup of each of the last {{ $retention->daily }} days, {{ $retention->weekly }} weeks and {{ $retention->monthly }} months is kept. The newest backup is always kept. "Back up now" never deletes anything itself, but the next scheduled backup applies these rules to what it made, so copy a backup you want to keep for good somewhere else.</p>
             </div>
         </section>
 
@@ -126,8 +135,55 @@
 
                 <div class="notice warning" role="note">
                     <strong>Keep a copy of the key somewhere else</strong>
-                    A backup is for the day this computer is gone, and the key must not be gone with it. Copy the key file (or write the passphrase down) in a password manager or on a drive that you keep elsewhere. Without it, no one can open a backup, including you. This page never shows the key.
+                    A backup is for the day this computer is gone, and the key must not be gone with it. Without the key, no one can open a backup, including you and including the project. A key kept only on this computer, beside the backups, protects them only from someone who gets the backups alone; it does not survive losing the computer. Copy the key file (or write the passphrase down) in a password manager or on a drive that you keep elsewhere. Anyone who has a copy can open your backups, so keep it as private as a password. This page never shows the key.
                 </div>
+
+                @error('key_copy')
+                    <div class="notice danger" role="alert">
+                        <strong>No copy was sent</strong>
+                        {{ $message }}
+                    </div>
+                @enderror
+
+                @if ($copy['offer'])
+                    <div class="stack" id="key-copy">
+                        <h3>Save a copy of your key</h3>
+
+                        @if ($copy['saved'] !== null)
+                            <p class="muted">You said on {{ $copy['saved'] }} that a copy is saved somewhere else.@if ($copy['downloads'] > 0) A copy was downloaded {{ $copy['downloads'] }} {{ $copy['downloads'] === 1 ? 'time' : 'times' }}, last on {{ $copy['lastDownload'] }}.@endif</p>
+                        @else
+                            <p>You have not said yet that a copy is saved. The copy is the key file itself, a few lines of text, sent to your browser as a download. It is never shown on a page.@if ($copy['downloads'] > 0) A copy was downloaded {{ $copy['downloads'] }} {{ $copy['downloads'] === 1 ? 'time' : 'times' }}, last on {{ $copy['lastDownload'] }}.@endif</p>
+                        @endif
+
+                        <form method="post" action="{{ route('backups.key.copy') }}" class="stack" novalidate>
+                            @csrf
+
+                            @if ($copy['grant'])
+                                <p>The key file was just made, so you can download one copy now without your password.</p>
+                            @else
+                                <x-field name="password" label="Your password" type="password" :secret="true" autocomplete="current-password" help="Needed to download a copy of the key file. Each download is noted in the application log, without the key." />
+                            @endif
+
+                            <div class="cluster">
+                                <button type="submit" class="button primary">Download a copy of the key file</button>
+                            </div>
+                        </form>
+
+                        @if ($copy['saved'] === null)
+                            <form method="post" action="{{ route('backups.key.saved') }}" class="stack" novalidate>
+                                @csrf
+
+                                <p class="help">When the copy is somewhere other than this computer, say so, and the reminder goes away.</p>
+
+                                <div class="cluster">
+                                    <button type="submit" class="button secondary">I have saved a copy</button>
+                                </div>
+                            </form>
+                        @endif
+                    </div>
+                @elseif ($key['set'] && $key['problem'] === null)
+                    <p class="muted">This key does not come from a key file that this app made, so the app cannot give you a copy. Keep your own copy of it somewhere other than this computer.</p>
+                @endif
             </div>
         </section>
 
@@ -213,7 +269,7 @@
             </div>
 
             <div class="stack">
-                <p>A restore goes into an install that has no data yet, so it can never merge into or overwrite someone's books. That is why it is done on a new install, not on this page.</p>
+                <p>A restore goes into an install that has no data yet, so it can never merge into or overwrite someone's books. That is why it is done on a new install, not on this page. On a new install, the setup pages have a "restore" link on the account step that takes the backup file and the key file or passphrase in the browser, so a computer with no command line can restore too.</p>
 
                 <ol>
                     <li>Install the <strong>same version</strong> of {{ config('anvil.name') }} where you want the books, and run its setup as far as choosing the database. (If you can run commands there, <code>php artisan migrate</code> makes the tables.)</li>

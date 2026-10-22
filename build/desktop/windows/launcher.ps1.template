@@ -47,6 +47,15 @@
     enters it and moves on to the first step. Once setup has finished there is
     no code, and the launcher opens the app's home page.
 
+    Once the server answers, and only when setup has finished, it also starts a
+    check for a missed backup in the background ("php.exe artisan
+    anvil:backup:catch-up --scheduled"; see docs/backup-restore.md). The app has no
+    scheduler of its own yet, so a computer that was switched off at the daily
+    backup time gets its backup from this check, each time the app starts. The
+    check makes a backup only when today's backup time has passed and there is no
+    backup from the last 24 hours, and it tries once a day at most. The launcher
+    does not wait for it; its result is in the run log that Settings > Backups shows.
+
     It talks only to 127.0.0.1 and sends nothing anywhere else.
 
 .PARAMETER NoOpen
@@ -683,6 +692,29 @@ function Exit-LauncherLock {
     $Lock.Dispose()
 }
 
+# After the server answers, and only once setup has finished: the check for a
+# missed backup, started detached like the server, so the window does not wait
+# for it. It does nothing at all when a backup is not due, and it never runs
+# beside another backup. Nothing that goes wrong here may stop the app opening.
+function Start-BackupCatchUp {
+    param(
+        $Paths,
+        [string]$DataDirectory
+    )
+    if (-not (Test-Path -LiteralPath (Join-Path $DataDirectory 'install.json'))) {
+        return
+    }
+    try {
+        Start-Process -FilePath $Paths.Php `
+            -ArgumentList 'artisan anvil:backup:catch-up --scheduled' `
+            -WorkingDirectory $Paths.App `
+            -WindowStyle Hidden | Out-Null
+        Write-LauncherLog -Message 'Started the check for a missed backup (in the background).'
+    } catch {
+        Write-LauncherLog -Message ('Could not start the check for a missed backup: ' + $_.Exception.Message)
+    }
+}
+
 function Start-App {
     param(
         $Paths,
@@ -704,6 +736,7 @@ function Start-App {
         throw "$AppName did not answer within $TimeoutSeconds seconds. Details are in the log folder: $logDirectory"
     }
     Write-LauncherLog -Message 'The server answers.'
+    Start-BackupCatchUp -Paths $Paths -DataDirectory $DataDirectory
 }
 
 function Invoke-Launcher {

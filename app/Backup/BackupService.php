@@ -10,6 +10,7 @@ use App\Transfer\Manifest;
 use App\Transfer\TransferException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
+use LogicException;
 use Throwable;
 
 /**
@@ -56,12 +57,65 @@ final class BackupService
     /**
      * Make a backup now.
      *
-     * @param  string  $trigger  "scheduled", "manual" (the Backups page) or "command"
+     * @param  string  $trigger  "scheduled", "manual" (the Backups page), "command" or "catch-up"
      * @param  bool  $prune  delete old backups by the retention rules afterwards
      *
      * @throws BackupException the backup could not be made; the run is in the log, unless setup has not finished or another backup is running
      */
     public function backup(string $trigger, bool $prune = true): BackupResult
+    {
+        return $this->make($trigger, $prune, null) ?? throw new LogicException('A backup that was not asked to check anything first was not made.');
+    }
+
+    /**
+     * Make the backup that the daily schedule missed, when one is missing (see
+     * CatchUp for the rules), and say what was decided.
+     *
+     * The rules are checked once without the lock, which is cheap and lets the
+     * usual answer ("nothing is missing") cost nothing, and again under the
+     * lock, so two checks that start together make at most one backup. A
+     * backup or a restore that is running makes this one stop with a
+     * BackupBusyException and no record. The run that is made is recorded with
+     * the trigger "catch-up", and old backups are cleaned up after it like
+     * after a scheduled one.
+     *
+     * @param  bool  $dryRun  only decide; make nothing and record nothing
+     * @param  CarbonImmutable|null  $now  the time to decide at (the clock, unless a test says)
+     *
+     * @throws BackupException the catch-up backup could not be made, or another backup is running (BackupBusyException)
+     */
+    public function catchUp(bool $dryRun = false, ?CarbonImmutable $now = null): CatchUpResult
+    {
+        $decision = $this->catchUpDecision($now ?? CarbonImmutable::now('UTC'));
+
+        if ($dryRun || ! $decision->due() || ! $this->state->isInstalled()) {
+            return new CatchUpResult($decision, null);
+        }
+
+        $backup = $this->make('catch-up', true, fn (): bool => $this->catchUpDecision($now ?? CarbonImmutable::now('UTC'))->due());
+
+        return new CatchUpResult($decision, $backup);
+    }
+
+    /** Whether a catch-up backup is due at this time, by the rules in CatchUp. Changes nothing. */
+    public function catchUpDecision(CarbonImmutable $now): CatchUpDecision
+    {
+        $keySet = CatchUp::enabled() && $this->keys->describe()['set'];
+
+        return CatchUp::decide(
+            $this->runs->all(),
+            array_map(static fn (BackupFile $file): CarbonImmutable => $file->time, $this->store->list()),
+            $now,
+            $keySet,
+        );
+    }
+
+    /**
+     * The one place a backup is made.
+     *
+     * @param  (callable(): bool)|null  $stillNeeded  asked once the lock is held: false means another process made the backup first, and nothing is made (null is returned)
+     */
+    private function make(string $trigger, bool $prune, ?callable $stillNeeded): ?BackupResult
     {
         $at = CarbonImmutable::now('UTC');
 
@@ -86,6 +140,11 @@ final class BackupService
         $temporary = [];
 
         try {
+            // The rules are checked again with the lock held: another check may have made the backup since the first look.
+            if ($stillNeeded !== null && ! $stillNeeded()) {
+                return null;
+            }
+
             $this->store->sweepStale();
 
             // The archive is the whole install in the clear: it goes in the private scratch folder, never
@@ -215,9 +274,17 @@ final class BackupService
      * Importer refuses anything it refuses for an export, and changes nothing
      * when it does.
      *
+     * The command restores into the database this install is set up to use. The
+     * setup wizard's restore page (see App\Install\RestoreInstall) names the
+     * database in $destination instead: a function that is called only after the
+     * backup has been opened and checked completely, so a backup that is refused
+     * has not touched the database at all, and that returns where to restore to.
+     *
+     * @param  (callable(): array{0: array<string, string|int>|null, 1: string|null})|null  $destination  returns the database section settings.json is to have afterwards and the connection to import into; null means this install's own settings and default connection
+     *
      * @throws BackupException|TransferException
      */
-    public function restore(string $path, BackupSecret $secret): RestoreResult
+    public function restore(string $path, BackupSecret $secret, ?callable $destination = null): RestoreResult
     {
         BackupFormat::requireSupport();
 
@@ -230,10 +297,14 @@ final class BackupService
         $lock = $this->lock();
 
         try {
-            $summary = $this->withArchive($block, $secret, function (ExportArchive $archive) use ($block) {
+            $summary = $this->withArchive($block, $secret, function (ExportArchive $archive) use ($block, $destination) {
                 $this->requireConsistent($block->header, $archive->manifest());
 
-                return $this->importer->import($archive, $this->importer->currentDatabaseSettings());
+                [$database, $connection] = $destination === null
+                    ? [$this->importer->currentDatabaseSettings(), null]
+                    : $destination();
+
+                return $this->importer->import($archive, $database, $connection);
             });
         } finally {
             $this->unlock($lock);

@@ -74,6 +74,9 @@ final class BackupFormat
     /** The run log in the data folder. */
     public const RUNS_FILE = 'backup-runs.json';
 
+    /** What this install knows about copies of its key file (never the key), in the data folder. */
+    public const KEY_STATE_FILE = 'backup-key.json';
+
     /** Held while a backup is made, so two never run at once. Kept in the backups folder. */
     public const LOCK_FILE = '.anvil-backup.lock';
 

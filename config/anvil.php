@@ -157,6 +157,14 @@ return [
     | application's time zone). The scheduler itself still has to be run (a
     | cron line, or the desktop app's own).
     |
+    | "catch_up" and "catch_up_hours": a computer that is switched off at the
+    | daily time must still get its daily backup. A check, run every hour by
+    | the scheduler and once each time the desktop app starts, makes a backup
+    | when the daily time has passed today and there is no backup from the last
+    | "catch_up_hours" hours (24 by default). It makes at most one catch-up
+    | attempt for each day, and never while another backup is running. "catch_up"
+    | false switches the check off; the daily backup is not affected.
+    |
     | "keep": how many days, weeks and months of backups retention keeps.
     | The newest backup is always kept, whatever these say.
     |
@@ -178,6 +186,8 @@ return [
         'schedule' => env('ANVIL_BACKUP_SCHEDULE', true),
         'time' => env('ANVIL_BACKUP_TIME', '02:30'),
         'timezone' => env('ANVIL_BACKUP_TIMEZONE'),
+        'catch_up' => env('ANVIL_BACKUP_CATCH_UP', true),
+        'catch_up_hours' => env('ANVIL_BACKUP_CATCH_UP_HOURS', 24),
         'keep' => [
             'daily' => env('ANVIL_BACKUP_KEEP_DAILY', 7),
             'weekly' => env('ANVIL_BACKUP_KEEP_WEEKLY', 4),

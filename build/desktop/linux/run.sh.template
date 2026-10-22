@@ -17,7 +17,16 @@
 #      folder. Then, until setup has finished, makes sure there is a setup code
 #      ("artisan.php anvil:setup-code", kept in setup-code.txt in the data
 #      folder), which the launcher uses to open setup. The code is never logged.
-#   4. Starts the server as this same process (exec), so the service manager
+#   4. Once setup has finished, starts a check for a missed backup in the
+#      background ("artisan.php anvil:backup:catch-up --scheduled"; see
+#      docs/backup-restore.md). The app has no scheduler of its own yet, so a
+#      computer that was switched off at the daily backup time gets its backup
+#      from this check, each time the app starts. It makes a backup only when
+#      today's backup time has passed and there is no backup from the last 24
+#      hours, tries once a day at most, and never runs beside another backup.
+#      Nothing waits for it: its result is in the run log that Settings > Backups
+#      shows.
+#   5. Starts the server as this same process (exec), so the service manager
 #      sees the real server and starting the service never waits for it.
 #
 # Artisan runs as artisan.php, not artisan: with the app embedded, php-cli finds
@@ -209,6 +218,15 @@ fi
 if [ "$prepare_only" = yes ]; then
     log "First-run steps are done (prepare only)."
     exit 0
+fi
+
+# 3c. The check for a missed backup, once setup has finished, in the background.
+# It does nothing when no backup is due. Its output is thrown away (the run log
+# records what it made or why it failed) and only its errors reach the launcher log.
+# A failure here never stops the server from starting.
+if [ -e "$data/install.json" ]; then
+    ( "$program" php-cli artisan.php anvil:backup:catch-up --scheduled > /dev/null 2>> "$log_file" || true ) &
+    log "Started the check for a missed backup (in the background)."
 fi
 
 # 4. The server.

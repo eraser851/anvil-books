@@ -25,6 +25,15 @@ In both layouts, every check passed:
 
 The figures from the run's summaries (program size, build time, timings, memory) were not copied into the project's notes.
 
+## Backups on the desktop (planned)
+
+None of this has been tried on a real desktop. The app has the pieces, and the templates are wired to use most of them:
+
+- **A missed backup is made up.** The desktop app has no scheduler of its own yet, so a computer that is switched off at the daily backup time would make no backup. Instead the runner starts a check in the background each time the app starts (once setup has finished): it makes the daily backup when the daily time has passed and there is none from the last 24 hours. See [a missed backup](../backup-restore.md#a-missed-backup-the-catch-up-check).
+- **The key.** The home page tells you to make a backup key and, once you have, to save a copy of it somewhere other than the computer, until you say you have.
+- **A restore without a terminal.** On a new computer, the setup pages have a "restore it" link that takes the backup file and the key file or passphrase in the browser (see [restoring on the setup pages](../backup-restore.md#restoring-on-the-setup-pages)).
+- **Not done: the upload limit.** The Linux program has no `php.ini`, so PHP's defaults apply to it (2 MB for a file, 8 MB for a request), and a backup bigger than that is refused by the restore page, with a message that names the limit. The Windows `php.ini` template raises them. For Linux the plan is to raise them in the Caddyfile (a `php_ini` setting in the `frankenphp` block of the global options); that has not been tried, so it is not in the template yet. Until it is, restore a bigger backup with `php artisan anvil:backup:restore` (through the program's `php-cli artisan.php`).
+
 ## What has not been tried
 
 These are open, and nothing on this page should be read as saying they work. The list is in [the build notes](../../build/desktop/README.md#still-open).
@@ -35,6 +44,7 @@ These are open, and nothing on this page should be read as saying they work. The
 - Whether the single program uses the Caddyfile embedded in it, or only its own listen flag. Either keeps it on 127.0.0.1.
 - How large the single program is, where the embedded app is unpacked on each start, and how long that takes.
 - The launcher's step that reads the setup code and opens setup already unlocked.
+- The runner's start-up check for a missed backup, and a restore of a real backup on the setup pages with the program's upload limits.
 - Whether the idle app sends nothing at all over the network. "No telemetry" is a design rule; it is not yet confirmed by a network capture.
 
 Templates: planned; the trial above is the only thing that has run them. The build templates are in [`build/desktop/`](../../build/desktop/README.md): the [menu entry](../../build/desktop/linux/anvil-books.desktop.template), the [user service](../../build/desktop/linux/anvil-books.service.template), the [runner](../../build/desktop/linux/run.sh.template), the [launcher](../../build/desktop/linux/launch.sh.template), the [server configuration](../../build/desktop/Caddyfile.template), the [AUR package recipe](../../build/desktop/linux/PKGBUILD.template) and the [Omarchy install helper](../../build/desktop/linux/install-omarchy.sh.template).

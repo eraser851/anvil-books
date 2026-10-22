@@ -34,6 +34,16 @@ extension=zip
 memory_limit = 256M
 date.timezone = UTC
 
+; The most a browser may upload to this app. The setup pages restore an encrypted
+; backup or import an export from a file the person chooses, and PHP's own limits
+; (2M for a file, 8M for a whole request) are far smaller than a real backup. This
+; app listens only on this computer, so the limit protects nothing here; it is
+; set high so that a restore on a computer with no command line works. The
+; request limit is a little larger than the file limit because the form carries
+; more than the file. The restore page tells the person what the limit is.
+upload_max_filesize = 1024M
+post_max_size = 1030M
+
 ; Laravel reads LARAVEL_STORAGE_PATH from $_ENV, so $_ENV must be filled in.
 ; This is PHP's own default; it is written down so a copied production template
 ; cannot change it.

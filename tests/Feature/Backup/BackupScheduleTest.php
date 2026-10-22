@@ -20,8 +20,26 @@ class BackupScheduleTest extends TestCase
 {
     use RunsOnEngines;
 
-    /** The schedule entries for backups, from a schedule built fresh from the current settings. */
+    /** The daily backup entry, from a schedule built fresh from the current settings. */
     private function entries(): array
+    {
+        return array_values(array_filter(
+            $this->allEntries(),
+            static fn (Event $event): bool => ! str_contains((string) $event->command, 'catch-up')
+        ));
+    }
+
+    /** The hourly catch-up entry (see BackupCatchUpTest for what it does). */
+    private function catchUpEntries(): array
+    {
+        return array_values(array_filter(
+            $this->allEntries(),
+            static fn (Event $event): bool => str_contains((string) $event->command, 'anvil:backup:catch-up')
+        ));
+    }
+
+    /** Every backup entry of a schedule built fresh from the current settings. */
+    private function allEntries(): array
     {
         $schedule = new Schedule;
         BackupSchedule::register($schedule);
@@ -37,7 +55,7 @@ class BackupScheduleTest extends TestCase
         // The real schedule, as routes/console.php built it when the console started.
         $events = array_values(array_filter(
             app(Schedule::class)->events(),
-            static fn (Event $event): bool => str_contains((string) $event->command, 'anvil:backup')
+            static fn (Event $event): bool => str_contains((string) $event->command, 'anvil:backup') && ! str_contains((string) $event->command, 'catch-up')
         ));
 
         $this->assertCount(1, $events);
@@ -54,6 +72,7 @@ class BackupScheduleTest extends TestCase
         $this->assertSame(0, $exit, $output);
         $this->assertStringContainsString('30 2 * * *', $output);
         $this->assertStringContainsString('anvil:backup --scheduled', $output);
+        $this->assertStringContainsString('anvil:backup:catch-up --scheduled', $output);
     }
 
     public function test_the_default_is_half_past_two_every_day(): void
@@ -165,6 +184,7 @@ class BackupScheduleTest extends TestCase
 
         $this->assertSame($enabled, BackupSchedule::enabled());
         $this->assertCount($enabled ? 1 : 0, $this->entries());
+        $this->assertCount($enabled ? 1 : 0, $this->catchUpEntries(), 'the catch-up check goes with the daily backup');
     }
 
     public function test_the_scheduler_runs_the_command_that_exists(): void
@@ -175,5 +195,59 @@ class BackupScheduleTest extends TestCase
         $this->assertMatchesRegularExpression('/artisan.* anvil:backup .*--scheduled/', (string) $command);
         $this->assertArrayHasKey('anvil:backup', Artisan::all());
         $this->assertTrue(Artisan::all()['anvil:backup']->getDefinition()->hasOption('scheduled'));
+    }
+
+    // The hourly catch-up entry ---------------------------------------------------------
+
+    public function test_there_is_an_hourly_check_for_a_missed_backup_half_an_hour_from_the_daily_one(): void
+    {
+        $events = $this->catchUpEntries();
+
+        $this->assertCount(1, $events);
+        $this->assertStringContainsString('--scheduled', (string) $events[0]->command);
+        $this->assertSame('0 * * * *', $events[0]->expression, 'the daily backup is at :30, so the check is at :00');
+        $this->assertSame('Make the daily backup now if it was missed', $events[0]->description);
+        $this->assertSame('UTC', (string) $events[0]->timezone);
+    }
+
+    public function test_the_hourly_check_follows_the_daily_time_so_the_two_never_start_together(): void
+    {
+        foreach ([['02:30', '0'], ['23:45', '15'], ['06:00', '30'], ['12:15', '45'], ['00:59', '29']] as [$time, $minute]) {
+            config(['anvil.backup.time' => $time]);
+
+            $this->assertSame($minute.' * * * *', $this->catchUpEntries()[0]->expression, $time);
+        }
+    }
+
+    public function test_the_hourly_check_follows_the_time_zone(): void
+    {
+        config(['anvil.backup.timezone' => 'America/Chicago']);
+
+        $this->assertSame('America/Chicago', (string) $this->catchUpEntries()[0]->timezone);
+    }
+
+    public function test_the_hourly_check_can_be_switched_off_on_its_own_and_the_daily_backup_stays(): void
+    {
+        config(['anvil.backup.catch_up' => false]);
+
+        $this->assertCount(1, $this->entries());
+        $this->assertSame([], $this->catchUpEntries());
+    }
+
+    public function test_the_hourly_check_runs_the_command_that_exists(): void
+    {
+        $this->assertArrayHasKey('anvil:backup:catch-up', Artisan::all());
+        $this->assertTrue(Artisan::all()['anvil:backup:catch-up']->getDefinition()->hasOption('scheduled'));
+    }
+
+    public function test_the_hourly_entry_is_due_every_hour_at_its_minute_and_not_at_other_times(): void
+    {
+        $event = $this->catchUpEntries()[0];
+
+        foreach ([['2026-10-22 09:00:00', true], ['2026-10-22 10:00:30', true], ['2026-10-22 09:30:00', false], ['2026-10-22 09:01:00', false], ['2026-10-22 02:30:00', false]] as [$time, $due]) {
+            $this->travelTo(CarbonImmutable::parse($time, 'UTC'));
+
+            $this->assertSame($due, $event->isDue($this->app), $time);
+        }
     }
 }

@@ -9,6 +9,7 @@ use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\InstallImportController;
+use App\Http\Controllers\InstallRestoreController;
 use App\Http\Controllers\NotFoundController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\StartSession;
@@ -42,6 +43,12 @@ Route::prefix('install')->name('install.')->middleware('throttle:install')->cont
         // same version. Open once the database is chosen, closed when setup is finished.
         Route::get('/import', [InstallImportController::class, 'show'])->name('import');
         Route::post('/import', [InstallImportController::class, 'store'])->name('import.store')->middleware('throttle:install-import');
+
+        // Also instead of making an owner: restore an encrypted backup (the backup file, and the
+        // key file or passphrase that opens it). Same gates as the import, and the same restore as
+        // "php artisan anvil:backup:restore": the same version, an empty database, every check.
+        Route::get('/restore', [InstallRestoreController::class, 'show'])->name('restore');
+        Route::post('/restore', [InstallRestoreController::class, 'store'])->name('restore.store')->middleware('throttle:install-restore');
     });
 
     Route::middleware('install.step:business')->group(function (): void {
@@ -101,6 +108,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/settings/backups', [BackupsController::class, 'show'])->name('backups.show');
         Route::post('/settings/backups', [BackupsController::class, 'run'])->name('backups.run')->middleware('throttle:backup-now');
         Route::post('/settings/backups/key', [BackupsController::class, 'createKey'])->name('backups.key.create')->middleware('throttle:backup-now');
+        Route::post('/settings/backups/key/copy', [BackupsController::class, 'copyKey'])->name('backups.key.copy')->middleware('throttle:backup-key-copy');
+        Route::post('/settings/backups/key/saved', [BackupsController::class, 'keySaved'])->name('backups.key.saved')->middleware('throttle:backup-key-saved');
         Route::post('/settings/backups/download', [BackupsController::class, 'download'])->name('backups.download')->middleware('throttle:backup-download');
     });
 });

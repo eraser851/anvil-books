@@ -11,6 +11,12 @@
             <h1>Sign in to {{ config('anvil.name') }}</h1>
         </div>
 
+        @if (session('status'))
+            <div class="notice success" role="status">
+                <strong>{{ session('status') }}</strong>
+            </div>
+        @endif
+
         @error('email')
             <div class="notice danger" role="alert">
                 <strong>You are not signed in</strong>

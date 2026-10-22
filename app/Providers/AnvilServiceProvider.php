@@ -85,6 +85,9 @@ class AnvilServiceProvider extends ServiceProvider
      *    also limited per account (see SignInRequest).
      *  - install-import: uploading an export on the setup page, 6 a minute,
      *    because each one makes the server open and read a whole ZIP file.
+     *  - install-restore: uploading a backup on the setup page, 6 a minute,
+     *    because each one makes the server open and decrypt a whole backup
+     *    (and a passphrase costs memory and time to turn into a key).
      *  - export: downloading an export (Settings > Export), 6 a minute per
      *    signed-in person, because each one reads the whole database.
      *  - backup-download: downloading a backup (Settings > Backups), 6 a minute
@@ -92,6 +95,10 @@ class AnvilServiceProvider extends ServiceProvider
      *  - backup-now: "Back up now" and "Create a key file" (Settings > Backups),
      *    3 a minute per signed-in person, because each backup reads the whole
      *    database and writes a file.
+     *  - backup-key-copy: downloading a copy of the key file, 5 a minute per
+     *    signed-in person (wrong passwords are also limited in the controller:
+     *    five in 15 minutes).
+     *  - backup-key-saved: "I have saved a copy", 10 a minute per signed-in person.
      */
     private function defineRateLimits(): void
     {
@@ -99,9 +106,12 @@ class AnvilServiceProvider extends ServiceProvider
         RateLimiter::for('install-code', fn (Request $request) => Limit::perMinute(5)->by((string) $request->ip()));
         RateLimiter::for('install-connection-test', fn (Request $request) => Limit::perMinute(6)->by((string) $request->ip()));
         RateLimiter::for('install-import', fn (Request $request) => Limit::perMinute(6)->by((string) $request->ip()));
+        RateLimiter::for('install-restore', fn (Request $request) => Limit::perMinute(6)->by((string) $request->ip()));
         RateLimiter::for('sign-in', fn (Request $request) => Limit::perMinute(20)->by((string) $request->ip()));
         RateLimiter::for('export', fn (Request $request) => Limit::perMinute(6)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('backup-download', fn (Request $request) => Limit::perMinute(6)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('backup-now', fn (Request $request) => Limit::perMinute(3)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        RateLimiter::for('backup-key-copy', fn (Request $request) => Limit::perMinute(5)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        RateLimiter::for('backup-key-saved', fn (Request $request) => Limit::perMinute(10)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }

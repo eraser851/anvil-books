@@ -48,6 +48,8 @@
         <env name="ANVIL_BACKUP_SCHEDULE" value="true"/>
         <env name="ANVIL_BACKUP_TIME" value="02:30"/>
         <env name="ANVIL_BACKUP_TIMEZONE" value=""/>
+        <env name="ANVIL_BACKUP_CATCH_UP" value="true"/>
+        <env name="ANVIL_BACKUP_CATCH_UP_HOURS" value="24"/>
         <env name="ANVIL_BACKUP_KEEP_DAILY" value="7"/>
         <env name="ANVIL_BACKUP_KEEP_WEEKLY" value="4"/>
         <env name="ANVIL_BACKUP_KEEP_MONTHLY" value="12"/>

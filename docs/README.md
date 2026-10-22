@@ -15,7 +15,7 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 ## Running it
 
 - [Upgrading](upgrade.md): moving to a newer version safely.
-- [Backup and restore](backup-restore.md): encrypted and scheduled backups, checking and restoring them, keeping the right number, and export and import (all built), with both file formats.
+- [Backup and restore](backup-restore.md): encrypted and scheduled backups (with a catch-up for a missed day), saving a copy of the key, checking and restoring them (also on the setup pages), keeping the right number, and export and import (all built), with both file formats.
 - [Databases](databases.md): SQLite, MySQL 8 and MariaDB 11.8, which to choose, and what the database scaffold does so far.
 - [Configuration](configuration.md): the settings you can change.
 - [Branding and themes](branding-theming.md): your business name, logo and accent color, and the eight themes, Custom theme and fonts.

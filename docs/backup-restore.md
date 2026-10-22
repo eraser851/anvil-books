@@ -14,12 +14,15 @@ This page is about keeping your books safe and moving them. Two different jobs a
 | Checking a backup without restoring it (`php artisan anvil:backup:verify`) | Built |
 | Restoring a backup (`php artisan anvil:backup:restore`) | Built |
 | A daily backup in Laravel's scheduler, and a record of every run | Built. Something has to run the scheduler: see [scheduling](#scheduling) |
+| Making up a daily backup that a switched-off computer missed (`php artisan anvil:backup:catch-up`) | Built: an hourly check in the scheduler, and a check each time the desktop app starts (in its templates, which are untried). See [a missed backup](#a-missed-backup-the-catch-up-check) |
 | Deleting old backups: keep so many days, weeks and months (`php artisan anvil:backup:prune`) | Built |
+| Saving a copy of the key file: a one-time download right after it is made, or with your password, and a reminder until you say a copy is saved | Built. See [saving a copy of the key](#saving-a-copy-of-the-key) |
 | Export, in the app (Settings > Export) and on the command line (`php artisan anvil:export`) | Built |
 | Import, on the setup pages (instead of making an owner) and on the command line (`php artisan anvil:import`) | Built |
-| Restoring from the browser | Never on an install you can sign in to, by design: a restore goes into an install that holds no data. On the setup pages, where an export can already be imported: planned |
+| Restoring on the setup pages (instead of making an owner), for a computer with no command line | Built. See [restoring on the setup pages](#restoring-on-the-setup-pages) |
+| Restoring from the browser on an install you can sign in to | Never, by design: a restore goes into an install that holds no data |
 | Copying backups to another place by itself | Not built: see [copying backups away](#copying-backups-away-from-this-computer) |
-| A practice restore on the desktop app | Planned with the desktop app |
+| A practice restore on the desktop app | Planned with the desktop app. The setup pages' restore is what it will use |
 | Uploaded documents and attachments in a backup or export | Planned: the app does not store any yet |
 
 A backup and an export hold the same things (see [what an export holds](#what-an-export-holds)); a backup is that export sealed with encryption. Both go between **the same version** only. A restore, like an import, refuses a file made by a different version instead of guessing. Upgrading to a newer version (see [upgrading](upgrade.md)) is a separate job.
@@ -30,7 +33,7 @@ A backup and an export hold the same things (see [what an export holds](#what-an
 
 - **In the app.** Signed in as the owner (the first account), open Settings > Backups and choose "Back up now". It is limited to three a minute for each signed-in person. Making a backup can take a moment on a big install; leave the page open. If the web host cuts long requests short, make backups with the command or the scheduler instead.
 - **On the command line.** `php artisan anvil:backup`. It says what it made and where. `--no-prune` leaves old backups alone this time.
-- **Every day.** The scheduler makes one at the time you choose: see [scheduling](#scheduling).
+- **Every day.** The scheduler makes one at the time you choose: see [scheduling](#scheduling). If the computer was switched off then, the [catch-up check](#a-missed-backup-the-catch-up-check) makes it up later.
 
 A backup is made in this order, and a failure at any step leaves nothing under a real name:
 
@@ -38,7 +41,7 @@ A backup is made in this order, and a failure at any step leaves nothing under a
 2. The archive is sealed into a backup file, which has a temporary name in the backups folder and holds only sealed bytes. See [how it is protected](#the-backup-file-format-version-1).
 3. The backup is opened again with the key and **every checksum in it is checked**, exactly as `anvil:backup:verify` does. A backup that could not be restored is never kept.
 4. It is renamed to its real name, `anvil-books-backup-20261022-023000.anvilbak` (the time is UTC; a second backup in the same second gets `-2`), and the run is recorded.
-5. Only after a good backup that the schedule or the command made, old backups are deleted by the [retention](#keeping-the-right-number-retention) rules. **"Back up now" on the page never deletes anything itself**, so a backup you make before a risky change is still there right afterwards. The next scheduled or command backup applies the rules to it like any other, and they keep only the newest backup of each day, so copy a backup you want to keep for good somewhere else.
+5. Only after a good backup that the schedule, the catch-up check or the command made, old backups are deleted by the [retention](#keeping-the-right-number-retention) rules. **"Back up now" on the page never deletes anything itself**, so a backup you make before a risky change is still there right afterwards. The next scheduled or command backup applies the rules to it like any other, and they keep only the newest backup of each day, so copy a backup you want to keep for good somewhere else.
 
 Two backups (or a backup and a restore) never run at once. The second one is refused with a message and does not start; it is not recorded as a failure, because the run that holds the lock records itself. A scheduled run that finds another running says so and ends normally.
 
@@ -66,7 +69,20 @@ Where the app looks, in this order; the first that is set is used, and the Backu
 
 With none of these, **no backup is made**, and the daily run is recorded as failed, with the reason, where the Backups page shows it. The app never makes a key for you and leaves it next to the backups: a key in the same place as the backups would look like protection and give none, because a backup is for the day the computer is gone, and the key with it.
 
-**Keep a copy of the key somewhere else.** Copy the key file (it is plain text, so it can go into a password manager) or write the passphrase down, and keep that in a place other than the computer it protects. Without the key, no one can open a backup, including you and including the project. There is no recovery.
+**Keep a copy of the key somewhere else.** Copy the key file (it is plain text, so it can go into a password manager) or write the passphrase down, and keep that in a place other than the computer it protects. Without the key, no one can open a backup, including you and including the project. There is no recovery. A key that is kept only on this computer, beside the backups, protects the backups only from someone who gets the backups alone (a copy in cloud storage, say); it does nothing for the day the computer is lost, and anyone who copies the whole folder or the whole disk gets both. The app helps you keep the copy: see the next section.
+
+#### Saving a copy of the key
+
+When the key file is made (by "Create a key file" on Settings > Backups, or by `php artisan anvil:backup:key`), the app asks you to save a copy and says plainly what is at stake: **backups cannot be opened without the key, and a key kept only beside the backups protects them only from someone who has the backups alone.**
+
+- **Where.** On Settings > Backups, in the key section: "Download a copy of the key file". The copy is the key file itself, a few lines of text, sent to your browser as a download (`anvil-books-backup.key`). **It is never shown on a page.**
+- **When it is allowed.** Only for the owner, and only for the key file the app made (`backup.key` in the data folder). A passphrase, or a key file that the environment names, is yours: the app never reads it back to you. A copy is sent only
+  - **once, right after the key file was made on the page**, to the same signed-in session, within a quarter of an hour (a key made by the command gives no free copy, because there is no browser session to give it to), or
+  - **when you type your account password** with the request. A wrong password sends nothing, and five wrong passwords in 15 minutes lock further tries for up to 15 minutes.
+- **Limits.** Five requests a minute for each signed-in person, on top of the wrong-password lock. Everyone but the owner gets a 403.
+- **Written down, without the key.** Each copy sent, and each refusal for a wrong password, is noted in the application log (`storage/logs/laravel.log` in the app's storage folder, which on the desktop is inside the data folder; unless you changed logging) with the account number and how it was allowed, never the key and never a password. The app has no audit trail yet; when it does, this is one of the events that goes into it. The data folder's `backup-key.json` counts the copies and says when the last was sent.
+- **The reminder.** Until you say a copy is saved, the home page shows the owner "Save a copy of your backup key", and the Backups page shows "I have saved a copy". On a new install that has **no key at all**, the home page says "Backups are not set up yet", because without a key no backup is made (and the desktop app has no terminal to tell you that). Choosing "I have saved a copy" ends the reminder; making a new key file starts it again. That is the first-run reminder the desktop app shows. It is a notice, not a block: nothing stops working while it is there.
+- **What it cannot know.** The app cannot tell whether the copy went somewhere safe, so it asks you. Do not keep the copy on the same computer, beside the backups, or in the folder that is synced with them.
 
 **Changing the key.** A new key seals new backups only. Old backups still need the key they were made with, so keep the old key as long as you keep the old backups. Every backup's header says which kind of key it needs and carries a short identifier of that key.
 
@@ -112,13 +128,30 @@ The backup is opened and checked completely first. Then it is imported by the sa
 
 A refused or failed restore changes no row, no file, and not the "installed" marker, and leaves no decrypted archive behind.
 
+#### Restoring on the setup pages
+
+A computer with no command line (the desktop app, a web host without a terminal) restores in the browser, on the setup pages, **instead of making an owner**:
+
+1. Install the same version, open the setup (`/install`), enter the setup code, and choose the database.
+2. On the "Your account" step, choose **"restore it"** (next to "import it"). That opens `/install/restore`.
+3. Choose the backup file (`.anvilbak`), and either the **key file** (upload it) or the **passphrase** (type it): one of the two, whichever the backup was sealed with. Choose "Restore".
+4. You are sent to the sign-in page, which says the books were restored. Sign in with an account from the install the backup came from. This install has **no backup key** yet (the key never travels with the backups): sign in and make one in Settings > Backups, and save a copy of it. Keep the old key as long as you keep the old backups.
+
+It is the same restore as `php artisan anvil:backup:restore`, with every check and every refusal listed above (a backup only goes into an install of the same version whose database holds no data; a refused restore changes nothing). What is different is only the door:
+
+- **When it opens.** Only after the setup code has been entered and the database step is done, like the import page. **It is closed for good once setup has finished**, so a finished install can never be overwritten from the browser.
+- **Limits.** Six tries a minute from one network address, successful or not: every try opens and decrypts a whole backup, and a passphrase costs memory and time to turn into a key.
+- **Order.** The backup is opened and every checksum checked before the database is touched. Only then is the database made ready (its tables, as when setup finishes) and the rows put in. A backup that is refused for anything wrong with the backup or the key has therefore not touched the database at all; one that is refused because of the database (a different layout, or data already there) leaves an empty database with its tables made, as a refused import does, and setup can go on the usual way.
+- **Upload size.** The page shows the largest file the server accepts. That is the smaller of PHP's `upload_max_filesize` and `post_max_size` (PHP's own defaults are 2 MB and 8 MB, and a web server in front of PHP can have a limit of its own, such as nginx's `client_max_body_size`, which the page cannot see; the Windows desktop app's `php.ini` sets both much higher). A file over PHP's limit is refused with a message that names the limit, never "page expired". If you cannot raise the limit, restore with the command.
+- **What is kept.** The uploaded backup is moved at once into the private `tmp` folder of the [data folder](configuration.md#the-data-folder) (never the backups folder), and **deleted when the request ends however it ends**, and at shutdown even after a fatal error. The decrypted archive is made, checked and deleted by the restore itself. The key file is read once and not kept; the passphrase is held in a value that cannot be printed or logged, is used exactly as typed (no trimming), is never put back into the page or the session, and is never written anywhere.
+
 **A restore does not bring back** the application key (`app.key`), the setup code, the sessions (everyone signs in again), the key itself, the old backups or the run log. The database settings stay those of the install you restore into.
 
 **Practice a restore before you need one.** On a spare computer, or a spare folder and database: install the same version, run `anvil:backup:verify` on a recent backup, then `anvil:backup:restore`, sign in, and look at the books. You are checking three things: that you have the key, that you know the steps, and that the backup holds what you expect. Do it once now, and again after you change the key or move to a new version.
 
 ### Keeping the right number (retention)
 
-Backups pile up. After each good backup made by the schedule or by `php artisan anvil:backup` (not by "Back up now" on the page), the app deletes old ones by three rules, each "keep the newest backup of each of the last N periods that have a backup":
+Backups pile up. After each good backup made by the schedule, the catch-up check or `php artisan anvil:backup` (not by "Back up now" on the page), the app deletes old ones by three rules, each "keep the newest backup of each of the last N periods that have a backup":
 
 | Rule | Setting | Default |
 |---|---|---|
@@ -144,9 +177,27 @@ The scheduler only decides *when*. Something has to run it:
   * * * * * cd /path/to/anvil-books && php artisan schedule:run >> /dev/null 2>&1
   ```
 
-- **On the desktop app:** the app runs the scheduler for you while it is open. **A computer that is switched off at the chosen time makes no backup that day.** Choose a time when it is on, or make one with "Back up now" before you shut down for a long time.
+- **On the desktop app:** the app is meant to run the scheduler for you while it is open, but **that is not built yet** (the desktop build notes list it as open). Until it is, the desktop app's start-up files (templates, untried) run the [catch-up check](#a-missed-backup-the-catch-up-check) once each time the app starts, and that is what gives a desktop its daily backup.
 
-Every run, scheduled or not, is recorded in `backup-runs.json` in the data folder: when, how it was started, the file and its size, whether it was checked, and for a failure the reason in plain words. The record is a file and not a database table on purpose: a table would be backed up and restored with the books, and the record would be lost together with a database that is the very thing being recovered. It keeps the last 60 runs and never holds a key or the text of a database error. The Backups page shows the last run and the latest runs; a scheduled run that failed shows there as failed, and `anvil:backup --scheduled` exits with an error when the backup fails, so anything that watches the scheduler for failures sees it.
+#### A missed backup: the catch-up check
+
+A computer that is switched off at the daily time makes no backup then. So there is a second, cheap check, `php artisan anvil:backup:catch-up`, that makes the missed backup when the computer is on again. It is run **every hour by the scheduler** (half an hour away from the daily time, so the two never start together) and **once each time the desktop app starts**. It can be run as often as you like, because it does nothing unless all of these are true, checked in this order:
+
+1. the daily backup and the catch-up are both switched on (`ANVIL_BACKUP_SCHEDULE` and `ANVIL_BACKUP_CATCH_UP`);
+2. a backup key is set (without one the daily run already records the failure, and the check stays quiet instead of filling the run log every hour);
+3. **today's backup time has passed** (in `ANVIL_BACKUP_TIMEZONE`);
+4. **there is no backup from the last 24 hours** in the backups folder (`ANVIL_BACKUP_CATCH_UP_HOURS`), whoever made it: the schedule, "Back up now" or a command;
+5. no catch-up has been tried since today's backup time. **A failed catch-up counts as tried**, so a broken setup (an unplugged drive, say) is not retried every hour and does not fill the run log; the next day's time starts a new day of trying. A failed *daily* run does not count, so it gets one catch-up retry.
+
+When it makes a backup it is a real one: exported, sealed, opened again and checked, then the old ones are cleaned up by [retention](#keeping-the-right-number-retention) like after a scheduled one. It is recorded in the run log with the trigger **"Catch-up"** (the Backups page shows it as started by the catch-up check). **Two backups never run at once**: the check takes the same lock as every backup and decides again once it holds it, so two checks that start together make one backup, and a check that finds a backup or restore running ends quietly and records nothing.
+
+- **A server keeps one backup a day.** With cron running the scheduler, the daily backup at 02:30 is always less than 24 hours old when the hourly check looks, so the check never makes a second one. If the host's cron stops for a day, the check makes the missed backup the first hour it runs again.
+- **A desktop that is off at night** gets its backup when it is switched on and the app starts: a few seconds after start, in the background, if it is after the daily time and there is no backup from the last 24 hours. If it is before the daily time, nothing is made yet.
+- **Before the daily time, nothing is made up**, even if the last backup is old: the daily backup is still to come. A computer that is switched on at 01:00 after a week off gets its backup at 02:30 if the scheduler is running, and otherwise at the next start or hourly check after 02:30.
+- **The daily time that never happened.** On the day a clock change skips the daily time (02:30 in a time zone that jumps from 02:00 to 03:00), the scheduler makes no backup, and the check treats the time as 03:30 and makes it.
+- **Setting.** `ANVIL_BACKUP_CATCH_UP_HOURS` is how old the newest backup may be, in whole hours from 1 to 8760 (a value that is not one is 24, so a typo cannot switch the check off or make a backup every hour). **Below 24 on a server means more than one backup a day**; that is what you asked for. `php artisan anvil:backup:catch-up --check` says whether a backup is due, and why, and makes nothing.
+
+Every run, scheduled or not, is recorded in `backup-runs.json` in the data folder: when, how it was started (the schedule, "Back up now", a command, or the catch-up check), the file and its size, whether it was checked, and for a failure the reason in plain words. The record is a file and not a database table on purpose: a table would be backed up and restored with the books, and the record would be lost together with a database that is the very thing being recovered. It keeps the last 60 runs and never holds a key or the text of a database error. The Backups page shows the last run and the latest runs; a scheduled run that failed shows there as failed, and `anvil:backup --scheduled` exits with an error when the backup fails, so anything that watches the scheduler for failures sees it.
 
 A run that is killed (a web request cut short by the host) records nothing; its temporary files are deleted by the next backup.
 
@@ -157,8 +208,9 @@ Settings > Backups is for **the owner only**: the first account, which is the on
 - the last backup and how it went, the schedule and what is kept;
 - **where the key comes from and whether it can be used** (a key file at this path, a passphrase in this setting), never the key itself, with a button to make a key file when there is none;
 - "Back up now";
+- **a copy of the key file** (see [saving a copy of the key](#saving-a-copy-of-the-key)): a download that asks for your password, or is free once right after the key file is made, with "I have saved a copy" to end the reminder;
 - the backups in the folder, with their size and date, and **Download** for each. A download is a form post, is limited to six a minute for each signed-in person, sends the file as it is (it is encrypted already), and serves only a name that the folder lists. A name that climbs out of the folder, or names any other file, is refused;
-- how to restore, and the latest runs and failures.
+- how to restore (on a new install: the command, or the setup pages' restore), and the latest runs and failures.
 
 ### Copying backups away from this computer
 
@@ -397,6 +449,10 @@ Checked, by the test suite, which passed on SQLite, MySQL 8.0 and MariaDB 11.8 o
 - **Making:** the file's name and mode, the temporary files, that nothing in the clear is put in the backups folder while a backup is made (the export is watched at work), a failure half-way, two backups at once, a folder inside `public/`, retention (which files are kept and that the newest never goes, with a dry run), the run log, the daily schedule entry and its time and time zone, that a setup that has not finished is not a failure.
 - **The Backups page:** the owner only (anyone else gets a 403, a signed-out visitor is sent to sign in), what it says, "Back up now", making the key file, the download and its limits, a name that tries to leave the folder, strict markup (no inline script or style).
 - **Secrets:** a day of backups, restores and failures with a key file and again with a passphrase, then a search of everything produced (what the commands print, the application log, the run log, the header and the whole of every backup, the data folder, the database, the pages) for the key in every form and for the passphrase. Neither is there.
+- **Restoring on the setup pages:** a full round trip with an uploaded key file and with a typed passphrase (spaces at the ends kept), against the database chosen in the wizard and against one the environment names; the page when PHP cannot open backups or take uploads; every refusal listed above, with the proof that the install, the database (not even prepared, for a backup that is refused before it) and the setup code are unchanged and that no uploaded file or decrypted archive is left; a database that already holds data or has another layout; a restore that finds another backup running; that it is closed until the setup code and the database step, and for good once setup has finished; six tries a minute for each network address (refused tries count); a file over the upload limit, in both ways PHP reports it; and a search of everything produced (the application log, the session, the data folder, the pages, the database) for the key in every form and for the passphrase, with a successful restore and with refused ones.
+- **Saving a copy of the key:** the one-time offer right after the key is made (and that it ends after one copy, after a quarter of an hour, and when the key file is replaced); the password path (right, wrong, empty, an array); the lock after five wrong passwords and that a right one clears the count; the limit of five a minute for each person; the owner only; that a passphrase, an environment-named key file, no key and a damaged key file give nothing; that the copy is the key file byte for byte, with `no-store` and `private`; the log lines and the state file (no key, no password); the key on no page; the reminder on the home page for the owner only, "I have saved a copy", and a new key file bringing it back.
+- **The catch-up check:** the rules alone with any clock (the daily time, the edge of the 24 hours, a backup dated in the future, a failed catch-up counted as tried and a failed daily run not, a time zone, the clock-change day that skips the daily time, every kind of bad setting); then the command: a missed day made up as a real checked backup recorded as a catch-up, nothing made when a backup from this morning exists or before the daily time, two checks in a row making one, a check that finds another backup running ending quietly, the second look under the lock, one try a day even when it fails, no key staying quiet, the hourly entry in the schedule, retention afterwards; and four days of an hourly scheduler (a computer that stays on keeps one backup a day and no catch-up; one that is off at night gets a backup every day).
+- **Live, on PHP's built-in server with a scratch install:** the setup wizard to the sign-in page; a key made on the page, the one free copy (headers, bytes identical to the key file), none for a second request, a wrong and a right password, the log lines, the reminder and its confirmation; "Back up now"; then on a second, new install the restore page with real uploads: the limit shown (2 MB, PHP's default), a file over `upload_max_filesize` and a request over `post_max_size` (both answered with the message and the limit), the wrong key (refused, database file still empty, nothing in `tmp`), no key, the right key (restored, signed in as the old owner, no key in the new install, nothing left in `tmp` or in PHP's upload folder), and the page closed afterwards; and the same with a passphrase that ends in a space (refused without the space, restored with it, and found nowhere in the data folder or the logs).
 - **Export and import:** the round trip (export, then a wiped database and data folder, then import, then every row of every table compared as text, and the data files compared byte for byte), including with tables that exist only in the test, a table that points at itself, text that looks like numbers, binary columns, empty text next to null, and failures half-way.
 
 **Not checked:**
@@ -404,15 +460,18 @@ Checked, by the test suite, which passed on SQLite, MySQL 8.0 and MariaDB 11.8 o
 - Backups and restores of large installs: memory and time on real shared hosting, and the time limit of a web request there. The test installs hold a few rows.
 - The `moderate` and `sensitive` passphrase costs on a small server (the tests use `low-memory`). A computer with too little memory for the cost in a header refuses with a message that says so, but that was not tried on one.
 - A backup made on one database engine and restored into another with real data (the schema fingerprint rules say it should work, as for an import).
-- The daily backup run by a real cron line or by the desktop app's scheduler: the schedule entry is tested, and the command it runs is tested, but not the two together under a real scheduler.
-- A restore drill on the desktop app, which does not exist yet.
+- The daily backup and the catch-up check run by a real cron line: the schedule entries are tested, and the commands they run are tested, but not the two together under a real scheduler. (The tests step a clock through four days and run the commands as the scheduler would.)
+- The desktop app's start-up check for a missed backup, and the raised upload limits in its `php.ini`: the templates are written and their syntax is checked, nothing more. A restore drill on the desktop app, which does not exist yet.
+- The restore page behind a real web server: nginx's or Apache's own limit on the size of a request is not visible to the page, and the "413" it answers with is not turned into a message. PHP's two limits were tried live on PHP's built-in server only.
+- A backup of real size uploaded through the page (the live run used a backup of a few kilobytes and junk files of 3 and 9 MB), and the time a passphrase takes at the default cost on a small host.
 - Time zone differences between servers for `timestamp` columns on MySQL (values are carried as the text the application wrote).
 - Windows file modes: Windows has no modes, so the data folder's own permissions protect the files there; the checks of Unix modes are skipped on Windows.
 
 ## Planned
 
 - Uploaded documents and attachments in a backup and an export, once the application stores any.
-- Restoring with the setup wizard's import page, so someone with no command line can restore a backup at setup (today: an export can be imported there, a backup needs the command).
-- Making up a missed daily backup when a computer that was switched off starts again.
+- An option on the restore page to keep the uploaded key file as this install's key, so a restored install can go on making backups without a new key (today the restored install has none, and the person makes one).
+- A scheduler that runs inside the desktop app, so the daily time itself works there and not only the start-up check.
+- Putting "a copy of the key was sent" into the audit trail, once the application has one.
 
 See also: [upgrading](upgrade.md), [databases](databases.md), [configuration](configuration.md), [security model](security-model.md).

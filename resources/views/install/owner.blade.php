@@ -13,6 +13,7 @@
         <div class="notice info">
             <strong>Moving from another install?</strong>
             If you have an export from another install of the same version, <a href="{{ route('install.import') }}">import it</a> instead of creating a new account. The accounts and data come with it.
+            If you have an encrypted backup (a <code>.anvilbak</code> file) and its key file or passphrase, <a href="{{ route('install.restore') }}">restore it</a> instead.
         </div>
 
         @include('install.partials.errors')

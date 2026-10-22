@@ -8,6 +8,7 @@ use App\Http\Middleware\SecureResponseHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -49,9 +50,28 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // The health check keeps answering while the site is in maintenance mode.
         $middleware->preventRequestsDuringMaintenance(except: ['up']);
+
+        // A backup passphrase is used exactly as it was typed, like a password: a space at either end is part of it.
+        $middleware->trimStrings(except: ['passphrase']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // What was typed into a backup passphrase box is never put back into a page or kept in the session
+        // when a form is sent back with errors.
+        $exceptions->dontFlash(['passphrase']);
+
+        // A backup uploaded on the setup pages that is bigger than PHP's limit for a whole request is refused
+        // by Laravel before anything else runs (so before the session starts, and without the route being
+        // known): a bare "413" error page. Send the person back to the restore page, which says what
+        // happened and names the limit. (The page reads the flag; nothing the visitor sent is put in the address.)
+        $exceptions->render(function (PostTooLargeException $exception, Request $request) {
+            if ($request->isMethod('POST') && $request->is('install/restore')) {
+                return redirect()->route('install.restore', ['too_large' => 1]);
+            }
+
+            return null;
+        });
     })->create();

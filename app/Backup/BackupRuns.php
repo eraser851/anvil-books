@@ -32,6 +32,9 @@ final class BackupRuns
 
     public const STATUS_FAILED = 'failed';
 
+    /** How a run was started: the daily schedule, "Back up now", a command, or the catch-up check after a missed day. */
+    public const TRIGGERS = ['scheduled', 'manual', 'command', 'catch-up'];
+
     private const MAX_BYTES = 262144;
 
     public function path(): string
@@ -153,7 +156,7 @@ final class BackupRuns
 
         if (! is_string($at) || ! self::isTime($at)
             || ! in_array($status, [self::STATUS_VERIFIED, self::STATUS_MADE, self::STATUS_FAILED], true)
-            || ! in_array($trigger, ['scheduled', 'manual', 'command'], true)) {
+            || ! in_array($trigger, self::TRIGGERS, true)) {
             return null;
         }
 

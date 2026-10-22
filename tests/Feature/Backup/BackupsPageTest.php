@@ -169,7 +169,21 @@ class BackupsPageTest extends TestCase
         $this->get('/settings/backups')
             ->assertSee('every day at 02:30 (UTC)', false)
             ->assertSee('php artisan schedule:run')
-            ->assertSee('A computer that is switched off makes no backup that day.');
+            ->assertSee('If the computer was switched off at that time, a catch-up check makes the missed backup later')
+            ->assertSee('every hour while the scheduler runs, and each time the desktop app starts')
+            ->assertSee('no backup from the last 24 hours')
+            ->assertDontSee('makes no backup that day');
+
+        config(['anvil.backup.catch_up_hours' => 6]);
+        $this->get('/settings/backups')->assertSee('no backup from the last 6 hours')->assertSee('tries once a day at most');
+
+        config(['anvil.backup.catch_up' => false]);
+        $this->get('/settings/backups')
+            ->assertSee('The catch-up check is switched off')
+            ->assertSee('ANVIL_BACKUP_CATCH_UP')
+            ->assertSee('makes no backup that day');
+
+        config(['anvil.backup.catch_up' => true]);
 
         config(['anvil.backup.time' => '21:15', 'anvil.backup.timezone' => 'America/Chicago']);
         $this->get('/settings/backups')->assertSee('every day at 21:15 (America/Chicago)', false);
@@ -255,6 +269,22 @@ class BackupsPageTest extends TestCase
 
         $this->assertSame($before, $this->dataFolderFiles());
         $this->assertDirectoryDoesNotExist($this->backupsFolder());
+    }
+
+    public function test_a_catch_up_is_labelled_as_one_in_the_history_and_as_the_last_backup(): void
+    {
+        $this->useKeyFile();
+        $this->fill();
+        $this->travelTo(CarbonImmutable::parse('2026-10-22 09:15:00', 'UTC'));
+
+        $this->artisanRun('anvil:backup:catch-up', ['--scheduled' => true]);
+        $this->assertSame('catch-up', app(BackupRuns::class)->last()['trigger']);
+
+        $html = $this->get('/settings/backups')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('~<span class="status success">Checked</span>\s*2026-10-22 09:15 UTC, started by the catch-up check, because a scheduled backup was missed\.~', $html);
+        $this->assertMatchesRegularExpression('~<td>Catch-up</td>~', $html);
+        $this->assertStrictMarkup($html, 'backups page after a catch-up');
     }
 
     public function test_what_the_run_log_says_is_escaped(): void
