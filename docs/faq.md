@@ -20,6 +20,14 @@ The plan is that it does not. There is no telemetry and there are no ads. Any up
 
 You do. An export of everything in an install, in plain files (a ZIP of JSON Lines files and a manifest), is built, so you can keep a copy or move to another install of the same version. See [backup and restore](backup-restore.md).
 
+## Are my backups encrypted?
+
+Yes. A backup is sealed with authenticated encryption (libsodium, XChaCha20-Poly1305) under a key that only you hold: a key file the app makes for you, or a passphrase you choose. Without the key a backup cannot be read or changed. The same key is the only way to restore it, so keep a copy somewhere other than the computer it protects. There is no recovery if it is lost. See [backup and restore](backup-restore.md) and [how backups are protected](security-model.md#how-backups-are-protected).
+
+## Are backups made automatically?
+
+Every day at a time you choose (02:30 unless you change it), as long as something runs Laravel's scheduler (a cron line on a server, or the desktop app while it is open) and a backup key is set. Each run is recorded, and a failed one shows on Settings > Backups. The app does not copy backups off the computer; do that yourself. See [scheduling](backup-restore.md#scheduling) and [copying backups away](backup-restore.md#copying-backups-away-from-this-computer).
+
 ## Does it use AI?
 
 Only if you turn it on. AI is optional and hidden until you set it up, and it only makes drafts. It never posts, finalizes, sends, pays, voids or deletes anything.

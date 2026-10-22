@@ -2,7 +2,7 @@
 
 Status: planned
 
-This is the index of the Anvil Books documentation. Anvil Books is a pre-release scaffold, and nothing is installable yet. Every page below is a stub, except the Databases page, which also describes the database scaffold that exists so far, the Shared hosting and Configuration pages, which also describe the setup wizard skeleton and the data folder, the Branding and themes page, which describes the settings that work today, the Backup and restore page, which describes export and import, and the Windows and Linux pages, which record the desktop trials. A stub says what the finished page will cover, and nothing more. When a page says "planned", the feature it describes is not built.
+This is the index of the Anvil Books documentation. Anvil Books is a pre-release scaffold, and nothing is installable yet. Every page below is a stub, except the Databases page, which also describes the database scaffold that exists so far, the Shared hosting and Configuration pages, which also describe the setup wizard skeleton and the data folder, the Branding and themes page, which describes the settings that work today, the Backup and restore page, which describes backups, restores, export and import, and the Windows and Linux pages, which record the desktop trials. A stub says what the finished page will cover, and nothing more. When a page says "planned", the feature it describes is not built.
 
 ## Installing
 
@@ -15,7 +15,7 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 ## Running it
 
 - [Upgrading](upgrade.md): moving to a newer version safely.
-- [Backup and restore](backup-restore.md): export and import (built), with the file format, and the encrypted and scheduled backups that are still planned.
+- [Backup and restore](backup-restore.md): encrypted and scheduled backups, checking and restoring them, keeping the right number, and export and import (all built), with both file formats.
 - [Databases](databases.md): SQLite, MySQL 8 and MariaDB 11.8, which to choose, and what the database scaffold does so far.
 - [Configuration](configuration.md): the settings you can change.
 - [Branding and themes](branding-theming.md): your business name, logo and accent color, and the eight themes, Custom theme and fonts.

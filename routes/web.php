@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\Auth\SignInController;
+use App\Http\Controllers\BackupsController;
 use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\DesignController;
 use App\Http\Controllers\ExportController;
@@ -92,6 +93,16 @@ Route::middleware('auth')->group(function (): void {
     // Export: everything in this install as one ZIP file. The download is limited to a few a minute.
     Route::get('/settings/export', [ExportController::class, 'show'])->name('export.show');
     Route::post('/settings/export', [ExportController::class, 'download'])->name('export.download')->middleware('throttle:export');
+
+    // Backups: encrypted, kept in the backups folder, for the owner only. Anyone
+    // else gets a 403. The rate limits are for each signed-in person, so someone
+    // who may not use the page cannot use up the owner's.
+    Route::middleware('can:manage-backups')->group(function (): void {
+        Route::get('/settings/backups', [BackupsController::class, 'show'])->name('backups.show');
+        Route::post('/settings/backups', [BackupsController::class, 'run'])->name('backups.run')->middleware('throttle:backup-now');
+        Route::post('/settings/backups/key', [BackupsController::class, 'createKey'])->name('backups.key.create')->middleware('throttle:backup-now');
+        Route::post('/settings/backups/download', [BackupsController::class, 'download'])->name('backups.download')->middleware('throttle:backup-download');
+    });
 });
 
 // A stylesheet: no session, so fetching it writes nothing and sets no cookie. It

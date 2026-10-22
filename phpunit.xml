@@ -40,6 +40,23 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <!--
+            Backups: the defaults, whatever a developer's .env says, so no test depends on
+            a key, a folder or a time that happens to be set on one computer.
+        -->
+        <env name="ANVIL_BACKUP_DIR" value=""/>
+        <env name="ANVIL_BACKUP_SCHEDULE" value="true"/>
+        <env name="ANVIL_BACKUP_TIME" value="02:30"/>
+        <env name="ANVIL_BACKUP_TIMEZONE" value=""/>
+        <env name="ANVIL_BACKUP_KEEP_DAILY" value="7"/>
+        <env name="ANVIL_BACKUP_KEEP_WEEKLY" value="4"/>
+        <env name="ANVIL_BACKUP_KEEP_MONTHLY" value="12"/>
+        <env name="ANVIL_BACKUP_PASSPHRASE" value=""/>
+        <env name="ANVIL_BACKUP_PASSPHRASE_FILE" value=""/>
+        <env name="ANVIL_BACKUP_KEY_FILE" value=""/>
+        <env name="ANVIL_BACKUP_KDF" value="moderate"/>
+        <env name="ANVIL_BACKUP_VERIFY" value="true"/>
+        <env name="ANVIL_BACKUP_PRUNE" value="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

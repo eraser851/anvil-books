@@ -65,4 +65,15 @@ It does not create the chart of accounts yet. If the database cannot be reached,
 - Until setup has finished, the debug error page is switched off whatever `APP_DEBUG` says, so an error never shows what was typed. Keep `APP_DEBUG` set to `false` on a real site afterwards too.
 - Signing in allows five wrong passwords a minute for one email address from one network address, and 20 sign-in attempts a minute from one network address.
 
+## Backups on a web host
+
+Backups are built (see [backup and restore](../backup-restore.md)); the ZIP and the installer around them are not. Once setup has finished:
+
+- **Make a key.** Run `php artisan anvil:backup:key` where you can run commands, or use "Create a key file" on Settings > Backups, which makes `backup.key` in the data folder. Then **copy that file somewhere other than the web space** and keep it safe: a backup can be opened only with its key, and a key kept only beside the backups is lost with them.
+- **Run the scheduler.** The daily backup happens only if the host runs one cron line every minute: `* * * * * cd /path/to/anvil-books && php artisan schedule:run >> /dev/null 2>&1`. The host's control panel has a place for cron lines.
+- **Keep the backups outside the web root.** The default folder, `backups` in the data folder, is outside `public/`. If you set `ANVIL_BACKUP_DIR`, use a full path outside the web root; the app refuses a folder inside `public/`.
+- **Copy the backups away** (another host, your own computer) regularly. A backup on the same web space does not protect you from losing the web space.
+- **A passphrase needs memory.** If you seal backups with a passphrase, the default cost needs about 256 MiB of free memory; on a small plan set `ANVIL_BACKUP_KDF=interactive` (64 MiB) or `low-memory` (16 MiB).
+- "Back up now" on the page runs inside a web request, which some hosts cut short. If it does not finish, make the backup with `php artisan anvil:backup` or let the scheduler do it.
+
 See also: [documentation index](../README.md), [configuration](../configuration.md), [databases](../databases.md), [upgrading](../upgrade.md).

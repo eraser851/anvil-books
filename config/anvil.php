@@ -142,4 +142,53 @@ return [
 
     'data_dir' => env('ANVIL_DATA_DIR', storage_path('app')),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Backups
+    |--------------------------------------------------------------------------
+    |
+    | Encrypted backups (see docs/backup-restore.md).
+    |
+    | "directory": where backups are kept. Empty means backups/ in the data
+    | folder. It must be outside public/.
+    |
+    | "schedule" and "time": whether the scheduler makes a backup every day,
+    | and when, as HH:MM on a 24-hour clock in "timezone" (empty means the
+    | application's time zone). The scheduler itself still has to be run (a
+    | cron line, or the desktop app's own).
+    |
+    | "keep": how many days, weeks and months of backups retention keeps.
+    | The newest backup is always kept, whatever these say.
+    |
+    | "passphrase", "passphrase_file" and "key_file": where the secret that
+    | seals backups comes from. The first that is set is used. With none of
+    | them, backup.key in the data folder is used when it exists, and
+    | otherwise backups do not run. The values are never shown or logged.
+    |
+    | "kdf": how hard a passphrase is made to guess: low-memory, interactive,
+    | moderate (the default) or sensitive. Only a passphrase uses it.
+    |
+    | "verify": open each new backup again and check it before keeping it.
+    | "prune": delete old backups by "keep" after a good backup.
+    |
+    */
+
+    'backup' => [
+        'directory' => env('ANVIL_BACKUP_DIR'),
+        'schedule' => env('ANVIL_BACKUP_SCHEDULE', true),
+        'time' => env('ANVIL_BACKUP_TIME', '02:30'),
+        'timezone' => env('ANVIL_BACKUP_TIMEZONE'),
+        'keep' => [
+            'daily' => env('ANVIL_BACKUP_KEEP_DAILY', 7),
+            'weekly' => env('ANVIL_BACKUP_KEEP_WEEKLY', 4),
+            'monthly' => env('ANVIL_BACKUP_KEEP_MONTHLY', 12),
+        ],
+        'passphrase' => env('ANVIL_BACKUP_PASSPHRASE'),
+        'passphrase_file' => env('ANVIL_BACKUP_PASSPHRASE_FILE'),
+        'key_file' => env('ANVIL_BACKUP_KEY_FILE'),
+        'kdf' => env('ANVIL_BACKUP_KDF', 'moderate'),
+        'verify' => env('ANVIL_BACKUP_VERIFY', true),
+        'prune' => env('ANVIL_BACKUP_PRUNE', true),
+    ],
+
 ];

@@ -15,6 +15,7 @@
 *.zip
 *.log
 *.bak
+*.anvilbak
 
 # Files the app writes into the data folder. settings.json can hold a database
 # password, so it must never be committed, wherever the folder is. branding.json
@@ -22,6 +23,9 @@
 settings.json
 install.json
 branding.json
+backup-runs.json
+# The backup key opens every backup. It must never be committed, wherever the data folder is.
+backup.key
 
 # Private working folder, never committed
 /.private/

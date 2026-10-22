@@ -1,8 +1,8 @@
 # Configuration
 
-Status: planned, except [the data folder](#the-data-folder), [the database](#the-database) and [branding](#branding), which describe what works today.
+Status: planned, except [the data folder](#the-data-folder), [the database](#the-database), [branding](#branding) and [backups](#backups), which describe what works today.
 
-This page will list the settings you can change and where to change them. The plan has two kinds. Most settings will live inside the app, in Settings, and be changed with a click. A few low-level settings will live in a settings file, using names that start with `ANVIL_`: the product name, the logo, the accent color, the default theme and the data folder. The page will say what each one does, what it defaults to, and which are safe to change. It will never ask you to put a password anywhere except where the app says to. The scaffold already has a few of these names, but none are supported yet. Apart from the three sections below, nothing on this page is built yet.
+This page will list the settings you can change and where to change them. The plan has two kinds. Most settings will live inside the app, in Settings, and be changed with a click. A few low-level settings will live in a settings file, using names that start with `ANVIL_`: the product name, the logo, the accent color, the default theme and the data folder. The page will say what each one does, what it defaults to, and which are safe to change. It will never ask you to put a password anywhere except where the app says to. The scaffold already has a few of these names, but none are supported yet, except the `ANVIL_BACKUP_` ones below, which work. Apart from the four sections below, nothing on this page is built yet.
 
 ## The data folder
 
@@ -19,6 +19,10 @@ These files can be in it. Each is written in one step, so a file is either the o
 | `branding.json` | The install's accent color, set in Settings > Branding (see [branding](#branding)). It holds only the fields it knows, today just `accent`, and is deleted when the accent goes back to the default. Not there until an accent has been saved. |
 | `branding/logo.png` | The logo uploaded in Settings > Branding, already checked and redrawn as a PNG of at most 1024 pixels on its longest side. It is served by the app and is never in `public/`. Not there until a logo has been uploaded. |
 | `exports/` | Exports made by `php artisan anvil:export` when you do not name a file, and the hidden temporary files (names start with `.anvil-export-`) of an export in progress, which the next export deletes once they are an hour old. An export holds the password hashes of the accounts and all of your business data, so treat the folder like a backup. Not there until an export has been made. See [backup and restore](backup-restore.md). |
+| `backups/` | Encrypted backups, named like `anvil-books-backup-20261022-023000.anvilbak` (the time is UTC), made by `php artisan anvil:backup`, the daily schedule and Settings > Backups; the hidden lock file `.anvil-backup.lock`; and the hidden temporary file (name starts with `.anvil-backup-`) of a backup being sealed. Only sealed bytes are ever put here. A backup is encrypted, but it is still everything you have, so keep this folder private and copy it somewhere else too. `ANVIL_BACKUP_DIR` can name another folder instead. Not there until a backup has been made. See [backup and restore](backup-restore.md). |
+| `tmp/` | The hidden, private scratch files of a backup, check or restore in progress: the export's archive and table files, and the decrypted archive. They are the whole install in the clear, so they are deleted when the step ends, even when it fails, and the next backup, check or restore deletes any that are an hour old. Not there until a backup has been made. |
+| `backup.key` | The default backup key file: a short text file with a random 256-bit key. Made by `php artisan anvil:backup:key` or the "Create a key file" button on the Backups page, never replaced, never shown on a page or printed. **Anyone who has it can open your backups, and without it nobody can.** Keep a copy somewhere other than this computer. Not there if the key comes from the environment instead (see [backups](#backups)). |
+| `backup-runs.json` | The record of the last 60 backup runs: when, how they were started, the file and its size, whether they were checked, and the reason for a failure. No keys, no database errors. It is a file and not a table so that a restore does not bring back an old install's history. |
 | The SQLite file | If you chose SQLite in the wizard, the database file you named, such as `anvil.sqlite`. |
 
 `settings.json` has these fields and no others:
@@ -56,6 +60,30 @@ Where an environment setting and a choice made in the app both exist, **the choi
 | Accent color | the accent in `branding.json` | `ANVIL_ACCENT` | `#1d5fbf` |
 
 The product name (`ANVIL_PRODUCT_NAME`) is not changed from the app: the sidebar and the browser tab show it, and the business name is the heading of the home page. See [branding and themes](branding-theming.md) for the details of each part.
+
+## Backups
+
+Encrypted backups are described in [backup and restore](backup-restore.md). Their settings are read from the environment (the `.env` file, or the real environment of the process). All are optional; the defaults are in `config/anvil.php`.
+
+| Setting | What it does | Default |
+|---|---|---|
+| `ANVIL_BACKUP_DIR` | The folder backups are kept in. It must be outside `public/`. | `backups` in the data folder |
+| `ANVIL_BACKUP_SCHEDULE` | Whether the scheduler makes a backup every day. `false` switches it off. | `true` |
+| `ANVIL_BACKUP_TIME` | When, as `HH:MM` on a 24-hour clock. A value that is not a time falls back to the default. | `02:30` |
+| `ANVIL_BACKUP_TIMEZONE` | The time zone of that time, like `America/Chicago`. | The application's time zone (`UTC` unless changed) |
+| `ANVIL_BACKUP_KEEP_DAILY`, `ANVIL_BACKUP_KEEP_WEEKLY`, `ANVIL_BACKUP_KEEP_MONTHLY` | How many days, weeks and months of backups are kept (the newest backup of each). The newest backup is always kept, whatever these say. | `7`, `4`, `12` |
+| `ANVIL_BACKUP_PASSPHRASE` | A passphrase to seal backups with (at least 12 characters). | not set |
+| `ANVIL_BACKUP_PASSPHRASE_FILE` | A file that holds the passphrase. | not set |
+| `ANVIL_BACKUP_KEY_FILE` | A key file somewhere other than the data folder. | not set |
+| `ANVIL_BACKUP_KDF` | How hard a passphrase is made to guess: `low-memory` (16 MiB), `interactive` (64 MiB), `moderate` (256 MiB) or `sensitive` (1 GiB). Only a passphrase uses it, and a restore needs the memory the backup was made with. | `moderate` |
+| `ANVIL_BACKUP_VERIFY` | Open each new backup again and check every checksum before keeping it. Leave it on. | `true` |
+| `ANVIL_BACKUP_PRUNE` | Delete old backups by the `KEEP` numbers after a good backup made by the schedule or the command. "Back up now" on the page never deletes. | `true` |
+
+**Where the secret comes from.** The first of these that is set is used: `ANVIL_BACKUP_PASSPHRASE`, `ANVIL_BACKUP_PASSPHRASE_FILE`, `ANVIL_BACKUP_KEY_FILE`, then `backup.key` in the data folder if it exists. With none of them, no backup is made, and the Backups page and the run log say why. Settings > Backups shows which one is in use and whether it works, **never its value**.
+
+**A passphrase in the environment is as private as the environment.** `ANVIL_BACKUP_PASSPHRASE` in `.env` can be read by anyone who can read that file, and, if you run `php artisan config:cache`, it is copied into the cached configuration file. For a key that must not sit in `.env`, use a key file or a passphrase file with mode 0600, outside the web root.
+
+The schedule needs something to run Laravel's scheduler: see [scheduling](backup-restore.md#scheduling).
 
 ## The database
 

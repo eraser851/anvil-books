@@ -33,6 +33,9 @@
                     <li><a href="{{ route('appearance.edit') }}" @if (request()->routeIs('appearance.edit')) aria-current="page" @endif>Appearance</a></li>
                     <li><a href="{{ route('branding.edit') }}" @if (request()->routeIs('branding.edit')) aria-current="page" @endif>Branding</a></li>
                     <li><a href="{{ route('export.show') }}" @if (request()->routeIs('export.show')) aria-current="page" @endif>Export</a></li>
+                    @can('manage-backups')
+                        <li><a href="{{ route('backups.show') }}" @if (request()->routeIs('backups.show')) aria-current="page" @endif>Backups</a></li>
+                    @endcan
                     @if (config('anvil.design_page'))
                         <li><a href="{{ route('design') }}" @if (request()->routeIs('design')) aria-current="page" @endif>Design system</a></li>
                     @endif
