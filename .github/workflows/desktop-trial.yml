@@ -88,8 +88,8 @@ env:
   # The one release whose SHA-256 is known in advance, for the Linux x86_64 program.
   # For this version the download must match this digest as well as the digest GitHub
   # publishes for the release; any difference stops the job. For any other version
-  # only the digest GitHub publishes is checked. (The Windows program is checked against
-  # the digest GitHub publishes only: no digest of it is pinned yet.)
+  # only the digest GitHub publishes is checked. The Windows zip of the same version has
+  # its own pin, PINNED_WINDOWS_DIGEST, under the same rules.
   # v1.13.1 is the first release whose php-cli hands a script its command line as
   # the native CLI does (FrankenPHP issue 2690); artisan.php copes with v1.13.0 too.
   # Every download is also checked against the build provenance FrankenPHP's own release
@@ -100,6 +100,10 @@ env:
   # provenance. A static build takes its libraries fresh, so a rebuild changes the bytes.
   PINNED_VERSION: 'v1.13.1'
   PINNED_DIGEST: '5c8b81c1d093fbc188f4ee09ed9bde6e5ef4f40c9a22b453fb60eeaf8b161767'
+  # The Windows zip of the same version, pinned after its first green run (October 23, 2026,
+  # on 0b07ef7): the digest GitHub publishes since the October 21 rebuild, with provenance
+  # signed by FrankenPHP's windows.yaml workflow.
+  PINNED_WINDOWS_DIGEST: '7e9f99ddf82b6119500bc931c528e113c6844500e2e9d120f1426e89aade911c'
 
 jobs:
   folder:
@@ -390,9 +394,9 @@ jobs:
         run: bash build/desktop/trial/run-trial.sh prepare folder
 
       # The release is a zip of a folder: frankenphp.exe, PHP's DLLs, ext\ and php.exe. Its content is put
-      # in the install folder next to the app, wherever in the zip the program is. No digest of the
-      # Windows zip is pinned yet, so it is checked against the digest GitHub publishes for it and
-      # the provenance FrankenPHP's Windows release workflow signed.
+      # in the install folder next to the app, wherever in the zip the program is. The zip is checked
+      # against the digest GitHub publishes for it, the provenance FrankenPHP's Windows release workflow
+      # signed, and, for the pinned version, PINNED_WINDOWS_DIGEST.
       - name: Download the release program and check its digest
         shell: pwsh
         env:
@@ -423,6 +427,12 @@ jobs:
           & gh attestation verify $zip --repo php/frankenphp `
             --signer-workflow php/frankenphp/.github/workflows/windows.yaml --source-ref "refs/tags/$($env:VERSION)"
           if ($LASTEXITCODE -ne 0) { throw "The provenance of $asset could not be verified." }
+          # For the pinned version the zip must also be the pinned one; a different one stops the job even with
+          # its provenance verified above, so a person reviews the change and moves the pin.
+          $pinned = $env:VERSION -eq $env:PINNED_VERSION
+          if ($pinned -and $expected -ne $env:PINNED_WINDOWS_DIGEST) {
+            throw "The digest GitHub publishes for $($env:VERSION) ($expected) differs from the pinned digest ($($env:PINNED_WINDOWS_DIGEST)). Its provenance was verified above: review the release, then move PINNED_WINDOWS_DIGEST."
+          }
 
           $unpacked = Join-Path $env:RUNNER_TEMP 'frankenphp-windows'
           Expand-Archive -Path $zip -DestinationPath $unpacked -Force
@@ -445,7 +455,8 @@ jobs:
 
           # A row for the run's summary (run-trial.sh keeps it as a table; bash is not called from here, as
           # "bash" in PowerShell on a runner can be the Windows Subsystem for Linux launcher).
-          Add-Content -LiteralPath (Join-Path $trial 'summary.md') -Value "| FrankenPHP release | $($env:VERSION) $asset, SHA-256 $expected matches the digest GitHub publishes (not pinned); provenance verified |"
+          $how = if ($pinned) { 'matches the pinned digest and the digest GitHub publishes' } else { 'matches the digest GitHub publishes (not pinned)' }
+          Add-Content -LiteralPath (Join-Path $trial 'summary.md') -Value "| FrankenPHP release | $($env:VERSION) $asset, SHA-256 $expected $how; provenance verified |"
 
       - name: PHP extensions
         run: bash build/desktop/trial/run-trial.sh extensions
