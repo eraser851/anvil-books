@@ -72,6 +72,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 return redirect()->route('install.restore', ['too_large' => 1]);
             }
 
+            // The same for an update package on Settings > Updates (the page is for a signed-in owner; the
+            // redirect only names the flag, and the page checks who is asking as it always does).
+            if ($request->isMethod('POST') && $request->is('settings/updates')) {
+                return redirect()->route('updates.show', ['too_large' => 1]);
+            }
+
             return null;
         });
     })->create();

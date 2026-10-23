@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\ReleaseFile;
+
 return [
 
     /*
@@ -25,6 +27,22 @@ return [
     */
 
     'product' => 'books',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Version
+    |--------------------------------------------------------------------------
+    |
+    | The version of this copy of the application, read from RELEASE.json in
+    | the application folder ({"version": "0.3.0"}), which the desktop build
+    | and the package build write. A checkout from the repository has no such
+    | file, so its version is unknown (null). Backups and exports record it, a
+    | restore refuses a backup made by another version, and the updater refuses
+    | to install anything when this install does not know its own version.
+    |
+    */
+
+    'version' => ReleaseFile::version(dirname(__DIR__).DIRECTORY_SEPARATOR.'RELEASE.json'),
 
     /*
     |--------------------------------------------------------------------------
@@ -199,6 +217,39 @@ return [
         'kdf' => env('ANVIL_BACKUP_KDF', 'moderate'),
         'verify' => env('ANVIL_BACKUP_VERIFY', true),
         'prune' => env('ANVIL_BACKUP_PRUNE', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Updates
+    |--------------------------------------------------------------------------
+    |
+    | Installing a newer version from a package someone downloaded (see
+    | docs/updates.md). Only the desktop app installs updates for now.
+    |
+    | "install_dir": the program folder of the desktop app (the folder that
+    | holds the launcher and app/). The launchers set ANVIL_INSTALL_DIR. Empty
+    | means this is not the desktop app, and the Updates page only says so.
+    |
+    | "trusted_keys_file": the public keys a package's signature must come
+    | from, one per line. It ships inside the application, so a release can
+    | bring a new key signed by the old one. The file in the repository holds
+    | no key: a checkout cannot install any update until a build writes one.
+    |
+    | "port": the loopback port of the desktop app, which the launchers set in
+    | ANVIL_PORT. The update helper is given it, to start the new version on it.
+    |
+    | "check_url": where a later version would look for new releases. Null:
+    | the app never looks by itself, and there is no public release yet.
+    |
+    */
+
+    'update' => [
+        'install_dir' => env('ANVIL_INSTALL_DIR'),
+        // Deliberately not read from the environment: the keys an install trusts come with its program files.
+        'trusted_keys_file' => dirname(__DIR__).DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'update'.DIRECTORY_SEPARATOR.'trusted-keys.txt',
+        'port' => env('ANVIL_PORT'),
+        'check_url' => null,
     ],
 
 ];

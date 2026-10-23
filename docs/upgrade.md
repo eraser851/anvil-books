@@ -1,7 +1,12 @@
 # Upgrading
 
-Status: planned
+Status: built for the desktop app (not yet run on a real desktop build); planned for web hosting
 
-This page will explain how to move to a newer version of Anvil Books without losing data. The plan is an updater inside the app. It would take a backup first, put the new version in place, change the database layout where needed (a "migration"), and check that everything still works, rolling back if it does not. It will cover the desktop app and the web-host ZIP separately, and it will say which versions you can upgrade from. Checking for updates will always be something you start yourself: the app never contacts anyone on its own. Nothing on this page is built yet.
+This page is the overview of moving to a newer version of Anvil Books without losing data. Checking for updates is always something you start yourself: the app never contacts anyone on its own.
 
-See also: [backup and restore](backup-restore.md), [databases](databases.md), [release process](release-process.md).
+- **The desktop app** installs an update from a package you downloaded, from Settings › Updates or from its launcher. It checks the package's signature and every file in it, makes a backup first, swaps the program folder (your data folder is never touched), runs the database changes, and checks that the new version answers; if it does not, it puts the old version and your books back by itself. The whole sequence, what it refuses and what to do if it cannot be undone are on the [updates](updates.md) page.
+- **Web hosting** gets an in-app update later. Until then: make a backup, upload the new version into a new folder, point the site at it, run `php artisan migrate --force`, and keep the old folder. See [updates](updates.md#web-installs).
+
+Which versions you can upgrade from: any older version to any newer one, as long as the package is for your computer and signed with a key your copy trusts. Going back to an older version is not done by an update: it means restoring a backup made by that version (see [going back](updates.md#going-back-to-the-version-before)).
+
+See also: [updates](updates.md), [backup and restore](backup-restore.md), [databases](databases.md), [release process](release-process.md).

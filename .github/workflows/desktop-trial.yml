@@ -49,7 +49,16 @@
 #                  business name, have kept the key and back up with it; and its
 #                  scheduler must make the daily backup at a time set a few minutes
 #                  ahead, then stop with the server
-#   7. summary     the results, in the run's summary page
+#   7. update      (new, 0.3; folder and windows jobs only) the update trial: portable
+#                  packages of four versions built with build/desktop/package/package.sh
+#                  and a key made for the run only; one unpacked and started as a person
+#                  would, set up, given a backup key and a backup; a package signed with
+#                  another key and the same version again refused; the next version
+#                  installed through Settings > Updates (the data, the sign-in and the
+#                  keys survive, the old program folder is kept); then a version whose
+#                  migration fails, installed from the command line, which must put the
+#                  old version and the books back (see step_update in run-trial.sh)
+#   8. summary     the results, in the run's summary page
 #
 # The "embedded" job may use a different FrankenPHP version from the "folder" job:
 # the static builder image is not pinned to the version input. The version each
@@ -109,7 +118,7 @@ jobs:
   folder:
     name: Linux folder (release program, app next to it)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
 
     steps:
       - name: Check out the repository
@@ -212,6 +221,13 @@ jobs:
       - name: Backup and restore drill
         timeout-minutes: 20
         run: bash build/desktop/trial/run-trial.sh drill
+
+      # New (0.3): the update trial, with the portable packages and this job's downloaded program. It has its own
+      # data folder and port, so it runs whether or not the drill passed.
+      - name: Update trial
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
+        run: bash build/desktop/trial/run-trial.sh update
 
       - name: Summary
         if: always()
@@ -359,7 +375,7 @@ jobs:
     name: Windows folder (release program, app next to it)
     if: ${{ inputs.run_windows }}
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
 
     steps:
       - name: Check out the repository
@@ -474,6 +490,13 @@ jobs:
       - name: Backup and restore drill
         timeout-minutes: 20
         run: bash build/desktop/trial/run-trial.sh drill
+
+      # New (0.3): see the folder job. The packages hold the release folder the download step unpacked in
+      # $RUNNER_TEMP/frankenphp-windows; "Install now" starts the launcher's helper through WMI.
+      - name: Update trial
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
+        run: bash build/desktop/trial/run-trial.sh update
 
       - name: Summary
         if: always()

@@ -43,6 +43,10 @@
 #                 requests to the sign-in page and reads the memory use, stops the
 #                 server and checks the scheduler stopped with it
 #   drill         the backup and restore drill, after "serve" (see step_drill below)
+#   update        the update trial (folder mode only): builds portable packages of four
+#                 versions with build/desktop/package/package.sh and a throwaway key, installs
+#                 one, updates it through Settings > Updates, and forces a failed update that
+#                 must roll back (see step_update below)
 #   note <label> <value>   adds a row to the summary
 #   summary       prints the summary (and adds it to the GitHub step summary)
 #
@@ -69,6 +73,9 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
+
+# shellcheck source=../package/stage-app.sh
+. "$here/../package/stage-app.sh"
 
 case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*) platform=windows ;;
@@ -404,40 +411,9 @@ step_prepare() {
     else
         stage="$trial_dir/embed/app"
     fi
-    mkdir -p "$stage"
-
-    # A copy with the symbolic links resolved: Composer links packages/* into
-    # vendor/anvil, and the copy must not point back at the build machine. Left
-    # out: what the running app does not need, local environment files and
-    # databases, and the storage folder (the data folder holds it at run time).
-    tar -ch -C "$repo" \
-        --exclude='./.git' --exclude='./.github' --exclude='./node_modules' \
-        --exclude='./tests' --exclude='./docs' --exclude='./build' --exclude='./scripts' \
-        --exclude='./storage' --exclude='./.env' --exclude='./.env.*' \
-        --exclude='./public/hot' --exclude='./.phpunit.cache' --exclude='./.phpunit.result.cache' \
-        --exclude='*.sqlite' \
-        -f - . | tar -x -C "$stage"
-
-    # A cached configuration, route list or event list must not be shipped.
-    rm -f "$stage"/bootstrap/cache/config.php "$stage"/bootstrap/cache/routes*.php "$stage"/bootstrap/cache/events.php
-    mkdir -p "$stage/bootstrap/cache"
-    [ ! -e "$stage/.env" ] || die "a .env file is in the staged app"
-
-    # Composer links the packages with symbolic links on Linux and with junctions on Windows. Where the copy
-    # above did not turn a link into a real folder, copy the package in: the app must not point back at the
-    # build machine. (The staged folders are removed here, never the checkout's.)
-    local package
-    for package in core platform ui; do
-        if [ -L "$stage/vendor/anvil/$package" ] || [ ! -f "$stage/vendor/anvil/$package/composer.json" ]; then
-            rm -rf "$stage/vendor/anvil/$package"
-            mkdir -p "$stage/vendor/anvil"
-            cp -R "$repo/packages/$package" "$stage/vendor/anvil/$package"
-        fi
-    done
-    [ ! -L "$stage/vendor/anvil/core" ] || die "vendor/anvil/core is still a symbolic link in the staged app"
-    [ -f "$stage/vendor/anvil/core/composer.json" ] || die "vendor/anvil/core is missing from the staged app"
-
-    printf '{ "version": "%s" }\n' "$version" > "$stage/RELEASE.json"
+    # The copy every desktop build ships (build/desktop/package/stage-app.sh): links resolved, only
+    # what the running app needs, no cached configuration, and RELEASE.json with the version.
+    stage_app "$repo" "$stage" "$version" || die "the app could not be staged in $stage"
 
     {
         echo "mode='$mode'"
@@ -1239,6 +1215,484 @@ step_drill() {
     drill_finish
 }
 
+# ---- the update trial ------------------------------------------------------------------------------------------
+#
+# The 0.3 gate's "an update keeps the data", with the portable packages themselves. It needs the folder mode (the
+# official program, which the packages hold) and the "prepare" step's checkout (installed without development
+# packages, front end built). It builds, with build/desktop/package/package.sh and a signing key made here for this
+# run only:
+#   A  version 0.3.0-trial.1        the install a person starts with
+#   B  version 0.3.0-trial.2        the same code relabelled: the update that must work
+#   C  version 0.3.0-trial.3        B plus two migrations, one that adds a table and one that fails: the forced failure
+#   D  version 0.3.0-trial.4        signed with another key: must be refused
+# Then, with its own data folder ("anvil-books-update-trial") and port (the trial port + 2):
+#   1. A is unpacked the way a person would (unzip on Linux, which must keep the programs runnable; Expand-Archive on
+#      Windows, into a folder with a space in its name) and started from its own launcher or runner, with nothing else
+#      set (on Linux the runner must find app/ beside itself);
+#   2. A is set up (smoke.sh: an owner and a business name), gets a backup key and a backup;
+#   3. D is refused (key), A again is refused (same version), and nothing changes;
+#   4. B is installed through Settings > Updates, as a person would: signed in as the owner, the package uploaded,
+#      "Install now"; the launcher's helper starts on its own (-ApplyUpdate -Detach) and stops the app under it. Then:
+#      the record says installed; app/RELEASE.json is B; the old program folder is kept as "<folder>.previous" and holds
+#      A; app.key and backup.key are unchanged; the migrations were recorded for B; the owner signs in with the same
+#      password and the business name is there; the backup made just before the update is in the run log and opens with
+#      the key; the scheduler runs beside the new version;
+#   5. C is installed from the command line (-Update / --update) and fails at its migration: the exit code says so, the
+#      old program (B) is back, C is kept as "<folder>.failed", the record says rolled back, the app answers as B, the
+#      owner signs in and the business name is there, the database in use does not hold C's table and the one kept aside
+#      does, and the keys are unchanged;
+#   6. the app stops with its scheduler, and neither key nor the owner's password is in any log.
+# Every check prints PASS: or FAIL:, and a failed check fails the step.
+
+upd_passed=0
+upd_failed=0
+
+upd_pass() {
+    echo "PASS: $1"
+    upd_passed=$((upd_passed + 1))
+}
+
+upd_fail() {
+    echo "FAIL: $1"
+    upd_failed=$((upd_failed + 1))
+}
+
+upd_check() {
+    local name="$1"
+    shift
+    if "$@"; then
+        upd_pass "$name"
+    else
+        upd_fail "$name"
+    fi
+}
+
+# The version in a RELEASE.json file.
+release_of() {
+    sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$1" 2> /dev/null | head -n 1 | tr -d '\r'
+}
+
+# The state, or another field, of update/update.json in the update trial's data folder.
+upd_record() {
+    sed -n "s/.*\"${1:-state}\": *\"\\([^\"]*\\)\".*/\\1/p" "$udata/update/update.json" 2> /dev/null | head -n 1
+}
+
+# Runs the update install's launcher (Windows) or runner (Linux) with its own defaults: nothing else set.
+upd_launch() {
+    if [ "$platform" = windows ]; then
+        inst_powershell -File "$(wpath "$uinst/launcher.ps1")" "$@"
+    else
+        (
+            export XDG_DATA_HOME="$trial_dir/xdg"
+            unset ANVIL_APP_DIR ANVIL_DATA_DIR ANVIL_PORT
+            "$uinst/$app_id-run" "$@"
+        )
+    fi
+}
+
+upd_artisan() {
+    if [ "$platform" = windows ]; then
+        upd_launch -Artisan "$@"
+    else
+        upd_launch --artisan "$@"
+    fi
+}
+
+upd_start() {
+    if [ "$platform" = windows ]; then
+        upd_launch -NoOpen > "$logs/update-start.log" 2>&1
+        return
+    fi
+    (
+        export XDG_DATA_HOME="$trial_dir/xdg"
+        unset ANVIL_APP_DIR ANVIL_DATA_DIR ANVIL_PORT
+        cd "$utrial"
+        if command -v setsid > /dev/null 2>&1; then
+            exec setsid "$uinst/$app_id-run"
+        else
+            exec "$uinst/$app_id-run"
+        fi
+    ) > "$logs/update-start.log" 2>&1 < /dev/null &
+}
+
+upd_stop() {
+    if [ "$platform" = windows ]; then
+        upd_launch -Stop > "$logs/update-stop.log" 2>&1 || true
+        return 0
+    fi
+    local pid
+    pid="$(head -n 1 "$udata/server.pid" 2> /dev/null | tr -cd '0-9' || true)"
+    [ -n "$pid" ] || return 0
+    kill "$pid" 2> /dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "$pid" 2> /dev/null || return 0
+        sleep 0.5
+    done
+    kill -9 "$pid" 2> /dev/null || true
+}
+
+upd_up() {
+    local tries
+    for tries in $(seq 1 $(($1 * 4))); do
+        curl --silent --fail --max-time 2 --output /dev/null "$ubase/up" && return 0
+        sleep 0.25
+    done
+    return 1
+}
+
+# Signs the owner in on the update install, with the trial's cookie jar. Sets the drill's request variables.
+upd_sign_in() {
+    rm -f "$djar"
+    drill_request GET /login
+    local token
+    token="$(drill_token)"
+    drill_request POST /login \
+        --data-urlencode "_token=$token" \
+        --data-urlencode "email=smoke-test@example.com" \
+        --data-urlencode "password@$(cpath "$uowner")"
+    [ "$dstatus" = 302 ] && printf '%s' "$dlocation" | grep -Eq '^(https?://[^/]+)?/?$'
+}
+
+upd_finish() {
+    trap - EXIT
+    upd_stop || true
+    local file
+    mkdir -p "$logs/update-app-logs"
+    cp -f "$udata"/logs/*.log "$logs/update-app-logs/" 2> /dev/null || true
+    cp -f "$udata"/storage/logs/*.log "$logs/update-app-logs/" 2> /dev/null || true
+    cp -f "$udata"/update/update.json "$logs/update-app-logs/" 2> /dev/null || true
+    for file in "$logs"/update-*.log "$logs"/update-app-logs/*; do
+        [ -f "$file" ] || continue
+        if { [ -s "$udata/app.key" ] && grep -qF -- "$(head -n 1 "$udata/app.key" | tr -d '\r')" "$file"; } ||
+            { [ -s "$uowner" ] && grep -qF -f "$uowner" "$file"; } ||
+            { [ -n "${ukey_payload:-}" ] && grep -qF -- "$ukey_payload" "$file"; }; then
+            rm -f "$file"
+            upd_fail "no secret in the update trial's logs ($(basename "$file") held one and was removed)"
+        fi
+    done
+    row "Update trial" "$upd_passed checks passed, $upd_failed failed"
+    echo ""
+    echo "Update trial summary: $upd_passed passed, $upd_failed failed."
+    if [ "$upd_failed" -eq 0 ]; then
+        echo "Update trial result: PASS"
+        exit 0
+    fi
+    echo "Update trial result: FAIL"
+    exit 1
+}
+
+upd_stop_here() {
+    upd_fail "$1"
+    upd_finish
+}
+
+upd_on_exit() {
+    local code=$?
+    trap - EXIT
+    if [ "$code" -ne 0 ]; then
+        upd_fail "the update trial stopped unexpectedly (exit code $code)"
+    fi
+    upd_finish
+}
+
+step_update() {
+    load
+    [ "$mode" = folder ] || die "the update trial uses the folder mode (the packages hold the official program, not the embedded one)."
+
+    utrial="$trial_dir/update"
+    local packages="$utrial/packages" keys="$utrial/keys" release_dir='' a b c d
+    a='0.3.0-trial.1'
+    b='0.3.0-trial.2'
+    c='0.3.0-trial.3'
+    d='0.3.0-trial.4'
+    local name='anvil-books-update-trial'
+    local uport=$((port + 2))
+    ubase="http://127.0.0.1:$uport"
+    uowner="$utrial/owner-password.txt"
+    if [ "$platform" = windows ]; then
+        udata="$(cygpath -u "$LOCALAPPDATA")/$name"
+        uinst="$utrial/programs/Anvil Books"
+    else
+        udata="$trial_dir/xdg/$name"
+        uinst="$utrial/programs/anvil-books"
+    fi
+
+    rm -rf "$utrial" "$udata"
+    mkdir -p "$packages" "$keys" "$utrial/programs" "$utrial/overlay-c/database/migrations"
+    chmod 700 "$keys" 2> /dev/null || true
+    drill_dir="$utrial/requests"
+    mkdir -p "$drill_dir"
+    dreq=0
+    djar="$drill_dir/cookies"
+    dbase="$ubase"
+
+    trap 'upd_on_exit' EXIT
+
+    # The program the packages hold: the official one the workflow downloaded.
+    if [ "$platform" = windows ]; then
+        release_dir="${TRIAL_WINDOWS_RELEASE_DIR:-}"
+        if [ -z "$release_dir" ] && [ -n "${RUNNER_TEMP:-}" ]; then
+            release_dir="$(dirname "$(find "$(cygpath -u "$RUNNER_TEMP")/frankenphp-windows" -name frankenphp.exe -print -quit 2> /dev/null)")"
+        fi
+        [ -n "$release_dir" ] && [ -f "$release_dir/frankenphp.exe" ] || upd_stop_here "the unpacked Windows release folder was found (set TRIAL_WINDOWS_RELEASE_DIR)"
+    else
+        release_dir="$install/frankenphp"
+    fi
+
+    # 1. A signing key for this run only, another one for the refusal, and the four packages.
+    php "$repo/build/desktop/package/make-package.php" key "$keys/trial-signing.key" "$keys/trial-public.key" > /dev/null &&
+        php "$repo/build/desktop/package/make-package.php" key "$keys/other-signing.key" "$keys/other-public.key" > /dev/null ||
+        upd_stop_here "throwaway signing keys were made"
+
+    # C's forced failure: one migration that changes the database, then one that fails.
+    cat > "$utrial/overlay-c/database/migrations/2099_12_31_000001_trial_update_probe.php" << 'PHP'
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+// The desktop trial's forced failure, part 1: a change to the database that the rollback must undo.
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('trial_update_probe', function (Blueprint $table): void {
+            $table->id();
+        });
+    }
+};
+PHP
+    cat > "$utrial/overlay-c/database/migrations/2099_12_31_000002_trial_update_fails.php" << 'PHP'
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+
+// The desktop trial's forced failure, part 2: the new version cannot finish updating its database.
+return new class extends Migration
+{
+    public function up(): void
+    {
+        throw new RuntimeException('The desktop trial makes this update fail on purpose.');
+    }
+};
+PHP
+
+    local version overlay key started
+    for version in "$a" "$b" "$c" "$d"; do
+        overlay=''
+        key="$keys/trial-signing.key"
+        [ "$version" != "$c" ] || overlay="$utrial/overlay-c"
+        [ "$version" != "$d" ] || key="$keys/other-signing.key"
+        started="$(now)"
+        if PACKAGE_SIGNING_KEY="$key" PACKAGE_APP_DIR_NAME="$name" PACKAGE_PORT="$uport" PACKAGE_APP_OVERLAY="$overlay" \
+            PACKAGE_ALLOW_DEV="${TRIAL_ALLOW_DEV:-0}" \
+            bash "$repo/build/desktop/package/package.sh" "$platform" "$version" "$release_dir" "$packages" > "$logs/update-package-$version.log" 2>&1; then
+            upd_pass "package $version was built and passes the updater's own check ($(awk -v a="$started" -v b="$(now)" 'BEGIN { printf "%.0f", b - a }') s)"
+        else
+            tail -n 20 "$logs/update-package-$version.log" >&2
+            upd_stop_here "package $version was built"
+        fi
+    done
+    if [ "$(wc -l < "$packages/SHA256SUMS" | tr -d ' ')" = 4 ] && (cd "$packages" && sha256sum --check --strict --quiet SHA256SUMS); then
+        upd_pass "SHA256SUMS lists the four packages, and they match it"
+    else
+        upd_fail "SHA256SUMS lists the four packages, and they match it"
+    fi
+    row "Update trial: package size ($platform)" "$(megabytes "$(wc -c < "$packages/anvil-books-$a-$platform-x86_64.zip" | tr -d ' ')")"
+
+    # 2. A, unpacked the way a person would, and started from its own launcher or runner.
+    if [ "$platform" = windows ]; then
+        inst_powershell -Command "Expand-Archive -LiteralPath '$(wpath "$packages/anvil-books-$a-windows-x86_64.zip")' -DestinationPath '$(wpath "$utrial/programs")'" > "$logs/update-unpack.log" 2>&1 &&
+            mv "$utrial/programs/anvil-books" "$uinst" || upd_stop_here "package A unpacks with Expand-Archive"
+        upd_check "package A unpacks into a folder of its own (renamed to one with a space)" test -f "$uinst/launcher.ps1"
+    else
+        (cd "$utrial/programs" && unzip -q "$packages/anvil-books-$a-linux-x86_64.zip") > "$logs/update-unpack.log" 2>&1 || upd_stop_here "package A unpacks with unzip"
+        upd_check "package A unpacks with unzip, and the program and the runner are runnable" test -x "$uinst/frankenphp" -a -x "$uinst/$app_id-run"
+    fi
+
+    upd_start || upd_stop_here "version A starts from its own launcher"
+    if upd_up 120; then
+        upd_pass "version A starts from its own launcher or runner, with nothing else set, and answers"
+    else
+        tail -n 30 "$logs/update-start.log" >&2 || true
+        [ ! -f "$udata/logs/launcher.log" ] || tail -n 30 "$udata/logs/launcher.log" >&2
+        upd_stop_here "version A starts and answers"
+    fi
+
+    if SMOKE_OWNER_PASSWORD_FILE="$uowner" bash "$here/smoke.sh" "$ubase" "$udata" > "$logs/update-smoke.log" 2>&1; then
+        upd_pass "version A is set up: an owner, and the business name"
+    else
+        tail -n 20 "$logs/update-smoke.log" >&2
+        upd_stop_here "version A is set up (smoke.sh)"
+    fi
+
+    upd_artisan anvil:backup:key > "$logs/update-key.log" 2>&1 || upd_stop_here "a backup key is made"
+    upd_artisan anvil:backup > "$logs/update-backup.log" 2>&1 || upd_stop_here "a backup is made"
+    upd_pass "version A has a backup key and a backup"
+    ukey_payload="$(grep '^anvil-backup-key:1:' "$udata/backup.key" | sed 's/^anvil-backup-key:1://')"
+    local app_key_sum backup_key_sum
+    app_key_sum="$(sha256sum < "$udata/app.key")"
+    backup_key_sum="$(sha256sum < "$udata/backup.key")"
+
+    # 3. Refusals: nothing changes.
+    local out
+    out="$(upd_artisan anvil:update "$(wpath "$packages/anvil-books-$d-$platform-x86_64.zip")" --check 2>&1 || true)"
+    if printf '%s' "$out" | grep -q 'does not trust'; then
+        upd_pass "a package signed with another key is refused"
+    else
+        upd_fail "a package signed with another key is refused (it said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200))"
+    fi
+    out="$(upd_artisan anvil:update "$(wpath "$packages/anvil-books-$a-$platform-x86_64.zip")" --check 2>&1 || true)"
+    if printf '%s' "$out" | grep -q 'already version'; then
+        upd_pass "the version already installed is refused"
+    else
+        upd_fail "the version already installed is refused (it said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200))"
+    fi
+    upd_check "the refusals changed nothing (no update recorded, nothing beside the program folder)" test ! -e "$udata/update/update.json" -a ! -e "$uinst.next"
+
+    # 4. B through Settings > Updates, as a person would.
+    upd_sign_in || upd_stop_here "the owner signs in to version A"
+    drill_request GET /settings/updates
+    if [ "$dstatus" = 200 ] && drill_body_has "This is version $a"; then
+        upd_pass "Settings > Updates opens for the owner and says version $a"
+    else
+        upd_stop_here "Settings > Updates opens for the owner (HTTP $dstatus)"
+    fi
+    local token
+    token="$(drill_token)"
+    drill_request POST /settings/updates \
+        --form "_token=$token" \
+        --form "package=@$(cpath "$packages/anvil-books-$b-$platform-x86_64.zip");type=application/zip"
+    drill_request GET /settings/updates
+    if drill_body_has "Install version $b"; then
+        upd_pass "the uploaded package is checked and ready to install"
+    else
+        grep -o 'class="notice danger"[^<]*<strong>[^<]*</strong>[^<]*' "$dbody" | head -n 2 >&2 || true
+        upd_stop_here "the uploaded package is checked and ready to install"
+    fi
+    token="$(drill_token)"
+    drill_request POST /settings/updates/install --data-urlencode "_token=$token"
+    if [ "$dstatus" = 200 ] && drill_body_has "Installing version $b"; then
+        upd_pass "\"Install now\" starts the update"
+    else
+        upd_stop_here "\"Install now\" starts the update (HTTP $dstatus)"
+    fi
+
+    local waited state=''
+    for waited in $(seq 1 600); do
+        state="$(upd_record state)"
+        case "$state" in
+            installed | rolled-back | rollback-failed | not-installed) break ;;
+        esac
+        sleep 1
+    done
+    if [ "$state" = installed ] && upd_up 60; then
+        upd_pass "the update helper put version $b in place on its own, and it answers ($waited s)"
+    else
+        [ ! -f "$udata/logs/launcher.log" ] || tail -n 40 "$udata/logs/launcher.log" >&2
+        upd_stop_here "the update helper put version $b in place (the record says '${state:-nothing}' after $waited s)"
+    fi
+    row "Update trial: time to install from the page" "$waited s"
+
+    upd_check "the program folder holds version $b" test "$(release_of "$uinst/app/RELEASE.json")" = "$b"
+    upd_check "the old program folder is kept beside it, with version $a" test "$(release_of "$uinst.previous/app/RELEASE.json")" = "$a"
+    upd_check "the application key is unchanged" test "$(sha256sum < "$udata/app.key")" = "$app_key_sum"
+    upd_check "the backup key is unchanged" test "$(sha256sum < "$udata/backup.key")" = "$backup_key_sum"
+    upd_check "the migrations ran for version $b" test "$(head -n 1 "$udata/migrated-version.txt" | tr -d '\r')" = "$b"
+    if upd_sign_in; then
+        drill_request GET /
+        upd_check "after the update the owner signs in with the same password, and the business name is there" drill_body_has 'Smoke Test Studio'
+    else
+        upd_fail "after the update the owner signs in with the same password"
+    fi
+    drill_request GET /settings/updates
+    upd_check "Settings > Updates says the update from $a to $b was installed" drill_body_has "Updated from $a to $b"
+
+    local before
+    before="$(sed -n 's/.*"backup_path": *"\(.*\)",*$/\1/p' "$udata/update/update.json" | head -n 1 | sed 's/\\\\/\\/g; s/\\\//\//g')"
+    if grep -q '"trigger": "update"' "$udata/backup-runs.json" && [ -n "$before" ] &&
+        upd_artisan anvil:backup:verify "$before" > "$logs/update-verify.log" 2>&1; then
+        upd_pass "the backup made just before the update is in the run log and opens with the key"
+    else
+        upd_fail "the backup made just before the update is in the run log and opens with the key"
+    fi
+    if wait_scheduler_pid_in "$udata" 60; then
+        upd_pass "the scheduler runs beside the new version"
+    else
+        upd_fail "the scheduler runs beside the new version"
+    fi
+
+    # 5. C from the command line: it fails at its migration, and everything is put back.
+    local code=0
+    if [ "$platform" = windows ]; then
+        upd_launch -Update "$(wpath "$packages/anvil-books-$c-windows-x86_64.zip")" > "$logs/update-forced.log" 2>&1 || code=$?
+    else
+        upd_launch --update "$packages/anvil-books-$c-linux-x86_64.zip" > "$logs/update-forced.log" 2>&1 || code=$?
+    fi
+    if [ "$code" -ne 0 ] && grep -q 'did not work' "$logs/update-forced.log" && grep -q 'was put back' "$logs/update-forced.log"; then
+        upd_pass "a forced failure ends with an error and says plainly that the old version was put back"
+    else
+        tail -n 20 "$logs/update-forced.log" >&2 || true
+        upd_fail "a forced failure ends with an error and says plainly that the old version was put back (exit code $code)"
+    fi
+    upd_check "the record says rolled back, because the new version did not start" test "$(upd_record state) $(upd_record reason)" = 'rolled-back start-failed'
+    upd_check "the program folder holds version $b again" test "$(release_of "$uinst/app/RELEASE.json")" = "$b"
+    upd_check "the failed version is kept as <folder>.failed" test "$(release_of "$uinst.failed/app/RELEASE.json")" = "$c"
+    upd_check "version $b answers again" upd_up 120
+    upd_check "the migrations were recorded for version $b again" test "$(head -n 1 "$udata/migrated-version.txt" | tr -d '\r')" = "$b"
+    if upd_sign_in; then
+        drill_request GET /
+        upd_check "after the rollback the owner signs in, and the business name is there (the books were restored)" drill_body_has 'Smoke Test Studio'
+    else
+        upd_fail "after the rollback the owner signs in"
+    fi
+    # SQLite keeps a table's definition as plain text in the file (or its write-ahead log), so a search finds it.
+    if grep -lq trial_update_probe "$udata"/database.sqlite* 2> /dev/null; then
+        upd_fail "the database in use does not hold the failed version's change"
+    else
+        upd_pass "the database in use does not hold the failed version's change"
+    fi
+    if grep -lq trial_update_probe "$udata"/update/failed-"$c"-*/database.sqlite* 2> /dev/null; then
+        upd_pass "the database the failed version touched is kept aside, with its change"
+    else
+        upd_fail "the database the failed version touched is kept aside, with its change"
+    fi
+    upd_check "the application key is unchanged after the rollback" test "$(sha256sum < "$udata/app.key")" = "$app_key_sum"
+    upd_check "the backup key is unchanged after the rollback" test "$(sha256sum < "$udata/backup.key")" = "$backup_key_sum"
+
+    # 6. Stop, and the scheduler with it.
+    local scheduler
+    scheduler="$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$udata/scheduler.json" 2> /dev/null | head -n 1 || true)"
+    upd_stop
+    if [ -n "$scheduler" ]; then
+        for waited in $(seq 1 120); do
+            pid_alive "$scheduler" || break
+            sleep 0.5
+        done
+        if pid_alive "$scheduler"; then
+            upd_fail "the scheduler stops with the app"
+        else
+            upd_pass "the scheduler stops with the app"
+        fi
+    fi
+
+    upd_finish
+}
+
+# Waits until a data folder's scheduler.json names a live process.
+wait_scheduler_pid_in() {
+    local folder="$1" limit="$2" tries pid
+    for tries in $(seq 1 $((limit * 2))); do
+        pid="$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$folder/scheduler.json" 2> /dev/null | head -n 1 || true)"
+        if [ -n "$pid" ] && pid_alive "$pid"; then
+            return 0
+        fi
+        sleep 0.5
+    done
+    return 1
+}
+
 # Copies only log files, never the data folder, and makes sure the application
 # key, the backup key and the owner's password are not in them.
 collect_logs() {
@@ -1291,6 +1745,7 @@ case "$step" in
     validate) step_validate ;;
     serve) step_serve ;;
     drill) step_drill ;;
+    update) step_update ;;
     note) step_note "$@" ;;
     summary) step_summary ;;
     *)

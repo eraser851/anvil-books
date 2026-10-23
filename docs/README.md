@@ -2,7 +2,7 @@
 
 Status: planned
 
-This is the index of the Anvil Books documentation. Anvil Books is a pre-release scaffold, and nothing is installable yet. Every page below is a stub, except the Databases page, which also describes the database scaffold that exists so far, the Shared hosting and Configuration pages, which also describe the setup wizard skeleton and the data folder, the Branding and themes page, which describes the settings that work today, the Backup and restore page, which describes backups, restores, export and import, and the Windows and Linux pages, which record the desktop trials. A stub says what the finished page will cover, and nothing more. When a page says "planned", the feature it describes is not built.
+This is the index of the Anvil Books documentation. Anvil Books is a pre-release scaffold, and nothing is installable yet. Every page below is a stub, except the Databases page, which also describes the database scaffold that exists so far, the Shared hosting and Configuration pages, which also describe the setup wizard skeleton and the data folder, the Branding and themes page, which describes the settings that work today, the Backup and restore page, which describes backups, restores, export and import, the Updates page, which describes the desktop updater and the portable packages, and the Windows and Linux pages, which record the desktop trials. A stub says what the finished page will cover, and nothing more. When a page says "planned", the feature it describes is not built.
 
 ## Installing
 
@@ -15,6 +15,7 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 ## Running it
 
 - [Upgrading](upgrade.md): moving to a newer version safely.
+- [Updates](updates.md): installing an update in the desktop app (built, not yet run on a real desktop build): the checks, the backup first, the swap, the automatic rollback, and the signed package format.
 - [Backup and restore](backup-restore.md): encrypted and scheduled backups (with a catch-up for a missed day), saving a copy of the key, checking and restoring them (also on the setup pages), keeping the right number, and export and import (all built), with both file formats.
 - [Databases](databases.md): SQLite, MySQL 8 and MariaDB 11.8, which to choose, and what the database scaffold does so far.
 - [Configuration](configuration.md): the settings you can change.

@@ -11,6 +11,7 @@ use App\Http\Controllers\InstallController;
 use App\Http\Controllers\InstallImportController;
 use App\Http\Controllers\InstallRestoreController;
 use App\Http\Controllers\NotFoundController;
+use App\Http\Controllers\UpdatesController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
@@ -111,6 +112,16 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/settings/backups/key/copy', [BackupsController::class, 'copyKey'])->name('backups.key.copy')->middleware('throttle:backup-key-copy');
         Route::post('/settings/backups/key/saved', [BackupsController::class, 'keySaved'])->name('backups.key.saved')->middleware('throttle:backup-key-saved');
         Route::post('/settings/backups/download', [BackupsController::class, 'download'])->name('backups.download')->middleware('throttle:backup-download');
+    });
+
+    // Updates: installing a newer version from a package the owner downloaded, for the owner
+    // only. Preparing reads and unpacks a whole package, and installing restarts the app, so
+    // both are limited to a few a minute for each signed-in person.
+    Route::middleware('can:manage-updates')->group(function (): void {
+        Route::get('/settings/updates', [UpdatesController::class, 'show'])->name('updates.show');
+        Route::post('/settings/updates', [UpdatesController::class, 'prepare'])->name('updates.prepare')->middleware('throttle:update');
+        Route::post('/settings/updates/install', [UpdatesController::class, 'install'])->name('updates.install')->middleware('throttle:update');
+        Route::post('/settings/updates/discard', [UpdatesController::class, 'discard'])->name('updates.discard')->middleware('throttle:update');
     });
 });
 

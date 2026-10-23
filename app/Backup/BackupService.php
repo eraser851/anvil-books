@@ -57,7 +57,7 @@ final class BackupService
     /**
      * Make a backup now.
      *
-     * @param  string  $trigger  "scheduled", "manual" (the Backups page), "command" or "catch-up"
+     * @param  string  $trigger  "scheduled", "manual" (the Backups page), "command", "catch-up" or "update" (just before an update; see App\Update\UpdateService)
      * @param  bool  $prune  delete old backups by the retention rules afterwards
      *
      * @throws BackupException the backup could not be made; the run is in the log, unless setup has not finished or another backup is running
@@ -323,7 +323,7 @@ final class BackupService
      */
     public function prune(bool $dryRun): array
     {
-        $plan = Retention::fromConfig()->plan($this->store->list(), $this->runs->lastSuccess()['file'] ?? null);
+        $plan = Retention::fromConfig()->plan($this->store->list(), $this->runs->lastSuccess()['file'] ?? null, $this->runs->lastBeforeUpdate());
 
         $deleted = [];
         $failed = [];

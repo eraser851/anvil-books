@@ -198,6 +198,7 @@ class BackupsPageTest extends TestCase
 
         config(['anvil.backup.keep' => ['daily' => 3, 'weekly' => 2, 'monthly' => 1]]);
         $this->get('/settings/backups')->assertSee('the last 3 days, 2 weeks and 1 months', false)->assertSee('The newest backup is always kept.');
+        $this->get('/settings/backups')->assertSee('So is the backup made just before the last update');
     }
 
     public function test_it_explains_how_to_restore_and_why_not_here(): void

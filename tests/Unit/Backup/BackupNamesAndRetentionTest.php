@@ -4,6 +4,7 @@ namespace Tests\Unit\Backup;
 
 use App\Backup\BackupFile;
 use App\Backup\BackupFormat;
+use App\Backup\BackupRuns;
 use App\Backup\Retention;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
@@ -186,6 +187,31 @@ class BackupNamesAndRetentionTest extends TestCase
 
         $this->assertSame(['2026-10-22 02:30', '2026-10-19 02:30'], $this->kept($plan));
         $this->assertSame(['last successful'], $plan[3]['reasons']);
+    }
+
+    public function test_the_backup_made_before_the_last_update_is_kept_too(): void
+    {
+        $files = $this->files($this->everyDay('2026-10-22', 5));
+        $beforeUpdate = $files[4]->name;
+
+        $plan = (new Retention(0, 0, 0))->plan($files, null, $beforeUpdate);
+
+        $this->assertSame(['2026-10-22 02:30', '2026-10-18 02:30'], $this->kept($plan));
+        $this->assertSame(['before the last update'], $plan[4]['reasons']);
+    }
+
+    public function test_the_run_log_names_the_newest_good_backup_made_before_an_update(): void
+    {
+        $runs = app(BackupRuns::class);
+        $this->assertNull($runs->lastBeforeUpdate());
+
+        $runs->record(['at' => '2026-10-20T09:00:00Z', 'trigger' => 'update', 'status' => 'verified', 'file' => 'anvil-books-backup-20261020-090000.anvilbak', 'bytes' => 10, 'error' => null]);
+        $runs->record(['at' => '2026-10-21T02:30:00Z', 'trigger' => 'scheduled', 'status' => 'verified', 'file' => 'anvil-books-backup-20261021-023000.anvilbak', 'bytes' => 10, 'error' => null]);
+        $runs->record(['at' => '2026-10-22T09:00:00Z', 'trigger' => 'update', 'status' => 'failed', 'file' => null, 'bytes' => null, 'error' => 'No key.']);
+
+        // A failed one names no file; the newest good one counts, and it is still read back from the file (the trigger is known).
+        $this->assertSame('anvil-books-backup-20261020-090000.anvilbak', $runs->lastBeforeUpdate());
+        $this->assertSame('update', $runs->all()[0]['trigger']);
     }
 
     public function test_a_last_successful_name_that_is_not_in_the_folder_changes_nothing(): void

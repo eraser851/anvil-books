@@ -8,6 +8,10 @@ What happens when you start it: the service runs a small runner script, which pr
 
 Only Linux gets the single file. On Windows the server comes as a folder (see [Install on Windows](windows.md)).
 
+## The portable ZIP and updates (built, not released)
+
+For 0.3 there is also a portable ZIP with the folder layout (the official FrankenPHP program with the app beside it, not the single file): it can be built (`build/desktop/package/package.sh`, or the manually started workflow `desktop-package.yml`), but none has been published. Unpack it with `unzip` anywhere in your home folder and run `./anvil-books-run` in the `anvil-books` folder; it runs in the foreground and serves the app on 127.0.0.1. Its `README.txt` says how to start and update it. The same ZIP is the update package: a newer one is installed from Settings › Updates, or with `./anvil-books-run --update <the package>.zip`. The update checks the package's signature and every file in it, makes a backup of your books first, keeps the old folder beside the new one as `<folder>.previous`, and puts the old version and your books back by itself if the new version does not work. See [updates](../updates.md). On Linux this has only been checked for syntax and in a partial run with stand-ins; the desktop trial's update step is its first real run.
+
 ## What the trial has shown
 
 The trial is a workflow that is started by hand on GitHub, `.github/workflows/desktop-trial.yml`. It runs on GitHub's Ubuntu runner (x86_64), uses the official FrankenPHP program for Linux, and runs the checks in `build/desktop/trial/run-trial.sh` for two ways of holding the app. Several runs stopped on problems that were then fixed (see [php-cli on Linux](../../build/desktop/README.md#php-cli-on-linux)). On **October 20, 2026** the fourth run passed **both jobs**, as reported by the project owner ([details](../../build/desktop/README.md#linux-trial-passed-october-20-2026)):

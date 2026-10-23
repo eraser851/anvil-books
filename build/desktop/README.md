@@ -2,7 +2,7 @@
 
 Status: planned; not built or tested. Toolchain not verified.
 
-This folder holds templates and notes for the planned Anvil Books desktop app. There is no binary here, nothing downloads, and nothing builds. Nothing in this folder claims that any platform works. Every file is a plan written down so the toolchain trial (see [Open verification items](#open-verification-items)) has somewhere to start. A first trial on Windows was done on October 16, 2026; this folder was changed to follow what it found, and the changes themselves have not been tried.
+This folder holds templates and notes for the planned Anvil Books desktop app, the desktop trial, and the build of the portable packages. There is no binary here, and nothing downloads by itself: the package build (see [The portable packages](#the-portable-packages)) is given the FrankenPHP program by its caller, the manually started workflow `.github/workflows/desktop-package.yml`. Nothing in this folder claims that a platform works beyond what the trials recorded below have shown (see [Open verification items](#open-verification-items)). The updater's launcher half is described in [Updates](#updates).
 
 ## The plan in plain English
 
@@ -49,7 +49,11 @@ The install folder (and the folder inside the portable ZIP) is laid out like thi
     Caddyfile               from Caddyfile.template
     launcher.ps1            from windows\launcher.ps1.template
     start.cmd               from windows\start.cmd.template (the portable ZIP's double-click file)
+    README.txt              from windows\README.txt.template (the portable package)
     LICENSE                 the license text
+    licenses\               FrankenPHP's own license file, when its release has one (the portable package)
+    anvil-update.json       the signed list of every file (the portable package; see Updates)
+    anvil-update.sig        its signature
     app\                    the Anvil Books application: artisan, public\, vendor\, and the rest
 ```
 
@@ -101,7 +105,38 @@ Then the server starts **detached**. On Windows the launcher starts it with `Sta
 
 When it opens the window, the launcher (Windows) or `launch.sh` (Linux) checks whether setup has finished. If it has not, it reads the code from `setup-code.txt` and opens `/install/unlock?code=<code>`, which enters the code and goes straight to the first step, so a desktop user never has to type it. Once setup has finished, it opens the home page. Setup deletes the code when it finishes. This step has not been tried in a desktop trial yet; the smoke test does enter the code from the data folder.
 
-The environment both platforms set for the server and for artisan: `ANVIL_DATA_DIR`, `ANVIL_APP_DIR`, `ANVIL_PORT`, `LARAVEL_STORAGE_PATH`, `DB_CONNECTION`, `DB_DATABASE`, `APP_ENV` (production), `APP_DEBUG` (false), `APP_URL` and `APP_KEY`, plus `PHPRC` on Windows and `XDG_DATA_HOME` and `XDG_CONFIG_HOME` on both. Anything else already in the environment is inherited by all of them, which is how the trial sets `ANVIL_BACKUP_TIME` and `ANVIL_BACKUP_TIMEZONE` (the backup settings in `config/anvil.php`).
+The environment both platforms set for the server and for artisan: `ANVIL_DATA_DIR`, `ANVIL_APP_DIR`, `ANVIL_INSTALL_DIR` (the program folder, which the updater needs), `ANVIL_PORT`, `LARAVEL_STORAGE_PATH`, `DB_CONNECTION`, `DB_DATABASE`, `APP_ENV` (production), `APP_DEBUG` (false), `APP_URL` and `APP_KEY`, plus `PHPRC` on Windows and `XDG_DATA_HOME` and `XDG_CONFIG_HOME` on both. Anything else already in the environment is inherited by all of them, which is how the trial sets `ANVIL_BACKUP_TIME` and `ANVIL_BACKUP_TIMEZONE` (the backup settings in `config/anvil.php`).
+
+## The portable packages
+
+`package/package.sh <windows|linux> <version> <program> <out-dir>` builds one portable package: `anvil-books-<version>-windows-x86_64.zip` or `anvil-books-<version>-linux-x86_64.zip`, signed, with a line in `SHA256SUMS`. The manually started workflow `.github/workflows/desktop-package.yml` builds both on Linux, with FrankenPHP downloaded and checked the way the desktop trial checks it (the digest GitHub publishes, the pinned digests, and `gh attestation verify` against FrankenPHP's own release workflows), and keeps them as a workflow artifact for 7 days. It publishes nothing. The desktop trial's update step builds several versions with the same script.
+
+- **One file, two uses.** The portable ZIP a person unpacks and the update package the updater installs are the same file (see [docs/updates.md](../../docs/updates.md#the-package)). It holds one top folder, `anvil-books`, which is the program folder.
+- **Windows** (the folder app): the FrankenPHP release folder as it comes (its own license file moved into `licenses\`), plus `php.ini`, the `Caddyfile`, `launcher.ps1`, `start.cmd` and `README.txt` rendered from the templates here (with Windows line endings), `LICENSE`, and `app\`. Double-click `start.cmd`.
+- **Linux** (the folder layout, with the official FrankenPHP program, not the single program with the app embedded): `frankenphp`, the `Caddyfile`, the runner `anvil-books-run`, `anvil-books-launch` and the menu entry `anvil-books.desktop` (both for when the systemd user service is installed, which the 0.4 packages do), `README.txt`, `LICENSE` and `app/`. Run `./anvil-books-run`. The runner finds `app/` beside itself.
+- **The app** is staged by `package/stage-app.sh`, the same steps the trial has always used (now shared): links resolved, no development files, no cached configuration, `RELEASE.json` written with the version.
+- **The signature.** `package/make-package.php` writes the manifest (every file with its size, SHA-256 and mode) and its Ed25519 signature with the application's own classes, writes the ZIP (files in byte order, a fixed date, Unix modes stored so `unzip` keeps the programs runnable), then opens the result the way the updater does and unpacks it into a temporary folder, so a package the build writes is one the updater accepts. The public half of the signing key is written into the package's `app/resources/update/trusted-keys.txt`: an install of a package trusts the key it was signed with, and no other. **No real key exists**: CI makes a throwaway key for each run. Who holds the real key is a decision for the maintainer (see [docs/updates.md](../../docs/updates.md#signing)).
+- **Rendered values:** the name "Anvil Books", the id `anvil-books`, the data folder name `anvil-books` (`PACKAGE_APP_DIR_NAME` changes it; the trial uses its own), the default port 48080 (`PACKAGE_PORT`), `frankenphp` as the program name, and `chromium` as the Linux browser command.
+- **Not signed as programs.** Windows SmartScreen will warn on the first start until the 0.4 code signing; the README in the package says what to check first.
+
+## Updates
+
+The app checks a package and unpacks it beside the program folder (`php artisan anvil:update FILE`, or Settings › Updates); the launchers do the rest, because it has to happen with the app stopped, and on Windows a running program and its DLLs cannot be overwritten. The whole sequence, the refusals and the recovery steps are in [docs/updates.md](../../docs/updates.md). The launchers' part:
+
+| | Windows (`launcher.ps1`) | Linux (`anvil-books-run`) |
+|---|---|---|
+| Prepare and install from the command line | `-Update FILE` | `--update FILE` |
+| Install a prepared update | `-ApplyUpdate` | `--apply-update` |
+| Start it on its own (what the app does) | `-ApplyUpdate -Detach`: a new process through Windows Management Instrumentation (`Win32_Process.Create`), not the server's child, holding none of its handles, with the person's own environment and the port passed as `-Port` | `--apply-update --detach`: `systemd-run --user` when the app runs as the user service (a helper in the service's control group would be stopped with it), otherwise `setsid` |
+| Stop the app | the scheduler's stop file, then the program of this folder by its path | `systemctl --user stop` when the service is active; otherwise the process in `server.pid` (written by the runner just before it becomes the server), checked to be this folder's program, and the scheduler's stop file |
+| Swap | rename the folder to `<folder>.previous`, then `<folder>.next` to `<folder>`, trying again for ten seconds (a virus scanner may hold a file for a moment; a command prompt whose working folder is inside it holds it for good, and the update then stops with nothing changed) | the same, with `mv -T` |
+| Start the new version | its own `launcher.ps1 -NoOpen -Port N` as a child process | its own runner in a session of its own (or `systemctl --user start`), watching that it does not end |
+
+In order: check the prepared update is still ready (`anvil:update:status --ready`); stop; make the backup with the old version (`anvil:update:backup --path-only`); swap; start the new version, whose first-run steps run its migrations, and check that it answers and that `migrated-version.txt` holds the new version; record the outcome (`anvil:update:finish`). If the new version does not work: stop it, rename it to `<folder>.failed`, put `<folder>.previous` back, move `database.sqlite` (and its journal files) into `update/failed-<version>-<time>/` in the data folder, let the old launcher make a new database and restore the backup into it (`-Artisan` / `--artisan anvil:backup:restore`), record "rolled back", and start the old version. While the helper works it keeps `update/applying` in the data folder (its process number), and a launcher started from a shortcut says an update is being installed instead of starting a server; the helper's own starts set `ANVIL_UPDATE_HELPER` to get past it. Every step is in `logs/launcher.log`.
+
+Only a program folder that came from a package (it holds `anvil-update.json`, and on Linux `app/` beside the runner) is ever swapped, so a shared folder such as `~/.local/bin` (the single-program layout) is never renamed: updating the single Linux program is not built.
+
+On Linux the runner now also: uses the data folder `ANVIL_DATA_DIR` names when it is set (it sets it for everything it starts, so a runner started by the app finds the same folder), and uses the `app` folder beside it when `ANVIL_APP_DIR` is not set (the portable package).
 
 ## What is in this folder
 
@@ -110,7 +145,12 @@ The environment both platforms set for the server and for artisan: `ANVIL_DATA_D
 | [Caddyfile.template](Caddyfile.template) | The server configuration, used by both platforms (see [How the server is started](#how-the-server-is-started)). |
 | [frankenphp/build.sh](frankenphp/build.sh) | Build entry point. It stops with exit code 3 until the toolchain has been verified. After that gate it holds commented steps only. |
 | [trial/smoke.sh](trial/smoke.sh) | The smoke test: a bash and curl script that checks the health page, the redirect, the headers, the markup, a full setup wizard walk (with the setup code read from the data folder), and signing in and out. It is the check the toolchain trial runs. It can keep its throwaway owner password in a private file for the drill (`SMOKE_OWNER_PASSWORD_FILE`). |
-| [trial/run-trial.sh](trial/run-trial.sh) | The steps of the trial (prepare, extensions, first-run, validate, serve, drill, summary), for Linux and for Windows under Git Bash, called by the manually started workflow `.github/workflows/desktop-trial.yml`. Every check prints a `PASS:` or `FAIL:` line. See [What the next desktop trial checks](#what-the-next-desktop-trial-checks). |
+| [trial/run-trial.sh](trial/run-trial.sh) | The steps of the trial (prepare, extensions, first-run, validate, serve, drill, update, summary), for Linux and for Windows under Git Bash, called by the manually started workflow `.github/workflows/desktop-trial.yml`. Every check prints a `PASS:` or `FAIL:` line. See [What the next desktop trial checks](#what-the-next-desktop-trial-checks). |
+| [package/package.sh](package/package.sh) | Builds a portable package (see [The portable packages](#the-portable-packages)). |
+| [package/make-package.php](package/make-package.php) | The package's signed manifest, its ZIP, its check and `SHA256SUMS`, with the application's own classes; also makes a throwaway key pair. |
+| [package/stage-app.sh](package/stage-app.sh) | The staged copy of the app every desktop build ships, shared by the trial and the package build. |
+| [windows/README.txt.template](windows/README.txt.template) | The README of the Windows portable package. |
+| [linux/README.txt.template](linux/README.txt.template) | The README of the Linux portable package. |
 | [windows/installer.iss.template](windows/installer.iss.template) | Inno Setup script: per-user install of the whole folder, Start-menu shortcut, optional sign-in task. |
 | [windows/launcher.ps1.template](windows/launcher.ps1.template) | The launcher (PowerShell 5.1 compatible): first-run steps, then the server, then the window. |
 | [windows/php.ini.template](windows/php.ini.template) | The `php.ini` that sits next to the program. |
@@ -129,8 +169,9 @@ A rendered file keeps its template name without the `.template` ending. `Caddyfi
 
 ### What the packages contain
 
-- **Windows staging folder (the installer's source, and the portable ZIP):** the folder shown in [The Windows folder](#the-windows-folder): `{{BINARY_NAME}}.exe`, the DLLs, `php.exe`, `ext\`, `php.ini`, `Caddyfile`, `launcher.ps1`, `start.cmd`, the license text, the icon and `app\`.
-- **Linux tarball (flat, no parent folder):** the program `{{BINARY_NAME}}` (with the app and the `Caddyfile` inside it), `{{APP_ID}}-run`, `{{APP_ID}}-launch`, `{{APP_ID}}.desktop`, `{{APP_ID}}.service`, `install-omarchy.sh`, `LICENSE` and, if there is one, `{{APP_ID}}.svg`.
+- **Windows staging folder (the installer's source, and the portable ZIP):** the folder shown in [The Windows folder](#the-windows-folder): `{{BINARY_NAME}}.exe`, the DLLs, `php.exe`, `ext\`, `php.ini`, `Caddyfile`, `launcher.ps1`, `start.cmd`, the license text, the icon and `app\`. The portable ZIP is built (see [The portable packages](#the-portable-packages)); the installer is not.
+- **Linux portable ZIP (0.3):** the folder layout described in [The portable packages](#the-portable-packages), built. A ZIP rather than a tarball, so the updater reads one format on both platforms; `unzip` and `bsdtar` keep the programs runnable, because the ZIP records their modes.
+- **Linux tarball (planned, 0.4; flat, no parent folder):** the program `{{BINARY_NAME}}` (with the app and the `Caddyfile` inside it), `{{APP_ID}}-run`, `{{APP_ID}}-launch`, `{{APP_ID}}.desktop`, `{{APP_ID}}.service`, `install-omarchy.sh`, `LICENSE` and, if there is one, `{{APP_ID}}.svg`.
 
 ## Building the app
 
@@ -155,7 +196,7 @@ The program files and the data are kept apart. The program files are read-only a
 | Linux | `$XDG_DATA_HOME/{{APP_DIR_NAME}}`, and if `XDG_DATA_HOME` is unset or empty, `~/.local/share/{{APP_DIR_NAME}}` |
 | Docker | a named volume (see the Docker templates) |
 
-- The data folder holds the SQLite database file (`database.sqlite`), the application key (`app.key`), the migration marker (`migrated-version.txt`), the setup wizard's `install.json` and `settings.json` (and `setup-code.txt` until setup finishes), the app's `storage` folder, a copy of the `Caddyfile`, Caddy's own files (`caddy`, `xdg`) and the logs (`logs/launcher.log`, `logs/server.log`, `logs/scheduler.log`; the app's own log is in `storage/logs`). The backup files are there too (`backups/`, `backup.key` when a key file is used, `backup-runs.json`, `backup-key.json`; see [backup and restore](../../docs/backup-restore.md)), and so are the scheduler's `scheduler.lock`, `scheduler.json` (while it runs) and `scheduler.stop` (only while a stop is asked for), and on Linux `bin/php`, the one-line script that lets the scheduler's commands find a PHP.
+- The data folder holds the SQLite database file (`database.sqlite`), the application key (`app.key`), the migration marker (`migrated-version.txt`), the setup wizard's `install.json` and `settings.json` (and `setup-code.txt` until setup finishes), the app's `storage` folder, a copy of the `Caddyfile`, Caddy's own files (`caddy`, `xdg`) and the logs (`logs/launcher.log`, `logs/server.log`, `logs/scheduler.log`; the app's own log is in `storage/logs`). The backup files are there too (`backups/`, `backup.key` when a key file is used, `backup-runs.json`, `backup-key.json`; see [backup and restore](../../docs/backup-restore.md)), and so are the scheduler's `scheduler.lock`, `scheduler.json` (while it runs) and `scheduler.stop` (only while a stop is asked for), and on Linux `bin/php`, the one-line script that lets the scheduler's commands find a PHP, and `server.pid`, the server's process number. The updater keeps `update/` there: `update.json` (the latest update and how it ended), `applying` (only while the update helper works), and `failed-<version>-<time>/` (the database a failed version touched, never deleted). The program folder's siblings `<folder>.next`, `<folder>.previous` and `<folder>.failed` are beside the program folder, not in the data folder.
 - Back up the whole folder, and treat `app.key` and `settings.json` like passwords: without the key, encrypted data cannot be read.
 - The installer and the portable ZIP use the same Windows data folder, so changing between them keeps your data.
 - On Windows the installer puts the program files in a different folder, still inside the user profile and never a system folder. Uninstalling, or removing the Linux package, leaves the data folder alone. Deleting it is something you do yourself.
@@ -300,13 +341,13 @@ The setup pages can restore an encrypted backup from a file the person chooses (
 
 ### What the next desktop trial checks
 
-The workflow `.github/workflows/desktop-trial.yml` is started by hand, and it now has three jobs. **None of what is marked "new" below has run.** Every check prints a `PASS:` or `FAIL:` line, and a step with a failed check ends in an error, so a run is green or clearly failing; the summary page of the run lists the rows.
+The workflow `.github/workflows/desktop-trial.yml` is started by hand, and it has three jobs. Every check prints a `PASS:` or `FAIL:` line, and a step with a failed check ends in an error, so a run is green or clearly failing; the summary page of the run lists the rows. **The update step (step 5 below) is new and has not run on GitHub**; the steps before it passed in the folder and Windows jobs on October 23, 2026 (on commit 0b07ef7, as the maintainer's commit b4acfa5 records).
 
 | Job | What it holds | Status |
 |---|---|---|
-| `folder` | Linux: the official FrankenPHP v1.13.1 program (digest pinned) with the app beside it | Passed on October 20, 2026 before the steps marked new were added |
-| `embedded` | Linux: one program with the app embedded (built with the static builder) | Passed on October 20, 2026 before the steps marked new were added |
-| `windows` | **New.** Windows: the official `frankenphp-windows-x86_64.zip` (checked against the digest GitHub publishes for it; none is pinned yet), the app beside it, started by the Windows launcher run through `powershell.exe`, the steps run in Git Bash | Never run. The October 16 and 18 Windows trials were done by hand |
+| `folder` | Linux: the official FrankenPHP v1.13.1 program (digest pinned) with the app beside it | Passed on October 20, 2026, and with the drill on October 23, 2026. The update step has not run |
+| `embedded` | Linux: one program with the app embedded (built with the static builder) | Passed on October 20, 2026; the October 23 result is not recorded here. It has no update step: the packages hold the folder layout |
+| `windows` | Windows: the official `frankenphp-windows-x86_64.zip` (digest pinned since October 23, 2026), the app beside it, started by the Windows launcher run through `powershell.exe`, the steps run in Git Bash | Passed on its first run, October 23, 2026. The update step has not run |
 
 The steps, in order, for each job:
 
@@ -321,7 +362,14 @@ The steps, in order, for each job:
    - the key was kept (`backup.key` holds the same key, mode 600 on Linux, `kept_at` recorded); the restored install backs up with it and the original key file opens that backup;
    - **the scheduler makes the daily backup.** The drill sets `ANVIL_BACKUP_TIME` to six minutes ahead (UTC), and waits for the restored install's scheduler to make the backup: a `scheduled` run, checked, in `backup-runs.json`. That only happens if the scheduler really starts `schedule:run`, which starts `anvil:backup --scheduled` with a PHP it can find; on Linux that is the `bin/php` script and `PHP_BINARY`, and this is the first time it is tried. This wait is why the drill step takes several minutes;
    - install 2 stops and its scheduler with it; neither the key nor the owner's password is in any log (the logs are searched before they are kept, and removed if either is found).
-5. **Summary** (existing), and the logs (only log files; they are kept for 3 days).
+5. **Update trial** (new, 0.3; `folder` and `windows` jobs; `run-trial.sh update`). The 0.3 gate's "an update keeps the data", with the portable packages themselves, its own data folder (`anvil-books-update-trial`) and port (the trial port + 2), so it runs whether the drill passed or not:
+   - a signing key for the run only, and four packages built by `package/package.sh` from this job's program: A (`0.3.0-trial.1`), B (`0.3.0-trial.2`, the same code relabelled), C (`0.3.0-trial.3`, B plus a migration that adds a table and one that fails) and D (`0.3.0-trial.4`, signed with another key); `SHA256SUMS` matches them;
+   - A is unpacked the way a person would (`unzip` on Linux, which must keep the programs runnable; `Expand-Archive` on Windows, into a folder renamed to one with a space) and started from its own launcher or runner with nothing else set; it is set up by `smoke.sh` (an owner and a business name) and gets a backup key and a backup;
+   - D is refused (another key) and A is refused (the same version), and nothing changes;
+   - **B is installed through Settings › Updates**, signed in as the owner: the package uploaded and checked, then "Install now", which starts the launcher's helper on its own and is stopped by it. Then: the record says installed; `app/RELEASE.json` is B; the old program folder is kept as `<folder>.previous` and holds A; `app.key` and `backup.key` are unchanged; the migrations were recorded for B; the owner signs in with the same password and the business name is there; the page says "Updated from A to B"; the backup made just before the update is in the run log and opens with the key; the scheduler runs beside the new version;
+   - **C is installed from the command line** (`-Update` / `--update`) and fails at its migration: the exit code says so and the output says plainly that the old version was put back; the record says rolled back because the new version did not start; the program folder holds B again and C is kept as `<folder>.failed`; B answers; the owner signs in and the business name is there (the books were restored); the database in use does not hold C's table and the database kept aside does; the keys are unchanged;
+   - the app stops with its scheduler, and neither key nor the owner's password is in any of the update trial's logs.
+6. **Summary** (existing), and the logs (only log files; they are kept for 3 days).
 
 What a green run would show: the Windows folder app starts from its launcher with a scheduler beside it and stops cleanly; a backup restores into a second empty data folder of the same program, in the browser, with the upload limit raised on both platforms; the restored install has the owner and the business name; the daily backup is made by the scheduler on both. What it would not show: a real desktop session (the Start-menu shortcut, the Edge or Chromium app window, the systemd user service, Omarchy), arm64, a signed program, a clean machine (a GitHub runner is not one), or how `php_ini` behaves in a FrankenPHP other than v1.13.1.
 
@@ -348,7 +396,7 @@ Known weak points in the new steps, which a failure is most likely to be about:
 12. **Linux: the single binary.** Partly answered by the trial that passed on October 20 (above): the static builder makes a working program with the extensions the app needs, `php-cli artisan.php` works against the embedded app from the install folder, and the program stays on 127.0.0.1 with no admin port. Still open: how big is the program (the summary has the figure; it is not recorded here)? Does `php-server` use the Caddyfile embedded in the app, or only its own `--listen` flag (both keep it on 127.0.0.1)? Where does the embedded app get unpacked on each start, and how long does that take? Does the program run on musl systems and on arm64 (the trial builds the glibc single program, and uses the official release as the app-folder program, on x86_64 only)?
 13. **Linux: the service and Omarchy.** Does the user service work as written, including the `$XDG_DATA_HOME` fallback and the exit code 78 that stops restarts? Does the app-mode window group correctly under Omarchy? Would Omarchy's own web-app helpers be a better fit than a plain menu entry? Does the PKGBUILD need `!strip`? Are `%E` and `%h` available in the systemd version Omarchy ships?
 14. **Docker.** There is no image and no Dockerfile yet. The Compose file assumes the image listens on all addresses inside the container and that a stock health check is possible. It also does not do the first-run steps (the application key and the migrations).
-15. **Updates.** The in-app updater is a separate work package and is not in these templates.
+15. **Updates.** Built: see [Updates](#updates) and [docs/updates.md](../../docs/updates.md). Rehearsed on a Windows PC with stand-ins; the trial's update step checks it on real FrankenPHP for the first time. Still open: the WMI start of the helper from a real FrankenPHP server, `systemd-run` under a real user service, the folder swap on a machine with a real virus scanner and a person's windows open, updating the single Linux program, and in-app updates for web hosting.
 
 ## Toolchain not verified
 

@@ -2,7 +2,7 @@
 
 Status: planned, except [what exists today](#what-exists-today).
 
-This page will explain, in plain words, how Anvil Books is meant to protect your books and what it does not protect against. The main points are planned as follows. The app sends a strict Content Security Policy (a browser rule list) so that scripts and styles come only from the app itself, with no inline code and no CDN or other remote assets. It has no telemetry and no ads. Money is calculated with exact decimal math. Finalized records are never edited, corrections are new records, and important changes go into an audit trail. The desktop app listens only on your own computer. Backups are encrypted (built: see [how backups are protected](#how-backups-are-protected)). AI is optional and can only make drafts. The page will also say how to report a problem; see [SECURITY.md](../SECURITY.md).
+This page will explain, in plain words, how Anvil Books is meant to protect your books and what it does not protect against. The main points are planned as follows. The app sends a strict Content Security Policy (a browser rule list) so that scripts and styles come only from the app itself, with no inline code and no CDN or other remote assets. It has no telemetry and no ads. Money is calculated with exact decimal math. Finalized records are never edited, corrections are new records, and important changes go into an audit trail. The desktop app listens only on your own computer. Backups are encrypted (built: see [how backups are protected](#how-backups-are-protected)), and updates are signed and checked file by file (built for the desktop: see [how updates are protected](#how-updates-are-protected)). AI is optional and can only make drafts. The page will also say how to report a problem; see [SECURITY.md](../SECURITY.md).
 
 ## What exists today
 
@@ -60,4 +60,16 @@ A backup (see [backup and restore](backup-restore.md) for how to make, check and
 - The restore page never trusts the upload's name or type: what a file is comes from its contents, and the whole backup is opened and checked before the database is touched. The key file and the passphrase are used for one request and then forgotten.
 - Failures are recorded in plain words (the run log): when, which, and why. They never include a key or the text of a database error, which can name the host and the user.
 
-See also: [backup and restore](backup-restore.md), [AI providers](ai-providers.md), [architecture](architecture.md).
+## How updates are protected
+
+The desktop app installs a new version only from a package someone chose (see [updates](updates.md)); it never looks for one or downloads one by itself.
+
+- **Signed.** A package holds a list of every file in it (path, size, SHA-256, mode) and an Ed25519 signature of that list (libsodium). The signature must come from a key in the list of trusted keys that ships inside the app, and it is checked before the list is even read. A list signed for anything else with the same key cannot pass, because what is signed starts with a fixed label. **No real signing key exists yet**: packages built today are signed with a throwaway key and trust only that key.
+- **Every file, exactly.** A file the list does not name, a listed file that is missing, a different size, or different bytes (checked again while each file is written) refuse the whole package, and nothing half-unpacked is left. Names that could reach outside the program folder or that Windows treats specially (`..`, an absolute path, a backslash, a colon, `CON` and the other device names, a trailing dot or space), the same name twice in another letter case, links and encrypted entries are refused.
+- **Newer only.** The same version or an older one is refused, so an old genuine package cannot be used to bring back an old flaw.
+- **Your data stays put.** The data folder is never inside the program folder (an install laid out that way is refused), the update makes an encrypted backup with your own key before anything changes, and a failed update puts the old version and the books back.
+- **Who may.** Settings › Updates is for the owner, limited to three requests a minute. On the command line, anyone who can run the launcher can already replace the program files.
+
+**What it does not protect.** Someone who can write to the program folder or the data folder can change the program, or the list of trusted keys inside it, without any update; the signature protects the way in, not a computer that is already someone else's. A stolen signing key could sign a harmful package, which is why the recommendation is a key kept offline by the maintainer, with a second key to replace it (see [signing](updates.md#signing)). The programs themselves are not code-signed yet, so Windows warns on first start.
+
+See also: [backup and restore](backup-restore.md), [updates](updates.md), [AI providers](ai-providers.md), [architecture](architecture.md).

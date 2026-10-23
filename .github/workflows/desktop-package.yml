@@ -1,0 +1,252 @@
+# The portable packages of the desktop app, for Windows x86_64 and Linux x86_64.
+#
+# Status: planned; not run on GitHub yet. The same build ran on a Windows PC with a
+# stand-in for FrankenPHP (see the outline's "Books 0.3: updater and portable ZIP").
+#
+# It runs only when someone starts it by hand from the Actions tab
+# (workflow_dispatch). It publishes nothing, creates no release and no tag, uses no
+# secret and can only read the repository. What it makes is uploaded as a workflow
+# artifact that is deleted after 7 days:
+#
+#   anvil-books-<version>-windows-x86_64.zip   the Windows folder app: FrankenPHP's
+#                                              Windows release folder, php.ini, the
+#                                              Caddyfile, launcher.ps1, start.cmd,
+#                                              README.txt, LICENSE and app\
+#   anvil-books-<version>-linux-x86_64.zip     the Linux folder app: the frankenphp
+#                                              program, the Caddyfile, the runner, the
+#                                              launcher and the menu entry, README.txt,
+#                                              LICENSE and app/
+#   SHA256SUMS                                 the SHA-256 of both
+#   update-public-key.txt                      the public key the packages trust
+#
+# Each ZIP is a portable package (unpack it and start it) and an update package
+# (Settings > Updates and the launchers' update option install exactly this file):
+# it holds a signed list of every file in it (anvil-update.json, anvil-update.sig).
+# The signing key is a THROWAWAY key made in this run: the packages trust it and
+# only it, so they can update to each other but never to anything else, and nothing
+# else can update to them. The secret half is deleted before the upload and is
+# never kept. Signing real releases is a decision for the maintainer (see
+# docs/updates.md, "Signing"): this workflow does not do it.
+#
+# FrankenPHP is downloaded the way .github/workflows/desktop-trial.yml downloads it:
+# the digest GitHub publishes for the release asset, the digest pinned for
+# PINNED_VERSION (Linux), and the build provenance FrankenPHP's own release
+# workflows sign (gh attestation verify, against their repository, workflow and the
+# release's tag). Any difference stops the job before anything is built.
+
+name: Desktop packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version the packages say they are (MAJOR.MINOR.PATCH, optionally with a label, such as 0.3.0-preview.1)'
+        required: true
+        type: string
+      frankenphp_version:
+        description: 'FrankenPHP release tag (for example v1.13.1)'
+        required: true
+        default: 'v1.13.1'
+        type: string
+
+# The job only reads the repository. Nothing here can write to it or publish anything.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The same pins as the desktop trial: for this version the Linux program and the Windows
+  # zip must match these digests as well as the digests GitHub publishes. Keep the two
+  # workflows in step when a pin moves.
+  PINNED_VERSION: 'v1.13.1'
+  PINNED_DIGEST: '5c8b81c1d093fbc188f4ee09ed9bde6e5ef4f40c9a22b453fb60eeaf8b161767'
+  PINNED_WINDOWS_DIGEST: '7e9f99ddf82b6119500bc931c528e113c6844500e2e9d120f1426e89aade911c'
+
+jobs:
+  packages:
+    name: Windows and Linux portable packages (unsigned programs, throwaway update key)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # PHP runs Composer and the package build (it needs zip and sodium). The packages hold FrankenPHP's own PHP.
+      - name: Set up PHP 8.4 (for Composer and the package build)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "The version must be MAJOR.MINOR.PATCH with an optional label, such as 0.3.0 or 0.3.0-preview.1." >&2
+            exit 1
+          fi
+
+      # No "php artisan config:cache": a cached configuration records absolute paths.
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Build the front end
+        run: |
+          npm ci
+          npm run build
+
+      - name: Download the Linux program and check its digest
+        env:
+          VERSION: ${{ inputs.frankenphp_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The version must be a release tag such as v1.13.1." >&2
+            exit 1
+          fi
+          asset=frankenphp-linux-x86_64
+          mkdir -p "$RUNNER_TEMP/frankenphp-linux"
+          target="$RUNNER_TEMP/frankenphp-linux/frankenphp"
+
+          # The digest GitHub publishes for this release asset.
+          curl --fail --silent --show-error --location \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header 'Accept: application/vnd.github+json' \
+            --output "$RUNNER_TEMP/release.json" \
+            "https://api.github.com/repos/php/frankenphp/releases/tags/$VERSION"
+          expected="$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest // empty' "$RUNNER_TEMP/release.json")"
+          expected="${expected#sha256:}"
+          if ! [[ "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "GitHub's release data has no SHA-256 digest for $asset in $VERSION." >&2
+            exit 1
+          fi
+          # The download itself, checked against the digest GitHub publishes, then against the
+          # provenance FrankenPHP's release workflow signed for it.
+          curl --fail --silent --show-error --location --output "$target" \
+            "https://github.com/php/frankenphp/releases/download/$VERSION/$asset"
+          echo "$expected  $target" | sha256sum --check --strict -
+          gh attestation verify "$target" --repo php/frankenphp \
+            --signer-workflow php/frankenphp/.github/workflows/static.yaml --source-ref "refs/tags/$VERSION"
+
+          # For the pinned version the digest must also be the pinned one. A different one stops the job
+          # even with its provenance verified above, so a person reviews the change and moves the pin.
+          if [ "$VERSION" = "$PINNED_VERSION" ] && [ "$expected" != "$PINNED_DIGEST" ]; then
+            echo "The digest GitHub publishes for $VERSION ($expected) differs from the pinned digest ($PINNED_DIGEST)." >&2
+            echo "Its provenance was verified above: review the release, then move PINNED_DIGEST. Stopping." >&2
+            exit 1
+          fi
+          chmod +x "$target"
+          how='not pinned'
+          [ "$VERSION" != "$PINNED_VERSION" ] || how='pinned'
+          echo "FrankenPHP $VERSION $asset, SHA-256 $expected ($how), provenance verified" >> "$GITHUB_STEP_SUMMARY"
+
+      # The release is a zip of a folder: frankenphp.exe, PHP's DLLs, ext\ and php.exe. It is checked against the
+      # digest GitHub publishes for it, the provenance FrankenPHP's Windows release workflow signed, and, for the
+      # pinned version, PINNED_WINDOWS_DIGEST (as in the desktop trial).
+      - name: Download the Windows release and check its digest
+        env:
+          VERSION: ${{ inputs.frankenphp_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset=frankenphp-windows-x86_64.zip
+          zip="$RUNNER_TEMP/$asset"
+          expected="$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest // empty' "$RUNNER_TEMP/release.json")"
+          expected="${expected#sha256:}"
+          if ! [[ "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "GitHub's release data has no SHA-256 digest for $asset in $VERSION." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --location --output "$zip" \
+            "https://github.com/php/frankenphp/releases/download/$VERSION/$asset"
+          echo "$expected  $zip" | sha256sum --check --strict -
+          gh attestation verify "$zip" --repo php/frankenphp \
+            --signer-workflow php/frankenphp/.github/workflows/windows.yaml --source-ref "refs/tags/$VERSION"
+          # For the pinned version the zip must also be the pinned one; a different one stops the job even with
+          # its provenance verified above, so a person reviews the change and moves the pin.
+          how='not pinned'
+          if [ "$VERSION" = "$PINNED_VERSION" ]; then
+            if [ "$expected" != "$PINNED_WINDOWS_DIGEST" ]; then
+              echo "The digest GitHub publishes for $VERSION ($expected) differs from the pinned digest ($PINNED_WINDOWS_DIGEST)." >&2
+              echo "Its provenance was verified above: review the release, then move PINNED_WINDOWS_DIGEST. Stopping." >&2
+              exit 1
+            fi
+            how='pinned'
+          fi
+
+          unpacked="$RUNNER_TEMP/frankenphp-windows"
+          mkdir -p "$unpacked"
+          unzip -q "$zip" -d "$unpacked"
+          program="$(find "$unpacked" -name frankenphp.exe -print -quit)"
+          if [ -z "$program" ] || [ ! -f "$(dirname "$program")/php.exe" ]; then
+            echo "frankenphp.exe and php.exe are not in one folder of the zip." >&2
+            exit 1
+          fi
+          echo "WINDOWS_RELEASE_DIR=$(dirname "$program")" >> "$GITHUB_ENV"
+          echo "FrankenPHP $VERSION $asset, SHA-256 $expected ($how), provenance verified" >> "$GITHUB_STEP_SUMMARY"
+
+      # A key for this run only. The packages trust it, and only it. Its secret half never leaves this job.
+      - name: Make a throwaway signing key
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/keys" dist
+          chmod 700 "$RUNNER_TEMP/keys"
+          id="$(php build/desktop/package/make-package.php key "$RUNNER_TEMP/keys/throwaway-signing.key" dist/update-public-key.txt)"
+          echo "Packages signed with the throwaway key $id (made in this run, deleted at its end; not a release key)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build the Windows package
+        env:
+          VERSION: ${{ inputs.version }}
+          PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/throwaway-signing.key
+        run: bash build/desktop/package/package.sh windows "$VERSION" "$WINDOWS_RELEASE_DIR" dist
+
+      - name: Build the Linux package
+        env:
+          VERSION: ${{ inputs.version }}
+          PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/throwaway-signing.key
+        run: bash build/desktop/package/package.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux/frankenphp" dist
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
+
+      - name: Summary
+        run: |
+          set -euo pipefail
+          {
+            echo ""
+            echo "| Package | Size | SHA-256 |"
+            echo "|---|---|---|"
+            while read -r sum name; do
+              echo "| $name | $(wc -c < "dist/$name" | tr -d ' ') bytes | \`$sum\` |"
+            done < dist/SHA256SUMS
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat dist/SHA256SUMS
+
+      - name: Upload the packages (7 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: anvil-books-${{ inputs.version }}-portable
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
+            dist/update-public-key.txt
+          retention-days: 7
+          if-no-files-found: error

@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+#
+# package.sh - builds a portable package of the desktop app: one ZIP for Windows
+# x86_64 or Linux x86_64, signed, with a SHA256SUMS line. The portable ZIP is also
+# the update package: Settings > Updates and the launchers' update option install
+# exactly this file (see docs/updates.md). The manually started workflow
+# .github/workflows/desktop-package.yml runs it, and so does the desktop trial's
+# update step (trial/run-trial.sh update), which builds several versions of it.
+#
+# Status: planned; not built or tested on GitHub. It publishes nothing, creates no
+# release, and signs only with the key file it is given (in CI, a throwaway key made
+# for the run).
+#
+# Usage:    bash build/desktop/package/package.sh <windows|linux> <version> <program> <out-dir>
+#
+#   windows   <program> is the unpacked FrankenPHP release folder for Windows (the
+#             folder that holds frankenphp.exe, php.exe, PHP's DLLs and ext\). The
+#             package holds that folder's files, and beside them php.ini, the
+#             Caddyfile, launcher.ps1, start.cmd, README.txt, LICENSE and app\.
+#   linux     <program> is the FrankenPHP program for Linux (the official release
+#             file, not the single program with the app embedded). The package
+#             holds it as "frankenphp", and beside it the Caddyfile, the runner
+#             (anvil-books-run), the launcher and the menu entry, README.txt,
+#             LICENSE and app/.
+#   <version> the release version, MAJOR.MINOR.PATCH with an optional label (0.3.0,
+#             0.3.1-beta.1); it goes into app/RELEASE.json, the runner, the manifest
+#             and the file name.
+#   <out-dir> where anvil-books-<version>-<platform>-x86_64.zip and SHA256SUMS go.
+#
+# Run it from a checkout after "composer install --no-dev --optimize-autoloader"
+# and "npm ci && npm run build" (the app is staged from the checkout the way
+# build/desktop/README.md, "Building the app", says), with a PHP that has the zip
+# and sodium extensions (it runs make-package.php with the checkout's autoloader).
+#
+# Environment:
+#   PACKAGE_SIGNING_KEY       the signing key file (required). Its public key is
+#                             written into the package's app as the one key it
+#                             trusts (app/resources/update/trusted-keys.txt), so an
+#                             install of this package accepts updates signed with
+#                             the same key and no other.
+#   PACKAGE_APP_DIR_NAME      the data folder's name (default anvil-books). The trial
+#                             uses its own, so it never touches a real one.
+#   PACKAGE_PORT              the default port (default 48080).
+#   PACKAGE_APP_OVERLAY       a folder whose files are copied over the staged app
+#                             (the trial's forced failure adds a migration this way).
+#   PACKAGE_ALLOW_DEV=1       accept a vendor folder with development packages.
+#
+# Exit codes: 0 built, 1 failed (the reason is printed), 2 usage.
+
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(cd "$here/../../.." && pwd)"
+desktop="$repo/build/desktop"
+
+# shellcheck source=stage-app.sh
+. "$here/stage-app.sh"
+
+die() {
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+[ "$#" -eq 4 ] || {
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
+    exit 2
+}
+
+platform="$1"
+version="$2"
+program="$3"
+out="$4"
+arch=x86_64
+app_id='anvil-books'
+app_dir_name="${PACKAGE_APP_DIR_NAME:-anvil-books}"
+port="${PACKAGE_PORT:-48080}"
+key="${PACKAGE_SIGNING_KEY:-}"
+
+case "$platform" in
+    windows | linux) ;;
+    *) die "the platform is windows or linux, not '$platform'." ;;
+esac
+[[ $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]] || die "'$version' is not a version number such as 0.3.0."
+[[ $app_dir_name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "PACKAGE_APP_DIR_NAME may hold letters, digits, dots, dashes and underscores only."
+[[ $port =~ ^[0-9]+$ ]] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "PACKAGE_PORT must be a port number from 1024 to 65535."
+[ -n "$key" ] && [ -f "$key" ] || die "PACKAGE_SIGNING_KEY must name the signing key file."
+command -v php > /dev/null 2>&1 || die "php is needed (with the zip and sodium extensions)."
+
+[ -f "$repo/vendor/autoload.php" ] || die "vendor/ is missing; run: composer install --no-dev --optimize-autoloader"
+[ -f "$repo/public/build/manifest.json" ] || die "public/build is missing; run: npm ci && npm run build"
+if [ "${PACKAGE_ALLOW_DEV:-0}" != 1 ] && ! grep -q "'dev' => false" "$repo/vendor/composer/installed.php"; then
+    die "vendor/ was installed with development packages; run: composer install --no-dev --optimize-autoloader"
+fi
+
+if [ "$platform" = windows ]; then
+    [ -d "$program" ] && [ -f "$program/frankenphp.exe" ] && [ -f "$program/php.exe" ] || die "$program is not the FrankenPHP release folder for Windows (no frankenphp.exe and php.exe in it)."
+else
+    [ -f "$program" ] || die "there is no FrankenPHP program at $program."
+fi
+
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+work="$out/.work-$platform-$version"
+folder="$work/$app_id"
+rm -rf "$work"
+mkdir -p "$folder"
+
+# Replaces the placeholders in a template and writes the result, refusing to leave one unfilled.
+render() {
+    sed \
+        -e "s|{{APP_NAME}}|Anvil Books|g" \
+        -e "s|{{APP_ID}}|$app_id|g" \
+        -e "s|{{APP_DIR_NAME}}|$app_dir_name|g" \
+        -e "s|{{APP_SUMMARY}}|Free, open-source bookkeeping that runs on your own computer.|g" \
+        -e "s|{{BINARY_NAME}}|frankenphp|g" \
+        -e "s|{{TASK_NAME}}|Anvil Books (start at sign-in)|g" \
+        -e "s|{{BROWSER_COMMAND}}|chromium|g" \
+        -e "s|{{VERSION}}|$version|g" \
+        -e "s|{{PORT}}|$port|g" \
+        "$1" > "$2"
+    if grep -q '{{' "$2"; then
+        die "placeholders are left in $2"
+    fi
+}
+
+# Windows text files get Windows line endings, so Notepad and cmd.exe read them as meant.
+crlf() {
+    sed -e 's/\r$//' -e 's/$/\r/' "$1" > "$1.crlf" && mv -f "$1.crlf" "$1"
+}
+
+# 1. The app, staged as every desktop build stages it, plus the trial's overlay if any.
+stage_app "$repo" "$folder/app" "$version" || die "the app could not be staged."
+if [ -n "${PACKAGE_APP_OVERLAY:-}" ]; then
+    [ -d "$PACKAGE_APP_OVERLAY" ] || die "PACKAGE_APP_OVERLAY is not a folder."
+    cp -R "$PACKAGE_APP_OVERLAY"/. "$folder/app/"
+fi
+
+# 2. The key this package trusts for updates: the one it is signed with.
+php "$here/make-package.php" public-key "$key" > "$work/public.key" || die "the public key could not be worked out from PACKAGE_SIGNING_KEY."
+{
+    echo "# The key this build was signed with (see docs/updates.md). Written by build/desktop/package/package.sh."
+    cat "$work/public.key"
+} > "$folder/app/resources/update/trusted-keys.txt"
+
+# 3. The program and the files around it.
+executables=()
+if [ "$platform" = windows ]; then
+    cp -R "$program"/. "$folder/"
+    # The release's own license files are kept, under licenses\, so ours can be LICENSE.
+    mkdir -p "$folder/licenses"
+    for name in LICENSE LICENSE.txt LICENSE.md COPYING; do
+        [ ! -f "$folder/$name" ] || mv -f "$folder/$name" "$folder/licenses/frankenphp-$name"
+    done
+    rmdir "$folder/licenses" 2> /dev/null || true
+    rm -f "$folder/php.ini"
+    render "$desktop/windows/php.ini.template" "$folder/php.ini"
+    render "$desktop/Caddyfile.template" "$folder/Caddyfile"
+    render "$desktop/windows/launcher.ps1.template" "$folder/launcher.ps1"
+    render "$desktop/windows/start.cmd.template" "$folder/start.cmd"
+    render "$desktop/windows/README.txt.template" "$folder/README.txt"
+    for name in php.ini Caddyfile launcher.ps1 start.cmd README.txt; do
+        crlf "$folder/$name"
+    done
+else
+    cp "$program" "$folder/frankenphp"
+    render "$desktop/Caddyfile.template" "$folder/Caddyfile"
+    render "$desktop/linux/run.sh.template" "$folder/$app_id-run"
+    render "$desktop/linux/launch.sh.template" "$folder/$app_id-launch"
+    render "$desktop/linux/anvil-books.desktop.template" "$folder/$app_id.desktop"
+    render "$desktop/linux/README.txt.template" "$folder/README.txt"
+    chmod 755 "$folder/frankenphp" "$folder/$app_id-run" "$folder/$app_id-launch"
+    executables=(frankenphp "$app_id-run" "$app_id-launch")
+fi
+cp "$repo/LICENSE" "$folder/LICENSE"
+
+# 4. The signed manifest and the ZIP, then a check that the updater accepts it, then the sums.
+rm -f "$out/$app_id-$version-$platform-$arch.zip"
+php "$here/make-package.php" build "$folder" "$version" "$platform" "$arch" "$key" "$out" ${executables[@]+"${executables[@]}"}
+php "$here/make-package.php" check "$out/$app_id-$version-$platform-$arch.zip" "$work/public.key"
+php "$here/make-package.php" sums "$out" > /dev/null
+
+rm -rf "$work"
+echo "Built $out/$app_id-$version-$platform-$arch.zip ($(wc -c < "$out/$app_id-$version-$platform-$arch.zip" | tr -d ' ') bytes); SHA256SUMS updated."

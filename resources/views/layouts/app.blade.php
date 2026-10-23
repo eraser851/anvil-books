@@ -36,6 +36,9 @@
                     @can('manage-backups')
                         <li><a href="{{ route('backups.show') }}" @if (request()->routeIs('backups.show')) aria-current="page" @endif>Backups</a></li>
                     @endcan
+                    @can('manage-updates')
+                        <li><a href="{{ route('updates.show') }}" @if (request()->routeIs('updates.show')) aria-current="page" @endif>Updates</a></li>
+                    @endcan
                     @if (config('anvil.design_page'))
                         <li><a href="{{ route('design') }}" @if (request()->routeIs('design')) aria-current="page" @endif>Design system</a></li>
                     @endif

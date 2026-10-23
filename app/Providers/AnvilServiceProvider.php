@@ -11,6 +11,7 @@ use App\Support\BrandLogo;
 use App\Support\LiveConfiguration;
 use App\Support\Owner;
 use App\Support\RequestAppearance;
+use App\Update\UpdateTarget;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View as ViewContract;
@@ -34,6 +35,9 @@ class AnvilServiceProvider extends ServiceProvider
         // so tests can swap in a fake.
         $this->app->bind(ConnectionTester::class, fn (): ConnectionTester => new PdoConnectionTester);
 
+        // The kind of computer this is, for the updater (a test binds another one).
+        $this->app->singleton(UpdateTarget::class, fn (): UpdateTarget => UpdateTarget::current());
+
         // The application key, the database setup chose, and where rate limits
         // are counted before setup: read from the data folder, before anything
         // connects or encrypts.
@@ -55,6 +59,9 @@ class AnvilServiceProvider extends ServiceProvider
 
         // The Backups page and everything it does are for the owner only (see Owner).
         Gate::define('manage-backups', static fn (Authenticatable $user): bool => Owner::is($user));
+
+        // So is the Updates page: installing a version replaces the program everyone uses.
+        Gate::define('manage-updates', static fn (Authenticatable $user): bool => Owner::is($user));
 
         // After a migration run, record the live schema fingerprint.
         Event::listen(MigrationsEnded::class, [RecordSchemaFingerprint::class, 'handle']);
@@ -99,6 +106,9 @@ class AnvilServiceProvider extends ServiceProvider
      *    signed-in person (wrong passwords are also limited in the controller:
      *    five in 15 minutes).
      *  - backup-key-saved: "I have saved a copy", 10 a minute per signed-in person.
+     *  - update: preparing, installing or discarding an update (Settings >
+     *    Updates), 3 a minute per signed-in person, because preparing reads and
+     *    unpacks a whole package and installing restarts the app.
      */
     private function defineRateLimits(): void
     {
@@ -113,5 +123,6 @@ class AnvilServiceProvider extends ServiceProvider
         RateLimiter::for('backup-now', fn (Request $request) => Limit::perMinute(3)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('backup-key-copy', fn (Request $request) => Limit::perMinute(5)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('backup-key-saved', fn (Request $request) => Limit::perMinute(10)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        RateLimiter::for('update', fn (Request $request) => Limit::perMinute(3)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }

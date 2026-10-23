@@ -1,0 +1,61 @@
+# stage-app.sh - the copy of the app that every desktop build ships. A library:
+# trial/run-trial.sh and package/package.sh source it and call stage_app.
+#
+# Status: planned; the trial's copy of these steps passed in the Linux trial of
+# October 20, 2026 (before they moved here); the package build is new.
+#
+#   stage_app REPO STAGE VERSION
+#
+# Copies the checked-out app in REPO (after "composer install --no-dev
+# --optimize-autoloader" and "npm ci && npm run build") into the empty folder
+# STAGE, the way build/desktop/README.md ("Building the app") says:
+#   - with the symbolic links resolved: Composer links packages/* into vendor/anvil,
+#     and the copy must not point back at the build machine (on Windows Composer
+#     makes junctions, which are copied in as real folders here);
+#   - leaving out what the running app does not need, local environment files and
+#     databases, the storage folder (the data folder holds it at run time) and the
+#     repository's top-level build/ folder (never public/build, the compiled
+#     front end: without it every page fails);
+#   - with no cached configuration, route list or event list (they hold absolute
+#     paths of the machine that made them);
+#   - with RELEASE.json saying VERSION, which config/anvil.php and the launchers read.
+#
+# It returns non-zero with a message on standard error if the copy is not right.
+
+stage_app() {
+    local repo="$1" stage="$2" version="$3" package
+
+    mkdir -p "$stage" || return 1
+
+    tar -ch -C "$repo" \
+        --exclude='./.git' --exclude='./.github' --exclude='./node_modules' \
+        --exclude='./tests' --exclude='./docs' --exclude='./build' --exclude='./scripts' \
+        --exclude='./storage' --exclude='./.env' --exclude='./.env.*' \
+        --exclude='./public/hot' --exclude='./.phpunit.cache' --exclude='./.phpunit.result.cache' \
+        --exclude='./RELEASE.json' --exclude='*.sqlite' \
+        -f - . | tar -x -C "$stage" || return 1
+
+    # A cached configuration, route list or event list must not be shipped.
+    rm -f "$stage"/bootstrap/cache/config.php "$stage"/bootstrap/cache/routes*.php "$stage"/bootstrap/cache/events.php
+    mkdir -p "$stage/bootstrap/cache"
+    if [ -e "$stage/.env" ]; then
+        echo "ERROR: a .env file is in the staged app" >&2
+        return 1
+    fi
+
+    # Where the copy above did not turn a link into a real folder, copy the package in. (The staged
+    # folders are removed here, never the checkout's.)
+    for package in core platform ui; do
+        if [ -L "$stage/vendor/anvil/$package" ] || [ ! -f "$stage/vendor/anvil/$package/composer.json" ]; then
+            rm -rf "$stage/vendor/anvil/$package"
+            mkdir -p "$stage/vendor/anvil"
+            cp -R "$repo/packages/$package" "$stage/vendor/anvil/$package" || return 1
+        fi
+    done
+    if [ -L "$stage/vendor/anvil/core" ] || [ ! -f "$stage/vendor/anvil/core/composer.json" ]; then
+        echo "ERROR: vendor/anvil/core is missing or still a symbolic link in the staged app" >&2
+        return 1
+    fi
+
+    printf '{ "version": "%s" }\n' "$version" > "$stage/RELEASE.json"
+}

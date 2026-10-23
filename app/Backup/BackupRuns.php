@@ -32,8 +32,8 @@ final class BackupRuns
 
     public const STATUS_FAILED = 'failed';
 
-    /** How a run was started: the daily schedule, "Back up now", a command, or the catch-up check after a missed day. */
-    public const TRIGGERS = ['scheduled', 'manual', 'command', 'catch-up'];
+    /** How a run was started: the daily schedule, "Back up now", a command, the catch-up check after a missed day, or an update (the backup just before it). */
+    public const TRIGGERS = ['scheduled', 'manual', 'command', 'catch-up', 'update'];
 
     private const MAX_BYTES = 262144;
 
@@ -121,6 +121,23 @@ final class BackupRuns
         foreach ($this->all() as $run) {
             if ($run['status'] !== self::STATUS_FAILED) {
                 return $run;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The file of the newest backup made just before an update, while the run log
+     * still remembers it. Retention keeps it: it is the one way back to the version
+     * before the update, since a backup can only be restored by the version that
+     * made it.
+     */
+    public function lastBeforeUpdate(): ?string
+    {
+        foreach ($this->all() as $run) {
+            if ($run['trigger'] === 'update' && $run['status'] !== self::STATUS_FAILED && $run['file'] !== null) {
+                return $run['file'];
             }
         }
 

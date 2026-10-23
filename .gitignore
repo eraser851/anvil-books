@@ -28,6 +28,11 @@ backup-key.json
 # The backup key opens every backup. It must never be committed, wherever the data folder is.
 backup.key
 
+# The version file a build writes into its copy of the app (config/anvil.php reads it).
+/RELEASE.json
+# A key that signs update packages. A real one never belongs in any repository.
+*signing*.key
+
 # Private working folder, never committed
 /.private/
 

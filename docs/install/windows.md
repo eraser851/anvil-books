@@ -8,6 +8,10 @@ What happens when you start it: a small launcher script prepares your data folde
 
 Until the releases are signed (planned for a later version), Windows SmartScreen is expected to warn the first time you run the program.
 
+## The portable ZIP and updates (built, not released)
+
+The portable ZIP can now be built (`build/desktop/package/package.sh`, or the manually started workflow `desktop-package.yml`), but none has been published. It is one folder, `anvil-books`: unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt` says how to start, stop and update it. The same ZIP is the update package: a newer one is installed from Settings › Updates, or with `.\launcher.ps1 -Update <the package>.zip` in the folder. The update checks the package's signature and every file in it, makes a backup of your books first, keeps the old folder beside the new one as `<folder>.previous`, and puts the old version and your books back by itself if the new version does not work. See [updates](../updates.md). This has been rehearsed with stand-ins on one PC, not with a real build.
+
 ## Backups on the desktop (planned)
 
 None of this has been tried on a real desktop. The app has the pieces, and the templates are wired to use them:

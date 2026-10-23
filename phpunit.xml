@@ -59,6 +59,9 @@
         <env name="ANVIL_BACKUP_KDF" value="moderate"/>
         <env name="ANVIL_BACKUP_VERIFY" value="true"/>
         <env name="ANVIL_BACKUP_PRUNE" value="true"/>
+        <!-- Updates: not the desktop app, whatever the environment of the person running the tests says. -->
+        <env name="ANVIL_INSTALL_DIR" value=""/>
+        <env name="ANVIL_PORT" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

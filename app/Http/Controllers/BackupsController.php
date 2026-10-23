@@ -262,12 +262,14 @@ class BackupsController extends Controller
                 'scheduled' => 'Scheduled',
                 'manual' => 'Back up now',
                 'catch-up' => 'Catch-up',
+                'update' => 'Before an update',
                 default => 'Command',
             },
             'startedBy' => match ($run['trigger']) {
                 'scheduled' => 'the schedule',
                 'manual' => '"Back up now"',
                 'catch-up' => 'the catch-up check, because a scheduled backup was missed',
+                'update' => 'an update, just before it was installed',
                 default => 'a command',
             },
             'status' => match ($run['status']) {

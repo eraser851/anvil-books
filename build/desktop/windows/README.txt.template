@@ -1,0 +1,51 @@
+{{APP_NAME}} {{VERSION}} for Windows (x86_64): portable, not signed yet
+==========================================================================
+
+{{APP_SUMMARY}}
+
+Starting it
+-----------
+Double-click start.cmd in this folder. The first start takes a little longer:
+it prepares your data folder and its database. The app opens in its own window
+(Microsoft Edge in app mode, or your default browser). The first time, it opens
+the setup pages with the setup code already entered.
+
+This build is not code-signed yet, so Windows SmartScreen may say "Windows
+protected your PC" the first time. Choose "More info" and "Run anyway" only if
+you downloaded this file from the project's own releases page and its SHA-256
+matches the SHA256SUMS file published beside it.
+
+It listens only on this computer (127.0.0.1, port {{PORT}}); other computers
+cannot reach it. It sends nothing anywhere by itself and never checks for
+updates by itself.
+
+Your data
+---------
+Your books, settings, keys and backups are in your own data folder,
+%LOCALAPPDATA%\{{APP_DIR_NAME}}, never in this folder. You can move or delete
+this folder and your data stays. Back up that data folder, or use
+Settings > Backups, and keep a copy of your backup key somewhere else.
+
+Stopping it
+-----------
+The app keeps running when its window is closed. To stop it, run in PowerShell,
+in this folder:  .\launcher.ps1 -Stop
+
+Updating it
+-----------
+Download the newer package for Windows, then use Settings > Updates in the app,
+or run in PowerShell, in this folder:  .\launcher.ps1 -Update <the package>.zip
+An update checks the package's signature first, makes a backup of your books,
+puts the new version in this folder's place and keeps this one beside it as
+"<this folder's name>.previous". If the new version does not work, the old one
+and your books are put back by themselves.
+
+Other options of the launcher: -Port, -NoOpen, -Artisan (run a command of the
+app with its data), -RegisterSignInTask (start it when you sign in).
+
+License
+-------
+{{APP_NAME}} is free software under the GNU Affero General Public License,
+version 3 or later (LICENSE). The server program in this folder is FrankenPHP,
+with PHP and Caddy inside it; their own license files are kept in the
+"licenses" folder when the release provides them.

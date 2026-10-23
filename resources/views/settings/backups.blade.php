@@ -85,7 +85,7 @@
                     <p>The daily backup is switched off (<code>ANVIL_BACKUP_SCHEDULE</code>). Backups are made only when you ask.</p>
                 @endif
 
-                <p class="muted">After each scheduled or catch-up backup, old ones are cleaned up: the newest backup of each of the last {{ $retention->daily }} days, {{ $retention->weekly }} weeks and {{ $retention->monthly }} months is kept. The newest backup is always kept. "Back up now" never deletes anything itself, but the next scheduled backup applies these rules to what it made, so copy a backup you want to keep for good somewhere else.</p>
+                <p class="muted">After each scheduled or catch-up backup, old ones are cleaned up: the newest backup of each of the last {{ $retention->daily }} days, {{ $retention->weekly }} weeks and {{ $retention->monthly }} months is kept. The newest backup is always kept. So is the backup made just before the last update, which is the way back to the version before it. "Back up now" never deletes anything itself, but the next scheduled backup applies these rules to what it made, so copy a backup you want to keep for good somewhere else.</p>
             </div>
         </section>
 

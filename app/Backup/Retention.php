@@ -14,11 +14,14 @@ namespace App\Backup;
  * from the time in the backup's name. A period with no backup does not count,
  * so a week away from the computer does not push older backups out.
  *
- * Two backups are always kept, whatever the numbers say:
+ * Three backups are always kept, whatever the numbers say:
  *
  *  - the newest backup;
  *  - the newest one the run log records as successfully made, if it is still
- *    in the folder.
+ *    in the folder;
+ *  - the newest one made just before an update, while the run log remembers it
+ *    (the last 60 runs): a backup can only be restored by the version that made
+ *    it, so this one is the way back to the version before the update.
  *
  * So setting every number to 0 still keeps the newest backup, and a run of
  * failed or missing backups can never delete the last good one. This class only
@@ -51,9 +54,10 @@ final class Retention
     /**
      * @param  list<BackupFile>  $files  in any order
      * @param  string|null  $lastSuccess  the name of the newest backup the run log says was made
+     * @param  string|null  $beforeUpdate  the name of the newest backup made just before an update
      * @return list<array{file: BackupFile, keep: bool, reasons: list<string>}> newest first
      */
-    public function plan(array $files, ?string $lastSuccess = null): array
+    public function plan(array $files, ?string $lastSuccess = null, ?string $beforeUpdate = null): array
     {
         usort($files, static fn (BackupFile $a, BackupFile $b): int => [$b->time->getTimestamp(), $b->serial] <=> [$a->time->getTimestamp(), $a->serial]);
 
@@ -93,6 +97,10 @@ final class Retention
         foreach ($files as $index => $file) {
             if ($lastSuccess !== null && $file->name === $lastSuccess) {
                 $reasons[$index][] = 'last successful';
+            }
+
+            if ($beforeUpdate !== null && $file->name === $beforeUpdate) {
+                $reasons[$index][] = 'before the last update';
             }
         }
 

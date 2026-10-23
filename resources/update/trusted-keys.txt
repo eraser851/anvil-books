@@ -1,0 +1,8 @@
+# The public keys that update packages for this app must be signed with, one per
+# line: "anvil-update-public-key:1:" and the key in base64, then optionally a space
+# and a label. See docs/updates.md.
+#
+# This file holds no key on purpose. A copy of the app built straight from the
+# repository cannot install any update. The package build (build/desktop/package)
+# writes the key it signs with into its own copy of the app. A key in this file is
+# a promise to everyone who installs the app, so only the maintainer adds one here.
