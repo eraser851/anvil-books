@@ -103,9 +103,10 @@
 #                   package (it holds anvil-update.json and app/) is ever swapped.
 #   --detach        with --apply-update: start it as a process of its own and return
 #                   at once. The app starts it this way, and is stopped by it: under
-#                   systemd through "systemd-run --user" (a process in the service's
-#                   control group would be stopped with the service), otherwise with
-#                   setsid.
+#                   systemd through "systemd-run --user", as a unit of its own (a process
+#                   in the unit the server belongs to would be stopped with it), whose
+#                   end leaves the new version it started running (KillMode=process);
+#                   otherwise with setsid.
 #
 # Exit codes: 0 prepare-only or validate finished, 2 a bad option, 78 a first-run
 # step failed (the service file tells systemd not to restart after 78, so a
@@ -212,18 +213,26 @@ if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
 fi
 
 # --apply-update --detach: hand over to a helper of its own and return at once (see the options above).
+# Under systemd the helper is a unit of its own. KillMode=process: when a service's main process ends,
+# systemd otherwise stops everything left in its control group, and the new version the helper has just
+# started is left there. The desktop trial's update step found it on GitHub (October 23, 2026): the new
+# server answered, the update was recorded as installed, and the server was stopped half a second later,
+# as the helper ended. With it, systemd stops only the helper itself.
 if [ "$detach" = yes ]; then
     if [ -n "${INVOCATION_ID:-}" ] && command -v systemd-run > /dev/null 2>&1; then
-        helper=(systemd-run --user --collect --quiet "--unit=$app_id-update-$(date +%s)"
+        unit="$app_id-update-$(date +%s)"
+        helper=(systemd-run --user --collect --quiet "--unit=$unit" --property=KillMode=process
             "--setenv=ANVIL_DATA_DIR=$data" "--setenv=ANVIL_PORT=$port")
         [ -z "${ANVIL_APP_DIR:-}" ] || helper+=("--setenv=ANVIL_APP_DIR=$ANVIL_APP_DIR")
         "${helper[@]}" "$runner" --apply-update >> "$log_file" 2>&1 || fail "the update helper could not be started (systemd-run)."
+        log "Update: started the update helper on its own (systemd unit $unit)."
     elif command -v setsid > /dev/null 2>&1; then
         ( ANVIL_DATA_DIR="$data" ANVIL_PORT="$port" exec setsid "$runner" --apply-update < /dev/null >> "$log_file" 2>&1 & )
+        log "Update: started the update helper on its own (setsid)."
     else
         ( ANVIL_DATA_DIR="$data" ANVIL_PORT="$port" exec nohup "$runner" --apply-update < /dev/null >> "$log_file" 2>&1 & )
+        log "Update: started the update helper on its own (nohup)."
     fi
-    log "Update: started the update helper on its own."
     exit 0
 fi
 

@@ -14,10 +14,11 @@ namespace App\Update;
  * new version and check it, and put the old one back if it does not work. This
  * class starts that mode, and the mode's "detach" option makes it a process of
  * its own, outside the server's (Windows: started through WMI, so it is not the
- * server's child and inherits none of its handles; Linux: through systemd-run
- * when the app runs as a user service, whose stop would otherwise end the helper
- * with it, or setsid otherwise). The launcher's first process ends as soon as the
- * helper is on its way, and this waits only for that.
+ * server's child and inherits none of its handles; Linux: under systemd through
+ * systemd-run, as a unit of its own, since stopping a unit the server belongs to
+ * would otherwise end the helper with it, and one that leaves the new version
+ * running when it ends; setsid otherwise). The launcher's first process ends as
+ * soon as the helper is on its way, and this waits only for that.
  *
  * Not final, so tests can stand in for it: nothing here can run in a test.
  */
