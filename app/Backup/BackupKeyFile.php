@@ -31,16 +31,27 @@ final class BackupKeyFile
         $key = random_bytes(SODIUM_CRYPTO_KDF_KEYBYTES);
 
         try {
-            return implode("\n", [
-                '# '.config('anvil.name').' backup key.',
-                '# Anyone who has this file can open your backups, and without it no backup can be opened, not even by you.',
-                '# Keep a copy somewhere other than this computer, for example in a password manager.',
-                '# Do not change this file.',
-                self::PREFIX.base64_encode($key),
-            ])."\n";
+            return self::contentsFor($key);
         } finally {
             sodium_memzero($key);
         }
+    }
+
+    /**
+     * The text of a key file that holds this key: always the same lines, so a key
+     * that is kept from a file somebody uploaded is written out as this app writes
+     * its own, and nothing else in the uploaded file (comments, a byte order mark)
+     * is carried over.
+     */
+    public static function contentsFor(#[\SensitiveParameter] string $key): string
+    {
+        return implode("\n", [
+            '# '.config('anvil.name').' backup key.',
+            '# Anyone who has this file can open your backups, and without it no backup can be opened, not even by you.',
+            '# Keep a copy somewhere other than this computer, for example in a password manager.',
+            '# Do not change this file.',
+            self::PREFIX.base64_encode($key),
+        ])."\n";
     }
 
     /**
@@ -50,8 +61,27 @@ final class BackupKeyFile
      */
     public static function create(string $path): bool
     {
+        return self::write($path, self::newContents());
+    }
+
+    /**
+     * Make a key file at $path that holds this key, the way {@see self::create()} does: private to
+     * its owner, never replacing a file. Returns false, and changes nothing, when a file is already there.
+     *
+     * @throws BackupException the file could not be written
+     */
+    public static function createFrom(string $path, #[\SensitiveParameter] string $key): bool
+    {
+        return self::write($path, self::contentsFor($key));
+    }
+
+    /**
+     * @throws BackupException
+     */
+    private static function write(string $path, #[\SensitiveParameter] string $contents): bool
+    {
         try {
-            return AtomicFile::create($path, self::newContents());
+            return AtomicFile::create($path, $contents);
         } catch (StorageException) {
             throw new BackupException('The key file could not be written. Check that this site may write to the folder.');
         }

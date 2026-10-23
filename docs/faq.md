@@ -26,7 +26,7 @@ Yes. A backup is sealed with authenticated encryption (libsodium, XChaCha20-Poly
 
 ## Are backups made automatically?
 
-Every day at a time you choose (02:30 unless you change it), as long as something runs Laravel's scheduler (a cron line on a server) and a backup key is set. If the computer was switched off at that time, a catch-up check makes the missed backup when it is next on (every hour while the scheduler runs, and each time the desktop app starts), but only if there is no backup from the last 24 hours; so a server still gets one a day. Each run is recorded, and a failed one shows on Settings > Backups. The app does not copy backups off the computer; do that yourself. See [scheduling](backup-restore.md#scheduling) and [copying backups away](backup-restore.md#copying-backups-away-from-this-computer).
+Every day at a time you choose (02:30 unless you change it), as long as something runs Laravel's scheduler (a cron line on a server) and a backup key is set. If the computer was switched off at that time, a catch-up check makes the missed backup when it is next on (every hour while the scheduler runs, which on the desktop app is its own, and each time the desktop app starts), but only if there is no backup from the last 24 hours; so a server still gets one a day. Each run is recorded, and a failed one shows on Settings > Backups. The app does not copy backups off the computer; do that yourself. See [scheduling](backup-restore.md#scheduling) and [copying backups away](backup-restore.md#copying-backups-away-from-this-computer).
 
 ## Does it use AI?
 

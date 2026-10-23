@@ -34,6 +34,17 @@
 # - log: Caddy's own log (start-up messages, errors, and PHP errors that PHP sends
 #   to its error log) goes to a file in the data folder, kept small by rolling.
 #   There is no access log, so the pages a person visits are not recorded.
+# - frankenphp, php_ini: the upload limits. The setup pages restore an encrypted
+#   backup or import an export from a file the person chooses, and PHP's own limits
+#   (2 MB for a file, 8 MB for a whole request) are far smaller than a real backup.
+#   The Windows folder app sets the same two numbers in its php.ini; the Linux
+#   program has no php.ini, so they are set here, where FrankenPHP reads PHP settings
+#   from the global block. This app listens only on this computer, so the limits
+#   protect nothing here and are set high; the request limit is a little larger than
+#   the file limit because the form carries more than the file. The restore page
+#   tells the person what the limit is. FrankenPHP stops with an error if it does not
+#   know a setting in this block, so the desktop trial checks this file with
+#   "validate" before it is used (see build/desktop/README.md).
 {
     admin off
     auto_https off
@@ -41,6 +52,11 @@
     persist_config off
     storage file_system "{$ANVIL_DATA_DIR}/caddy"
     default_bind 127.0.0.1
+
+    frankenphp {
+        php_ini upload_max_filesize 1024M
+        php_ini post_max_size 1030M
+    }
 
     log {
         output file "{$ANVIL_DATA_DIR}/logs/server.log" {

@@ -17,6 +17,9 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  * the message. (A request bigger than PHP's whole-request limit loses its form
  * token too, and is answered before it gets here: see bootstrap/app.php.)
  *
+ * The box to keep the key file for new backups (see App\Backup\KeyKeeper) is a
+ * yes-or-no here; whether it can be done is decided by the controller.
+ *
  * The passphrase is never put back into the page or the session: see
  * "dontFlash" in bootstrap/app.php.
  */
@@ -38,6 +41,7 @@ final class RestoreRequest extends FormRequest
             'backup' => ['bail', 'required', 'file'],
             'key_file' => ['nullable', 'file', 'max:16'],
             'passphrase' => ['nullable', 'string', 'max:1024'],
+            'keep_key' => ['nullable', 'boolean'],
         ];
     }
 
@@ -63,6 +67,7 @@ final class RestoreRequest extends FormRequest
             'key_file.uploaded' => $keyProblem,
             'key_file.max' => $keyProblem,
             'passphrase.max' => 'That passphrase is too long to be one.',
+            'keep_key.boolean' => 'The choice to keep the key was not understood. Tick the box or leave it empty.',
         ];
     }
 

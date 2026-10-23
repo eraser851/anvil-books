@@ -8,9 +8,11 @@ use App\Backup\BackupException;
 use App\Backup\BackupFormat;
 use App\Backup\BackupSecret;
 use App\Backup\BackupStore;
+use App\Backup\KeyKeeper;
 use App\Backup\KeySource;
 use App\Http\Requests\Install\RestoreRequest;
 use App\Install\InstallException;
+use App\Install\RestoredNotice;
 use App\Install\RestoreInstall;
 use App\Install\Wizard;
 use App\Support\UploadLimits;
@@ -18,6 +20,7 @@ use App\Transfer\TransferException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The setup wizard's restore page at /install/restore: bring books back from an
@@ -47,21 +50,30 @@ use Illuminate\Http\Request;
  * The page shows the server's upload limit, and a file over it gets a message
  * that names the limit. No key, passphrase, setup code or database detail is
  * ever shown or logged.
+ *
+ * A restore does not bring a key back, so the install starts with none. The page
+ * offers a box, off unless ticked, to keep the key file that opened the backup as
+ * this install's backup key for new backups (see App\Backup\KeyKeeper). It applies
+ * to a key file only, never a passphrase, and is refused before the backup is
+ * stored when it cannot be done. A restore that worked is never undone because the
+ * key could not be kept afterwards: the sign-in page says so, and what to do (see App\Install\RestoredNotice).
  */
 class InstallRestoreController extends Controller
 {
-    public function show(Request $request, UploadLimits $limits): View
+    public function show(Request $request, UploadLimits $limits, KeyKeeper $keeper): View
     {
         return view('install.restore', [
             'missing' => BackupFormat::missingRequirement(),
             'uploadsOn' => $limits->enabled(),
             'uploadLimit' => $limits->human(),
+            // Null when a key file can be kept here, else why not (this install already has a key).
+            'keepRefusal' => $keeper->refusal(),
             // Set by the error page for a request that was bigger than PHP lets through (see bootstrap/app.php).
             'tooBig' => $request->query('too_large') !== null ? $limits->tooBigMessage() : null,
         ]);
     }
 
-    public function store(RestoreRequest $request, RestoreInstall $restore, InstallState $state, BackupStore $store): RedirectResponse
+    public function store(RestoreRequest $request, RestoreInstall $restore, InstallState $state, BackupStore $store, KeyKeeper $keeper): RedirectResponse
     {
         // The guard that runs first already sends a finished install away; this keeps
         // the rule in the one place that would do the damage as well.
@@ -79,13 +91,29 @@ class InstallRestoreController extends Controller
         ignore_user_abort(true);
 
         $keyUpload = $request->file('key_file');
+        $keep = $request->boolean('keep_key');
+        $keyOutcome = RestoredNotice::NONE;
         $staged = null;
 
         try {
             // Cheap checks first: a request with no usable key is refused before the backup is stored.
             $secret = $this->secretFrom($request);
+            $this->requireKeepable($request, $keeper, $keep);
             $staged = $store->stageUpload($request->file('backup'));
             $result = $restore($wizard, $staged, $secret);
+
+            // The restore worked. Keeping the key is the last step, and a problem with it does not undo the restore.
+            if ($keep) {
+                try {
+                    $keeper->keep((string) $keyUpload?->getRealPath());
+                    $keyOutcome = RestoredNotice::KEPT;
+                } catch (BackupException $exception) {
+                    $keyOutcome = RestoredNotice::FAILED;
+
+                    // The sentence is plain and safe to write down (no key, no path); the sign-in page only says it failed.
+                    Log::warning('A backup key file could not be kept after a restore.', ['event' => 'backup.key.keep_failed', 'reason' => $exception->getMessage()]);
+                }
+            }
         } catch (BackupException|TransferException|InstallException|StorageException $exception) {
             // All of them carry a plain sentence that is safe to show.
             return redirect()->route('install.restore')->withErrors(['backup' => $exception->getMessage()]);
@@ -107,10 +135,32 @@ class InstallRestoreController extends Controller
         $wizard->forget();
         $request->session()->invalidate();
 
-        // A restore does not bring the key back (it never travels with the backups), so say what is next.
-        $request->session()->flash('status', 'Your books were restored from the backup made on '.$result->header->createdAt.'. Sign in with an account from the install it came from. This install has no backup key yet: after signing in, make one in Settings > Backups.');
+        // A restore does not bring the key back (it never travels with the backups), so the sign-in page says what is
+        // next. The message travels in a cookie, not in the session: see App\Install\RestoredNotice for why.
+        return redirect()->route('login')->withCookie(RestoredNotice::cookie($result->header->createdAt, $keyOutcome));
+    }
 
-        return redirect()->route('login');
+    /**
+     * Keeping the key is asked for with a key file and with nothing in the way. Checked before the backup is
+     * stored, so a request that cannot keep its key restores nothing and the person can try again without the box.
+     *
+     * @throws BackupException
+     */
+    private function requireKeepable(RestoreRequest $request, KeyKeeper $keeper, bool $keep): void
+    {
+        if (! $keep) {
+            return;
+        }
+
+        if ($request->file('key_file') === null) {
+            throw new BackupException(KeyKeeper::passphraseRefusal());
+        }
+
+        $refusal = $keeper->refusal();
+
+        if ($refusal !== null) {
+            throw new BackupException($refusal.' Leave the "Keep this key file" box empty to restore anyway; nothing was restored this time.');
+        }
     }
 
     /**

@@ -17,16 +17,29 @@
 #      folder. Then, until setup has finished, makes sure there is a setup code
 #      ("artisan.php anvil:setup-code", kept in setup-code.txt in the data
 #      folder), which the launcher uses to open setup. The code is never logged.
-#   4. Once setup has finished, starts a check for a missed backup in the
-#      background ("artisan.php anvil:backup:catch-up --scheduled"; see
-#      docs/backup-restore.md). The app has no scheduler of its own yet, so a
-#      computer that was switched off at the daily backup time gets its backup
-#      from this check, each time the app starts. It makes a backup only when
-#      today's backup time has passed and there is no backup from the last 24
-#      hours, tries once a day at most, and never runs beside another backup.
-#      Nothing waits for it: its result is in the run log that Settings > Backups
-#      shows.
-#   5. Starts the server as this same process (exec), so the service manager
+#   4. Starts the scheduler in the background ("artisan.php anvil:scheduler
+#      --port=<port>"). A desktop has no cron, so this is what runs Laravel's
+#      scheduler once a minute: the daily backup and the hourly catch-up check. It
+#      takes a lock of its own, so a second one never runs; it writes to
+#      logs/scheduler.log in the data folder; and it waits for the server (which
+#      is started next) and ends by itself when nothing answers on the server's
+#      port any more, so it never outlives the server, however the server ended.
+#      Under systemd it is also in the service's control group, so stopping the
+#      service stops it too. It runs from the start, before setup has finished.
+#      The scheduler runs "schedule:run" as a separate process, and the scheduled
+#      commands are started by that, as "<php> artisan.php <command>". The single
+#      program has no "php" to find, so a one-line script, bin/php in the data
+#      folder, runs the program's php-cli, and PHP_BINARY (which Laravel reads to
+#      find PHP) is pointed at it for the scheduler only. artisan.php names itself
+#      to Laravel (ARTISAN_BINARY) so the commands are started as artisan.php.
+#   5. As a fallback, and only once setup has finished, starts a check for a missed
+#      backup in the background ("artisan.php anvil:backup:catch-up --scheduled";
+#      see docs/backup-restore.md), as it did before the scheduler existed. It
+#      makes a backup only when today's backup time has passed and there is no
+#      backup from the last 24 hours, tries once a day at most, and never runs
+#      beside another backup. Nothing waits for it: its result is in the run log
+#      that Settings > Backups shows.
+#   6. Starts the server as this same process (exec), so the service manager
 #      sees the real server and starting the service never waits for it.
 #
 # Artisan runs as artisan.php, not artisan: with the app embedded, php-cli finds
@@ -55,10 +68,20 @@
 #
 # Options:
 #   --prepare-only  do steps 1 to 3 and stop, without starting the server
+#   --validate      do steps 1 to 3, then check the Caddyfile next to this file with
+#                   "<program> validate" and stop. The check loads the file and its
+#                   settings (the PHP settings in it too) and starts nothing. The
+#                   desktop trial runs it before the server is started.
+#   --artisan ...   do steps 1 to 3, then run the artisan command the rest of the
+#                   command line names, with the environment the server has (the
+#                   data folder, the SQLite file, the application key), and end with
+#                   its exit code. For anything that has to be run by hand, such as
+#                   restoring a backup too big for the setup page's upload:
+#                     {{APP_ID}}-run --artisan anvil:backup:restore FILE --key-file=KEY
 #
-# Exit codes: 0 prepare-only finished, 2 a bad option, 78 a first-run step failed
-# (the service file tells systemd not to restart after 78, so a failing step is
-# not repeated every few seconds).
+# Exit codes: 0 prepare-only or validate finished, 2 a bad option, 78 a first-run
+# step failed (the service file tells systemd not to restart after 78, so a
+# failing step is not repeated every few seconds). With --artisan, the command's.
 
 set -euo pipefail
 umask 077
@@ -72,15 +95,36 @@ key_pattern='^base64:[A-Za-z0-9+/]{43}=$'
 log_limit=1048576
 
 prepare_only=no
-for argument in "$@"; do
-    case "$argument" in
-        --prepare-only) prepare_only=yes ;;
+validate_only=no
+artisan_mode=no
+artisan_args=()
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --prepare-only)
+            prepare_only=yes
+            shift
+            ;;
+        --validate)
+            validate_only=yes
+            shift
+            ;;
+        --artisan)
+            # Everything after it is the artisan command.
+            artisan_mode=yes
+            shift
+            artisan_args=("$@")
+            break
+            ;;
         *)
-            echo "unknown option: $argument" >&2
+            echo "unknown option: $1" >&2
             exit 2
             ;;
     esac
 done
+if [ "$artisan_mode" = yes ] && [ "${#artisan_args[@]}" -eq 0 ]; then
+    echo "give the artisan command to run after --artisan, for example: --artisan anvil:backup:key" >&2
+    exit 2
+fi
 
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 data="$data_home/{{APP_DIR_NAME}}"
@@ -215,12 +259,49 @@ if [ ! -e "$data/install.json" ]; then
     log "First run: setup has not finished; a setup code is ready."
 fi
 
+if [ "$artisan_mode" = yes ]; then
+    # Only the command's name is logged: its arguments can be file names.
+    log "Running the artisan command ${artisan_args[0]}."
+    exec "$program" php-cli artisan.php "${artisan_args[@]}"
+fi
+
+if [ "$validate_only" = yes ]; then
+    [ -f "$here/Caddyfile" ] || fail "cannot find the Caddyfile next to $0."
+    log "Checking the Caddyfile."
+    if ! "$program" validate --config "$here/Caddyfile" --adapter caddyfile >> "$log_file" 2>&1; then
+        fail "\"$program validate\" did not accept the Caddyfile next to $0. Details are in $log_file"
+    fi
+    log "The Caddyfile is valid."
+    exit 0
+fi
+
 if [ "$prepare_only" = yes ]; then
     log "First-run steps are done (prepare only)."
     exit 0
 fi
 
-# 3c. The check for a missed backup, once setup has finished, in the background.
+# 3c. The scheduler, in the background. A desktop has no cron, so this runs Laravel's
+# scheduler once a minute. It takes a lock of its own (a second one ends at once),
+# waits for the server that is started below, and ends by itself when nothing
+# answers on the server's port. Its own log is logs/scheduler.log; only what PHP
+# itself says before it gets that far reaches the launcher log. The scheduled
+# commands are started by "schedule:run" as "<php> artisan.php <command>", and the
+# single program has no "php" to find: bin/php in the data folder is a one-line
+# script that runs the program's php-cli, and PHP_BINARY (which Laravel reads to find
+# PHP) points at it for the scheduler only. A failure here never stops the server
+# from starting.
+php_shim="$data/bin/php"
+if mkdir -p "$data/bin" \
+    && printf '#!/bin/sh\nexec %q php-cli "$@"\n' "$program" > "$php_shim.new" \
+    && chmod 700 "$php_shim.new" \
+    && mv -f "$php_shim.new" "$php_shim"; then
+    ( PHP_BINARY="$php_shim" "$program" php-cli artisan.php anvil:scheduler --port="$port" < /dev/null > /dev/null 2>> "$log_file" || true ) &
+    log "Started the scheduler (in the background)."
+else
+    log "Could not set up the scheduler; the server starts without it."
+fi
+
+# 3d. The check for a missed backup, once setup has finished, in the background.
 # It does nothing when no backup is due. Its output is thrown away (the run log
 # records what it made or why it failed) and only its errors reach the launcher log.
 # A failure here never stops the server from starting.

@@ -23,6 +23,11 @@
 #   not to restart after that, so a failing step is not repeated every few
 #   seconds. The reason is in logs/launcher.log in the data folder and in
 #   "journalctl --user -u {{APP_ID}}".
+# - The runner also starts the desktop scheduler (anvil:scheduler) in the background,
+#   which runs Laravel's scheduler once a minute (a desktop has no cron). It stays in
+#   this service's control group, and KillMode is left at its default (control-group),
+#   so stopping the service stops it too; it also ends by itself when nothing answers
+#   on the server's port. Do not set KillMode=process here.
 
 [Unit]
 Description={{APP_NAME}} (local server, loopback only)

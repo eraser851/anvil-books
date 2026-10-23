@@ -47,10 +47,22 @@
     enters it and moves on to the first step. Once setup has finished there is
     no code, and the launcher opens the app's home page.
 
-    Once the server answers, and only when setup has finished, it also starts a
+    Once the server answers, it starts the scheduler beside it ("php.exe artisan
+    anvil:scheduler --port=<port>", detached and hidden like the server). A
+    desktop has no cron, so this is what runs Laravel's scheduler once a minute:
+    the daily backup and the hourly catch-up check. It takes a lock of its own, so
+    a second one never runs (a start that finds one running does nothing), it
+    writes to logs\scheduler.log in the data folder, and it ends by itself when
+    nothing answers on the server's port any more, whatever stopped the server.
+    "-Stop" also asks it to stop (it makes scheduler.stop in the data folder,
+    which the scheduler sees within a second), waits for it, and ends it only if it
+    does not stop (see Stop-Scheduler). Setup does not need to have finished: the
+    scheduler runs from the start, and the first backup is made once it has.
+
+    As a fallback, and only when setup has finished, the launcher also starts a
     check for a missed backup in the background ("php.exe artisan
-    anvil:backup:catch-up --scheduled"; see docs/backup-restore.md). The app has no
-    scheduler of its own yet, so a computer that was switched off at the daily
+    anvil:backup:catch-up --scheduled"; see docs/backup-restore.md), as it did
+    before the scheduler existed. A computer that was switched off at the daily
     backup time gets its backup from this check, each time the app starts. The
     check makes a backup only when today's backup time has passed and there is no
     backup from the last 24 hours, and it tries once a day at most. The launcher
@@ -62,7 +74,17 @@
     Start the app but do not open a window. The sign-in task uses this.
 
 .PARAMETER Stop
-    Stop the server program that lives next to this launcher, then exit.
+    Stop the scheduler and the server program that live next to this launcher,
+    then exit.
+
+.PARAMETER Artisan
+    Run an artisan command with the same environment the server has (the data
+    folder, the SQLite file, the application key), after the first-run steps. The
+    rest of the command line is the command, for example:
+        launcher.ps1 -Artisan anvil:backup:key
+        launcher.ps1 -Artisan anvil:backup:restore FILE --key-file=KEYFILE
+    The exit code is the command's. A backup too big for the setup page's upload is
+    restored this way (see docs/backup-restore.md).
 
 .PARAMETER RegisterSignInTask
     Create a scheduled task that starts the app, without a window, each time
@@ -80,14 +102,17 @@
 .PARAMETER TimeoutSeconds
     How long to wait for the server to answer before giving up.
 #>
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$NoOpen,
     [switch]$Stop,
+    [switch]$Artisan,
     [switch]$RegisterSignInTask,
     [switch]$UnregisterSignInTask,
     [int]$Port = 0,
-    [int]$TimeoutSeconds = 60
+    [int]$TimeoutSeconds = 60,
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$ArtisanArguments = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -715,6 +740,103 @@ function Start-BackupCatchUp {
     }
 }
 
+# Is this process the scheduler of this install? It must be the php.exe that lives
+# next to this launcher, and (where Windows will say) its command line must be the
+# scheduler's. Used before a process is ended, so a stale process number in
+# scheduler.json, which another program may have been given since, is never ended.
+function Test-IsScheduler {
+    param(
+        $Process,
+        $Paths
+    )
+    try {
+        if ($null -eq $Process.Path -or $Process.Path -ne $Paths.Php) {
+            return $false
+        }
+    } catch {
+        return $false
+    }
+    try {
+        $info = Get-CimInstance -ClassName Win32_Process -Filter ("ProcessId = " + [int]$Process.Id) -ErrorAction Stop
+        if ($null -ne $info -and $null -ne $info.CommandLine) {
+            return ($info.CommandLine -match 'anvil:scheduler')
+        }
+    } catch {
+        # Windows would not say; the path above is what we have.
+    }
+    return $true
+}
+
+# After the server answers: the scheduler, beside it, detached and hidden like the
+# server. A desktop has no cron, so this runs Laravel's scheduler once a minute (the
+# daily backup, the hourly catch-up check). It takes its own lock, so starting it
+# when one runs already does nothing, and it ends by itself when nothing answers on
+# the server's port. Its output goes to logs\scheduler.log in the data folder
+# (the scheduler writes it). Nothing that goes wrong here may stop the app opening.
+function Start-Scheduler {
+    param(
+        $Paths,
+        [int]$PortNumber
+    )
+    try {
+        Start-Process -FilePath $Paths.Php `
+            -ArgumentList ('artisan anvil:scheduler --port=' + $PortNumber) `
+            -WorkingDirectory $Paths.App `
+            -WindowStyle Hidden | Out-Null
+        Write-LauncherLog -Message 'Started the scheduler (in the background).'
+    } catch {
+        Write-LauncherLog -Message ('Could not start the scheduler: ' + $_.Exception.Message)
+    }
+}
+
+# Stops the scheduler cleanly: asks it to stop (scheduler.stop in the data folder,
+# which it sees within a second), waits for it, and ends it only if it does not
+# stop. A run it is in the middle of (a backup) is given up to 20 seconds by the
+# scheduler itself, so this waits up to 30. scheduler.json names its process; a
+# process that is not the scheduler is left alone.
+function Stop-Scheduler {
+    param(
+        $Paths,
+        [string]$DataDirectory
+    )
+    $statusFile = Join-Path $DataDirectory 'scheduler.json'
+    $stopFile = Join-Path $DataDirectory 'scheduler.stop'
+    if (-not (Test-Path -LiteralPath $statusFile)) {
+        return
+    }
+
+    $schedulerId = 0
+    try {
+        $status = [System.IO.File]::ReadAllText($statusFile) | ConvertFrom-Json
+        $schedulerId = [int]$status.pid
+    } catch {
+        $schedulerId = 0
+    }
+
+    $process = $null
+    if ($schedulerId -gt 0) {
+        $process = Get-Process -Id $schedulerId -ErrorAction SilentlyContinue
+    }
+    if ($null -eq $process -or -not (Test-IsScheduler -Process $process -Paths $Paths)) {
+        # A leftover of a scheduler that was ended without time to clean up.
+        Remove-Item -LiteralPath $statusFile -Force -ErrorAction SilentlyContinue
+        return
+    }
+
+    Write-LauncherLog -Message "Asking the scheduler (process $schedulerId) to stop."
+    New-Item -ItemType File -Force -Path $stopFile | Out-Null
+    if ($process.WaitForExit(30000)) {
+        Write-LauncherLog -Message 'The scheduler stopped.'
+    } else {
+        Write-LauncherLog -Message 'The scheduler did not stop within 30 seconds; ending it.'
+        if (Test-IsScheduler -Process $process -Paths $Paths) {
+            Stop-Process -Id $schedulerId -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Remove-Item -LiteralPath $stopFile -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $statusFile -Force -ErrorAction SilentlyContinue
+}
+
 function Start-App {
     param(
         $Paths,
@@ -736,25 +858,61 @@ function Start-App {
         throw "$AppName did not answer within $TimeoutSeconds seconds. Details are in the log folder: $logDirectory"
     }
     Write-LauncherLog -Message 'The server answers.'
+    Start-Scheduler -Paths $Paths -PortNumber $PortNumber
     Start-BackupCatchUp -Paths $Paths -DataDirectory $DataDirectory
+}
+
+# "-Artisan ...": the first-run steps (so the folders, the key and the database are
+# there and current), then the artisan command the rest of the command line names, with
+# the environment the server has. Returns the command's exit code. The lock is held
+# only for the first-run steps, so a command can run while the app is open.
+function Invoke-ArtisanMode {
+    param($Paths)
+    if (@($ArtisanArguments).Count -eq 0) {
+        throw 'Give the artisan command to run after -Artisan, for example: -Artisan anvil:backup:key'
+    }
+    $portNumber = Get-PortNumber
+    $dataDirectory = Get-DataDirectory
+
+    $lock = Enter-LauncherLock
+    try {
+        Invoke-FirstRun -Paths $Paths -DataDirectory $dataDirectory -PortNumber $portNumber
+    } finally {
+        Exit-LauncherLock -Lock $lock
+    }
+
+    Push-Location -LiteralPath $Paths.App
+    try {
+        # Out-Host sends what the command prints straight to the console, so it is not
+        # mixed into what this function gives back (its exit code).
+        & $Paths.Php artisan @ArtisanArguments | Out-Host
+        return [int]$LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
 }
 
 function Invoke-Launcher {
     $paths = Get-LauncherPaths
 
     if ($Stop) {
+        Stop-Scheduler -Paths $paths -DataDirectory (Get-DataDirectory)
         Stop-AppProcess -Binary $paths.Server
-        return
+        return 0
     }
 
     if ($RegisterSignInTask) {
         Register-SignInTask
-        return
+        return 0
     }
 
     if ($UnregisterSignInTask) {
         Unregister-SignInTask
-        return
+        return 0
+    }
+
+    if ($Artisan) {
+        return (Invoke-ArtisanMode -Paths $paths)
     }
 
     $portNumber = Get-PortNumber
@@ -784,14 +942,20 @@ function Invoke-Launcher {
     if (-not $NoOpen) {
         Open-AppWindow -Url (Get-OpenUrl -BaseUrl $baseUrl -DataDirectory $dataDirectory)
     }
+    return 0
 }
 
 # Run only when started as a script. Dot-sourcing the file loads the functions
 # without running anything, which makes them easy to test.
 if ($MyInvocation.InvocationName -ne '.') {
     try {
-        Invoke-Launcher
-        exit 0
+        # The last thing Invoke-Launcher gives back is the exit code.
+        $results = @(Invoke-Launcher)
+        $exitCode = 0
+        if ($results.Count -gt 0 -and $results[$results.Count - 1] -is [int]) {
+            $exitCode = $results[$results.Count - 1]
+        }
+        exit $exitCode
     } catch {
         Show-LauncherError -Message $_.Exception.Message
         exit 1

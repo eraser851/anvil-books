@@ -9,6 +9,7 @@
       uploadsOn    false when PHP has file uploads switched off
       uploadLimit  the server's upload limit in words, such as 64 MB, or null when it sets none
       tooBig       a sentence when the last request was bigger than the server lets through, else null
+      keepRefusal  null when a key file can be kept here for new backups, else the reason (a key is already set)
 --}}
 
 @section('title', 'Restore from a backup')
@@ -35,7 +36,7 @@
 
         <div class="notice warning" role="note">
             <strong>The key is not part of the backup</strong>
-            The key file or passphrase is used once, to open the backup, and is not kept. This install will have no backup key afterwards: sign in and make one in Settings &gt; Backups. Keep the old key for as long as you keep the old backups.
+            The key file or passphrase is used once, to open the backup, and is not kept unless you ask for it below. This install will have no backup key afterwards, and makes no backups until it has one: sign in and make one in Settings &gt; Backups, or keep the key file you give here. Keep the old key for as long as you keep the old backups.
         </div>
 
         @if ($tooBig !== null)
@@ -92,6 +93,15 @@
             </div>
 
             <x-field name="passphrase" label="Or the passphrase" type="password" :secret="true" :optional="true" autocomplete="off" spellcheck="false" help="Only if the backup was sealed with a passphrase. It is used once and not kept, and it is never shown again." :disabled="! $usable" />
+
+            @if ($keepRefusal === null)
+                <div class="field">
+                    <label class="choice"><input id="field-keep-key" type="checkbox" name="keep_key" value="1" aria-describedby="field-keep-key-help" @checked(old('keep_key')) @disabled(! $usable)> Keep this key file for future backups</label>
+                    <p class="help" id="field-keep-key-help">Off unless you tick it. A restored install has no backup key, so it makes no backups until it has one. Ticking this saves the key file you gave above as this install's backup key, in its data folder and readable by you only, so new backups are sealed with the key you already have. It works with a key file only, never with a passphrase. A key kept beside the backups protects them only from someone who has the backups alone, so keep your own copy of it somewhere other than this computer.</p>
+                </div>
+            @else
+                <p class="muted">{{ $keepRefusal }}</p>
+            @endif
         </div>
 
         <div class="cluster">

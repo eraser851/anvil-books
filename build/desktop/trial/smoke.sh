@@ -36,6 +36,12 @@
 # Run it ONCE against an app that has not been set up. It finishes setup, so a
 # second run against the same data folder fails at the first wizard step.
 #
+# Environment (optional): SMOKE_OWNER_PASSWORD_FILE names a file to keep the owner's
+# throwaway password in, once the wizard walk has worked, so that the backup and
+# restore drill (run-trial.sh) can sign in as the owner later. The copy is private
+# to the user (mode 600) and is never printed; it is the caller's to delete. The
+# owner's email is smoke-test@example.com and the business is Smoke Test Studio.
+#
 # Output:   one PASS: or FAIL: line per check, then a summary line.
 # Exit:     0 every check passed, 1 at least one failed, 2 a usage error.
 
@@ -315,6 +321,9 @@ expect "/ redirects to /install" 302 /install
 
 if wizard_walk; then
     pass "the whole setup wizard walk worked"
+    if [ -n "${SMOKE_OWNER_PASSWORD_FILE:-}" ]; then
+        ( umask 077; cp "$password_file" "$SMOKE_OWNER_PASSWORD_FILE" ) 2> /dev/null && chmod 600 "$SMOKE_OWNER_PASSWORD_FILE" 2> /dev/null || true
+    fi
 else
     fail "the setup wizard walk stopped at the step above"
 fi

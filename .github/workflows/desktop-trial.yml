@@ -1,6 +1,8 @@
-# The Linux half of the desktop toolchain trial.
+# The desktop trial, on Linux and on Windows.
 #
-# Status: planned; not built or tested on GitHub. This file has not run yet: a
+# Status: planned; not built or tested on GitHub as it stands. The Linux jobs ran
+# (the folder and the embedded job both passed on October 20, 2026) before the steps
+# marked "new" below were added, and the Windows job and those steps have not run: a
 # green run is verified only after someone starts it.
 #
 # It runs only when someone starts it by hand from the Actions tab
@@ -9,46 +11,67 @@
 # files, uploaded as an artifact that is deleted after 3 days. The binaries are
 # never uploaded.
 #
-# Two jobs try the same checks on two ways of holding the app:
-#   folder    the official release program for Linux (x86_64), downloaded with its
-#             SHA-256 checked, with the app next to it in a folder. This is the
-#             Linux twin of the Windows folder app.
-#   embedded  one program with the app inside it, built with FrankenPHP's static
-#             builder as its embedding documentation describes. This is the planned
-#             Linux package. It compiles PHP, so it takes a long time and can be
-#             switched off with the run_embedded input.
+# Three jobs try the same checks on three ways of holding the app:
+#   folder    Linux: the official release program (x86_64), downloaded with its
+#             SHA-256 checked, with the app next to it in a folder.
+#   embedded  Linux: one program with the app inside it, built with FrankenPHP's
+#             static builder as its embedding documentation describes. This is the
+#             planned Linux package. It compiles PHP, so it takes a long time and can
+#             be switched off with the run_embedded input.
+#   windows   Windows: the official release program for Windows (a folder of the
+#             program, PHP's DLLs and a php.exe), downloaded with the digest GitHub
+#             publishes checked, with the app next to it, started by the Windows
+#             launcher (build/desktop/windows/launcher.ps1.template) through
+#             powershell.exe. This is the planned Windows folder app. There is no
+#             embedded Windows program. It can be switched off with run_windows.
 #
-# Each job runs, in order (the steps are in build/desktop/trial/run-trial.sh):
+# Each job runs, in order (the steps are in build/desktop/trial/run-trial.sh, which
+# prints a PASS: or FAIL: line for every check and fails the step if one failed):
 #   1. prepare     a clean copy of the app (installed without development packages,
 #                  front end built, no cached configuration, symbolic links
-#                  resolved), and the Caddyfile and the Linux runner rendered
-#                  from build/desktop/*.template
+#                  resolved), and the Caddyfile and the Linux runner (or the Windows
+#                  php.ini and launchers) rendered from build/desktop/*.template
 #   2. extensions  the program's PHP must have every extension Anvil needs
-#   3. first-run   the runner's first-run steps (storage folders, SQLite file,
-#                  application key, migrations), then again to show a repeat
-#                  changes nothing
-#   4. serve       start the server, time the first /up, check it listens on
-#                  127.0.0.1 only, run build/desktop/trial/smoke.sh (which walks
-#                  the setup wizard and signs in), make 50 requests to the sign-in
-#                  page and read its memory use, stop
-#   5. summary     the results, in the run's summary page
+#   3. first-run   the first-run steps (storage folders, SQLite file, application
+#                  key, migrations), then again to show a repeat changes nothing
+#   4. validate    (new) the Caddyfile, with the PHP upload limits in it, must be
+#                  accepted by "validate" before a server is started with it
+#   5. serve       start the server, time the first /up, check it listens on
+#                  127.0.0.1 only, check the scheduler (new) started beside it, run
+#                  build/desktop/trial/smoke.sh (which walks the setup wizard and signs
+#                  in), make 50 requests to the sign-in page and read its memory use,
+#                  stop, and check the scheduler (new) stopped with the server
+#   6. drill       (new) the backup and restore drill: a backup key, a backup, a
+#                  check of it; then the backup restored on the setup pages into a
+#                  second, empty install of the same program (a 10 MB upload first,
+#                  to show the upload limits were raised), with "keep this key"
+#                  ticked; the restored install must sign the owner in, have the
+#                  business name, have kept the key and back up with it; and its
+#                  scheduler must make the daily backup at a time set a few minutes
+#                  ahead, then stop with the server
+#   7. summary     the results, in the run's summary page
 #
 # The "embedded" job may use a different FrankenPHP version from the "folder" job:
 # the static builder image is not pinned to the version input. The version each
 # program reports is in the summary.
 
-name: Desktop trial (Linux)
+name: Desktop trial
 
 on:
   workflow_dispatch:
     inputs:
       frankenphp_version:
-        description: 'FrankenPHP release tag for the folder job (for example v1.13.1)'
+        description: 'FrankenPHP release tag for the folder and Windows jobs (for example v1.13.1)'
         required: true
         default: 'v1.13.1'
         type: string
       run_embedded:
-        description: 'Also build and try the single program with the app embedded (slow)'
+        description: 'Also build and try the single Linux program with the app embedded (slow)'
+        required: true
+        default: true
+        type: boolean
+      run_windows:
+        description: 'Also try the Windows folder app'
         required: true
         default: true
         type: boolean
@@ -65,7 +88,8 @@ env:
   # The one release whose SHA-256 is known in advance, for the Linux x86_64 program.
   # For this version the download must match this digest as well as the digest GitHub
   # publishes for the release; any difference stops the job. For any other version
-  # only the digest GitHub publishes is checked.
+  # only the digest GitHub publishes is checked. (The Windows program is checked against
+  # the digest GitHub publishes only: no digest of it is pinned yet.)
   # v1.13.1 is the first release whose php-cli hands a script its command line as
   # the native CLI does (FrankenPHP issue 2690); artisan.php copes with v1.13.0 too.
   # The digest is the one GitHub publishes for the asset (read on October 20, 2026).
@@ -74,9 +98,9 @@ env:
 
 jobs:
   folder:
-    name: Folder (release program, app next to it)
+    name: Linux folder (release program, app next to it)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Check out the repository
@@ -163,9 +187,19 @@ jobs:
       - name: First-run steps
         run: bash build/desktop/trial/run-trial.sh first-run
 
+      # New: the Caddyfile has the PHP upload limits in it, and FrankenPHP stops with an error on a
+      # setting it does not know. This finds that out before the server is started with the file.
+      - name: Check the Caddyfile
+        run: bash build/desktop/trial/run-trial.sh validate
+
       - name: Start, measure and smoke test
         timeout-minutes: 10
         run: bash build/desktop/trial/run-trial.sh serve
+
+      # New: the backup and restore drill, and the scheduled backup (it waits a few minutes for it).
+      - name: Backup and restore drill
+        timeout-minutes: 20
+        run: bash build/desktop/trial/run-trial.sh drill
 
       - name: Summary
         if: always()
@@ -181,10 +215,10 @@ jobs:
           if-no-files-found: ignore
 
   embedded:
-    name: Embedded (one program, app inside)
+    name: Linux embedded (one program, app inside)
     if: ${{ inputs.run_embedded }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 140
 
     steps:
       - name: Check out the repository
@@ -279,9 +313,19 @@ jobs:
       - name: First-run steps
         run: bash build/desktop/trial/run-trial.sh first-run
 
+      # New: see the folder job.
+      - name: Check the Caddyfile
+        run: bash build/desktop/trial/run-trial.sh validate
+
       - name: Start, measure and smoke test
         timeout-minutes: 10
         run: bash build/desktop/trial/run-trial.sh serve
+
+      # New: see the folder job. Two installs share the program, and with it the app unpacked from it
+      # (where, and whether a second start reuses it, is one of the things this tries).
+      - name: Backup and restore drill
+        timeout-minutes: 20
+        run: bash build/desktop/trial/run-trial.sh drill
 
       - name: Summary
         if: always()
@@ -292,6 +336,130 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: embedded-logs
+          path: ${{ runner.temp }}/anvil-trial/logs
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # New: the Windows folder app. The same steps as the Linux folder job, with the Windows
+  # launcher (run through powershell.exe) in place of the Linux runner. The steps run in Git
+  # Bash (the "bash" shell on a Windows runner), as the smoke test needs bash and curl.
+  windows:
+    name: Windows folder (release program, app next to it)
+    if: ${{ inputs.run_windows }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # PHP is here only to run Composer. The trial uses the release's own php.exe.
+      - name: Set up PHP 8.4 (for Composer only)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, pdo_mysql, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Build the front end
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare the app and render the templates
+        run: bash build/desktop/trial/run-trial.sh prepare folder
+
+      # The release is a zip of a folder: frankenphp.exe, PHP's DLLs, ext\ and php.exe. Its content is put
+      # in the install folder next to the app, wherever in the zip the program is. No digest of the
+      # Windows zip is pinned yet, so it is checked against the digest GitHub publishes for it.
+      - name: Download the release program and check its digest
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.frankenphp_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:VERSION -notmatch '^v\d+\.\d+\.\d+$') {
+            throw 'The version must be a release tag such as v1.13.1.'
+          }
+          $asset = 'frankenphp-windows-x86_64.zip'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $release = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/php/frankenphp/releases/tags/$($env:VERSION)"
+          $entry = $release.assets | Where-Object { $_.name -eq $asset } | Select-Object -First 1
+          if ($null -eq $entry) { throw "The release $($env:VERSION) has no asset called $asset." }
+          $expected = ([string]$entry.digest) -replace '^sha256:', ''
+          if ($expected -notmatch '^[0-9a-f]{64}$') {
+            throw "GitHub's release data has no SHA-256 digest for $asset in $($env:VERSION)."
+          }
+
+          $zip = Join-Path $env:RUNNER_TEMP $asset
+          Invoke-WebRequest -Uri "https://github.com/php/frankenphp/releases/download/$($env:VERSION)/$asset" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "The download's SHA-256 ($actual) differs from the digest GitHub publishes ($expected)."
+          }
+
+          $unpacked = Join-Path $env:RUNNER_TEMP 'frankenphp-windows'
+          Expand-Archive -Path $zip -DestinationPath $unpacked -Force
+          $exe = Get-ChildItem -Path $unpacked -Recurse -Filter 'frankenphp.exe' | Select-Object -First 1
+          if ($null -eq $exe) { throw 'frankenphp.exe is not in the zip.' }
+          $trial = Join-Path $env:RUNNER_TEMP 'anvil-trial'
+          $install = Join-Path $trial 'install'
+
+          # The files rendered from the templates stay as they are, whatever the zip holds under the same names.
+          $rendered = @('php.ini', 'Caddyfile', 'launcher-1.ps1', 'launcher-2.ps1')
+          $aside = Join-Path $env:RUNNER_TEMP 'rendered-aside'
+          New-Item -ItemType Directory -Force -Path $aside | Out-Null
+          foreach ($name in $rendered) { Move-Item -LiteralPath (Join-Path $install $name) -Destination $aside -Force }
+          Copy-Item -Path (Join-Path $exe.Directory.FullName '*') -Destination $install -Recurse -Force
+          foreach ($name in $rendered) { Move-Item -LiteralPath (Join-Path $aside $name) -Destination $install -Force }
+
+          foreach ($needed in @('frankenphp.exe', 'php.exe')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $install $needed))) { throw "$needed is not in the release folder." }
+          }
+
+          # A row for the run's summary (run-trial.sh keeps it as a table; bash is not called from here, as
+          # "bash" in PowerShell on a runner can be the Windows Subsystem for Linux launcher).
+          Add-Content -LiteralPath (Join-Path $trial 'summary.md') -Value "| FrankenPHP release | $($env:VERSION) $asset, SHA-256 $expected matches the digest GitHub publishes (not pinned) |"
+
+      - name: PHP extensions
+        run: bash build/desktop/trial/run-trial.sh extensions
+
+      - name: First-run steps
+        run: bash build/desktop/trial/run-trial.sh first-run
+
+      - name: Check the Caddyfile
+        run: bash build/desktop/trial/run-trial.sh validate
+
+      - name: Start, measure and smoke test
+        timeout-minutes: 10
+        run: bash build/desktop/trial/run-trial.sh serve
+
+      - name: Backup and restore drill
+        timeout-minutes: 20
+        run: bash build/desktop/trial/run-trial.sh drill
+
+      - name: Summary
+        if: always()
+        run: bash build/desktop/trial/run-trial.sh summary
+
+      - name: Upload the logs (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-logs
           path: ${{ runner.temp }}/anvil-trial/logs
           retention-days: 3
           if-no-files-found: ignore

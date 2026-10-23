@@ -19,6 +19,12 @@
 |    second item is this file, the first is dropped, and the command line reads
 |    as usual. FrankenPHP 1.13.1 and later do not need this.
 |
+| It also gives the file's own name to Laravel (ARTISAN_BINARY), so the commands
+| that artisan starts as separate processes are started as "artisan.php" too. The
+| desktop scheduler (anvil:scheduler) does this every minute with "schedule:run",
+| and the runner points PHP_BINARY at a one-line script that runs the program's
+| php-cli, because the single program has no "php" to find.
+|
 */
 
 use Illuminate\Foundation\Application;
@@ -32,6 +38,11 @@ if (isset($_SERVER['argv'][1]) && is_string($_SERVER['argv'][1]) && realpath($_S
 }
 
 define('LARAVEL_START', microtime(true));
+
+// The commands that artisan starts for itself (the desktop scheduler runs "schedule:run", and that
+// runs the scheduled commands) must be started the same way this one was: as "artisan.php".
+// Laravel only fills this in when it is not set, with "artisan".
+define('ARTISAN_BINARY', 'artisan.php');
 
 // Register the Composer autoloader...
 require __DIR__.'/vendor/autoload.php';

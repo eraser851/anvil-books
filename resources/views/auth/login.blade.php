@@ -17,6 +17,12 @@
             </div>
         @endif
 
+        @if (! empty($restoredNotice))
+            <div class="notice success" role="status">
+                <strong>{{ $restoredNotice }}</strong>
+            </div>
+        @endif
+
         @error('email')
             <div class="notice danger" role="alert">
                 <strong>You are not signed in</strong>

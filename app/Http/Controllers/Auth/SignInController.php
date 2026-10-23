@@ -4,9 +4,10 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\SignInRequest;
-use Illuminate\Contracts\View\View;
+use App\Install\RestoredNotice;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -15,9 +16,13 @@ use Illuminate\Support\Facades\Auth;
  */
 class SignInController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): Response
     {
-        return view('auth.login');
+        // After a restore on the setup pages the page says so, once (see RestoredNotice for why it is a cookie).
+        $restored = RestoredNotice::read($request);
+        $response = response()->view('auth.login', ['restoredNotice' => $restored]);
+
+        return $request->cookie(RestoredNotice::COOKIE) === null ? $response : $response->withCookie(RestoredNotice::forget());
     }
 
     public function store(SignInRequest $request): RedirectResponse

@@ -7,6 +7,8 @@ use Anvil\Platform\SetupCode;
 use App\Backup\BackupKeyFile;
 use App\Backup\BackupSecret;
 use App\Backup\BackupService;
+use App\Backup\KeySource;
+use App\Install\RestoredNotice;
 use App\Models\User;
 use App\Support\UploadLimits;
 use Illuminate\Http\UploadedFile;
@@ -121,6 +123,19 @@ class InstallRestoreTest extends TestCase
     }
 
     /**
+     * The sign-in page as the browser gets it after a restore: the redirect set a cookie with the notice, and the
+     * browser sends it back. (The notice is in a cookie because the setup pages and the installed application keep
+     * their sessions in different places: see App\Install\RestoredNotice.)
+     */
+    private function signInPageAfter(TestResponse $restore): TestResponse
+    {
+        $cookie = $restore->getCookie(RestoredNotice::COOKIE);
+        $this->assertNotNull($cookie, 'the restore sets the cookie with the notice');
+
+        return $this->withCookie(RestoredNotice::COOKIE, $cookie->getValue())->get(route('login'));
+    }
+
+    /**
      * What a restore could change (see stateOfInstall), without the empty lock file that every restore
      * attempt makes in the backups folder before it looks at anything.
      *
@@ -226,7 +241,7 @@ class InstallRestoreTest extends TestCase
 
     public function test_the_page_says_so_and_turns_the_form_off_when_php_cannot_open_backups_or_take_uploads(): void
     {
-        $html = view('install.restore', ['missing' => 'PHP on this server has no libsodium support (the sodium extension), so backups cannot be made or opened here.', 'uploadsOn' => true, 'uploadLimit' => '2 MB', 'tooBig' => null, 'errors' => new ViewErrorBag])->render();
+        $html = view('install.restore', ['missing' => 'PHP on this server has no libsodium support (the sodium extension), so backups cannot be made or opened here.', 'uploadsOn' => true, 'uploadLimit' => '2 MB', 'tooBig' => null, 'keepRefusal' => null, 'errors' => new ViewErrorBag])->render();
 
         $this->assertStringContainsString('Backups cannot be opened here', $html);
         $this->assertStringContainsString('no libsodium support', $html);
@@ -234,7 +249,7 @@ class InstallRestoreTest extends TestCase
         $this->assertMatchesRegularExpression('~<button type="submit" class="button primary" disabled\s*>Restore</button>~', $html);
         $this->assertStrictMarkup($html, 'restore page without sodium');
 
-        $html = view('install.restore', ['missing' => null, 'uploadsOn' => false, 'uploadLimit' => '2 MB', 'tooBig' => null, 'errors' => new ViewErrorBag])->render();
+        $html = view('install.restore', ['missing' => null, 'uploadsOn' => false, 'uploadLimit' => '2 MB', 'tooBig' => null, 'keepRefusal' => null, 'errors' => new ViewErrorBag])->render();
 
         $this->assertStringContainsString('Uploads are switched off', $html);
         $this->assertStringContainsString('php artisan anvil:backup:restore', $html);
@@ -316,9 +331,9 @@ class InstallRestoreTest extends TestCase
         [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
         $this->chooseTheDatabase();
 
-        $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key')])->assertRedirect(route('login'));
+        $restored = $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key')])->assertRedirect(route('login'));
 
-        $this->get(route('login'))
+        $this->signInPageAfter($restored)
             ->assertOk()
             ->assertSee('Your books were restored from the backup made on')
             ->assertSee('Sign in with an account from the install it came from.')
@@ -821,8 +836,8 @@ class InstallRestoreTest extends TestCase
         $pages['refused page'] = $this->followingRedirects()->from(route('install.restore'))
             ->post(route('install.restore.store'), ['backup' => $this->upload($backup), 'key_file' => $this->upload($other, 'other.key')])->getContent();
         $pages['restore page'] = $this->get(route('install.restore'))->getContent();
-        $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key')])->assertRedirect(route('login'));
-        $pages['sign-in page'] = $this->get(route('login'))->getContent();
+        $restored = $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key')])->assertRedirect(route('login'));
+        $pages['sign-in page'] = $this->signInPageAfter($restored)->getContent();
 
         $texts = $this->everythingAfterwards($log, $pages);
 
@@ -857,8 +872,8 @@ class InstallRestoreTest extends TestCase
             ->post(route('install.restore.store'), ['passphrase' => $passphrase])->getContent();
         $this->assertSame([], session()->getOldInput(), 'what was typed is not flashed back');
 
-        $this->restore(['backup' => $this->upload($backup), 'passphrase' => $passphrase])->assertRedirect(route('login'));
-        $pages['sign-in page'] = $this->get(route('login'))->getContent();
+        $restored = $this->restore(['backup' => $this->upload($backup), 'passphrase' => $passphrase])->assertRedirect(route('login'));
+        $pages['sign-in page'] = $this->signInPageAfter($restored)->getContent();
 
         $texts = $this->everythingAfterwards($log, $pages);
 
@@ -897,6 +912,287 @@ class InstallRestoreTest extends TestCase
         } catch (\Throwable $exception) {
             $this->assertStringNotContainsString('a wrong passphrase that is long', $exception->getMessage().$exception->getTraceAsString());
         }
+    }
+
+    // Keeping the key file for new backups -----------------------------------------------------------------------------
+
+    /** The key file where this install's own backup key goes. */
+    private function keptKeyPath(): string
+    {
+        return $this->dataDirectory().DIRECTORY_SEPARATOR.'backup.key';
+    }
+
+    /**
+     * What backup-key.json says.
+     *
+     * @return array<string, mixed>
+     */
+    private function keyStateFile(): array
+    {
+        $path = $this->dataDirectory().DIRECTORY_SEPARATOR.'backup-key.json';
+
+        return is_file($path) ? json_decode((string) file_get_contents($path), true, 4, JSON_THROW_ON_ERROR) : [];
+    }
+
+    public function test_the_restore_page_offers_to_keep_the_key_file_and_the_box_is_off(): void
+    {
+        $this->chooseTheDatabase();
+
+        $response = $this->get(route('install.restore'))
+            ->assertOk()
+            ->assertSee('Keep this key file for future backups')
+            ->assertSee('Off unless you tick it.')
+            ->assertSee('It works with a key file only, never with a passphrase.')
+            ->assertSee('name="keep_key"', false);
+
+        $html = $response->getContent();
+        $this->assertStrictMarkup($html, 'restore page with the keep-key box');
+        $this->assertMatchesRegularExpression('~<input id="field-keep-key" type="checkbox" name="keep_key" value="1" aria-describedby="field-keep-key-help"\s*>~', $html, 'the box is not ticked');
+        $this->assertStringContainsString('id="field-keep-key-help"', $html);
+    }
+
+    public function test_the_box_is_replaced_by_the_reason_when_this_install_already_has_a_backup_key(): void
+    {
+        $this->chooseTheDatabase();
+        $own = $this->scratch().DIRECTORY_SEPARATOR.'own.key';
+        BackupKeyFile::create($own);
+        config(['anvil.backup.key_file' => $own]);
+
+        $this->get(route('install.restore'))
+            ->assertOk()
+            ->assertDontSee('name="keep_key"', false)
+            ->assertSee('This install already has a backup key')
+            ->assertSee('so the key file was not kept and nothing was changed');
+    }
+
+    public function test_a_ticked_box_keeps_the_key_file_as_the_backup_key_with_the_protections_of_a_key_made_here(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $original = BackupKeyFile::read($keyCopy);
+        $this->chooseTheDatabase();
+
+        $restored = $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key'), 'keep_key' => '1'])->assertRedirect(route('login'));
+
+        // The books came back, and the key is in place as backup.key: the same key, written as the app writes its own.
+        $this->assertSame($this->expectedRows, $this->snapshot());
+        $this->assertFileExists($this->keptKeyPath());
+        $this->assertSame($original, BackupKeyFile::read($this->keptKeyPath()));
+        $this->assertSame(BackupKeyFile::contentsFor($original), file_get_contents($this->keptKeyPath()));
+
+        if (PHP_OS_FAMILY !== 'Windows') {
+            $this->assertSame('0600', substr(sprintf('%o', fileperms($this->keptKeyPath())), -4), 'the kept key is private to its owner');
+        }
+
+        // It is recorded: when it was kept, and no copy is confirmed yet, so the owner is reminded.
+        $state = $this->keyStateFile();
+        $this->assertNotNull($state['kept_at']);
+        $this->assertSame($state['made_at'], $state['kept_at']);
+        $this->assertNull($state['saved_at']);
+        $this->assertSame(0, $state['downloads']);
+
+        $this->signInPageAfter($restored)
+            ->assertOk()
+            ->assertSee('Your books were restored from the backup made on')
+            ->assertSee('The key file you uploaded was kept as this install&#039;s backup key', false)
+            ->assertDontSee('This install has no backup key yet');
+
+        $this->assertNoWorkFilesLeft();
+    }
+
+    public function test_the_restored_install_goes_on_backing_up_with_the_kept_key_and_the_old_key_still_opens_the_new_backups(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $this->chooseTheDatabase();
+        $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key'), 'keep_key' => '1'])->assertRedirect(route('login'));
+
+        // The install is set up for backups again, with no further step.
+        $this->assertTrue(app(KeySource::class)->describe()['set']);
+        $made = $this->makeBackup();
+        $this->assertFileExists($made->path);
+
+        // The new backup is opened by the key the person already had.
+        [$exit, $output] = $this->artisanRun('anvil:backup:verify', ['file' => $made->path, '--key-file' => $keyCopy]);
+        $this->assertSame(0, $exit, $output);
+
+        // The reminder to save a copy is on the home page for the owner, as for a key made here.
+        $this->post('/login', ['email' => 'zoe@example.test', 'password' => 'Known password one'])->assertRedirect(route('home'));
+        $this->get('/')->assertOk()->assertSee('Save a copy of your backup key')->assertDontSee('Backups are not set up yet');
+    }
+
+    public function test_without_the_box_nothing_is_kept_and_the_install_has_no_key(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $this->chooseTheDatabase();
+
+        $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key')])->assertRedirect(route('login'));
+
+        $this->assertFileDoesNotExist($this->keptKeyPath());
+        $this->assertArrayNotHasKey('kept_at', $this->keyStateFile());
+        $this->assertFalse(app(KeySource::class)->describe()['set']);
+    }
+
+    public function test_a_box_sent_as_zero_is_the_same_as_no_box(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $this->chooseTheDatabase();
+
+        $restored = $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key'), 'keep_key' => '0'])->assertRedirect(route('login'));
+
+        $this->assertFileDoesNotExist($this->keptKeyPath());
+        $this->signInPageAfter($restored)->assertSee('This install has no backup key yet');
+    }
+
+    public function test_the_kept_file_carries_nothing_over_from_the_uploaded_one_but_the_key(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $key = BackupKeyFile::read($keyCopy);
+        $this->chooseTheDatabase();
+
+        // An editor's byte order mark, comments and blank lines around the key line.
+        $lines = array_values(array_filter(explode("\n", (string) file_get_contents($keyCopy)), static fn (string $line): bool => str_starts_with($line, 'anvil-backup-key:')));
+        $untidy = "\xEF\xBB\xBF# my notes: the password manager entry is called Books\r\n\r\n".$lines[0]."\r\n# end\r\n";
+
+        $this->restore(['backup' => $this->upload($backup), 'key_file' => UploadedFile::fake()->createWithContent('backup.key', $untidy), 'keep_key' => '1'])->assertRedirect(route('login'));
+
+        $this->assertSame(BackupKeyFile::contentsFor($key), file_get_contents($this->keptKeyPath()));
+        $this->assertStringNotContainsString('password manager entry', (string) file_get_contents($this->keptKeyPath()));
+    }
+
+    public function test_the_box_with_a_passphrase_is_refused_before_anything_is_restored(): void
+    {
+        [$backup, , $passphrase] = $this->aBackupFromAnotherInstall(withPassphrase: true);
+        $this->chooseTheDatabase();
+        $before = $this->installState();
+
+        $this->restore(['backup' => $this->upload($backup), 'passphrase' => $passphrase, 'keep_key' => '1'])->assertRedirect(route('install.restore'));
+
+        $this->assertStringContainsString('A passphrase is never stored by this app', $this->refusal());
+        $this->assertStringContainsString('ANVIL_BACKUP_PASSPHRASE', $this->refusal());
+        $this->assertNothingChanged($before);
+        $this->assertFileDoesNotExist($this->keptKeyPath());
+
+        // And the same backup restores when the box is left empty.
+        $this->restore(['backup' => $this->upload($backup), 'passphrase' => $passphrase])->assertRedirect(route('login'));
+        $this->assertFileDoesNotExist($this->keptKeyPath());
+    }
+
+    public function test_the_box_when_this_install_already_has_a_key_is_refused_before_anything_is_restored_and_the_key_stays(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $this->chooseTheDatabase();
+        $own = $this->scratch().DIRECTORY_SEPARATOR.'own.key';
+        BackupKeyFile::create($own);
+        config(['anvil.backup.key_file' => $own]);
+        $ownBytes = (string) file_get_contents($own);
+        $before = $this->installState();
+
+        $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key'), 'keep_key' => '1'])->assertRedirect(route('install.restore'));
+
+        $this->assertStringContainsString('This install already has a backup key', $this->refusal());
+        $this->assertStringContainsString('Leave the "Keep this key file" box empty', $this->refusal());
+        $this->assertNothingChanged($before);
+        $this->assertSame($ownBytes, file_get_contents($own));
+        $this->assertFileDoesNotExist($this->keptKeyPath());
+    }
+
+    public function test_a_key_file_already_in_the_data_folder_is_never_replaced(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $this->chooseTheDatabase();
+        $present = BackupKeyFile::newContents();
+        file_put_contents($this->keptKeyPath(), $present);
+        $before = $this->installState();
+
+        $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key'), 'keep_key' => '1'])->assertRedirect(route('install.restore'));
+
+        $this->assertNotSame('', $this->refusal());
+        $this->assertNothingChanged($before);
+        $this->assertSame($present, file_get_contents($this->keptKeyPath()), 'the key that was there is untouched');
+    }
+
+    public function test_a_key_that_cannot_be_kept_after_the_restore_does_not_undo_it_and_the_person_is_told(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $this->chooseTheDatabase();
+
+        // Something that is not a file is in the way of backup.key: the page cannot see that, the write finds it.
+        mkdir($this->keptKeyPath(), 0700, true);
+
+        $restored = $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key'), 'keep_key' => '1'])->assertRedirect(route('login'));
+
+        $this->assertSame($this->expectedRows, $this->snapshot(), 'the books are restored');
+        $this->assertTrue(app(InstallState::class)->isInstalled());
+        $this->assertDirectoryExists($this->keptKeyPath());
+
+        $this->signInPageAfter($restored)
+            ->assertOk()
+            ->assertSee('Your books were restored from the backup made on')
+            ->assertSee('The key file could not be kept')
+            ->assertSee('This install has no backup key yet');
+        $this->assertNoWorkFilesLeft();
+    }
+
+    public function test_a_box_that_is_not_a_yes_or_a_no_is_sent_back_and_nothing_is_restored(): void
+    {
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $this->chooseTheDatabase();
+        $before = $this->installState();
+
+        $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key'), 'keep_key' => 'maybe'])
+            ->assertRedirect(route('install.restore'))
+            ->assertSessionHasErrors(['keep_key' => 'The choice to keep the key was not understood. Tick the box or leave it empty.']);
+
+        $this->assertNothingChanged($before);
+    }
+
+    public function test_a_wrong_key_with_the_box_ticked_keeps_nothing(): void
+    {
+        [$backup] = $this->aBackupFromAnotherInstall();
+        $this->chooseTheDatabase();
+        $before = $this->installState();
+
+        $other = $this->scratch().DIRECTORY_SEPARATOR.'other.key';
+        BackupKeyFile::create($other);
+
+        $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($other, 'other.key'), 'keep_key' => '1'])->assertRedirect(route('install.restore'));
+
+        $this->assertSame('The passphrase or key file does not open this backup, or the header of the backup has been changed. Nothing was restored.', $this->refusal());
+        $this->assertNothingChanged($before);
+        $this->assertFileDoesNotExist($this->keptKeyPath());
+        $this->assertSame([], $this->keyStateFile());
+    }
+
+    public function test_a_kept_key_is_in_the_key_file_and_nowhere_else_and_the_log_says_so_without_it(): void
+    {
+        $log = $this->captureLog();
+        [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+        $key = BackupKeyFile::read($keyCopy);
+        $this->chooseTheDatabase();
+
+        $pages = ['restore page' => $this->get(route('install.restore'))->getContent()];
+        $restored = $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key'), 'keep_key' => '1'])->assertRedirect(route('login'));
+        $pages['sign-in page'] = $this->signInPageAfter($restored)->getContent();
+
+        $texts = $this->everythingAfterwards($log, $pages);
+
+        // The key file itself is the one place the key is meant to be.
+        $this->assertArrayHasKey('data folder: backup.key', $texts);
+        unset($texts['data folder: backup.key']);
+
+        foreach ([$key, base64_encode($key), bin2hex($key), rtrim(strtr(base64_encode($key), '+/', '-_'), '=')] as $needle) {
+            foreach ($texts as $where => $text) {
+                $this->assertStringNotContainsString($needle, $text, "the key is in: {$where}");
+            }
+        }
+
+        foreach ($texts as $where => $text) {
+            $this->assertStringNotContainsString('anvil-backup-key:1:', $text, "a key file line is in: {$where}");
+        }
+
+        // The application log notes it, without the key.
+        $this->assertStringContainsString('"event":"backup.key.kept"', $texts['application log']);
+        $this->assertStringContainsString('A backup key file was kept after a restore.', $texts['application log']);
+        $this->assertSame([], $this->workFilesLeft());
     }
 
     /** A stand-in for the server's PHP upload settings. */
