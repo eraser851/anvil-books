@@ -92,9 +92,14 @@ env:
   # the digest GitHub publishes only: no digest of it is pinned yet.)
   # v1.13.1 is the first release whose php-cli hands a script its command line as
   # the native CLI does (FrankenPHP issue 2690); artisan.php copes with v1.13.0 too.
-  # The digest is the one GitHub publishes for the asset (read on October 20, 2026).
+  # Every download is also checked against the build provenance FrankenPHP's own release
+  # workflows sign (gh attestation verify: their repository, workflow and the release's tag).
+  # The digest is the one GitHub publishes for the asset since October 21, 2026, when
+  # FrankenPHP's release workflow rebuilt every v1.13.1 asset from the same tagged commit
+  # (99d4e119); the October 16 build (0b5c93c6...c4086) and the rebuild both carry its
+  # provenance. A static build takes its libraries fresh, so a rebuild changes the bytes.
   PINNED_VERSION: 'v1.13.1'
-  PINNED_DIGEST: '0b5c93c63f02f796716287790028171dbe3af4740d76e1706e20e731312c4086'
+  PINNED_DIGEST: '5c8b81c1d093fbc188f4ee09ed9bde6e5ef4f40c9a22b453fb60eeaf8b161767'
 
 jobs:
   folder:
@@ -160,24 +165,27 @@ jobs:
             echo "GitHub's release data has no SHA-256 digest for $asset in $VERSION." >&2
             exit 1
           fi
-          if [ "$VERSION" = "$PINNED_VERSION" ] && [ "$expected" != "$PINNED_DIGEST" ]; then
-            echo "The digest GitHub publishes for $VERSION differs from the pinned digest. Stopping." >&2
-            exit 1
-          fi
-
-          # The download itself, checked against the digest (and the pinned one).
+          # The download itself, checked against the digest GitHub publishes, then against the
+          # provenance FrankenPHP's release workflow signed for it.
           curl --fail --silent --show-error --location --output "$target" \
             "https://github.com/php/frankenphp/releases/download/$VERSION/$asset"
           echo "$expected  $target" | sha256sum --check --strict -
-          if [ "$VERSION" = "$PINNED_VERSION" ]; then
-            echo "$PINNED_DIGEST  $target" | sha256sum --check --strict -
+          gh attestation verify "$target" --repo php/frankenphp \
+            --signer-workflow php/frankenphp/.github/workflows/static.yaml --source-ref "refs/tags/$VERSION"
+
+          # For the pinned version the digest must also be the pinned one. A different one stops the job
+          # even with its provenance verified above, so a person reviews the change and moves the pin.
+          if [ "$VERSION" = "$PINNED_VERSION" ] && [ "$expected" != "$PINNED_DIGEST" ]; then
+            echo "The digest GitHub publishes for $VERSION ($expected) differs from the pinned digest ($PINNED_DIGEST)." >&2
+            echo "Its provenance was verified above: review the release, then move PINNED_DIGEST. Stopping." >&2
+            exit 1
           fi
           chmod +x "$target"
 
           if [ "$VERSION" = "$PINNED_VERSION" ]; then
-            how="matches the pinned digest and the digest GitHub publishes"
+            how="matches the pinned digest and the digest GitHub publishes; provenance verified"
           else
-            how="matches the digest GitHub publishes (not pinned)"
+            how="matches the digest GitHub publishes (not pinned); provenance verified"
           fi
           bash build/desktop/trial/run-trial.sh note "FrankenPHP release" "$VERSION $asset, SHA-256 $expected $how"
 
@@ -383,7 +391,8 @@ jobs:
 
       # The release is a zip of a folder: frankenphp.exe, PHP's DLLs, ext\ and php.exe. Its content is put
       # in the install folder next to the app, wherever in the zip the program is. No digest of the
-      # Windows zip is pinned yet, so it is checked against the digest GitHub publishes for it.
+      # Windows zip is pinned yet, so it is checked against the digest GitHub publishes for it and
+      # the provenance FrankenPHP's Windows release workflow signed.
       - name: Download the release program and check its digest
         shell: pwsh
         env:
@@ -410,6 +419,10 @@ jobs:
           if ($actual -ne $expected) {
             throw "The download's SHA-256 ($actual) differs from the digest GitHub publishes ($expected)."
           }
+          # The provenance FrankenPHP's Windows release workflow signed for this zip.
+          & gh attestation verify $zip --repo php/frankenphp `
+            --signer-workflow php/frankenphp/.github/workflows/windows.yaml --source-ref "refs/tags/$($env:VERSION)"
+          if ($LASTEXITCODE -ne 0) { throw "The provenance of $asset could not be verified." }
 
           $unpacked = Join-Path $env:RUNNER_TEMP 'frankenphp-windows'
           Expand-Archive -Path $zip -DestinationPath $unpacked -Force
@@ -432,7 +445,7 @@ jobs:
 
           # A row for the run's summary (run-trial.sh keeps it as a table; bash is not called from here, as
           # "bash" in PowerShell on a runner can be the Windows Subsystem for Linux launcher).
-          Add-Content -LiteralPath (Join-Path $trial 'summary.md') -Value "| FrankenPHP release | $($env:VERSION) $asset, SHA-256 $expected matches the digest GitHub publishes (not pinned) |"
+          Add-Content -LiteralPath (Join-Path $trial 'summary.md') -Value "| FrankenPHP release | $($env:VERSION) $asset, SHA-256 $expected matches the digest GitHub publishes (not pinned); provenance verified |"
 
       - name: PHP extensions
         run: bash build/desktop/trial/run-trial.sh extensions
