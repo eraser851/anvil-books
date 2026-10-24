@@ -77,7 +77,18 @@ class SchedulerCommand extends Command
             tick: $tick,
         );
 
-        return $loop->run();
+        $code = $loop->run();
+
+        // The single Linux program (the app embedded in it) unpacks the app into a temporary folder that its server
+        // removes when it ends. The scheduler ends because the server did, so by then the app's own files may be gone,
+        // and whatever Laravel still loads on the way out (its exception handler included) fails: the desktop trial's
+        // embedded job (October 23, 2026) logged two PHP fatal errors after each clean stop. With the files gone, the
+        // process ends here: there is nothing left to do, and nothing more is loaded.
+        if (! is_file(base_path('vendor/autoload.php'))) {
+            exit($code);
+        }
+
+        return $code;
     }
 
     /** The port to watch, null for none, false for one that is not a port. */
