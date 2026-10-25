@@ -23,16 +23,26 @@
 # It returns non-zero with a message on standard error if the copy is not right.
 
 stage_app() {
-    local repo="$1" stage="$2" version="$3" package
+    local repo="$1" stage="$2" version="$3" package inside=''
 
     mkdir -p "$stage" || return 1
+
+    # A STAGE built inside REPO (the package workflow writes to ./dist in its checkout) is left out of the copy,
+    # with the top-level folder it is in, or the copy reads its own output as it is written: the Desktop
+    # packages workflow's first run (October 25, 2026) stopped with "file changed as we read it", and its
+    # Windows package had already taken in the half-built folder. ./dist is left out in any case.
+    stage="$(cd "$stage" && pwd)" || return 1
+    case "$stage/" in
+        "$repo/"?*) inside="${stage#"$repo/"}"; inside="./${inside%%/*}" ;;
+    esac
 
     tar -ch -C "$repo" \
         --exclude='./.git' --exclude='./.github' --exclude='./node_modules' \
         --exclude='./tests' --exclude='./docs' --exclude='./build' --exclude='./scripts' \
         --exclude='./storage' --exclude='./.env' --exclude='./.env.*' \
         --exclude='./public/hot' --exclude='./.phpunit.cache' --exclude='./.phpunit.result.cache' \
-        --exclude='./RELEASE.json' --exclude='*.sqlite' \
+        --exclude='./RELEASE.json' --exclude='*.sqlite' --exclude='./dist' \
+        ${inside:+--exclude="$inside"} \
         -f - . | tar -x -C "$stage" || return 1
 
     # A cached configuration, route list or event list must not be shipped.
