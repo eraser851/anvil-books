@@ -202,6 +202,24 @@ input[type="file"] {
   color: var(--ink);
 }
 
+/* The file field's button, drawn like a secondary button. */
+input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--surface);
+}
+
 /* A logo as it shows on a settings page: on the page's own paper color, in a box. */
 .logo-preview {
   display: flex;
@@ -247,8 +265,15 @@ input[type="file"] {
   gap: 16px 20px;
 }
 
-/* Tables */
+/* Like the layout grids (shell.css): a field may shrink, so nothing in it widens the page. */
+.form-grid > * {
+  min-width: 0;
+}
+
+/* Tables. The box is positioned, so a visually hidden caption or label inside it
+   is clipped by the box instead of widening the page. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -810,6 +835,18 @@ details.disclosure > :not(summary) {
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--ink);
+}
+
+/* Phones: the tabs wrap onto a second line instead of scrolling sideways. */
+@media (max-width: 700px) {
+  .tabs {
+    flex-wrap: wrap;
+  }
+
+  .tabs a {
+    padding: 9px 7px;
+    font-size: 0.875rem;
+  }
 }
 
 /* Motion only for people who have not asked for less of it */

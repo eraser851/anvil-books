@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Transfer;
 
-use App\Transfer\ExportFormat;
-use App\Transfer\Manifest;
-use App\Transfer\TransferException;
+use Anvil\Platform\Transfer\ExportFormat;
+use Anvil\Platform\Transfer\Manifest;
+use Anvil\Platform\Transfer\TransferException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 

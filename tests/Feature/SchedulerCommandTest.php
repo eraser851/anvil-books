@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use Anvil\Platform\Console\ScheduleRunProcess;
 use Anvil\Platform\Scheduler\SchedulerFiles;
 use Anvil\Platform\Scheduler\SchedulerLock;
-use App\Console\ScheduleRunProcess;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 

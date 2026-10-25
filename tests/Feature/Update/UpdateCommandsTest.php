@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Update;
 
-use App\Backup\BackupStore;
-use App\Update\UpdateState;
+use Anvil\Platform\Backup\BackupStore;
+use Anvil\Platform\Update\UpdateState;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesBackups;
 use Tests\Support\MakesUpdates;

@@ -2,15 +2,15 @@
 
 namespace Tests\Feature\Backup;
 
+use Anvil\Platform\Backup\BackupKeyFile;
+use Anvil\Platform\Backup\BackupSecret;
+use Anvil\Platform\Backup\BackupService;
+use Anvil\Platform\Backup\KeySource;
+use Anvil\Platform\Install\RestoredNotice;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\SetupCode;
-use App\Backup\BackupKeyFile;
-use App\Backup\BackupSecret;
-use App\Backup\BackupService;
-use App\Backup\KeySource;
-use App\Install\RestoredNotice;
+use Anvil\Platform\Support\UploadLimits;
 use App\Models\User;
-use App\Support\UploadLimits;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ViewErrorBag;
@@ -125,7 +125,7 @@ class InstallRestoreTest extends TestCase
     /**
      * The sign-in page as the browser gets it after a restore: the redirect set a cookie with the notice, and the
      * browser sends it back. (The notice is in a cookie because the setup pages and the installed application keep
-     * their sessions in different places: see App\Install\RestoredNotice.)
+     * their sessions in different places: see Anvil\Platform\Install\RestoredNotice.)
      */
     private function signInPageAfter(TestResponse $restore): TestResponse
     {
@@ -241,7 +241,7 @@ class InstallRestoreTest extends TestCase
 
     public function test_the_page_says_so_and_turns_the_form_off_when_php_cannot_open_backups_or_take_uploads(): void
     {
-        $html = view('install.restore', ['missing' => 'PHP on this server has no libsodium support (the sodium extension), so backups cannot be made or opened here.', 'uploadsOn' => true, 'uploadLimit' => '2 MB', 'tooBig' => null, 'keepRefusal' => null, 'errors' => new ViewErrorBag])->render();
+        $html = view('anvil-platform::install.restore', ['missing' => 'PHP on this server has no libsodium support (the sodium extension), so backups cannot be made or opened here.', 'uploadsOn' => true, 'uploadLimit' => '2 MB', 'tooBig' => null, 'keepRefusal' => null, 'errors' => new ViewErrorBag])->render();
 
         $this->assertStringContainsString('Backups cannot be opened here', $html);
         $this->assertStringContainsString('no libsodium support', $html);
@@ -249,7 +249,7 @@ class InstallRestoreTest extends TestCase
         $this->assertMatchesRegularExpression('~<button type="submit" class="button primary" disabled\s*>Restore</button>~', $html);
         $this->assertStrictMarkup($html, 'restore page without sodium');
 
-        $html = view('install.restore', ['missing' => null, 'uploadsOn' => false, 'uploadLimit' => '2 MB', 'tooBig' => null, 'keepRefusal' => null, 'errors' => new ViewErrorBag])->render();
+        $html = view('anvil-platform::install.restore', ['missing' => null, 'uploadsOn' => false, 'uploadLimit' => '2 MB', 'tooBig' => null, 'keepRefusal' => null, 'errors' => new ViewErrorBag])->render();
 
         $this->assertStringContainsString('Uploads are switched off', $html);
         $this->assertStringContainsString('php artisan anvil:backup:restore', $html);

@@ -100,6 +100,11 @@ samp {
   font-size: 0.9em;
 }
 
+/* A long path or file name in a page breaks where it must, instead of widening the page. */
+main code {
+  overflow-wrap: anywhere;
+}
+
 hr {
   height: 0;
   margin: 1.5rem 0;
@@ -144,6 +149,15 @@ hr {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: 1rem;
+}
+
+/* Grid children may shrink below their content's width, so a wide table scrolls
+   inside its own box instead of widening the page. */
+.stack > *,
+.stack-sm > *,
+.stack-lg > *,
+.grid-2 > * {
+  min-width: 0;
 }
 
 .muted {
@@ -398,8 +412,10 @@ hr {
 
   .sidebar {
     position: static;
+    gap: 12px;
     height: auto;
     max-height: none;
+    padding: 14px 14px 12px;
     overflow: visible;
   }
 
@@ -407,10 +423,41 @@ hr {
     overflow: visible;
   }
 
+  /* The links wrap onto as many lines as they need, instead of scrolling sideways. */
   .main-nav ul {
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
-    overflow-x: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .main-nav a {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  /* Two short rows: the theme and the mode side by side, then the person and Sign out. */
+  .sidebar-footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    padding-top: 10px;
+  }
+
+  .sidebar-footer > label,
+  .sidebar-footer > form {
+    grid-column: 1 / -1;
+  }
+
+  .sidebar-footer > form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .sidebar-footer > form .signed-in {
+    margin: 0;
+  }
+
+  .sidebar-footer > form button {
+    width: auto;
   }
 
   .topbar {

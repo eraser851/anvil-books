@@ -1,0 +1,696 @@
+#!/usr/bin/env bash
+#
+# {{APP_NAME}} runner for Linux (Omarchy included): the first-run steps, then the
+# server. The systemd user service runs this file as {{APP_ID}}-run.
+#
+# Status: planned; not built or tested. Template: replace every double-brace
+# placeholder first (list: packages/platform/desktop/README.md).
+#
+# In order, it:
+#   1. Works out the port and the data folder.
+#   2. Creates the storage folders and the log folder; creates the SQLite file if
+#      it is missing; creates the application key once, in app.key in the data
+#      folder, readable only by you.
+#   3. Runs the migrations ("<program> php-cli artisan.php migrate --force") on
+#      the first run, when the SQLite file was just created, and when the app
+#      version differs from the one recorded in migrated-version.txt in the data
+#      folder. Then, until setup has finished, makes sure there is a setup code
+#      ("artisan.php anvil:setup-code", kept in setup-code.txt in the data
+#      folder), which the launcher uses to open setup. The code is never logged.
+#   4. Starts the scheduler in the background ("artisan.php anvil:scheduler
+#      --port=<port>"). A desktop has no cron, so this is what runs Laravel's
+#      scheduler once a minute: the daily backup and the hourly catch-up check. It
+#      takes a lock of its own, so a second one never runs; it writes to
+#      logs/scheduler.log in the data folder; and it waits for the server (which
+#      is started next) and ends by itself when nothing answers on the server's
+#      port any more, so it never outlives the server, however the server ended.
+#      Under systemd it is also in the service's control group, so stopping the
+#      service stops it too. It runs from the start, before setup has finished.
+#      The scheduler runs "schedule:run" as a separate process, and the scheduled
+#      commands are started by that, as "<php> artisan.php <command>". The single
+#      program has no "php" to find, so a one-line script, bin/php in the data
+#      folder, runs the program's php-cli, and PHP_BINARY (which Laravel reads to
+#      find PHP) is pointed at it for the scheduler only. artisan.php names itself
+#      to Laravel (ARTISAN_BINARY) so the commands are started as artisan.php.
+#   5. As a fallback, and only once setup has finished, starts a check for a missed
+#      backup in the background ("artisan.php anvil:backup:catch-up --scheduled";
+#      see docs/backup-restore.md), as it did before the scheduler existed. It
+#      makes a backup only when today's backup time has passed and there is no
+#      backup from the last 24 hours, tries once a day at most, and never runs
+#      beside another backup. Nothing waits for it: its result is in the run log
+#      that Settings > Backups shows.
+#   6. Writes its process number to server.pid in the data folder and starts the
+#      server as this same process (exec), so the service manager sees the real
+#      server, starting the service never waits for it, and the updater can stop it.
+#
+# Artisan runs as artisan.php, not artisan: with the app embedded, php-cli finds
+# the app's own copy of a script only when its name ends in .php. artisan.php
+# also copes with the FrankenPHP release that passed its own name before the
+# script's (see packages/platform/desktop/README.md, "php-cli on Linux"). php-cli on the
+# PHP inside the official binaries cannot run "-m", "-v" or other options without a
+# script, and does not read options such as "-d" before the script, so none are
+# used here.
+#
+# Every step is safe to repeat, so this runs at every start. Each step is written
+# to logs/launcher.log in the data folder.
+#
+# The app version is the one filled in for {{VERSION}} when the template was
+# rendered. The runner and the app always come together (in the program, or in
+# the same package), so it is the app's version.
+#
+# The data folder is $XDG_DATA_HOME/{{APP_DIR_NAME}} (~/.local/share/{{APP_DIR_NAME}}
+# when XDG_DATA_HOME is not set), unless ANVIL_DATA_DIR names it: the runner sets
+# that for everything it starts, so a runner started by the app (the update helper)
+# finds the same folder.
+#
+# The server has two ways to find the app:
+#   - An app folder. The folder "app" next to this file (as in the portable
+#     package), or the one ANVIL_APP_DIR names: the folder that holds artisan and
+#     public/. The Caddyfile next to this file is copied into the data folder, and
+#     the program runs "run --config" on the copy. The desktop trial uses this.
+#   - Embedded. The app is inside the program, and the Caddyfile sits in the root
+#     of the embedded app, where "php-server" loads it. The Caddyfile takes over the
+#     whole configuration; the listen flag below is only a safety net that keeps
+#     the server on the loopback address if the Caddyfile is ever missing.
+#
+# Options:
+#   --prepare-only  do steps 1 to 3 and stop, without starting the server
+#   --validate      do steps 1 to 3, then check the Caddyfile next to this file with
+#                   "<program> validate" and stop. The check loads the file and its
+#                   settings (the PHP settings in it too) and starts nothing. The
+#                   desktop trial runs it before the server is started.
+#   --artisan ...   do steps 1 to 3, then run the artisan command the rest of the
+#                   command line names, with the environment the server has (the
+#                   data folder, the SQLite file, the application key), and end with
+#                   its exit code. For anything that has to be run by hand, such as
+#                   restoring a backup too big for the setup page's upload:
+#                     {{APP_ID}}-run --artisan anvil:backup:restore FILE --key-file=KEY
+#   --update FILE   install an update from a package (a ZIP file someone downloaded):
+#                   do steps 1 to 3, check and unpack the package beside this folder
+#                   ("artisan.php anvil:update FILE"), then put it in place as
+#                   --apply-update does. It says how it went; the exit code is 0 only
+#                   when the new version is installed and answers. See docs/updates.md.
+#   --apply-update  put a prepared update in place (Settings > Updates prepares one):
+#                   stop the scheduler and the server; make the backup before the
+#                   update with this (old) version; move this folder aside to
+#                   "<folder>.previous" and the new version into its place; start the
+#                   new version, whose first-run steps run its migrations, and check
+#                   that it answers as the new version. If it does not: stop it, move
+#                   it aside to "<folder>.failed", put the old folder back, move the
+#                   database the new version touched into the data folder's "update"
+#                   folder, restore the {{DATA_NOUN}} from the backup made just before, and
+#                   start the old version again. Only a folder that came from a
+#                   package (it holds anvil-update.json and app/) is ever swapped.
+#   --detach        with --apply-update: start it as a process of its own and return
+#                   at once. The app starts it this way, and is stopped by it: under
+#                   systemd through "systemd-run --user", as a unit of its own (a process
+#                   in the unit the server belongs to would be stopped with it), whose
+#                   end leaves the new version it started running (KillMode=process);
+#                   otherwise with setsid.
+#
+# Exit codes: 0 prepare-only or validate finished, 2 a bad option, 78 a first-run
+# step failed (the service file tells systemd not to restart after 78, so a
+# failing step is not repeated every few seconds). With --artisan, the command's.
+# With --update and --apply-update, 0 installed, 1 not installed (and why).
+
+set -euo pipefail
+umask 077
+
+app_name='{{APP_NAME}}'
+app_id='{{APP_ID}}'
+app_version='{{VERSION}}'
+default_port='{{PORT}}'
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+program="$here/{{BINARY_NAME}}"
+runner="$here/{{APP_ID}}-run"
+service="{{APP_ID}}.service"
+key_pattern='^base64:[A-Za-z0-9+/]{43}=$'
+log_limit=1048576
+
+prepare_only=no
+validate_only=no
+artisan_mode=no
+artisan_args=()
+update_package=''
+apply_mode=no
+detach=no
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --prepare-only)
+            prepare_only=yes
+            shift
+            ;;
+        --validate)
+            validate_only=yes
+            shift
+            ;;
+        --artisan)
+            # Everything after it is the artisan command.
+            artisan_mode=yes
+            shift
+            artisan_args=("$@")
+            break
+            ;;
+        --update)
+            [ "$#" -ge 2 ] && [ -n "$2" ] || { echo "give the package after --update, for example: --update ~/Downloads/package.zip" >&2; exit 2; }
+            # Made absolute here, before anything changes the working folder.
+            case "$2" in
+                /*) update_package="$2" ;;
+                *) update_package="$PWD/$2" ;;
+            esac
+            apply_mode=yes
+            shift 2
+            ;;
+        --apply-update)
+            apply_mode=yes
+            shift
+            ;;
+        --detach)
+            detach=yes
+            shift
+            ;;
+        *)
+            echo "unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+if [ "$artisan_mode" = yes ] && [ "${#artisan_args[@]}" -eq 0 ]; then
+    echo "give the artisan command to run after --artisan, for example: --artisan anvil:backup:key" >&2
+    exit 2
+fi
+if [ "$detach" = yes ] && { [ "$apply_mode" != yes ] || [ -n "$update_package" ]; }; then
+    echo "--detach goes with --apply-update only" >&2
+    exit 2
+fi
+
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+data="${ANVIL_DATA_DIR:-$data_home/{{APP_DIR_NAME}}}"
+mkdir -p "$data/logs"
+log_file="$data/logs/launcher.log"
+
+if [ -f "$log_file" ] && [ "$(wc -c < "$log_file")" -gt "$log_limit" ]; then
+    mv -f "$log_file" "$log_file.1"
+fi
+
+log() {
+    printf '%s  %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$log_file"
+}
+
+fail() {
+    log "$1"
+    echo "$app_name: $1" >&2
+    exit 78
+}
+
+# 1. The port. It comes from the same settings file the service reads.
+port="${ANVIL_PORT:-$default_port}"
+case "$port" in
+    '' | *[!0-9]*) fail "the port is not a number." ;;
+esac
+if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+    fail "the port must be between 1 and 65535."
+fi
+
+# --apply-update --detach: hand over to a helper of its own and return at once (see the options above).
+# Under systemd the helper is a unit of its own. KillMode=process: when a service's main process ends,
+# systemd otherwise stops everything left in its control group, and the new version the helper has just
+# started is left there. The desktop trial's update step found it on GitHub (October 23, 2026): the new
+# server answered, the update was recorded as installed, and the server was stopped half a second later,
+# as the helper ended. With it, systemd stops only the helper itself.
+if [ "$detach" = yes ]; then
+    if [ -n "${INVOCATION_ID:-}" ] && command -v systemd-run > /dev/null 2>&1; then
+        unit="$app_id-update-$(date +%s)"
+        helper=(systemd-run --user --collect --quiet "--unit=$unit" --property=KillMode=process
+            "--setenv=ANVIL_DATA_DIR=$data" "--setenv=ANVIL_PORT=$port")
+        [ -z "${ANVIL_APP_DIR:-}" ] || helper+=("--setenv=ANVIL_APP_DIR=$ANVIL_APP_DIR")
+        "${helper[@]}" "$runner" --apply-update >> "$log_file" 2>&1 || fail "the update helper could not be started (systemd-run)."
+        log "Update: started the update helper on its own (systemd unit $unit)."
+    elif command -v setsid > /dev/null 2>&1; then
+        ( ANVIL_DATA_DIR="$data" ANVIL_PORT="$port" exec setsid "$runner" --apply-update < /dev/null >> "$log_file" 2>&1 & )
+        log "Update: started the update helper on its own (setsid)."
+    else
+        ( ANVIL_DATA_DIR="$data" ANVIL_PORT="$port" exec nohup "$runner" --apply-update < /dev/null >> "$log_file" 2>&1 & )
+        log "Update: started the update helper on its own (nohup)."
+    fi
+    exit 0
+fi
+
+log "Starting $app_name on port $port."
+
+# 2a. The storage folders Laravel needs, the log folder, and the folders Caddy is
+# told to use. Creating a folder that exists changes nothing.
+mkdir -p \
+    "$data/storage/app/private" \
+    "$data/storage/framework/cache/data" \
+    "$data/storage/framework/sessions" \
+    "$data/storage/framework/views" \
+    "$data/storage/logs" \
+    "$data/caddy" \
+    "$data/xdg/data" \
+    "$data/xdg/config"
+log "First run: storage folders are in place."
+
+# 2b. The SQLite file. Laravel will not create it.
+database="$data/database.sqlite"
+database_created=no
+if [ ! -e "$database" ]; then
+    : > "$database"
+    database_created=yes
+    log "First run: created the SQLite file."
+fi
+
+# 2c. The application key, made once. If app.key exists but does not hold a key,
+# stop instead of making a new one: a new key could not read what the old one
+# protected.
+key_file="$data/app.key"
+if [ ! -e "$key_file" ]; then
+    command -v base64 > /dev/null 2>&1 || fail "the base64 command is needed to make the application key."
+    printf 'base64:%s\n' "$(head -c 32 /dev/urandom | base64 | tr -d '\n')" > "$key_file.new"
+    mv -f "$key_file.new" "$key_file"
+    log "First run: created the application key (readable by you only)."
+fi
+chmod 600 "$key_file"
+app_key="$(head -n 1 "$key_file")"
+if ! [[ $app_key =~ $key_pattern ]]; then
+    fail "$key_file does not hold a valid key. It was not replaced. Restore it from a backup, or move it away to start with a new key."
+fi
+
+# The app folder, when there is one: the one named, or the one next to this file.
+# Work from it, and drop any cached configuration, which holds the paths of the
+# machine that built it.
+app_dir="${ANVIL_APP_DIR:-}"
+if [ -z "$app_dir" ] && [ -f "$here/app/artisan" ]; then
+    app_dir="$here/app"
+fi
+if [ -n "$app_dir" ]; then
+    [ -f "$app_dir/artisan" ] || fail "ANVIL_APP_DIR is set, but there is no app in $app_dir."
+    cd "$app_dir"
+    if [ -e bootstrap/cache/config.php ]; then
+        rm -f bootstrap/cache/config.php
+        log "Removed a cached configuration from the app."
+    fi
+    export ANVIL_APP_DIR="$app_dir"
+fi
+
+# The environment the server and artisan both get. Names follow config/anvil.php
+# and .env.example, plus the storage override. ANVIL_INSTALL_DIR tells the app where
+# its program folder is (the updater needs it). XDG_DATA_HOME and XDG_CONFIG_HOME
+# move the files Caddy would otherwise keep in your own data and config folders.
+export ANVIL_DATA_DIR="$data"
+export ANVIL_INSTALL_DIR="$here"
+export ANVIL_PORT="$port"
+export LARAVEL_STORAGE_PATH="$data/storage"
+export DB_CONNECTION=sqlite
+export DB_DATABASE="$database"
+export APP_ENV=production
+export APP_DEBUG=false
+export APP_URL="http://127.0.0.1:$port"
+export APP_KEY="$app_key"
+export XDG_DATA_HOME="$data/xdg/data"
+export XDG_CONFIG_HOME="$data/xdg/config"
+
+# There must be an app to run: inside the program, or in the app folder. Without
+# one, "php-server" would serve whatever folder it was started in.
+# "env" is a command, so this fails if the command line arrives garbled too.
+if ! "$program" php-cli artisan.php env > /dev/null 2>&1; then
+    fail "there is no app to run: \"$program php-cli artisan.php env\" did not work. Is the app embedded in the program, or ANVIL_APP_DIR set?"
+fi
+
+# 3. The migrations.
+marker="$data/migrated-version.txt"
+reason=''
+if [ "$database_created" = yes ]; then
+    reason='the SQLite file is new'
+elif [ ! -f "$marker" ]; then
+    reason='this is the first run'
+elif [ "$(head -n 1 "$marker")" != "$app_version" ]; then
+    reason="the app version changed from $(head -n 1 "$marker") to $app_version"
+fi
+
+if [ -z "$reason" ]; then
+    log "Migrations: already done for version $app_version; skipped."
+else
+    log "Migrations: running, because $reason."
+    if ! "$program" php-cli artisan.php migrate --force >> "$log_file" 2>&1; then
+        fail "updating the database failed. Details are in $log_file"
+    fi
+    printf '%s\n' "$app_version" > "$marker"
+    log "Migrations: done; recorded version $app_version."
+fi
+
+# 3b. The setup code, until setup has finished. The command prints the code,
+# so its output is thrown away; only its errors go to the log.
+if [ ! -e "$data/install.json" ]; then
+    if ! "$program" php-cli artisan.php anvil:setup-code --raw > /dev/null 2>> "$log_file"; then
+        fail "making the setup code failed. Details are in $log_file"
+    fi
+    log "First run: setup has not finished; a setup code is ready."
+fi
+
+if [ "$artisan_mode" = yes ]; then
+    # Only the command's name is logged: its arguments can be file names.
+    log "Running the artisan command ${artisan_args[0]}."
+    exec "$program" php-cli artisan.php "${artisan_args[@]}"
+fi
+
+if [ "$validate_only" = yes ]; then
+    [ -f "$here/Caddyfile" ] || fail "cannot find the Caddyfile next to $0."
+    log "Checking the Caddyfile."
+    if ! "$program" validate --config "$here/Caddyfile" --adapter caddyfile >> "$log_file" 2>&1; then
+        fail "\"$program validate\" did not accept the Caddyfile next to $0. Details are in $log_file"
+    fi
+    log "The Caddyfile is valid."
+    exit 0
+fi
+
+if [ "$prepare_only" = yes ]; then
+    log "First-run steps are done (prepare only)."
+    exit 0
+fi
+
+# ---- Updates ---------------------------------------------------------------------------
+#
+# The PHP side (artisan.php anvil:update) checks a package and unpacks it into
+# "<this folder>.next", and records it in update/update.json in the data folder. The
+# rest has to happen with the app stopped, so it is here (see --apply-update above, and
+# docs/updates.md). The data folder is never inside this folder (the PHP side refuses
+# that layout), so moving this folder never moves the {{DATA_NOUN}}. Everything below is in
+# functions, and the script ends where they are called: bash reads a script as it goes,
+# and this file is moved (never changed) while it runs.
+
+update_folder="$data/update"
+applying="$update_folder/applying"
+
+# Runs an artisan command with the app that is in this folder now (the new one after
+# the swap, the old one after it is put back): the folder is looked up by its path
+# each time, since a working folder that was moved stays with the moved folder.
+folder_artisan() {
+    ( cd "$here/app" && "$program" php-cli artisan.php "$@" )
+}
+
+# Whether something accepts a connection on the port (bash's own /dev/tcp, so curl is not needed).
+port_open() {
+    ( exec 3<> "/dev/tcp/127.0.0.1/$port" ) 2> /dev/null
+}
+
+# Whether the app answers its health check at /up.
+app_answers() {
+    (
+        exec 3<> "/dev/tcp/127.0.0.1/$port" || exit 1
+        printf 'GET /up HTTP/1.0\r\nHost: 127.0.0.1:%s\r\nConnection: close\r\n\r\n' "$port" >&3
+        status_line=''
+        IFS= read -r -t 10 status_line <&3 || exit 1
+        case "$status_line" in
+            HTTP/*' 200'*) exit 0 ;;
+        esac
+        exit 1
+    ) 2> /dev/null
+}
+
+# Whether a process is alive (a process that has ended but not been collected yet is not).
+alive() {
+    local state
+    state="$(sed -n 's/^[0-9]* (.*) \([A-Za-z]\) .*/\1/p' "/proc/$1/stat" 2> /dev/null || true)"
+    [ -n "$state" ] && [ "$state" != Z ] && [ "$state" != X ]
+}
+
+# Waits up to $1 seconds for the app to answer. Gives up early when the runner that was
+# started ($2, when known) has ended, or the service has failed: a runner ends at once when
+# a first-run step fails, such as a migration.
+wait_answers() {
+    local tries
+    for tries in $(seq 1 $(($1 * 2))); do
+        app_answers && return 0
+        if [ -n "${2:-}" ] && ! alive "$2"; then
+            return 1
+        fi
+        if [ "$use_service" = yes ] && systemctl --user is-failed --quiet "$service" 2> /dev/null; then
+            return 1
+        fi
+        sleep 0.5
+    done
+    return 1
+}
+
+# Whether the app runs as the systemd user service (then systemd stops and starts it).
+service_active() {
+    command -v systemctl > /dev/null 2>&1 && systemctl --user is-active --quiet "$service" 2> /dev/null
+}
+
+# Whether a process is this folder's program: by what it runs, or, for a program that is a
+# script, by the path it was started with. A process that took over an old number is not.
+is_our_server() {
+    [ "$(readlink -f "/proc/$1/exe" 2> /dev/null || true)" = "$(readlink -f "$program")" ] && return 0
+    # The error output goes first: a process that has just ended has no cmdline, and bash reports a failed "<"
+    # on whatever standard error is when it gets there (the desktop trial's update step printed it, October 24).
+    tr '\0' '\n' 2> /dev/null < "/proc/$1/cmdline" | head -n 2 | grep -qxF -- "$program"
+}
+
+# Stops the server and the scheduler of this install, and waits for the port to be free.
+stop_app() {
+    local pid='' scheduler_pid='' tries
+    if [ "$use_service" = yes ]; then
+        systemctl --user stop "$service" >> "$log_file" 2>&1 || true
+    else
+        [ ! -f "$data/server.pid" ] || pid="$(head -n 1 "$data/server.pid" | tr -cd '0-9')"
+        if [ -n "$pid" ] && is_our_server "$pid"; then
+            kill "$pid" 2> /dev/null || true
+            for tries in $(seq 1 30); do
+                kill -0 "$pid" 2> /dev/null || break
+                sleep 0.5
+            done
+            kill -9 "$pid" 2> /dev/null || true
+        fi
+    fi
+    # The scheduler sees scheduler.stop within a second (and ends by itself without a server anyway).
+    [ ! -f "$data/scheduler.json" ] || scheduler_pid="$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$data/scheduler.json" | head -n 1)"
+    if [ -n "$scheduler_pid" ] && kill -0 "$scheduler_pid" 2> /dev/null; then
+        : > "$data/scheduler.stop"
+        for tries in $(seq 1 60); do
+            kill -0 "$scheduler_pid" 2> /dev/null || break
+            sleep 0.5
+        done
+        rm -f "$data/scheduler.stop"
+    fi
+    for tries in $(seq 1 60); do
+        port_open || return 0
+        sleep 0.5
+    done
+    return 1
+}
+
+# Starts the version that is in this folder now, as a click would, and waits for it to
+# answer. Without the service, the runner is started in a session of its own (setsid, which
+# does not fork here, so $! is the runner, and then the server it becomes).
+start_app() {
+    local started=''
+    if [ "$use_service" = yes ]; then
+        systemctl --user reset-failed "$service" > /dev/null 2>&1 || true
+        systemctl --user start --no-block "$service" >> "$log_file" 2>&1 || return 1
+    else
+        if command -v setsid > /dev/null 2>&1; then
+            ( cd "$data" && ANVIL_UPDATE_HELPER=1 exec setsid "$runner" ) < /dev/null >> "$log_file" 2>&1 &
+        else
+            ( cd "$data" && ANVIL_UPDATE_HELPER=1 exec "$runner" ) < /dev/null >> "$log_file" 2>&1 &
+        fi
+        started=$!
+    fi
+    wait_answers 600 "$started"
+}
+
+# Records how the update ended, with whichever version is in place, and prints the sentence.
+finish_update() {
+    local said
+    said="$(folder_artisan anvil:update:finish "$@" 2>&1 || true)"
+    printf '%s\n' "$said" | sed -e 's/^ *//' -e '/^$/d' | tail -n 5 >> "$log_file"
+    printf '%s\n' "$said" | sed -e 's/^ *//' -e '/^$/d' >&2
+}
+
+# Moves a folder, trying again for a few seconds.
+move_folder() {
+    local tries
+    for tries in 1 2 3 4 5 6 7 8 9 10; do
+        mv -T "$1" "$2" 2>> "$log_file" && return 0
+        sleep 0.5
+    done
+    log "Update: could not move $1 to $2."
+    return 1
+}
+
+# Puts a prepared update in place. See --apply-update above for the steps.
+apply_update() {
+    local staging="$here.next" previous="$here.previous" failed="$here.failed"
+    local to_version from_version="$app_version" backup_path reason='' code=0 aside name
+
+    [ -n "$app_dir" ] && [ "$app_dir" = "$here/app" ] && [ -f "$here/anvil-update.json" ] ||
+        fail "only a program folder that came from an update package can be updated (this one has no anvil-update.json and app/)."
+    folder_artisan anvil:update:status --ready >> "$log_file" 2>&1 ||
+        { log "Update: nothing to install (see above)."; echo "$app_name: no update is prepared that can be installed now; Settings > Updates says why." >&2; return 1; }
+    to_version="$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$staging/app/RELEASE.json" 2> /dev/null | head -n 1)"
+    [ -n "$to_version" ] || { echo "$app_name: the unpacked new version is missing." >&2; return 1; }
+
+    mkdir -p "$update_folder"
+    printf '%s\n' "$$" > "$applying"
+    trap 'rm -f "$applying"' EXIT
+    # Work from the data folder, not from inside the folder that is about to be moved.
+    cd "$data"
+
+    use_service=no
+    if service_active; then
+        use_service=yes
+    fi
+    local was_running=no
+    if app_answers; then
+        was_running=yes
+    fi
+    log "Update: installing version $to_version in place of version $from_version."
+
+    # 1. Stop the scheduler and the server.
+    if ! stop_app; then
+        finish_update not-installed --reason=stop-failed
+        return 1
+    fi
+    log "Update: the app is stopped."
+
+    # 2. The backup before the update, made by this (old) version with the app stopped.
+    backup_path="$(folder_artisan anvil:update:backup --path-only 2>> "$log_file")" || code=$?
+    if [ "$code" -ne 0 ]; then
+        reason=backup-failed
+        [ "$code" -ne 2 ] || reason=busy
+        finish_update not-installed "--reason=$reason"
+        [ "$was_running" = no ] || start_app || true
+        return 1
+    fi
+    backup_path="$(printf '%s\n' "$backup_path" | sed '/^ *$/d' | tail -n 1)"
+    log "Update: the backup before the update is $(basename "$backup_path")."
+
+    # 3. Swap the program folders. The old one before this is removed: one generation is kept.
+    if [ -e "$previous" ] && ! rm -rf "$previous"; then
+        finish_update not-installed --reason=swap-failed
+        [ "$was_running" = no ] || start_app || true
+        return 1
+    fi
+    if ! move_folder "$here" "$previous"; then
+        finish_update not-installed --reason=swap-failed
+        [ "$was_running" = no ] || start_app || true
+        return 1
+    fi
+    if ! move_folder "$staging" "$here"; then
+        if ! move_folder "$previous" "$here"; then
+            log "Update: the old program folder could not be put back. Move $previous back to $here by hand."
+            echo "$app_name: the update could not put the new version in place, and could not put the old program folder back either. Move \"$previous\" back to \"$here\" by hand; your {{DATA_NOUN}} were not changed." >&2
+            return 1
+        fi
+        finish_update not-installed --reason=swap-failed
+        [ "$was_running" = no ] || start_app || true
+        return 1
+    fi
+    log "Update: version $to_version is in the program folder; version $from_version is in $previous."
+
+    # 4. Start the new version (its first-run steps run the migrations), and check it.
+    reason=''
+    if ! start_app; then
+        reason=start-failed
+    elif [ "$(head -n 1 "$data/migrated-version.txt" 2> /dev/null || true)" != "$to_version" ]; then
+        reason=version-mismatch
+    fi
+    if [ -z "$reason" ]; then
+        finish_update installed
+        return 0
+    fi
+
+    # 5. The new version does not work: put the old one back, and the {{DATA_NOUN}} with it.
+    log "Update: version $to_version did not work ($reason); putting version $from_version back."
+    stop_app || true
+    if [ -e "$failed" ]; then
+        rm -rf "$failed" || true
+    fi
+    if ! move_folder "$here" "$failed" || ! move_folder "$previous" "$here"; then
+        finish_update rollback-failed --reason=folder-failed
+        return 1
+    fi
+    log "Update: version $from_version is back in the program folder; version $to_version is in $failed."
+
+    # The database the new version touched goes aside, never deleted, and the old version gets an empty
+    # one (its first-run steps make it and run its own migrations), into which the backup is restored.
+    aside="$update_folder/failed-$to_version-$(date -u +%Y%m%d-%H%M%S)"
+    mkdir -p "$aside"
+    for name in database.sqlite database.sqlite-wal database.sqlite-shm database.sqlite-journal; do
+        [ ! -e "$data/$name" ] || mv -f "$data/$name" "$aside/$name"
+    done
+    rm -f "$data/migrated-version.txt"
+    log "Update: the database version $to_version used is kept in $aside."
+
+    if ! ANVIL_UPDATE_HELPER=1 "$runner" --artisan anvil:backup:restore "$backup_path" >> "$log_file" 2>&1; then
+        finish_update rollback-failed --reason=restore-failed
+        return 1
+    fi
+    log "Update: the {{DATA_NOUN}} were restored from the backup made before the update."
+
+    finish_update rolled-back "--reason=$reason"
+    start_app || echo "$app_name: version $from_version did not start again by itself; start it from its menu entry." >&2
+    return 1
+}
+
+# While the update helper swaps the program folders, a start from the menu would race it.
+updating_now() {
+    [ -f "$applying" ] && [ -z "${ANVIL_UPDATE_HELPER:-}" ] && [ -n "$(find "$applying" -mmin -30 2> /dev/null)" ]
+}
+
+if [ "$apply_mode" = yes ]; then
+    if [ -n "$update_package" ]; then
+        log "Update: checking and unpacking $(basename "$update_package")."
+        folder_artisan anvil:update "$update_package" "--install-dir=$here" || exit 1
+    fi
+    use_service=no
+    apply_update && exit 0
+    exit 1
+fi
+
+if updating_now; then
+    fail "an update is being installed right now. Try again in a minute."
+fi
+
+# 3c. The scheduler, in the background. A desktop has no cron, so this runs Laravel's
+# scheduler once a minute. It takes a lock of its own (a second one ends at once),
+# waits for the server that is started below, and ends by itself when nothing
+# answers on the server's port. Its own log is logs/scheduler.log; only what PHP
+# itself says before it gets that far reaches the launcher log. The scheduled
+# commands are started by "schedule:run" as "<php> artisan.php <command>", and the
+# single program has no "php" to find: bin/php in the data folder is a one-line
+# script that runs the program's php-cli, and PHP_BINARY (which Laravel reads to find
+# PHP) points at it for the scheduler only. A failure here never stops the server
+# from starting.
+php_shim="$data/bin/php"
+if mkdir -p "$data/bin" \
+    && printf '#!/bin/sh\nexec %q php-cli "$@"\n' "$program" > "$php_shim.new" \
+    && chmod 700 "$php_shim.new" \
+    && mv -f "$php_shim.new" "$php_shim"; then
+    ( PHP_BINARY="$php_shim" "$program" php-cli artisan.php anvil:scheduler --port="$port" < /dev/null > /dev/null 2>> "$log_file" || true ) &
+    log "Started the scheduler (in the background)."
+else
+    log "Could not set up the scheduler; the server starts without it."
+fi
+
+# 3d. The check for a missed backup, once setup has finished, in the background.
+# It does nothing when no backup is due. Its output is thrown away (the run log
+# records what it made or why it failed) and only its errors reach the launcher log.
+# A failure here never stops the server from starting.
+if [ -e "$data/install.json" ]; then
+    ( "$program" php-cli artisan.php anvil:backup:catch-up --scheduled > /dev/null 2>> "$log_file" || true ) &
+    log "Started the check for a missed backup (in the background)."
+fi
+
+# 4. The server, as this same process: its number is this script's.
+printf '%s\n' "$$" > "$data/server.pid"
+if [ -n "$app_dir" ]; then
+    [ -f "$here/Caddyfile" ] || fail "cannot find the Caddyfile next to $0."
+    cp -f "$here/Caddyfile" "$data/Caddyfile.new"
+    mv -f "$data/Caddyfile.new" "$data/Caddyfile"
+    log "Starting the server from the app folder."
+    exec "$program" run --config "$data/Caddyfile"
+fi
+
+log "Starting the embedded server."
+exec "$program" php-server --listen "127.0.0.1:$port"

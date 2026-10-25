@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Install;
 
+use Anvil\Platform\Install\SetupDatabase;
+use Anvil\Platform\Install\Wizard;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\SettingsStore;
-use App\Install\SetupDatabase;
-use App\Install\Wizard;
 use App\Models\User;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Concerns\StartsUninstalled;

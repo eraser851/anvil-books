@@ -2,8 +2,8 @@
 
 namespace Tests\Support;
 
+use Anvil\Platform\Install\SetupDatabase;
 use Anvil\Platform\SetupCode;
-use App\Install\SetupDatabase;
 use Illuminate\Support\Facades\Log;
 
 /**

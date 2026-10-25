@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform;
 
+use Anvil\Platform\Install\SetupSteps;
 use InvalidArgumentException;
 use JsonException;
 
@@ -16,8 +17,9 @@ use JsonException;
  *                         driver (sqlite, mysql or mariadb), then
  *                           for sqlite: file (a file name in the data folder)
  *                           for the others: host, port, database, username, password
- *     business            name, address (optional)
- *     chart_of_accounts   template, empty or import-later
+ *     business            name, address (optional): the business or household
+ *     and one field for each of the product's setup steps (see SetupSteps; in
+ *     Books, chart_of_accounts: template, empty or import-later), checked by its step
  *
  * The database password is stored in the file, in plain text, because the
  * application needs it to connect. That is why the file is private to its
@@ -35,8 +37,6 @@ final class SettingsStore
     public const FILE = 'settings.json';
 
     public const DRIVERS = ['sqlite', 'mysql', 'mariadb'];
-
-    public const CHARTS = ['template', 'empty', 'import-later'];
 
     private const SERVER_FIELDS = ['driver', 'host', 'port', 'database', 'username', 'password'];
 
@@ -230,7 +230,9 @@ final class SettingsStore
      */
     private function validated(array $settings): array
     {
-        $this->onlyKeys($settings, ['database', 'business', 'chart_of_accounts'], 'settings');
+        $fields = $this->productFields();
+
+        $this->onlyKeys($settings, ['database', 'business', ...array_keys($fields)], 'settings');
 
         $clean = [];
 
@@ -242,12 +244,10 @@ final class SettingsStore
             $clean['business'] = $this->validatedBusiness($settings['business']);
         }
 
-        if (array_key_exists('chart_of_accounts', $settings)) {
-            if (! in_array($settings['chart_of_accounts'], self::CHARTS, true)) {
-                throw new InvalidArgumentException('The setting "chart_of_accounts" must be one of: '.implode(', ', self::CHARTS).'.');
+        foreach ($fields as $field => $step) {
+            if (array_key_exists($field, $settings)) {
+                $clean[$field] = $step->checkSetting($settings[$field]);
             }
-
-            $clean['chart_of_accounts'] = $settings['chart_of_accounts'];
         }
 
         return $clean;
@@ -290,6 +290,39 @@ final class SettingsStore
         }
 
         return $clean;
+    }
+
+    /**
+     * The fields an export carries from one install to another: every field but the
+     * database section, in the order they are saved.
+     *
+     * @return list<string>
+     */
+    public function carriedFields(): array
+    {
+        return ['business', ...array_keys($this->productFields())];
+    }
+
+    /**
+     * The business section, checked as write() checks it (OrganizationStep uses this).
+     *
+     * @return array{name: string, address: string|null}
+     *
+     * @throws InvalidArgumentException
+     */
+    public function checkBusiness(mixed $business): array
+    {
+        return $this->validatedBusiness($business);
+    }
+
+    /**
+     * The fields the product's setup steps save, besides "business" (the platform's own).
+     *
+     * @return array<string, Install\SetupStep>
+     */
+    private function productFields(): array
+    {
+        return array_diff_key(SetupSteps::settingFields(), ['business' => true]);
     }
 
     /** @return array<string, string|null> */

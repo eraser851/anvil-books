@@ -119,6 +119,35 @@ class DesignSystemCssTest extends TestCase
         }
     }
 
+    /**
+     * The four shell fixes the Anvil Keep 0.1 mockups found (the plan's "Changes from
+     * the plan"; KM22 for the phone sidebar): nothing wide may widen the page.
+     */
+    public function test_wide_content_stays_inside_the_page(): void
+    {
+        $shell = $this->css('shell.css');
+        $components = $this->css('components.css');
+
+        // Grid children may shrink, so a wide table scrolls in its own box.
+        $this->assertMatchesRegularExpression('/\.stack > \*,\s*\.stack-sm > \*,\s*\.stack-lg > \*,\s*\.grid-2 > \*\s*\{\s*min-width:\s*0;/', $shell);
+        $this->assertMatchesRegularExpression('/\.form-grid > \*\s*\{\s*min-width:\s*0;/', $components);
+
+        // A visually hidden caption inside a table's box is clipped by the box.
+        $this->assertMatchesRegularExpression('/\.table-wrap\s*\{[^}]*position:\s*relative;[^}]*overflow-x:\s*auto;/s', $components);
+
+        // On a phone the sidebar's links and the tabs wrap; they never scroll sideways.
+        preg_match('/@media \(max-width: 1050px\)\s*\{(.*?)\n\}/s', $shell, $phone);
+        $this->assertNotEmpty($phone, 'shell.css has its narrow-window query');
+        $this->assertMatchesRegularExpression('/\.main-nav ul\s*\{[^}]*flex-wrap:\s*wrap;/', $phone[1]);
+        $this->assertDoesNotMatchRegularExpression('/overflow-x:\s*auto/', $phone[1]);
+        $this->assertMatchesRegularExpression('/\.sidebar-footer\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\);/', $phone[1]);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 700px\)\s*\{\s*\.tabs\s*\{\s*flex-wrap:\s*wrap;/', $components);
+
+        // The file field's button is drawn like a secondary button, and a long path in code breaks.
+        $this->assertMatchesRegularExpression('/input\[type="file"\]::file-selector-button\s*\{[^}]*border:\s*1px solid var\(--line\);[^}]*background:\s*var\(--paper\);/s', $components);
+        $this->assertMatchesRegularExpression('/main code\s*\{\s*overflow-wrap:\s*anywhere;/', $shell);
+    }
+
     public function test_the_font_rules_swap_only_the_font_variables(): void
     {
         $css = $this->css('fonts.css');

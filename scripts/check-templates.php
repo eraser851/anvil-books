@@ -5,8 +5,9 @@ declare(strict_types=1);
 /*
  * check-templates.php - lints the build templates.
  *
- * It reads every file under build/ whose name contains ".template", plus every
- * file called build.sh. A template must hold no fixed value that belongs in a
+ * It reads every file under build/ (the container templates) and under
+ * packages/platform/desktop/ (the desktop build, shared by the apps on the
+ * platform) whose name contains ".template", plus every file called build.sh. A template must hold no fixed value that belongs in a
  * {{PLACEHOLDER}}. A file fails if it contains:
  *
  *   - an absolute user path (C:\Users\, /home/ or /Users/), or any other
@@ -18,7 +19,7 @@ declare(strict_types=1);
  *   - a hard-coded version number such as 1.2.3;
  *   - an email address;
  *   - a placeholder that is not in the table under "Placeholders" in
- *     build/desktop/README.md;
+ *     packages/platform/desktop/README.md;
  *   - an unclosed or malformed "{{".
  *
  * A placeholder that is in the table but that no template uses is reported as a
@@ -31,15 +32,15 @@ declare(strict_types=1);
  * See scripts/README.md.
  */
 
-const BUILD_FOLDER = 'build';
-const PLACEHOLDER_LIST = 'build/desktop/README.md';
+const BUILD_FOLDERS = ['build', 'packages/platform/desktop'];
+const PLACEHOLDER_LIST = 'packages/platform/desktop/README.md';
 
 exit(run($argv));
 
 function usage($stream = STDOUT): void
 {
     fwrite($stream, "Usage: php scripts/check-templates.php [--root DIR]\n");
-    fwrite($stream, "  --root DIR  check the templates under DIR/build instead of the repository\n");
+    fwrite($stream, "  --root DIR  check the templates under DIR/build and DIR/packages/platform/desktop instead of the repository\n");
     fwrite($stream, "Exit codes: 0 all templates pass, 1 problems found, 2 setup or usage error.\n");
 }
 
@@ -95,7 +96,7 @@ function run(array $argv): int
     $files = findTemplates($root);
 
     if ($files === []) {
-        fwrite(STDERR, 'ERROR: no template files were found under '.BUILD_FOLDER."/.\n");
+        fwrite(STDERR, 'ERROR: no template files were found under '.implode('/ or ', BUILD_FOLDERS)."/.\n");
 
         return 2;
     }
@@ -192,26 +193,29 @@ function readPlaceholderList(string $root): ?array
 /** Returns the files to lint as paths relative to the root, with forward slashes. */
 function findTemplates(string $root): array
 {
-    $folder = $root.'/'.BUILD_FOLDER;
-
-    if (! is_dir($folder)) {
-        return [];
-    }
-
     $files = [];
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS)
-    );
 
-    foreach ($iterator as $item) {
-        if (! $item->isFile()) {
+    foreach (BUILD_FOLDERS as $relative) {
+        $folder = $root.'/'.$relative;
+
+        if (! is_dir($folder)) {
             continue;
         }
 
-        $name = $item->getFilename();
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS)
+        );
 
-        if (str_contains($name, '.template') || $name === 'build.sh') {
-            $files[] = substr(str_replace('\\', '/', $item->getPathname()), strlen($root) + 1);
+        foreach ($iterator as $item) {
+            if (! $item->isFile()) {
+                continue;
+            }
+
+            $name = $item->getFilename();
+
+            if (str_contains($name, '.template') || $name === 'build.sh') {
+                $files[] = substr(str_replace('\\', '/', $item->getPathname()), strlen($root) + 1);
+            }
         }
     }
 

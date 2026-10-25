@@ -3,10 +3,10 @@
 namespace Tests\Unit\Transfer;
 
 use Anvil\Core\SchemaFingerprint;
-use App\Transfer\ExportFormat;
-use App\Transfer\TableCatalog;
-use App\Transfer\TableInfo;
-use App\Transfer\TransferException;
+use Anvil\Platform\Transfer\ExportFormat;
+use Anvil\Platform\Transfer\TableCatalog;
+use Anvil\Platform\Transfer\TableInfo;
+use Anvil\Platform\Transfer\TransferException;
 use Tests\TestCase;
 
 /**

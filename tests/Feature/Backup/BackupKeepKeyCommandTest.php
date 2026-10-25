@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Backup;
 
+use Anvil\Platform\Backup\BackupKeyFile;
+use Anvil\Platform\Backup\KeySource;
 use Anvil\Platform\InstallState;
-use App\Backup\BackupKeyFile;
-use App\Backup\KeySource;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesBackups;

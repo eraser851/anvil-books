@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Backup;
 
-use App\Backup\BackupSchedule;
-use App\Backup\CatchUp;
-use App\Backup\CatchUpDecision;
+use Anvil\Platform\Backup\BackupSchedule;
+use Anvil\Platform\Backup\CatchUp;
+use Anvil\Platform\Backup\CatchUpDecision;
 use Carbon\CarbonImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;

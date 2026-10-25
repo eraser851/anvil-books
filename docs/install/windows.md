@@ -10,7 +10,7 @@ Until the releases are signed (planned for a later version), Windows SmartScreen
 
 ## The portable ZIP and updates (built, not released)
 
-The portable ZIP can now be built (`build/desktop/package/package.sh`, or the manually started workflow `desktop-package.yml`), but none has been published. It is one folder, `anvil-books`: unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt` says how to start, stop and update it. The same ZIP is the update package: a newer one is installed from Settings › Updates, or with `.\launcher.ps1 -Update <the package>.zip` in the folder. The update checks the package's signature and every file in it, makes a backup of your books first, keeps the old folder beside the new one as `<folder>.previous`, and puts the old version and your books back by itself if the new version does not work. See [updates](../updates.md). This has been rehearsed with stand-ins on one PC, not with a real build.
+The portable ZIP can now be built (`packages/platform/desktop/package/package.sh`, or the manually started workflow `desktop-package.yml`), but none has been published. It is one folder, `anvil-books`: unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt` says how to start, stop and update it. The same ZIP is the update package: a newer one is installed from Settings › Updates, or with `.\launcher.ps1 -Update <the package>.zip` in the folder. The update checks the package's signature and every file in it, makes a backup of your books first, keeps the old folder beside the new one as `<folder>.previous`, and puts the old version and your books back by itself if the new version does not work. See [updates](../updates.md). This has been rehearsed with stand-ins on one PC, not with a real build.
 
 ## Backups on the desktop (planned)
 
@@ -24,9 +24,9 @@ None of this has been tried on a real desktop. The app has the pieces, and the t
 
 ## What the trials have shown
 
-The two trials were done by hand on a developer's Windows computer, with the official FrankenPHP release for Windows (FrankenPHP 1.13.0, with PHP 8.5) from its public releases page. A trial is not an install: the pieces were put together in a folder and run. The full records are in [the desktop build notes](../../build/desktop/README.md#open-verification-items).
+The two trials were done by hand on a developer's Windows computer, with the official FrankenPHP release for Windows (FrankenPHP 1.13.0, with PHP 8.5) from its public releases page. A trial is not an install: the pieces were put together in a folder and run. The full records are in [the desktop build notes](../../packages/platform/desktop/README.md#open-verification-items).
 
-**October 16, 2026** ([details](../../build/desktop/README.md#what-the-october-16-windows-trial-showed)):
+**October 16, 2026** ([details](../../packages/platform/desktop/README.md#what-the-october-16-windows-trial-showed)):
 
 - The Windows release is a folder (the program, PHP's library files, a folder of extension files and `php.exe`), not a single file.
 - With a `php.ini` beside the program, the ten PHP extensions Anvil needs loaded: curl, fileinfo, gd, intl, mbstring, openssl, pdo_sqlite, sqlite3, sodium and zip.
@@ -34,7 +34,7 @@ The two trials were done by hand on a developer's Windows computer, with the off
 - The server listened only on 127.0.0.1, with no admin port open. Every page carried the strict Content Security Policy and the other security headers, and the setup wizard ran from the welcome page to the sign-in page.
 - A launcher started the server, and its stop option stopped it.
 
-**October 18, 2026, re-trial** ([details](../../build/desktop/README.md#windows-re-trial-october-18-2026)), with the folder put together from the build templates, a folder name with a space in it, and the data folder in a scratch location:
+**October 18, 2026, re-trial** ([details](../../packages/platform/desktop/README.md#windows-re-trial-october-18-2026)), with the folder put together from the build templates, a folder name with a space in it, and the data folder in a scratch location:
 
 - The server started from the Caddyfile (`run --config`) and listened on 127.0.0.1 only, with the admin port closed. Its own files and logs stayed in the data folder, and nothing was written under the roaming application data.
 - The launcher's first-run steps worked: the storage folders, the SQLite file, the application key (readable by the current user only) and the migrations. A second start skipped the migrations and kept the same key.
@@ -44,7 +44,7 @@ The two trials were done by hand on a developer's Windows computer, with the off
 
 ## What has not been tried
 
-These are open, and nothing on this page should be read as saying they work. The list is in [the build notes](../../build/desktop/README.md#still-open).
+These are open, and nothing on this page should be read as saying they work. The list is in [the build notes](../../packages/platform/desktop/README.md#still-open).
 
 - The installer and the portable ZIP. They are templates only, and nothing in the repository builds them.
 - A real Start-menu shortcut, and opening the app in its own Edge window (the trials ran the launcher without opening a window).
@@ -56,6 +56,6 @@ These are open, and nothing on this page should be read as saying they work. The
 - Whether the idle app sends nothing at all over the network. "No telemetry" is a design rule; it is not yet confirmed by a network capture.
 - Code signing. Until it is done, SmartScreen is expected to warn.
 
-Templates: planned; not built or tested as an installer. The build templates are in [`build/desktop/`](../../build/desktop/README.md): the [Inno Setup script](../../build/desktop/windows/installer.iss.template), the [launcher](../../build/desktop/windows/launcher.ps1.template), the [`php.ini`](../../build/desktop/windows/php.ini.template), the [server configuration](../../build/desktop/Caddyfile.template) and the [start file for the portable ZIP](../../build/desktop/windows/start.cmd.template). The folder layout is described under [The Windows folder](../../build/desktop/README.md#the-windows-folder).
+Templates: planned; not built or tested as an installer. The build templates are in [`packages/platform/desktop/`](../../packages/platform/desktop/README.md): the [Inno Setup script](../../packages/platform/desktop/windows/installer.iss.template), the [launcher](../../packages/platform/desktop/windows/launcher.ps1.template), the [`php.ini`](../../packages/platform/desktop/windows/php.ini.template), the [server configuration](../../packages/platform/desktop/Caddyfile.template) and the [start file for the portable ZIP](../../packages/platform/desktop/windows/start.cmd.template). The folder layout is described under [The Windows folder](../../packages/platform/desktop/README.md#the-windows-folder).
 
 See also: [documentation index](../README.md), [upgrading](../upgrade.md), [backup and restore](../backup-restore.md).

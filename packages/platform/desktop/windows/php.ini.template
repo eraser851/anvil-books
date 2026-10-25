@@ -1,0 +1,67 @@
+; {{APP_NAME}} - php.ini template for the Windows folder app.
+;
+; Status: planned; not built or tested. Replace every double-brace placeholder
+; first (list: packages/platform/desktop/README.md). The rendered file is called php.ini and
+; sits next to the program. The launcher points PHPRC at that folder so that both
+; the server and php.exe read it.
+;
+; That a php.ini like this one, with extension_dir = "ext", loads the ten
+; extensions below was verified in the October 16 Windows trial. The rest of the
+; settings were not part of that trial.
+;
+; These are exactly the extensions Anvil needs that are not built into PHP. Add
+; one only when the application starts to need it.
+
+extension_dir = "ext"
+
+extension=curl
+extension=fileinfo
+extension=gd
+extension=intl
+extension=mbstring
+extension=openssl
+extension=pdo_sqlite
+extension=sqlite3
+extension=sodium
+extension=zip
+
+; OPcache keeps compiled PHP in memory. PHP 8.5 has it built in, so it needs no
+; zend_extension line: in the October 18 Windows re-trial (the FrankenPHP release with PHP 8.5)
+; that line only made PHP warn that it could not load opcache. For a bundle with PHP 8.4
+; or older, add zend_extension=opcache here.
+
+[PHP]
+memory_limit = 256M
+date.timezone = UTC
+
+; The most a browser may upload to this app. The setup pages restore an encrypted
+; backup or import an export from a file the person chooses, and PHP's own limits
+; (2M for a file, 8M for a whole request) are far smaller than a real backup. This
+; app listens only on this computer, so the limit protects nothing here; it is
+; set high so that a restore on a computer with no command line works. The
+; request limit is a little larger than the file limit because the form carries
+; more than the file. The restore page tells the person what the limit is.
+upload_max_filesize = 1024M
+post_max_size = 1030M
+
+; Laravel reads LARAVEL_STORAGE_PATH from $_ENV, so $_ENV must be filled in.
+; This is PHP's own default; it is written down so a copied production template
+; cannot change it.
+variables_order = "EGPCS"
+
+; Errors go to the log, never into a page. PHP's error log is not set, so errors
+; go to the server's log (see Caddyfile.template).
+display_errors = Off
+log_errors = On
+error_reporting = E_ALL
+expose_php = Off
+zend.assertions = -1
+
+[opcache]
+opcache.enable = 1
+opcache.enable_cli = 0
+opcache.memory_consumption = 128
+opcache.interned_strings_buffer = 16
+opcache.max_accelerated_files = 10000
+opcache.validate_timestamps = 1
+opcache.revalidate_freq = 2

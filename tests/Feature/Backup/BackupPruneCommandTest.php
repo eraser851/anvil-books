@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Backup\BackupFormat;
-use App\Backup\BackupRuns;
+use Anvil\Platform\Backup\BackupFormat;
+use Anvil\Platform\Backup\BackupRuns;
 use Carbon\CarbonImmutable;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesBackups;

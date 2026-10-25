@@ -16,13 +16,13 @@ To let other computers connect, you would have to change the left side of the po
 
 ## Using it
 
-A later build step fills in the `{{PLACEHOLDER}}` values and writes `compose.yml`. The meaning of each placeholder is in the [placeholder table](../desktop/README.md#placeholders). Nothing is rendered in this repository yet, and `php scripts/check-templates.php` checks the Compose template along with the desktop templates.
+A later build step fills in the `{{PLACEHOLDER}}` values and writes `compose.yml`. The meaning of each placeholder is in the [placeholder table](../../packages/platform/desktop/README.md#placeholders). Nothing is rendered in this repository yet, and `php scripts/check-templates.php` checks the Compose template along with the desktop templates.
 
 ## What is not verified
 
 - There is no image and no Dockerfile. The template assumes an image that serves the app on all addresses inside the container.
-- The serve command in the template is the same unverified guess as the desktop one; see the [open verification items](../desktop/README.md#open-verification-items).
-- The template does not do the first-run steps the desktop app does (the storage folders, the SQLite file, the application key and the migrations; see [First run](../desktop/README.md#first-run)). An image would have to do them, or the Compose file would need an `APP_KEY` and a one-off migration step. Neither exists yet.
+- The serve command in the template is the same unverified guess as the desktop one; see the [open verification items](../../packages/platform/desktop/README.md#open-verification-items).
+- The template does not do the first-run steps the desktop app does (the storage folders, the SQLite file, the application key and the migrations; see [First run](../../packages/platform/desktop/README.md#first-run)). An image would have to do them, or the Compose file would need an `APP_KEY` and a one-off migration step. Neither exists yet.
 - Only SQLite is covered. Using MySQL or MariaDB would need a second service, which is not templated.
 - A container health check is not included.
 

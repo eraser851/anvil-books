@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('anvil-ui::layouts.app')
 
 @section('title', 'Home')
 @section('eyebrow', 'Home')
@@ -20,7 +20,7 @@
         @enderror
 
         {{-- Only the owner is reminded, and only while backups need something (see HomeController). --}}
-        @include('partials.backup-reminder', ['reminder' => $backupReminder])
+        @include('anvil-platform::partials.backup-reminder', ['reminder' => $backupReminder])
 
         <section class="panel stack">
             <p>You are signed in as {{ auth()->user()->name }}.</p>

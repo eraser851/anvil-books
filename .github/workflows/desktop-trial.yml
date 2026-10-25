@@ -21,16 +21,16 @@
 #   windows   Windows: the official release program for Windows (a folder of the
 #             program, PHP's DLLs and a php.exe), downloaded with the digest GitHub
 #             publishes checked, with the app next to it, started by the Windows
-#             launcher (build/desktop/windows/launcher.ps1.template) through
+#             launcher (packages/platform/desktop/windows/launcher.ps1.template) through
 #             powershell.exe. This is the planned Windows folder app. There is no
 #             embedded Windows program. It can be switched off with run_windows.
 #
-# Each job runs, in order (the steps are in build/desktop/trial/run-trial.sh, which
+# Each job runs, in order (the steps are in packages/platform/desktop/trial/run-trial.sh, which
 # prints a PASS: or FAIL: line for every check and fails the step if one failed):
 #   1. prepare     a clean copy of the app (installed without development packages,
 #                  front end built, no cached configuration, symbolic links
 #                  resolved), and the Caddyfile and the Linux runner (or the Windows
-#                  php.ini and launchers) rendered from build/desktop/*.template
+#                  php.ini and launchers) rendered from packages/platform/desktop/*.template
 #   2. extensions  the program's PHP must have every extension Anvil needs
 #   3. first-run   the first-run steps (storage folders, SQLite file, application
 #                  key, migrations), then again to show a repeat changes nothing
@@ -38,7 +38,7 @@
 #                  accepted by "validate" before a server is started with it
 #   5. serve       start the server, time the first /up, check it listens on
 #                  127.0.0.1 only, check the scheduler (new) started beside it, run
-#                  build/desktop/trial/smoke.sh (which walks the setup wizard and signs
+#                  packages/platform/desktop/trial/smoke.sh (which walks the setup wizard and signs
 #                  in), make 50 requests to the sign-in page and read its memory use,
 #                  stop, and check the scheduler (new) stopped with the server
 #   6. drill       (new) the backup and restore drill: a backup key, a backup, a
@@ -50,7 +50,7 @@
 #                  scheduler must make the daily backup at a time set a few minutes
 #                  ahead, then stop with the server
 #   7. update      (new, 0.3; folder and windows jobs only) the update trial: portable
-#                  packages of four versions built with build/desktop/package/package.sh
+#                  packages of four versions built with packages/platform/desktop/package/package.sh
 #                  and a key made for the run only; one unpacked and started as a person
 #                  would, set up, given a backup key and a backup; a package signed with
 #                  another key and the same version again refused; the next version
@@ -151,7 +151,7 @@ jobs:
           npm run build
 
       - name: Prepare the app and render the templates
-        run: bash build/desktop/trial/run-trial.sh prepare folder
+        run: bash packages/platform/desktop/trial/run-trial.sh prepare folder
 
       - name: Download the release program and check its digest
         env:
@@ -200,38 +200,38 @@ jobs:
           else
             how="matches the digest GitHub publishes (not pinned); provenance verified"
           fi
-          bash build/desktop/trial/run-trial.sh note "FrankenPHP release" "$VERSION $asset, SHA-256 $expected $how"
+          bash packages/platform/desktop/trial/run-trial.sh note "FrankenPHP release" "$VERSION $asset, SHA-256 $expected $how"
 
       - name: PHP extensions
-        run: bash build/desktop/trial/run-trial.sh extensions
+        run: bash packages/platform/desktop/trial/run-trial.sh extensions
 
       - name: First-run steps
-        run: bash build/desktop/trial/run-trial.sh first-run
+        run: bash packages/platform/desktop/trial/run-trial.sh first-run
 
       # New: the Caddyfile has the PHP upload limits in it, and FrankenPHP stops with an error on a
       # setting it does not know. This finds that out before the server is started with the file.
       - name: Check the Caddyfile
-        run: bash build/desktop/trial/run-trial.sh validate
+        run: bash packages/platform/desktop/trial/run-trial.sh validate
 
       - name: Start, measure and smoke test
         timeout-minutes: 10
-        run: bash build/desktop/trial/run-trial.sh serve
+        run: bash packages/platform/desktop/trial/run-trial.sh serve
 
       # New: the backup and restore drill, and the scheduled backup (it waits a few minutes for it).
       - name: Backup and restore drill
         timeout-minutes: 20
-        run: bash build/desktop/trial/run-trial.sh drill
+        run: bash packages/platform/desktop/trial/run-trial.sh drill
 
       # New (0.3): the update trial, with the portable packages and this job's downloaded program. It has its own
       # data folder and port, so it runs whether or not the drill passed.
       - name: Update trial
         if: ${{ !cancelled() }}
         timeout-minutes: 45
-        run: bash build/desktop/trial/run-trial.sh update
+        run: bash packages/platform/desktop/trial/run-trial.sh update
 
       - name: Summary
         if: always()
-        run: bash build/desktop/trial/run-trial.sh summary
+        run: bash packages/platform/desktop/trial/run-trial.sh summary
 
       - name: Upload the logs (3 days)
         if: always()
@@ -279,7 +279,7 @@ jobs:
       # The Caddyfile is rendered into the root of the staged app, where the
       # embedded server loads it from.
       - name: Prepare the app and render the templates
-        run: bash build/desktop/trial/run-trial.sh prepare embedded
+        run: bash packages/platform/desktop/trial/run-trial.sh prepare embedded
 
       # The static builder image and a build of PHP need more room than a runner
       # has free. These folders hold tools this job does not use.
@@ -329,35 +329,37 @@ jobs:
           started="$(date +%s)"
           docker build --tag anvil-static --file "$embed/static-build.Dockerfile" "$embed"
           docker create --name anvil-static-tmp anvil-static
-          docker cp anvil-static-tmp:/go/src/app/dist/frankenphp-linux-x86_64 "$trial/install/anvil-books"
+          # run-trial.sh looks for the single program under the product's id ("id" in product.json).
+          program="$trial/install/$(php -r 'echo json_decode(file_get_contents("product.json"), true)["id"];')"
+          docker cp anvil-static-tmp:/go/src/app/dist/frankenphp-linux-x86_64 "$program"
           docker rm anvil-static-tmp
-          chmod +x "$trial/install/anvil-books"
+          chmod +x "$program"
           minutes="$(( ($(date +%s) - started) / 60 ))"
-          bash build/desktop/trial/run-trial.sh note "Build of the single program" "$minutes minutes (the binary is not uploaded)"
+          bash packages/platform/desktop/trial/run-trial.sh note "Build of the single program" "$minutes minutes (the binary is not uploaded)"
 
       - name: PHP extensions
-        run: bash build/desktop/trial/run-trial.sh extensions
+        run: bash packages/platform/desktop/trial/run-trial.sh extensions
 
       - name: First-run steps
-        run: bash build/desktop/trial/run-trial.sh first-run
+        run: bash packages/platform/desktop/trial/run-trial.sh first-run
 
       # New: see the folder job.
       - name: Check the Caddyfile
-        run: bash build/desktop/trial/run-trial.sh validate
+        run: bash packages/platform/desktop/trial/run-trial.sh validate
 
       - name: Start, measure and smoke test
         timeout-minutes: 10
-        run: bash build/desktop/trial/run-trial.sh serve
+        run: bash packages/platform/desktop/trial/run-trial.sh serve
 
       # New: see the folder job. Two installs share the program, and with it the app unpacked from it
       # (where, and whether a second start reuses it, is one of the things this tries).
       - name: Backup and restore drill
         timeout-minutes: 20
-        run: bash build/desktop/trial/run-trial.sh drill
+        run: bash packages/platform/desktop/trial/run-trial.sh drill
 
       - name: Summary
         if: always()
-        run: bash build/desktop/trial/run-trial.sh summary
+        run: bash packages/platform/desktop/trial/run-trial.sh summary
 
       - name: Upload the logs (3 days)
         if: always()
@@ -407,7 +409,7 @@ jobs:
           npm run build
 
       - name: Prepare the app and render the templates
-        run: bash build/desktop/trial/run-trial.sh prepare folder
+        run: bash packages/platform/desktop/trial/run-trial.sh prepare folder
 
       # The release is a zip of a folder: frankenphp.exe, PHP's DLLs, ext\ and php.exe. Its content is put
       # in the install folder next to the app, wherever in the zip the program is. The zip is checked
@@ -475,32 +477,32 @@ jobs:
           Add-Content -LiteralPath (Join-Path $trial 'summary.md') -Value "| FrankenPHP release | $($env:VERSION) $asset, SHA-256 $expected $how; provenance verified |"
 
       - name: PHP extensions
-        run: bash build/desktop/trial/run-trial.sh extensions
+        run: bash packages/platform/desktop/trial/run-trial.sh extensions
 
       - name: First-run steps
-        run: bash build/desktop/trial/run-trial.sh first-run
+        run: bash packages/platform/desktop/trial/run-trial.sh first-run
 
       - name: Check the Caddyfile
-        run: bash build/desktop/trial/run-trial.sh validate
+        run: bash packages/platform/desktop/trial/run-trial.sh validate
 
       - name: Start, measure and smoke test
         timeout-minutes: 10
-        run: bash build/desktop/trial/run-trial.sh serve
+        run: bash packages/platform/desktop/trial/run-trial.sh serve
 
       - name: Backup and restore drill
         timeout-minutes: 20
-        run: bash build/desktop/trial/run-trial.sh drill
+        run: bash packages/platform/desktop/trial/run-trial.sh drill
 
       # New (0.3): see the folder job. The packages hold the release folder the download step unpacked in
       # $RUNNER_TEMP/frankenphp-windows; "Install now" starts the launcher's helper through WMI.
       - name: Update trial
         if: ${{ !cancelled() }}
         timeout-minutes: 60
-        run: bash build/desktop/trial/run-trial.sh update
+        run: bash packages/platform/desktop/trial/run-trial.sh update
 
       - name: Summary
         if: always()
-        run: bash build/desktop/trial/run-trial.sh summary
+        run: bash packages/platform/desktop/trial/run-trial.sh summary
 
       - name: Upload the logs (3 days)
         if: always()

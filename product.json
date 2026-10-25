@@ -1,0 +1,27 @@
+{
+    "key": "books",
+    "name": "Anvil Books",
+    "id": "anvil-books",
+    "summary": "Free, open-source bookkeeping that runs on your own computer.",
+    "palette": "harbor",
+    "theme": "system",
+    "accent": "#1d5fbf",
+    "desktop": {
+        "data_folder": "anvil-books",
+        "port": 48080,
+        "trial_setup": {
+            "chart": {
+                "chart": "template"
+            }
+        }
+    },
+    "words": {
+        "data": "books",
+        "organization": "business",
+        "organization_help": "As you want it to appear on your documents later.",
+        "prerelease": "The bookkeeping itself is not built yet."
+    },
+    "transfer": {
+        "excluded_tables": {}
+    }
+}

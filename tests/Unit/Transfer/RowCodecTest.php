@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Transfer;
 
-use App\Transfer\RowCodec;
-use App\Transfer\TransferException;
+use Anvil\Platform\Transfer\RowCodec;
+use Anvil\Platform\Transfer\TransferException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 

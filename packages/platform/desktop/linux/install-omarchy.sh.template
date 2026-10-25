@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+#
+# Per-user install helper for {{APP_NAME}}, written for Omarchy (an Arch Linux
+# based desktop) and meant to suit any Linux desktop that uses systemd.
+#
+# Status: planned; not built or tested. Template: replace every double-brace
+# placeholder first (list: packages/platform/desktop/README.md).
+#
+# Run it from the unpacked tarball. It:
+#   1. copies the program, the runner (first-run steps, then the server) and the
+#      launcher into ~/.local/bin;
+#   2. offers to add a menu entry that opens the app in its own window
+#      (Chromium app mode);
+#   3. installs the systemd user service, and offers to start it at sign-in.
+#
+# It writes only inside your home folder. It never uses sudo, never installs a
+# package, and never changes a system file. It never touches your data folder.
+#
+# Options:
+#   --yes        answer yes to every question
+#   --dry-run    show what it would do, and change nothing
+#   --uninstall  remove what this script installed (your data is left alone)
+#   -h, --help   show this help
+
+set -euo pipefail
+
+app_name='{{APP_NAME}}'
+assume_yes=no
+dry_run=no
+mode=install
+
+usage() {
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//'
+}
+
+for argument in "$@"; do
+    case "$argument" in
+        --yes) assume_yes=yes ;;
+        --dry-run) dry_run=yes ;;
+        --uninstall) mode=uninstall ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "unknown option: $argument" >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Do not run this as root. It installs for one person, inside their home folder." >&2
+    exit 1
+fi
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bin_dir="$HOME/.local/bin"
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+apps_dir="$data_home/applications"
+icons_dir="$data_home/icons/hicolor/scalable/apps"
+unit_dir="$config_home/systemd/user"
+app_data_dir="$data_home/{{APP_DIR_NAME}}"
+
+# Run a command, or only show it when --dry-run is on.
+run() {
+    if [ "$dry_run" = yes ]; then
+        echo "would run: $*"
+    else
+        "$@"
+    fi
+}
+
+# Ask a yes or no question. The answer is no unless the person types y.
+ask() {
+    if [ "$assume_yes" = yes ]; then
+        return 0
+    fi
+    local reply
+    read -r -p "$1 [y/N] " reply
+    case "$reply" in
+        [Yy] | [Yy][Ee][Ss]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+have_systemd=no
+if command -v systemctl >/dev/null 2>&1; then
+    have_systemd=yes
+fi
+
+install_app() {
+    for needed in '{{BINARY_NAME}}' '{{APP_ID}}-run' '{{APP_ID}}-launch' '{{APP_ID}}.desktop' '{{APP_ID}}.service'; do
+        if [ ! -f "$here/$needed" ]; then
+            echo "Missing $needed next to this script. Run it from the unpacked tarball." >&2
+            exit 1
+        fi
+    done
+
+    ask "Install $app_name for your user account (into $bin_dir)?" || {
+        echo "Nothing changed."
+        exit 0
+    }
+
+    run install -Dm755 "$here/{{BINARY_NAME}}" "$bin_dir/{{BINARY_NAME}}"
+    run install -Dm755 "$here/{{APP_ID}}-run" "$bin_dir/{{APP_ID}}-run"
+    run install -Dm755 "$here/{{APP_ID}}-launch" "$bin_dir/{{APP_ID}}-launch"
+
+    if ask "Add a menu entry that opens $app_name in its own window?"; then
+        run mkdir -p "$apps_dir"
+        if [ "$dry_run" = yes ]; then
+            echo "would write: $apps_dir/{{APP_ID}}.desktop"
+        else
+            sed "s|^Exec={{APP_ID}}-launch|Exec=\"$bin_dir/{{APP_ID}}-launch\"|" \
+                "$here/{{APP_ID}}.desktop" > "$apps_dir/{{APP_ID}}.desktop"
+        fi
+        if [ -f "$here/{{APP_ID}}.svg" ]; then
+            run install -Dm644 "$here/{{APP_ID}}.svg" "$icons_dir/{{APP_ID}}.svg"
+        fi
+        if command -v update-desktop-database >/dev/null 2>&1; then
+            run update-desktop-database "$apps_dir" || true
+        fi
+    fi
+
+    if [ "$have_systemd" = yes ]; then
+        run install -Dm644 "$here/{{APP_ID}}.service" "$unit_dir/{{APP_ID}}.service"
+        run systemctl --user daemon-reload
+        if ask "Start $app_name automatically when you sign in?"; then
+            run systemctl --user enable --now '{{APP_ID}}.service'
+        else
+            echo "The menu entry starts the service when you open it."
+        fi
+    else
+        echo "systemd was not found, so the user service was not installed." >&2
+    fi
+
+    case ":$PATH:" in
+        *":$bin_dir:"*) ;;
+        *) echo "Note: $bin_dir is not on your PATH. Add it so you can run the launcher from a terminal." ;;
+    esac
+
+    echo "Done. Your data will be kept in $app_data_dir"
+}
+
+uninstall_app() {
+    ask "Remove $app_name from your user account? Your data is not removed." || {
+        echo "Nothing changed."
+        exit 0
+    }
+
+    if [ "$have_systemd" = yes ]; then
+        run systemctl --user disable --now '{{APP_ID}}.service' || true
+        run rm -f "$unit_dir/{{APP_ID}}.service"
+        run systemctl --user daemon-reload
+    fi
+    run rm -f "$apps_dir/{{APP_ID}}.desktop"
+    run rm -f "$icons_dir/{{APP_ID}}.svg"
+    run rm -f "$bin_dir/{{APP_ID}}-launch" "$bin_dir/{{APP_ID}}-run" "$bin_dir/{{BINARY_NAME}}"
+
+    echo "Removed. Your data is still in $app_data_dir. Delete that folder yourself if you want it gone."
+}
+
+if [ "$mode" = uninstall ]; then
+    uninstall_app
+else
+    install_app
+fi

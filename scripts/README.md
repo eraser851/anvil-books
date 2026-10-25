@@ -101,18 +101,18 @@ When all links work it prints `PASS: N relative links and images checked in M Ma
 
 ## The template checker
 
-`check-templates.php` lints the desktop and container build templates under `build/`. Run it after you change any of them. It keeps fixed values out of the templates, so that every value that can change is a `{{PLACEHOLDER}}`.
+`check-templates.php` lints the desktop build templates under `packages/platform/desktop/` (the shared platform's desktop build) and the container templates under `build/`. Run it after you change any of them. It keeps fixed values out of the templates, so that every value that can change is a `{{PLACEHOLDER}}`.
 
 ### What it checks
 
-It reads every file under `build/` whose name contains `.template` (the Caddyfile, `php.ini`, launcher, runner and service templates are among them), plus every file called `build.sh`. The smoke test and trial scripts under `build/desktop/trial/` are not templates and are not checked. A file fails if it contains:
+It reads every file under `build/` and `packages/platform/desktop/` whose name contains `.template` (the Caddyfile, `php.ini`, launcher, runner and service templates are among them), plus every file called `build.sh`. The smoke test and trial scripts under `packages/platform/desktop/trial/` are not templates and are not checked. A file fails if it contains:
 
 1. an absolute user path (`C:\Users\`, `/home/` or `/Users/`), or any other Windows drive path;
 2. a hard-coded port number, in an address such as `localhost:3000`, a `--port 3000` style flag, a `PORT=3000` setting, a `:3000` listen address or a `3000:80` mapping (a port inside a placeholder is fine);
 3. a URL with a literal host name or address, or an IP address other than `127.0.0.1`, which is the one address that may be written out;
 4. a hard-coded version number such as `1.2.3`;
 5. an email address;
-6. a placeholder that is not in the table under "Placeholders" in `build/desktop/README.md`;
+6. a placeholder that is not in the table under "Placeholders" in `packages/platform/desktop/README.md`;
 7. an unclosed or malformed `{{`.
 
 A placeholder that is in the table but that no template uses is printed as a `NOTE:` and does not fail the check. Add a new placeholder to the table first, then use it.
@@ -125,14 +125,14 @@ From the repository root, with PHP 8.3 or newer on your PATH:
 php scripts/check-templates.php
 ```
 
-It works the same on Windows, Linux and macOS. To check a different folder, add `--root DIR`; the folder needs its own `build/` folder.
+It works the same on Windows, Linux and macOS. To check a different folder, add `--root DIR`; the folder needs its own `build/` or `packages/platform/desktop/` folder.
 
 ### What you see
 
 One line per problem, then one summary line. The text that matched is shown in quotes.
 
 ```
-build/desktop/linux/launch.sh.template:21: hard-coded port number; use a {{PLACEHOLDER}} "127.0.0.1:8080"
+packages/platform/desktop/linux/launch.sh.template:21: hard-coded port number; use a {{PLACEHOLDER}} "127.0.0.1:8080"
 FAIL: 1 problems in 10 template files checked (870 lines).
 ```
 
@@ -148,17 +148,17 @@ When everything is clean it prints `PASS: N template files checked (M lines); ..
 
 ## The desktop trial scripts
 
-These belong to the desktop toolchain trial described in [`build/desktop/README.md`](../build/desktop/README.md). Nothing here builds, downloads or publishes anything by itself.
+These belong to the desktop toolchain trial described in [`packages/platform/desktop/README.md`](../packages/platform/desktop/README.md). Nothing here builds, downloads or publishes anything by itself.
 
 ### The smoke test
 
-`build/desktop/trial/smoke.sh` checks a running Anvil Books with bash and curl only:
+`packages/platform/desktop/trial/smoke.sh` checks a running Anvil Books (or another application on the shared platform) with bash and curl, and php to read the product's `product.json`:
 
 ```
-bash build/desktop/trial/smoke.sh <base-url> <data-dir>
+bash packages/platform/desktop/trial/smoke.sh <base-url> <data-dir>
 ```
 
-`base-url` is where the app answers (for example the loopback address and its port, with no slash at the end), and `data-dir` is the app's data folder (`ANVIL_DATA_DIR`). It checks that `/up` answers 200 with the body `OK`; that `/` redirects to `/install`; that every response carries the exact Content-Security-Policy and the other security headers; that the pages it fetches have no inline `<script>`, no `<style>`, no `style=` or `on...=` attribute and no `javascript:` link; and a whole walk through the setup wizard with a cookie jar and the page tokens (SQLite with `anvil.sqlite`, an owner with a throwaway password made at run time and never printed, a business name and address, the standard chart, and finish). It then checks that finishing redirects to `/login`, that `install.json` and `settings.json` exist in the data folder, that `settings.json` does not hold the password, and that `/install` now redirects to `/login`.
+`base-url` is where the app answers (for example the loopback address and its port, with no slash at the end), and `data-dir` is the app's data folder (`ANVIL_DATA_DIR`). It checks that `/up` answers 200 with the body `OK`; that `/` redirects to `/install`; that every response carries the exact Content-Security-Policy and the other security headers; that the pages it fetches have no inline `<script>`, no `<style>`, no `style=` or `on...=` attribute and no `javascript:` link; and a whole walk through the setup wizard with a cookie jar and the page tokens (SQLite with `anvil.sqlite`, an owner with a throwaway password made at run time and never printed, a business name and address, then the product's own steps with the answers in `product.json` (`desktop.trial_setup`; for Books, the standard chart), and finish). It then checks that finishing redirects to `/login`, that `install.json` and `settings.json` exist in the data folder, that `settings.json` does not hold the password, and that `/install` now redirects to `/login`.
 
 Run it once, against an app that has not been set up: it finishes setup, so a second run against the same data folder fails at the first wizard step. If `SMOKE_OWNER_PASSWORD_FILE` names a file, it keeps its throwaway owner password there (private to the user, never printed) once the wizard walk has worked, so the backup and restore drill can sign in as the owner afterwards.
 
@@ -172,7 +172,7 @@ It prints one `PASS:` or `FAIL:` line per check, then a summary. Exit codes:
 
 ### The trial steps
 
-`build/desktop/trial/run-trial.sh` holds the steps of the desktop trial, one subcommand each: `prepare`, `extensions`, `first-run`, `validate`, `serve`, `drill`, `note` and `summary`. The manually started workflow `.github/workflows/desktop-trial.yml` calls them; the header of the script says what each does. It runs on Linux and, under Git Bash, on Windows (the platform is read from `uname`): on Linux it drives the runner script, on Windows the launcher through `powershell.exe`.
+`packages/platform/desktop/trial/run-trial.sh` holds the steps of the desktop trial, one subcommand each: `prepare`, `extensions`, `first-run`, `validate`, `serve`, `drill`, `note` and `summary`. The manually started workflow `.github/workflows/desktop-trial.yml` calls them; the header of the script says what each does. It runs on Linux and, under Git Bash, on Windows (the platform is read from `uname`): on Linux it drives the runner script, on Windows the launcher through `powershell.exe`.
 
 - `validate` checks the rendered Caddyfile with the program's `validate`, before any server is started with it (the PHP upload limits in it are a setting FrankenPHP stops on if it does not know it).
 - `serve` starts the server, times `/up`, checks it listens on 127.0.0.1 only, checks the scheduler started beside it, runs the smoke test above, loads the sign-in page 50 times, stops the server and checks the scheduler stopped with it.

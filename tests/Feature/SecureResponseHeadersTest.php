@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Middleware\SecureResponseHeaders;
+use Anvil\Platform\Http\Middleware\SecureResponseHeaders;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;

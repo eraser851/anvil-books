@@ -2,7 +2,7 @@
 
 namespace Tests\Unit\Transfer;
 
-use App\Transfer\FileChanges;
+use Anvil\Platform\Transfer\FileChanges;
 use Tests\TestCase;
 
 /**

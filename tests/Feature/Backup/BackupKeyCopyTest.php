@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Backup\BackupKeyFile;
-use App\Backup\BackupKeyState;
+use Anvil\Platform\Backup\BackupKeyFile;
+use Anvil\Platform\Backup\BackupKeyState;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;

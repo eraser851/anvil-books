@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Install;
 
+use Anvil\Platform\Install\SetupDatabase;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\SettingsStore;
-use App\Install\SetupDatabase;
+use Anvil\Platform\Support\LiveConfiguration;
 use App\Models\User;
-use App\Support\LiveConfiguration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\RunsOnEngines;

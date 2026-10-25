@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Install;
 
-use Anvil\Platform\SettingsStore;
+use App\Install\ChartStep;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,7 +24,7 @@ final class ChartRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'chart' => ['required', Rule::in(SettingsStore::CHARTS)],
+            'chart' => ['required', Rule::in(array_keys(ChartStep::CHOICES))],
         ];
     }
 

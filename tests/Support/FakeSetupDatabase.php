@@ -2,7 +2,7 @@
 
 namespace Tests\Support;
 
-use App\Install\SetupDatabase;
+use Anvil\Platform\Install\SetupDatabase;
 
 /**
  * Stands in for SetupDatabase in the setup wizard's tests. It records the

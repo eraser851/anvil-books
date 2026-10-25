@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('anvil-ui::layouts.app')
 
 @section('title', 'Design system')
 @section('eyebrow', 'Development')

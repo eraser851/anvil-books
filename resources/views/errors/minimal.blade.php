@@ -1,4 +1,4 @@
-@extends('layouts.plain')
+@extends('anvil-ui::layouts.plain')
 
 {{--
     The one layout every error page uses. A page only sets:

@@ -2,12 +2,12 @@
 
 namespace Tests\Unit\Update;
 
-use App\Update\PackageBuilder;
-use App\Update\TrustedKeys;
-use App\Update\UpdateException;
-use App\Update\UpdateFormat;
-use App\Update\UpdatePackage;
-use App\Update\UpdateSignature;
+use Anvil\Platform\Update\PackageBuilder;
+use Anvil\Platform\Update\TrustedKeys;
+use Anvil\Platform\Update\UpdateException;
+use Anvil\Platform\Update\UpdateFormat;
+use Anvil\Platform\Update\UpdatePackage;
+use Anvil\Platform\Update\UpdateSignature;
 use Tests\Support\MakesUpdates;
 use Tests\TestCase;
 use ZipArchive;

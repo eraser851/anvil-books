@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Update;
 
+use Anvil\Platform\Update\UpdateService;
+use Anvil\Platform\Update\UpdateState;
 use App\Models\User;
-use App\Update\UpdateService;
-use App\Update\UpdateState;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;

@@ -1,0 +1,80 @@
+@extends('anvil-ui::layouts.base')
+
+{{--
+    The application layout: sidebar on the left, page on the right.
+
+    Sections a page can fill:
+      title    the browser tab title
+      eyebrow  the small label above the heading
+      heading  the page heading (also the tab title if "title" is empty)
+      actions  buttons at the right of the heading
+      content  the page
+
+    The navigation is the application's own: the view named by
+    config('anvil.views.navigation').
+    $brandLogo is the logo to show beside the name, or null (the platform
+    gives it; see Anvil\Platform\Support\BrandLogo).
+--}}
+
+@use('Anvil\Ui\Palettes')
+
+@section('body')
+    <a class="skip-link" href="#main">Skip to the page</a>
+
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="{{ route('home') }}">
+                {{-- The logo is from this site only (the upload, or a path in public/): remote images are not allowed. --}}
+                @if (($brandLogo ?? null) !== null)
+                    <img src="{{ $brandLogo }}" alt="">
+                @endif
+                <span>{{ config('anvil.name') }}</span>
+            </a>
+
+            @include(config('anvil.views.navigation'))
+
+            <div class="sidebar-footer">
+                <label for="palette-select">Theme</label>
+                <select id="palette-select" data-palette-select>
+                    @foreach (Palettes::shipped() as $key)
+                        <option value="{{ $key }}" @selected($appearance->palette === $key)>{{ Palettes::label($key) }}</option>
+                    @endforeach
+                    @if ($appearance->hasSavedCustom())
+                        <option value="{{ Palettes::CUSTOM }}"
+                                data-href="{{ route('appearance.custom', ['v' => $appearance->customHash()]) }}"
+                                @selected($appearance->palette === Palettes::CUSTOM)>{{ Palettes::label(Palettes::CUSTOM) }}</option>
+                    @endif
+                </select>
+                <button type="button" data-theme-toggle aria-label="Color mode: {{ $appearance->mode }}.">
+                    Mode: <span data-theme-label>{{ ucfirst($appearance->mode) }}</span>
+                </button>
+
+                @auth
+                    <form method="post" action="{{ route('logout') }}" class="stack-sm">
+                        @csrf
+                        <p class="signed-in">Signed in as {{ auth()->user()->name }}</p>
+                        <button type="submit">Sign out</button>
+                    </form>
+                @endauth
+            </div>
+        </aside>
+
+        <div class="page-wrap">
+            <header class="topbar">
+                <div>
+                    @hasSection('eyebrow')
+                        <p class="eyebrow">@yield('eyebrow')</p>
+                    @endif
+                    <h1>@yield('heading', config('anvil.name'))</h1>
+                </div>
+                @hasSection('actions')
+                    <div class="cluster">@yield('actions')</div>
+                @endif
+            </header>
+
+            <main id="main" class="page-content">
+                @yield('content')
+            </main>
+        </div>
+    </div>
+@endsection

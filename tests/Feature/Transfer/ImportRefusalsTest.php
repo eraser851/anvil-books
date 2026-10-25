@@ -3,9 +3,9 @@
 namespace Tests\Feature\Transfer;
 
 use Anvil\Platform\InstallState;
+use Anvil\Platform\Transfer\Importer;
+use Anvil\Platform\Transfer\TransferException;
 use App\Models\User;
-use App\Transfer\Importer;
-use App\Transfer\TransferException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;

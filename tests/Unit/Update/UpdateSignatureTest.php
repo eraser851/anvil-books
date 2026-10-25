@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Update;
 
-use App\Update\TrustedKeys;
-use App\Update\UpdateException;
-use App\Update\UpdateSignature;
+use Anvil\Platform\Update\TrustedKeys;
+use Anvil\Platform\Update\UpdateException;
+use Anvil\Platform\Update\UpdateSignature;
 use PHPUnit\Framework\TestCase;
 
 /**

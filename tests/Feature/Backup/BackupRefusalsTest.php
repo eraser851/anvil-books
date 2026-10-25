@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Backup\BackupKeyFile;
+use Anvil\Platform\Backup\BackupKeyFile;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Install;
 
-use App\Install\RestoredNotice;
+use Anvil\Platform\Install\RestoredNotice;
 use Illuminate\Http\Request;
 use Tests\Concerns\StartsSignedOut;
 use Tests\TestCase;

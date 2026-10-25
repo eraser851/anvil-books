@@ -4,7 +4,7 @@ namespace Tests\Support;
 
 use Anvil\Platform\Branding;
 use Anvil\Platform\SettingsStore;
-use App\Transfer\Exporter;
+use Anvil\Platform\Transfer\Exporter;
 use FilesystemIterator;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;

@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Backup;
 
-use App\Backup\BackupException;
-use App\Backup\BackupHeader;
-use App\Backup\BackupSecret;
+use Anvil\Platform\Backup\BackupException;
+use Anvil\Platform\Backup\BackupHeader;
+use Anvil\Platform\Backup\BackupSecret;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 

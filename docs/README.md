@@ -30,6 +30,7 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 
 - [Security model](security-model.md): how the app protects your data.
 - [Architecture](architecture.md): how the code is organized.
+- [The shared platform](shared-platform.md): what Anvil Books shares with Anvil Keep (setup, sign-in, the Settings pages, backups, export, updates, the look and the desktop build), and how an application uses it.
 - [Release process](release-process.md): how versions are made.
 - [FAQ](faq.md): short answers to common questions.
 

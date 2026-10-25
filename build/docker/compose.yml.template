@@ -1,7 +1,7 @@
 # {{APP_NAME}} - Docker Compose template. Optional; never required.
 #
 # Status: planned; not built or tested. There is no image yet. Replace every
-# double-brace placeholder first (list: build/desktop/README.md).
+# double-brace placeholder first (list: packages/platform/desktop/README.md).
 #
 # One service and one named volume.
 #

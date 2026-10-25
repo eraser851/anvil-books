@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Transfer;
 
-use App\Transfer\ExportArchive;
+use Anvil\Platform\Transfer\ExportArchive;
 use Illuminate\Support\ViewErrorBag;
 use ReflectionProperty;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -76,7 +76,7 @@ class ExportPageTest extends TestCase
     public function test_the_page_says_so_and_turns_the_button_off_when_php_has_no_zip_support(): void
     {
         // The page is given "available" by the controller; here it is told that PHP has no zip extension.
-        $html = view('settings.export', ['available' => false, 'errors' => new ViewErrorBag])->render();
+        $html = view('anvil-platform::settings.export', ['available' => false, 'errors' => new ViewErrorBag])->render();
 
         $this->assertStringContainsString('Exports cannot be made here', $html);
         $this->assertStringContainsString('the zip extension', $html);

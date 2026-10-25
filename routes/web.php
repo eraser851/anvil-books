@@ -1,83 +1,20 @@
 <?php
 
-use App\Http\Controllers\AppearanceController;
-use App\Http\Controllers\Auth\SignInController;
-use App\Http\Controllers\BackupsController;
-use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\DesignController;
-use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\InstallController;
-use App\Http\Controllers\InstallImportController;
-use App\Http\Controllers\InstallRestoreController;
-use App\Http\Controllers\NotFoundController;
-use App\Http\Controllers\UpdatesController;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Session\Middleware\StartSession;
+use App\Http\Controllers\Install\ChartController;
 use Illuminate\Support\Facades\Route;
-use Illuminate\View\Middleware\ShareErrorsFromSession;
 
-// First-run setup. Until setup has finished, every other page sends people here;
-// once it has finished, these pages send people to the sign-in page (see InstallGuard).
-// The steps open only after the setup code has been entered, and each one only
-// when the steps before it are done (see EnsureInstallStep). Every address here is
-// rate-limited; the code and the connection test more tightly (see AnvilServiceProvider).
-Route::prefix('install')->name('install.')->middleware('throttle:install')->controller(InstallController::class)->group(function (): void {
-    Route::get('/', 'welcome')->name('welcome');
-
-    Route::middleware('throttle:install-code')->group(function (): void {
-        Route::get('/unlock', 'unlockFromLink')->name('unlock.link');
-        Route::post('/unlock', 'unlock')->name('unlock');
-    });
-
-    Route::middleware('install.step:database')->group(function (): void {
-        Route::get('/database', 'database')->name('database');
-        Route::post('/database', 'storeDatabase')->name('database.store');
-        Route::post('/database/test', 'testDatabase')->name('database.test')->middleware('throttle:install-connection-test');
-    });
-
-    Route::middleware('install.step:owner')->group(function (): void {
-        Route::get('/owner', 'owner')->name('owner');
-        Route::post('/owner', 'storeOwner')->name('owner.store');
-
-        // Instead of making an owner: bring in an export from another install of the
-        // same version. Open once the database is chosen, closed when setup is finished.
-        Route::get('/import', [InstallImportController::class, 'show'])->name('import');
-        Route::post('/import', [InstallImportController::class, 'store'])->name('import.store')->middleware('throttle:install-import');
-
-        // Also instead of making an owner: restore an encrypted backup (the backup file, and the
-        // key file or passphrase that opens it). Same gates as the import, and the same restore as
-        // "php artisan anvil:backup:restore": the same version, an empty database, every check.
-        Route::get('/restore', [InstallRestoreController::class, 'show'])->name('restore');
-        Route::post('/restore', [InstallRestoreController::class, 'store'])->name('restore.store')->middleware('throttle:install-restore');
-    });
-
-    Route::middleware('install.step:business')->group(function (): void {
-        Route::get('/business', 'business')->name('business');
-        Route::post('/business', 'storeBusiness')->name('business.store');
-    });
-
-    Route::middleware('install.step:chart')->group(function (): void {
-        Route::get('/chart', 'chart')->name('chart');
-        Route::post('/chart', 'storeChart')->name('chart.store');
-    });
-
-    Route::middleware('install.step:done')->group(function (): void {
-        Route::get('/done', 'review')->name('done');
-        Route::post('/done', 'finish')->name('finish');
-    });
+// Books' own setup step, in the shared wizard (see docs/shared-platform.md, "The setup
+// steps"): how to start the chart of accounts. The rest of /install is the platform's.
+Route::prefix('install')->name('install.')->middleware(['throttle:install', 'install.step:chart'])->group(function (): void {
+    Route::get('/chart', [ChartController::class, 'show'])->name('chart');
+    Route::post('/chart', [ChartController::class, 'store'])->name('chart.store');
 });
 
-// Signing in and out. Wrong passwords are limited per account (see SignInRequest)
-// and every sign-in attempt per network address (see AnvilServiceProvider).
-Route::middleware('guest')->group(function (): void {
-    Route::get('/login', [SignInController::class, 'create'])->name('login');
-    Route::post('/login', [SignInController::class, 'store'])->name('login.store')->middleware('throttle:sign-in');
-});
-
-Route::post('/logout', [SignInController::class, 'destroy'])->name('logout')->middleware('auth');
-
-// Everything else needs a signed-in person.
+// Books' own pages need a signed-in person. Setup, signing in, the health check and the
+// Settings pages are the shared platform's (packages/platform/routes/web.php and
+// packages/ui/routes/web.php).
 Route::middleware('auth')->group(function (): void {
     Route::get('/', HomeController::class)->name('home');
 
@@ -85,61 +22,4 @@ Route::middleware('auth')->group(function (): void {
     if (config('anvil.design_page')) {
         Route::get('/design', DesignController::class)->name('design');
     }
-
-    Route::get('/settings/appearance', [AppearanceController::class, 'edit'])->name('appearance.edit');
-    Route::post('/settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
-    Route::get('/settings/appearance/preview', [AppearanceController::class, 'preview'])->name('appearance.preview');
-
-    // Branding: the business name and address, the logo and the accent color.
-    // Each part has its own form, so a mistake in one does not hold back another.
-    Route::get('/settings/branding', [BrandingController::class, 'edit'])->name('branding.edit');
-    Route::post('/settings/branding/business', [BrandingController::class, 'updateBusiness'])->name('branding.business.update');
-    Route::post('/settings/branding/logo', [BrandingController::class, 'storeLogo'])->name('branding.logo.update');
-    Route::delete('/settings/branding/logo', [BrandingController::class, 'destroyLogo'])->name('branding.logo.destroy');
-    Route::post('/settings/branding/accent', [BrandingController::class, 'updateAccent'])->name('branding.accent.update');
-
-    // Export: everything in this install as one ZIP file. The download is limited to a few a minute.
-    Route::get('/settings/export', [ExportController::class, 'show'])->name('export.show');
-    Route::post('/settings/export', [ExportController::class, 'download'])->name('export.download')->middleware('throttle:export');
-
-    // Backups: encrypted, kept in the backups folder, for the owner only. Anyone
-    // else gets a 403. The rate limits are for each signed-in person, so someone
-    // who may not use the page cannot use up the owner's.
-    Route::middleware('can:manage-backups')->group(function (): void {
-        Route::get('/settings/backups', [BackupsController::class, 'show'])->name('backups.show');
-        Route::post('/settings/backups', [BackupsController::class, 'run'])->name('backups.run')->middleware('throttle:backup-now');
-        Route::post('/settings/backups/key', [BackupsController::class, 'createKey'])->name('backups.key.create')->middleware('throttle:backup-now');
-        Route::post('/settings/backups/key/copy', [BackupsController::class, 'copyKey'])->name('backups.key.copy')->middleware('throttle:backup-key-copy');
-        Route::post('/settings/backups/key/saved', [BackupsController::class, 'keySaved'])->name('backups.key.saved')->middleware('throttle:backup-key-saved');
-        Route::post('/settings/backups/download', [BackupsController::class, 'download'])->name('backups.download')->middleware('throttle:backup-download');
-    });
-
-    // Updates: installing a newer version from a package the owner downloaded, for the owner
-    // only. Preparing reads and unpacks a whole package, and installing restarts the app, so
-    // both are limited to a few a minute for each signed-in person.
-    Route::middleware('can:manage-updates')->group(function (): void {
-        Route::get('/settings/updates', [UpdatesController::class, 'show'])->name('updates.show');
-        Route::post('/settings/updates', [UpdatesController::class, 'prepare'])->name('updates.prepare')->middleware('throttle:update');
-        Route::post('/settings/updates/install', [UpdatesController::class, 'install'])->name('updates.install')->middleware('throttle:update');
-        Route::post('/settings/updates/discard', [UpdatesController::class, 'discard'])->name('updates.discard')->middleware('throttle:update');
-    });
 });
-
-// A stylesheet: no session, so fetching it writes nothing and sets no cookie. It
-// only repeats the colors saved in the visitor's own cookie, so it needs no sign-in.
-Route::get('/appearance/custom.css', [AppearanceController::class, 'stylesheet'])
-    ->name('appearance.custom')
-    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
-
-// The uploaded logo, as an image: no session, so fetching it writes nothing and
-// sets no cookie. It needs no sign-in, because the sign-in page shows it. Before
-// setup has finished it is not reachable: like every page, it goes to /install.
-Route::get('/branding/logo', [BrandingController::class, 'logo'])
-    ->name('branding.logo')
-    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
-
-// Addresses that match nothing still pass through the web middleware, so
-// before setup finishes they go to /install instead of showing a 404. This is
-// Route::fallback() for every request method, so a form posted to an address
-// that does not exist still gets a 404 and not a 405.
-Route::any('{fallbackPlaceholder}', NotFoundController::class)->where('fallbackPlaceholder', '.*')->fallback();

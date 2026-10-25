@@ -65,7 +65,7 @@ The product name (`ANVIL_PRODUCT_NAME`) is not changed from the app: the sidebar
 
 ## Backups
 
-Encrypted backups are described in [backup and restore](backup-restore.md). Their settings are read from the environment (the `.env` file, or the real environment of the process). All are optional; the defaults are in `config/anvil.php`.
+Encrypted backups are described in [backup and restore](backup-restore.md). Their settings are read from the environment (the `.env` file, or the real environment of the process). All are optional; the defaults are in `packages/platform/config/anvil.php` (the shared platform's configuration; see [the shared platform](shared-platform.md)).
 
 | Setting | What it does | Default |
 |---|---|---|

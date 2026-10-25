@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Backup\BackupKeyFile;
+use Anvil\Platform\Backup\BackupKeyFile;
 use App\Models\User;
 use FilesystemIterator;
 use Illuminate\Support\Facades\DB;

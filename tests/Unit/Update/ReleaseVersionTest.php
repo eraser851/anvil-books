@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Update;
 
-use App\Support\ReleaseFile;
-use App\Update\ReleaseVersion;
+use Anvil\Core\ReleaseFile;
+use Anvil\Platform\Update\ReleaseVersion;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

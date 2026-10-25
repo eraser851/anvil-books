@@ -123,13 +123,13 @@ class FontFilesTest extends TestCase
     public function test_the_page_script_and_the_mode_script_are_separate_files_in_the_manifest(): void
     {
         $this->assertArrayHasKey('resources/js/app.js', $this->manifest);
-        $this->assertArrayHasKey('resources/js/theme-init.js', $this->manifest);
+        $this->assertArrayHasKey('packages/ui/resources/js/theme-init.js', $this->manifest);
         $this->assertArrayHasKey('resources/css/app.css', $this->manifest);
 
         // theme-init.js runs as a plain script, so it must not import another chunk.
-        $this->assertArrayNotHasKey('imports', $this->manifest['resources/js/theme-init.js']);
+        $this->assertArrayNotHasKey('imports', $this->manifest['packages/ui/resources/js/theme-init.js']);
 
-        $built = (string) file_get_contents(public_path('build/'.$this->manifest['resources/js/theme-init.js']['file']));
+        $built = (string) file_get_contents(public_path('build/'.$this->manifest['packages/ui/resources/js/theme-init.js']['file']));
 
         $this->assertDoesNotMatchRegularExpression('/^\s*(import|export)\b/m', $built);
     }

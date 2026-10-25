@@ -22,18 +22,23 @@ class NoInlineCodeTest extends TestCase
     use AssertsStrictMarkup;
 
     /**
-     * Every Blade file under resources/views.
+     * Every Blade file under resources/views, and under the views of the shared
+     * packages (packages/*\/resources/views).
      *
      * @return list<string>
      */
     private function bladeFiles(): array
     {
         $files = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path('views'), RecursiveDirectoryIterator::SKIP_DOTS));
+        $folders = [resource_path('views'), ...(glob(base_path('packages/*/resources/views'), GLOB_ONLYDIR) ?: [])];
 
-        foreach ($iterator as $file) {
-            if (str_ends_with($file->getFilename(), '.blade.php')) {
-                $files[] = $file->getPathname();
+        foreach ($folders as $folder) {
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, RecursiveDirectoryIterator::SKIP_DOTS));
+
+            foreach ($iterator as $file) {
+                if (str_ends_with($file->getFilename(), '.blade.php')) {
+                    $files[] = $file->getPathname();
+                }
             }
         }
 
@@ -57,7 +62,7 @@ class NoInlineCodeTest extends TestCase
             $source = (string) file_get_contents($path);
             // Blade comments are removed before output, so they may mention these things.
             $source = (string) preg_replace('/\{\{--.*?--\}\}/s', '', $source);
-            $name = str_replace('\\', '/', substr($path, strlen(resource_path('views')) + 1));
+            $name = str_replace('\\', '/', substr($path, strlen(base_path()) + 1));
 
             $this->assertDoesNotMatchRegularExpression('/<style\b/i', $source, "{$name}: <style> block");
             $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $source, "{$name}: style attribute");

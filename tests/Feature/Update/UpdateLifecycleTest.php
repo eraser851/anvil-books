@@ -2,16 +2,16 @@
 
 namespace Tests\Feature\Update;
 
-use App\Backup\BackupFormat;
-use App\Backup\BackupRuns;
-use App\Backup\BackupService;
-use App\Backup\BackupStore;
-use App\Backup\KeySource;
-use App\Update\UpdateBusyException;
-use App\Update\UpdateException;
-use App\Update\UpdateHelper;
-use App\Update\UpdateService;
-use App\Update\UpdateState;
+use Anvil\Platform\Backup\BackupFormat;
+use Anvil\Platform\Backup\BackupRuns;
+use Anvil\Platform\Backup\BackupService;
+use Anvil\Platform\Backup\BackupStore;
+use Anvil\Platform\Backup\KeySource;
+use Anvil\Platform\Update\UpdateBusyException;
+use Anvil\Platform\Update\UpdateException;
+use Anvil\Platform\Update\UpdateHelper;
+use Anvil\Platform\Update\UpdateService;
+use Anvil\Platform\Update\UpdateState;
 use Carbon\CarbonImmutable;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesBackups;
@@ -23,7 +23,7 @@ use Tests\TestCase;
  * After an update is prepared: the check the helper makes before it stops
  * anything, the backup just before the update, how an update's end is recorded,
  * throwing a prepared update away, and starting the helper. The helper itself is
- * the launchers' (build/desktop) and is tried in the desktop trial; here it is a
+ * the launchers' (packages/platform/desktop) and is tried in the desktop trial; here it is a
  * stand-in that records what it was asked to do.
  */
 class UpdateLifecycleTest extends TestCase

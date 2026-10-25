@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use Anvil\Platform\AppKey;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\SettingsStore;
-use App\Support\LiveConfiguration;
+use Anvil\Platform\Support\LiveConfiguration;
 use Tests\TestCase;
 
 /**

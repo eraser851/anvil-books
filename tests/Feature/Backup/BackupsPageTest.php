@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Backup\BackupFormat;
-use App\Backup\BackupKeyFile;
-use App\Backup\BackupRuns;
+use Anvil\Platform\Backup\BackupFormat;
+use Anvil\Platform\Backup\BackupKeyFile;
+use Anvil\Platform\Backup\BackupRuns;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +22,7 @@ use Tests\TestCase;
  * now", the key, the download and its limit.
  *
  * The owner is the first account (the lowest id in the users table; see
- * App\Support\Owner), so these tests save two accounts: id 1, the owner, and id 2.
+ * Anvil\Platform\Support\Owner), so these tests save two accounts: id 1, the owner, and id 2.
  */
 class BackupsPageTest extends TestCase
 {

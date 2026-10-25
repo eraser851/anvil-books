@@ -2,14 +2,14 @@
 
 namespace Tests\Feature\Update;
 
+use Anvil\Platform\Backup\BackupKeyFile;
+use Anvil\Platform\Backup\KeySource;
 use Anvil\Platform\InstallState;
-use App\Backup\BackupKeyFile;
-use App\Backup\KeySource;
-use App\Update\UpdateException;
-use App\Update\UpdateService;
-use App\Update\UpdateSignature;
-use App\Update\UpdateState;
-use App\Update\UpdateTarget;
+use Anvil\Platform\Update\UpdateException;
+use Anvil\Platform\Update\UpdateService;
+use Anvil\Platform\Update\UpdateSignature;
+use Anvil\Platform\Update\UpdateState;
+use Anvil\Platform\Update\UpdateTarget;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesBackups;
 use Tests\Support\MakesUpdates;

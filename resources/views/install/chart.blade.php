@@ -1,4 +1,6 @@
-@extends('layouts.plain')
+@extends('anvil-ui::layouts.plain')
+
+@use('Anvil\Platform\Install\Wizard')
 
 @section('title', 'Chart of accounts')
 
@@ -6,11 +8,11 @@
     <form method="post" action="{{ route('install.chart.store') }}" class="stack-lg" novalidate>
         @csrf
 
-        @include('install.partials.heading', ['step' => 'chart', 'title' => 'Chart of accounts'])
+        @include('anvil-platform::install.partials.heading', ['step' => 'chart', 'title' => 'Chart of accounts'])
 
         <p class="muted">The chart of accounts is the list of accounts your books use, such as income, expenses and bank accounts. How do you want to start?</p>
 
-        @include('install.partials.errors')
+        @include('anvil-platform::install.partials.errors')
 
         <fieldset class="field">
             <legend class="visually-hidden">How to start your chart of accounts</legend>
@@ -36,7 +38,7 @@
         </div>
 
         <div class="cluster">
-            <a class="button secondary" href="{{ route('install.business') }}">Back</a>
+            <a class="button secondary" href="{{ route(Wizard::route(Wizard::previous('chart'))) }}">Back</a>
             <button type="submit" class="button primary">Continue</button>
         </div>
     </form>

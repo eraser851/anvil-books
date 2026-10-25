@@ -2,9 +2,12 @@
 
 namespace Tests\Unit\Update;
 
-use App\Update\UpdateException;
-use App\Update\UpdateFormat;
-use App\Update\UpdateManifest;
+use Anvil\Core\ProductDefinition;
+use Anvil\Platform\Update\UpdateException;
+use Anvil\Platform\Update\UpdateFormat;
+use Anvil\Platform\Update\UpdateManifest;
+use Illuminate\Config\Repository;
+use Illuminate\Container\Container;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,6 +37,27 @@ class UpdateManifestTest extends TestCase
                 ['path' => 'launcher.ps1', 'size' => 20, 'sha256' => self::HASH, 'mode' => '0644'],
             ],
         ];
+    }
+
+    /**
+     * The package's top folder and its runner are named after the product
+     * (config('anvil.id')). These tests need no running application, so they get
+     * the product's names from product.json, as the package build does.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $product = ProductDefinition::load(dirname(__DIR__, 3).DIRECTORY_SEPARATOR.'product.json');
+        Container::setInstance($container = new Container);
+        $container->instance('config', new Repository(['anvil' => ['product' => $product->key, 'id' => $product->id, 'name' => $product->name]]));
+    }
+
+    protected function tearDown(): void
+    {
+        Container::setInstance(null);
+
+        parent::tearDown();
     }
 
     private static function json(array $data): string

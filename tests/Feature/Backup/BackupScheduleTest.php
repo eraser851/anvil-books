@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Backup\BackupSchedule;
+use Anvil\Platform\Backup\BackupSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;

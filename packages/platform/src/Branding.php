@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform;
 
+use Anvil\Ui\InstallAccent;
 use InvalidArgumentException;
 use JsonException;
 
@@ -27,7 +28,7 @@ use JsonException;
  * Writes are atomic, and both files are private to their owner (mode 0600,
  * where the platform supports it).
  */
-final class Branding
+final class Branding implements InstallAccent
 {
     public const FILE = 'branding.json';
 

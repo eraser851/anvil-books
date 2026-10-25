@@ -222,20 +222,20 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/keys" dist
           chmod 700 "$RUNNER_TEMP/keys"
-          id="$(php build/desktop/package/make-package.php key "$RUNNER_TEMP/keys/throwaway-signing.key" dist/update-public-key.txt)"
+          id="$(php packages/platform/desktop/package/make-package.php key "$RUNNER_TEMP/keys/throwaway-signing.key" dist/update-public-key.txt)"
           echo "Packages signed with the throwaway key $id (made in this run, deleted at its end; not a release key)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build the Windows package
         env:
           VERSION: ${{ inputs.version }}
           PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/throwaway-signing.key
-        run: bash build/desktop/package/package.sh windows "$VERSION" "$WINDOWS_RELEASE_DIR" dist
+        run: bash packages/platform/desktop/package/package.sh windows "$VERSION" "$WINDOWS_RELEASE_DIR" dist
 
       - name: Build the Linux package
         env:
           VERSION: ${{ inputs.version }}
           PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/throwaway-signing.key
-        run: bash build/desktop/package/package.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux/frankenphp" dist
+        run: bash packages/platform/desktop/package/package.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux/frankenphp" dist
 
       # The same programs and app, relabelled, signed with the same throwaway key: the update to try by hand.
       # (The updater itself refuses it if it is not later than the installed version.)
@@ -246,8 +246,8 @@ jobs:
           PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/throwaway-signing.key
         run: |
           set -euo pipefail
-          bash build/desktop/package/package.sh windows "$VERSION" "$WINDOWS_RELEASE_DIR" dist
-          bash build/desktop/package/package.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux/frankenphp" dist
+          bash packages/platform/desktop/package/package.sh windows "$VERSION" "$WINDOWS_RELEASE_DIR" dist
+          bash packages/platform/desktop/package/package.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux/frankenphp" dist
 
       - name: Remove the signing key
         if: always()

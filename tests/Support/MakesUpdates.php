@@ -2,12 +2,12 @@
 
 namespace Tests\Support;
 
-use App\Update\PackageBuilder;
-use App\Update\UpdateFormat;
-use App\Update\UpdateHelper;
-use App\Update\UpdateManifest;
-use App\Update\UpdateSignature;
-use App\Update\UpdateTarget;
+use Anvil\Platform\Update\PackageBuilder;
+use Anvil\Platform\Update\UpdateFormat;
+use Anvil\Platform\Update\UpdateHelper;
+use Anvil\Platform\Update\UpdateManifest;
+use Anvil\Platform\Update\UpdateSignature;
+use Anvil\Platform\Update\UpdateTarget;
 use ArrayObject;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
@@ -17,7 +17,7 @@ use ZipArchive;
 /**
  * Helpers for the update tests: a throwaway signing key that the app trusts, a
  * pretend program folder (the "install"), and update packages built the way the
- * package build makes them (App\Update\PackageBuilder), for any version, platform
+ * package build makes them (Anvil\Platform\Update\PackageBuilder), for any version, platform
  * or key a test needs. The update helper of the launchers cannot run in a test,
  * so a stand-in records what it was asked to start.
  *

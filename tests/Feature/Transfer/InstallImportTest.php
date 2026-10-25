@@ -90,7 +90,7 @@ class InstallImportTest extends TestCase
 
     public function test_the_import_page_says_so_and_turns_the_form_off_when_php_has_no_zip_support(): void
     {
-        $html = view('install.import', ['available' => false, 'uploadLimit' => '2M', 'errors' => new ViewErrorBag])->render();
+        $html = view('anvil-platform::install.import', ['available' => false, 'uploadLimit' => '2M', 'errors' => new ViewErrorBag])->render();
 
         $this->assertStringContainsString('Exports cannot be read here', $html);
         $this->assertMatchesRegularExpression('~<input id="field-export"[^>]*\sdisabled~', $html);

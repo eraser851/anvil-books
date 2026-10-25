@@ -80,7 +80,7 @@ That backup is kept by the [retention rules](backup-restore.md#keeping-the-right
 
 ## The package
 
-The portable ZIP and the update package are the same file, built by `build/desktop/package/package.sh` (see [building the packages](#building-the-packages)). Its format is "anvil-update", version 1.
+The portable ZIP and the update package are the same file, built by `packages/platform/desktop/package/package.sh` (see [building the packages](#building-the-packages)). Its format is "anvil-update", version 1.
 
 - **One top folder**, `anvil-books/`, so unpacking it by hand gives one folder: the program folder.
 - **The program files.** Windows: FrankenPHP's release folder (the server `frankenphp.exe`, `php.exe`, PHP's DLLs, `ext\`), with `php.ini`, the `Caddyfile`, `launcher.ps1`, `start.cmd`, `README.txt`, `LICENSE` and `app\`. Linux: the server `frankenphp`, the `Caddyfile`, the runner `anvil-books-run`, `anvil-books-launch`, the menu entry `anvil-books.desktop`, `README.txt`, `LICENSE` and `app/`.
@@ -109,7 +109,7 @@ The alternative that was turned down, a signing key in a GitHub Actions secret b
 
 ### Checking for updates
 
-Not built. There are no public releases (the repository is private), and an app that looks for updates by itself is an app that talks to someone on its own, which this one does not do. `config/anvil.php` has `update.check_url`, which is null; the recommendation is a "Check now" button, only ever pressed by a person, that reads the public list of GitHub Releases and says whether a newer version exists, never downloading anything without asking.
+Not built. There are no public releases (the repository is private), and an app that looks for updates by itself is an app that talks to someone on its own, which this one does not do. The platform's configuration (`packages/platform/config/anvil.php`) has `update.check_url`, which is null; the recommendation is a "Check now" button, only ever pressed by a person, that reads the public list of GitHub Releases and says whether a newer version exists, never downloading anything without asking.
 
 ## Web installs
 
@@ -117,7 +117,7 @@ Not yet. The checks of the package, the backup first and the record are in the a
 
 ## Building the packages
 
-`build/desktop/package/package.sh <windows|linux> <version> <program> <out-dir>` stages the app the way every desktop build does (`build/desktop/package/stage-app.sh`: links resolved, no development files, no cached configuration, `RELEASE.json` written), writes the signing key's public half into the app's trusted keys, renders the templates (the Caddyfile, the launcher or runner, `php.ini`, `start.cmd`, `README.txt`), adds the FrankenPHP program, and then `build/desktop/package/make-package.php` writes the signed manifest and the ZIP with the application's own classes, opens the result the way the updater does, and writes `SHA256SUMS`. The manually started workflow `.github/workflows/desktop-package.yml` runs it for both platforms with a throwaway key and keeps the packages as a workflow artifact for 7 days; it publishes nothing. `make-package.php key` makes a key pair, `public-key` prints a key's public half, and `check` opens a package as the updater would.
+`packages/platform/desktop/package/package.sh <windows|linux> <version> <program> <out-dir>` stages the app the way every desktop build does (`packages/platform/desktop/package/stage-app.sh`: links resolved, no development files, no cached configuration, `RELEASE.json` written), writes the signing key's public half into the app's trusted keys, renders the templates (the Caddyfile, the launcher or runner, `php.ini`, `start.cmd`, `README.txt`), adds the FrankenPHP program, and then `packages/platform/desktop/package/make-package.php` writes the signed manifest and the ZIP with the application's own classes, opens the result the way the updater does, and writes `SHA256SUMS`. The manually started workflow `.github/workflows/desktop-package.yml` runs it for both platforms with a throwaway key and keeps the packages as a workflow artifact for 7 days; it publishes nothing. `make-package.php key` makes a key pair, `public-key` prints a key's public half, and `check` opens a package as the updater would.
 
 ## What has been checked
 

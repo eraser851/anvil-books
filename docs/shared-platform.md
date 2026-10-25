@@ -1,0 +1,83 @@
+# The shared platform
+
+Status: built in this repository (Anvil Keep 0.1 plan, Part A). Anvil Books runs on it. Anvil Keep does not use it yet: it is to take a pinned copy of `packages/` once its sync script exists (plan decision K1).
+
+Anvil Books and Anvil Keep are two applications on one platform. The platform is what a person meets in both: the setup wizard, signing in, Settings › Appearance, Branding, Export, Backups and Updates, encrypted backups, export and import, the updater, the desktop scheduler, the health check, the secure headers, the look (themes, fonts, the shell) and the desktop builds for Windows and Linux. It lives in three Composer path packages inside this repository, and it takes every name it shows from the product that uses it. This page says where the line between the platform and an application runs, so that a change lands once.
+
+See also: [architecture](architecture.md), [configuration](configuration.md), [the desktop build](../packages/platform/desktop/README.md).
+
+## The product definition
+
+Each application describes itself once, in `product.json` at the root of its repository. Nothing in the packages names a product.
+
+| Field | Books | What reads it |
+|---|---|---|
+| `key` | `books` | The short id written into `install.json`, export manifests, backup headers and update manifests. An install refuses an export, a backup or an update made by another product. |
+| `name` | `Anvil Books` | Page titles and headings, messages, the desktop menu entry, shortcut and README. `ANVIL_PRODUCT_NAME` can change it for one install. |
+| `id` | `anvil-books` | File names (`anvil-books-backup-…`, `anvil-books-export-…`, `anvil-books-0.3.0-windows-x86_64.zip`), the top folder of a package, the Linux runner (`anvil-books-run`), the menu entry and the user service. |
+| `summary` | `Free, open-source bookkeeping that runs on your own computer.` | The Linux menu entry and the packages' README. |
+| `palette`, `theme`, `accent` | `harbor`, `system`, `#1d5fbf` | The look a new browser starts with, and the starting color of the Custom theme. `ANVIL_PALETTE`, `ANVIL_THEME` and `ANVIL_ACCENT` override them. |
+| `desktop.data_folder` | `anvil-books` | The desktop app's data folder (`%LOCALAPPDATA%\anvil-books`, `~/.local/share/anvil-books`). |
+| `desktop.port` | `48080` | The desktop app's loopback port. Keep uses 48081, so both can run on one computer. |
+| `desktop.trial_setup` | `{"chart": {"chart": "template"}}` | The answers the desktop trial's smoke test gives the product's own setup steps. |
+| `words.data` | `books` | What a person keeps in the app, in sentences such as "your books were restored". |
+| `words.organization` | `business` | What setup and Settings › Branding ask the name of ("Your business", "Business name"). Keep: `household`. |
+| `words.organization_help` | `As you want it to appear on your documents later.` | The hint under that name. Optional. |
+| `words.prerelease` | `The bookkeeping itself is not built yet.` | A sentence the setup page adds while the product is a pre-release. Optional. |
+| `transfer.excluded_tables` | none | Tables of the product's own that an export and a backup leave out, each with the reason. Every other table travels; Laravel's runtime tables never do. |
+
+`config/anvil.php` reads the file with `Anvil\Core\ProductDefinition`, which refuses a missing or wrong field and names it, so `config('anvil.*')` is the one place the running code asks; `Anvil\Core\Product` reads it back (`Product::name()`, `id()`, `key()`, `version()`, `word()`). The version is not in `product.json`: every build writes it into `RELEASE.json` in the app (`Anvil\Core\ReleaseFile`, `config('anvil.version')`; a checkout has none).
+
+The desktop build reads the same file (`packages/platform/desktop/product.php`, through `product.sh`), so the launcher, the runner, the menu entry, the packages and the desktop trial are all rendered from it.
+
+## The packages
+
+| Package | Namespace and views | Holds |
+|---|---|---|
+| `packages/core` | `Anvil\Core` | The product definition and the version file, the schema fingerprint and the guard packs. Later: money, the ledger and the audit trail. |
+| `packages/ui` | `Anvil\Ui`, views `anvil-ui::…` | The design system: the tokens, shell and component stylesheets (`resources/css`), the fonts, the eight palettes and the Custom theme, contrast checks, the theme scripts (`resources/js`), the page layouts (`anvil-ui::layouts.base`, `.app`, `.plain`), the `<x-anvil-ui::field>` component, Settings › Appearance, the Custom theme's stylesheet and `anvil:contrast`. |
+| `packages/platform` | `Anvil\Platform`, views `anvil-platform::…` | The setup wizard (with import and restore instead of an owner), signing in and out, Settings › Branding, Export, Backups and Updates, encrypted backups with key files, retention, the schedule and the catch-up, export and import, the updater, the desktop scheduler (`anvil:scheduler`), the health check at `/up`, the secure headers, the data folder and its settings, the other `anvil:` commands (setup code, schema fingerprint, guard packs), the branding script, and the desktop build (`desktop/`: the launcher, the runner, the portable packages and the desktop trial). |
+
+Each package has a service provider (`Anvil\Ui\UiServiceProvider`, `Anvil\Platform\PlatformServiceProvider`) that registers its configuration defaults (`config/anvil.php` of the package, merged under `anvil`), its views, its routes (`routes/web.php` of the package, in the `web` group), its commands, its rate limits, its gates and its schedule entries. An application can replace any view by putting a file of the same name under `resources/views/vendor/anvil-ui/` or `resources/views/vendor/anvil-platform/` (Laravel's own rule). There are no translation files yet: the text is English, in the views and classes.
+
+The platform uses the design system and the core; the design system uses only the core. The design system learns the install's accent color through `Anvil\Ui\InstallAccent`, which the platform binds to its Settings › Branding.
+
+The `anvil:` command names, every address (`/install/…`, `/login`, `/logout`, `/settings/…`, `/up`, `/branding/logo`, `/appearance/custom.css`) and every route name are the platform's, and the same in every application.
+
+## How an application uses it
+
+1. `composer.json` requires `anvil/core`, `anvil/platform` and `anvil/ui` from the `packages/*` path repository.
+2. `bootstrap/providers.php` lists `Anvil\Ui\UiServiceProvider`, then `Anvil\Platform\PlatformServiceProvider`, after the application's own provider.
+3. `bootstrap/app.php` hands the middleware and the exception handling to the platform: `Anvil\Platform\Wiring::middleware($middleware)` and `Anvil\Platform\Wiring::exceptions($exceptions)`. That puts the secure headers first on every response, the setup guard first in the `web` group, the sign-in redirects, the cookie and trimming exceptions, and the friendly answer to an upload that is too big.
+4. `product.json` and `config/anvil.php` describe the product (above). The platform's own settings (the data folder, backups, updates, payments, the logo, the setup steps) have their defaults in `packages/platform/config/anvil.php`, and the design system's (the palettes, the navigation) in `packages/ui/config/anvil.php`; a key the application sets wins.
+5. `resources/css/app.css` imports the fonts and the four stylesheets of `packages/ui`; `resources/js/app.js` imports the theme scripts of `packages/ui` and the branding script of `packages/platform`; `vite.config.js` also builds `packages/ui/resources/js/theme-init.js`, which the layout loads first, before anything is drawn.
+6. The application provides:
+   - a route named `home` (the first page after signing in), whose view extends `anvil-ui::layouts.app`;
+   - its navigation, the view named by `config('anvil.views.navigation')` (without one, the layout lists the home page and Settings › Appearance);
+   - its own setup steps, if it has any, in `config('anvil.install.steps')` (below);
+   - its error pages (`resources/views/errors/`, extending `anvil-ui::layouts.plain`), because Laravel looks for those in the application;
+   - the user model that `auth.providers.users.model` names, with `name`, `email` and `password`.
+
+## The setup steps
+
+The wizard is welcome (with the setup code), database, owner, then the product's own steps, then the review. `config('anvil.install.steps')` lists the product's steps in order; each is a class that implements `Anvil\Platform\Install\SetupStep`: its name (its routes are `install.<name>` and `install.<name>.store`, behind `install.step:<name>`), the words the welcome page uses for it, the field of `settings.json` it saves (and how that field is checked when it is written, imported or restored), its row on the review page, and an optional sentence for "What finishing does".
+
+- The platform has one: `Anvil\Platform\Install\OrganizationStep` (`business`), the name and address of the business or household, worded from `words.organization`.
+- Books adds `App\Install\ChartStep` (`chart`): how to start the chart of accounts. Its page (`App\Http\Controllers\Install\ChartController`), form request and views are Books' own.
+
+Import and restore stay where they were: links on the owner step, open once the database is chosen, closed for good when setup has finished. A step that the product does not list never opens, even if its route exists.
+
+## What stays in an application
+
+Its own features (for Books: none yet beyond the chart step; clients, invoices and the rest arrive later), its home page and navigation, its design page, its error pages, its migrations, `database/schema-fingerprint.json` and its guard packs, `product.json`, `config/anvil.php`, and its workflows (`.github/workflows`, which run the desktop build from `packages/platform/desktop`).
+
+## The tests
+
+Books' suite is the proof of the shared code: every change to `packages/` passes it on SQLite, MySQL and MariaDB, with the forbidden-content scan and the desktop trial, before Keep takes a copy. The tests stay in `tests/` because they exercise the platform through Books (its routes, its user model, its product definition). `tests/Unit/ProductDefinitionTest.php` and `tests/Feature/Install/SetupStepsTest.php` also run the platform as another product would: with only the platform's setup step and its own words.
+
+## Taking the platform into another application
+
+What another application (Anvil Keep) copies, and what it writes itself:
+
+- **Copied as they are** (and locked by checksums, plan decision K1): `packages/core`, `packages/platform` (with `desktop/`) and `packages/ui`.
+- **Written for the application,** following Books' files of the same name: `product.json`; `config/anvil.php` (the product's keys, `views.navigation` and `install.steps`); `bootstrap/providers.php` and `bootstrap/app.php` (steps 2 and 3 above); `resources/css/app.css`, `resources/js/app.js` and `vite.config.js` (step 5); its home route and view, its navigation view and its error pages; and, for the desktop, its own copies of the workflows `desktop-trial.yml` and `desktop-package.yml`.

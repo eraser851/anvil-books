@@ -6,7 +6,7 @@
 |--------------------------------------------------------------------------
 |
 | This does what "artisan" does, under a name that ends in .php, for the
-| Linux runner (build/desktop/linux/run.sh.template), which runs it as
+| Linux runner (packages/platform/desktop/linux/run.sh.template), which runs it as
 | "<program> php-cli artisan.php <command>". Use "artisan" everywhere else.
 |
 | Two things about FrankenPHP's php-cli make it needed:
