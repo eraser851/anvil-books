@@ -7,6 +7,7 @@ use Anvil\Platform\Scheduler\SchedulerFiles;
 use Anvil\Platform\Scheduler\SchedulerLog;
 use Anvil\Platform\Scheduler\SchedulerLoop;
 use App\Console\ScheduleRunProcess;
+use Closure;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -61,6 +62,12 @@ class SchedulerCommand extends Command
         @ini_set('display_errors', '0');
         @ini_set('error_log', $log->path());
 
+        // The single Linux program's server removes the app's unpacked files when it ends (see below), and the loop
+        // takes up to three looks at the server to call it gone. A minute that starts in between has nothing to run
+        // with, so it is skipped quietly instead of logged as a failed run (the desktop trial's embedded job, October 24).
+        $run = new ScheduleRunProcess;
+        $runDue = static fn (Closure $stopRequested): array => self::appFilesPresent() ? $run($stopRequested) : [0, ''];
+
         $loop = new SchedulerLoop(
             files: $files,
             log: $log,
@@ -68,7 +75,7 @@ class SchedulerCommand extends Command
             sleep: static function (float $seconds): void {
                 usleep((int) round($seconds * 1_000_000));
             },
-            runDue: (new ScheduleRunProcess)(...),
+            runDue: $runDue,
             serverIsUp: $port === null ? null : static fn (): bool => LoopbackProbe::isListening($port),
             port: $port,
             pid: (int) getmypid(),
@@ -84,11 +91,17 @@ class SchedulerCommand extends Command
         // and whatever Laravel still loads on the way out (its exception handler included) fails: the desktop trial's
         // embedded job (October 23, 2026) logged two PHP fatal errors after each clean stop. With the files gone, the
         // process ends here: there is nothing left to do, and nothing more is loaded.
-        if (! is_file(base_path('vendor/autoload.php'))) {
+        if (! self::appFilesPresent()) {
             exit($code);
         }
 
         return $code;
+    }
+
+    /** Whether the app's own files are still there (the single program's are removed when its server ends). */
+    private static function appFilesPresent(): bool
+    {
+        return is_file(base_path('vendor/autoload.php'));
     }
 
     /** The port to watch, null for none, false for one that is not a port. */

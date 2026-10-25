@@ -442,7 +442,9 @@ service_active() {
 # script, by the path it was started with. A process that took over an old number is not.
 is_our_server() {
     [ "$(readlink -f "/proc/$1/exe" 2> /dev/null || true)" = "$(readlink -f "$program")" ] && return 0
-    tr '\0' '\n' < "/proc/$1/cmdline" 2> /dev/null | head -n 2 | grep -qxF -- "$program"
+    # The error output goes first: a process that has just ended has no cmdline, and bash reports a failed "<"
+    # on whatever standard error is when it gets there (the desktop trial's update step printed it, October 24).
+    tr '\0' '\n' 2> /dev/null < "/proc/$1/cmdline" | head -n 2 | grep -qxF -- "$program"
 }
 
 # Stops the server and the scheduler of this install, and waits for the port to be free.
