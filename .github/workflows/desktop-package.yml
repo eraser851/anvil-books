@@ -48,6 +48,13 @@ on:
         required: true
         default: 'v1.13.1'
         type: string
+      # Packages from two runs trust two different throwaway keys, so they cannot update to each other. A person
+      # trying an update by hand needs two versions signed in one run: this builds a second, later pair too.
+      next_version:
+        description: 'Optional: a later version to build as well, with the same key, to try an update by hand (such as 0.3.0-preview.2)'
+        required: false
+        default: ''
+        type: string
 
 # The job only reads the repository. Nothing here can write to it or publish anything.
 permissions:
@@ -95,10 +102,17 @@ jobs:
       - name: Check the version
         env:
           VERSION: ${{ inputs.version }}
+          NEXT_VERSION: ${{ inputs.next_version }}
         run: |
           set -euo pipefail
-          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "The version must be MAJOR.MINOR.PATCH with an optional label, such as 0.3.0 or 0.3.0-preview.1." >&2
+          for v in "$VERSION" ${NEXT_VERSION:+"$NEXT_VERSION"}; do
+            if ! [[ "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "A version must be MAJOR.MINOR.PATCH with an optional label, such as 0.3.0 or 0.3.0-preview.1 ($v)." >&2
+              exit 1
+            fi
+          done
+          if [ -n "$NEXT_VERSION" ] && [ "$NEXT_VERSION" = "$VERSION" ]; then
+            echo "The next version must differ from the version (the updater refuses the same version)." >&2
             exit 1
           fi
 
@@ -222,6 +236,18 @@ jobs:
           VERSION: ${{ inputs.version }}
           PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/throwaway-signing.key
         run: bash build/desktop/package/package.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux/frankenphp" dist
+
+      # The same programs and app, relabelled, signed with the same throwaway key: the update to try by hand.
+      # (The updater itself refuses it if it is not later than the installed version.)
+      - name: Build the next version's packages
+        if: ${{ inputs.next_version != '' }}
+        env:
+          VERSION: ${{ inputs.next_version }}
+          PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/throwaway-signing.key
+        run: |
+          set -euo pipefail
+          bash build/desktop/package/package.sh windows "$VERSION" "$WINDOWS_RELEASE_DIR" dist
+          bash build/desktop/package/package.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux/frankenphp" dist
 
       - name: Remove the signing key
         if: always()

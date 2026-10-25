@@ -97,13 +97,13 @@ The public keys an install trusts are in `resources/update/trusted-keys.txt` ins
 
 ### Signing
 
-**No package has been signed with a real key, and no real key exists.** The package workflow and the desktop trial make a throwaway key for each run, and its packages trust only that key: they can update to each other, nothing else can update to them, and the secret half is deleted at the end of the run. Who holds the real key, and how a release gets signed, is a decision for the maintainer (see the outline's "Books 0.3: updater and portable ZIP" decisions). The recommendation:
+**No package has been signed with a real key, and no real key exists.** The package workflow and the desktop trial make a throwaway key for each run, and its packages trust only that key: they can update to each other, nothing else can update to them, and the secret half is deleted at the end of the run. **Decided (October 24, 2026): an offline release key held by the maintainer.** No real key exists yet; it is made before the first release, on the maintainer's own computer. How a release is signed:
 
 - an **offline release key held by the maintainer**, kept in a password manager or on a hardware token, never in the repository or in CI;
 - CI builds the packages from a tag, unsigned or with a throwaway key; the maintainer downloads them, checks them, signs the manifest on their own computer, and uploads the signed packages and `SHA256SUMS` to the release by hand;
 - a **second, backup key** in the trusted list from the first release, kept somewhere else, so losing one key does not strand every install.
 
-The alternative, a signing key in a GitHub Actions secret behind a protected environment that needs the maintainer's approval, is easier but puts the key where a compromised workflow could use it.
+The alternative that was turned down, a signing key in a GitHub Actions secret behind a protected environment that needs the maintainer's approval, is easier but puts the key where a compromised workflow could use it.
 
 `SHA256SUMS`, published beside the packages, lets a person check a download by hand. The signature inside the package is what the updater checks.
 

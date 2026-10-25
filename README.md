@@ -50,7 +50,7 @@ Databases: SQLite (the default, for one person on one computer), MySQL 8 and Mar
 
 Start with the [documentation index](docs/README.md). Most pages are stubs for now and say so at the top.
 
-- Installing: [Windows](docs/install/windows.md), [Linux](docs/install/linux.md), [shared hosting](docs/install/shared-hosting.md), [Docker](docs/install/docker.md), [macOS](docs/install/macos.md)
+- Installing: [Windows](docs/install/windows.md), [Linux](docs/install/linux.md), [shared hosting](docs/install/shared-hosting.md), [Docker](docs/install/docker.md), [macOS](docs/install/macos.md); trying the desktop preview by hand: [the hands-on check](docs/install/desktop-hands-on-check.md)
 - Running it: [upgrading](docs/upgrade.md), [backup and restore](docs/backup-restore.md), [databases](docs/databases.md), [configuration](docs/configuration.md), [branding and themes](docs/branding-theming.md)
 - AI: [AI providers](docs/ai-providers.md), [the connector](docs/connector.md)
 - How it works: [security model](docs/security-model.md), [architecture](docs/architecture.md), [release process](docs/release-process.md), [FAQ](docs/faq.md)
