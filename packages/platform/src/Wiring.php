@@ -2,7 +2,6 @@
 
 namespace Anvil\Platform;
 
-use Anvil\Platform\Http\Middleware\EnsureInstallStep;
 use Anvil\Platform\Http\Middleware\InstallGuard;
 use Anvil\Platform\Http\Middleware\SecureResponseHeaders;
 use Anvil\Ui\Appearance;
@@ -36,7 +35,8 @@ final class Wiring
         // setup has finished, every page goes to /install; afterwards /install
         // goes to the sign-in page.
         $middleware->web(prepend: [InstallGuard::class]);
-        $middleware->alias(['install.step' => EnsureInstallStep::class]);
+        // (The setup steps' "install.step" alias is the router's, added by PlatformServiceProvider: an
+        // alias set here would be replaced by the application's own $middleware->alias() call.)
 
         // Signed-out people go to the sign-in page; signed-in people who open it go home.
         $middleware->redirectGuestsTo(fn () => route('login'));

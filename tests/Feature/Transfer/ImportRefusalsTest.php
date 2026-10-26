@@ -590,6 +590,24 @@ class ImportRefusalsTest extends TestCase
         $this->assertRefused($zip, 'point at a row that is not in the export');
     }
 
+    public function test_rows_that_point_at_each_other_and_at_a_row_outside_the_export_are_refused_and_nothing_stays(): void
+    {
+        $zip = $this->rewriteZip($this->freshInstallAndExport(), function (array &$entries): void {
+            // Rows 2 and 3 name each other, which goes in, but row 4 now points at a row that is in neither.
+            $this->changeRows($entries, 'zz_test_accounts', static function (array $rows): array {
+                foreach ($rows as &$row) {
+                    $row['parent_id'] = match ((string) $row['id']) {
+                        '2' => '3', '3' => '2', '4' => '99', default => $row['parent_id'],
+                    };
+                }
+
+                return $rows;
+            });
+        });
+
+        $this->assertRefused($zip, 'point at a row that is not in the export');
+    }
+
     public function test_when_the_database_refuses_a_row_every_row_before_it_is_rolled_back(): void
     {
         $zip = $this->rewriteZip($this->freshInstallAndExport(), function (array &$entries): void {

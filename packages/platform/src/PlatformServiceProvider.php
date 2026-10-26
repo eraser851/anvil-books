@@ -22,6 +22,7 @@ use Anvil\Platform\Console\Commands\UpdateCommand;
 use Anvil\Platform\Console\Commands\UpdateDiscardCommand;
 use Anvil\Platform\Console\Commands\UpdateFinishCommand;
 use Anvil\Platform\Console\Commands\UpdateStatusCommand;
+use Anvil\Platform\Http\Middleware\EnsureInstallStep;
 use Anvil\Platform\Support\BrandLogo;
 use Anvil\Platform\Support\LiveConfiguration;
 use Anvil\Platform\Support\Owner;
@@ -83,6 +84,10 @@ class PlatformServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'anvil-platform');
+
+        // The setup steps' guard, added to the router's aliases. (Laravel's Middleware::alias() replaces the
+        // whole list, so an alias set there would vanish when the application sets its own.)
+        $this->app['router']->aliasMiddleware('install.step', EnsureInstallStep::class);
 
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 

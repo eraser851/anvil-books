@@ -392,8 +392,13 @@ final class Importer
      * A table with a foreign key to itself (a parent account, say): a row can
      * go in only after the row it points to. A row whose parent is not in yet
      * waits, filed under the parent it is missing, and goes in as soon as that
-     * parent does. A row that points to itself needs no wait. Rows still
-     * waiting at the end point at a row that is not in the export.
+     * parent does. A row that points to itself needs no wait.
+     *
+     * Rows still waiting at the end wait on each other: two rows that each
+     * name the other (the two sides of a transfer), or a longer loop. They go
+     * in with those links empty, and each gets its links once all of them are
+     * in. A row that points at a row in neither the table nor the loop points
+     * outside the export, which is then damaged.
      *
      * Each row is looked at a few times at most, so a long chain of parents
      * costs no more than a short one.
@@ -441,8 +446,62 @@ final class Importer
             }
         }
 
-        if ($waiting !== []) {
-            throw new TransferException('Some rows of the table "'.$table->name.'" point at a row that is not in the export, so the export is damaged. Nothing was imported.');
+        if ($waiting === []) {
+            return;
+        }
+
+        $loop = array_merge(...array_values($waiting));
+        /** @var array<string, true> $inLoop "foreign key|key" of every row still waiting */
+        $inLoop = [];
+
+        foreach ($loop as $row) {
+            foreach ($table->selfReferences as $index => $reference) {
+                $key = self::key($row, $reference['references']);
+
+                if ($key !== null) {
+                    $inLoop[$index.'|'.$key] = true;
+                }
+            }
+        }
+
+        // Every waiting row is checked before any of them goes in.
+        $rows = [];
+        $links = [];
+
+        foreach ($loop as $row) {
+            $later = [];
+
+            foreach ($table->selfReferences as $index => $reference) {
+                $parent = self::key($row, $reference['columns']);
+
+                if ($parent === null || $parent === self::key($row, $reference['references']) || isset($present[$index.'|'.$parent])) {
+                    continue;
+                }
+
+                if (! isset($inLoop[$index.'|'.$parent])) {
+                    throw new TransferException('Some rows of the table "'.$table->name.'" point at a row that is not in the export, so the export is damaged. Nothing was imported.');
+                }
+
+                // The row's own key for this link, to find it again, and the link's columns, set together later.
+                $where = array_combine($reference['references'], array_map(fn (string $column) => $row[$column], $reference['references']));
+                $values = array_combine($reference['columns'], array_map(fn (string $column) => $row[$column], $reference['columns']));
+                $later[] = [$where, $values];
+
+                foreach ($reference['columns'] as $column) {
+                    $row[$column] = null;
+                }
+            }
+
+            $rows[] = $row;
+            $links[] = $later;
+        }
+
+        foreach ($rows as $row) {
+            $writer->add($row);
+        }
+
+        foreach (array_merge(...$links) as [$where, $values]) {
+            $writer->update($where, $values);
         }
     }
 

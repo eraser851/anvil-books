@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Install;
 
+use Anvil\Platform\Http\Middleware\EnsureInstallStep;
 use Anvil\Platform\Install\OrganizationStep;
 use Anvil\Platform\Install\SetupSteps;
 use Anvil\Platform\Install\Wizard;
@@ -48,6 +49,13 @@ class SetupStepsTest extends TestCase
         $this->assertSame('done', Wizard::next('chart'));
         $this->assertSame('chart', Wizard::previous('done'));
         $this->assertSame(['business', 'chart_of_accounts'], (new SettingsStore)->carriedFields());
+    }
+
+    public function test_the_steps_guard_is_the_routers_own_alias_so_an_application_alias_list_cannot_drop_it(): void
+    {
+        // Laravel's Middleware::alias() replaces its whole list, so the platform adds "install.step" to the
+        // router itself (PlatformServiceProvider), where an application's own aliases are added beside it.
+        $this->assertSame(EnsureInstallStep::class, app('router')->getMiddleware()['install.step'] ?? null);
     }
 
     public function test_a_product_with_only_the_platform_step_skips_straight_to_the_review(): void

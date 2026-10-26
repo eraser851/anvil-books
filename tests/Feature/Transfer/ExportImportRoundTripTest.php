@@ -275,6 +275,35 @@ class ExportImportRoundTripTest extends TestCase
         $this->assertSame($rows, $this->snapshot());
     }
 
+    public function test_rows_that_point_at_each_other_go_in_and_get_their_links_back(): void
+    {
+        $this->makeTransferTables();
+        DB::table('users')->insert(['id' => 1, 'name' => 'Only', 'email' => 'only@example.test', 'password' => Hash::make('x')]);
+
+        // Two rows that each name the other (as the two sides of a transfer do), a loop of three
+        // (7 to 8 to 9 and back), a row hanging off the loop, and an ordinary pair of parent and child.
+        $rows = [
+            ['id' => 5, 'code' => 'A'], ['id' => 6, 'code' => 'B'],
+            ['id' => 7, 'code' => 'L1'], ['id' => 8, 'code' => 'L2'], ['id' => 9, 'code' => 'L3'],
+            ['id' => 10, 'code' => 'Off'], ['id' => 11, 'code' => 'Root'], ['id' => 12, 'code' => 'Leaf'],
+        ];
+        DB::table('zz_test_accounts')->insert(array_map(static fn (array $row): array => $row + ['parent_id' => null, 'title' => 'Account '.$row['code']], $rows));
+        foreach ([5 => 6, 6 => 5, 7 => 8, 8 => 9, 9 => 7, 10 => 8, 12 => 11] as $id => $parent) {
+            DB::table('zz_test_accounts')->where('id', $id)->update(['parent_id' => $parent]);
+        }
+
+        $before = $this->snapshot();
+        $zip = $this->exportInstall();
+        $this->wipeInstall();
+
+        $summary = app(Importer::class)->importFile($zip, $this->ownDatabaseSection());
+
+        $this->assertSame(8, $summary->tables['zz_test_accounts']);
+        $this->assertSame($before, $this->snapshot());
+        $this->assertSame(['5' => '6', '6' => '5', '7' => '8', '8' => '9', '9' => '7', '10' => '8', '11' => '', '12' => '11'],
+            DB::table('zz_test_accounts')->orderBy('id')->pluck('parent_id', 'id')->mapWithKeys(static fn ($parent, $id): array => [(string) $id => (string) $parent])->all());
+    }
+
     public function test_values_that_look_like_numbers_stay_exactly_what_they_were(): void
     {
         $this->makeTransferTables();
