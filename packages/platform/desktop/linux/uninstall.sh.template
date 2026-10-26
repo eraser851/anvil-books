@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+#
+# {{APP_NAME}} for Linux: remove what install.sh installed for your user account.
+# Your data is kept unless you ask for it to be deleted (--delete-data).
+#
+# Status: built (0.4 groundwork); run by the Linux tarball trial on GitHub, not yet
+# on a person's desktop. Template: replace every double-brace placeholder first
+# (list: packages/platform/desktop/README.md). It becomes uninstall.sh in the
+# tarball, and install.sh keeps a copy as ~/.local/opt/{{APP_ID}}-uninstall.sh.
+#
+# Run it in a terminal:   ~/.local/opt/{{APP_ID}}-uninstall.sh
+# (or ./uninstall.sh in any unpacked {{APP_NAME}} tarball). It:
+#   1. stops the app (the user service, or a server started by hand from the
+#      program folder) and its scheduler;
+#   2. removes the user service (~/.config/systemd/user/{{APP_ID}}.service, and its
+#      "start when I sign in"), the menu entry
+#      (~/.local/share/applications/{{APP_ID}}.desktop), the keybinding
+#      install-omarchy.sh added if there is one, the program folder
+#      (~/.local/opt/{{APP_ID}}) with the copies an update keeps beside it
+#      (.previous, .failed, .next), and this uninstaller's copy;
+#   3. keeps your data folder, ~/.local/share/{{APP_DIR_NAME}} (or
+#      $XDG_DATA_HOME/{{APP_DIR_NAME}}): your {{DATA_NOUN}}, settings, keys and backups.
+#
+# Options:
+#   --delete-data  also delete the data folder and the settings folder
+#                  (~/.config/{{APP_DIR_NAME}}). This cannot be undone: make a copy of
+#                  a backup and of your backup key first.
+#   --yes          do not ask (needed when it runs without a terminal)
+#   -h, --help     show this help
+#
+# It never uses sudo and never touches anything outside your home folder.
+#
+# Exit codes: 0 removed (or nothing was installed), 1 not removed (the reason is
+# printed), 2 a bad option.
+
+set -euo pipefail
+
+app_name='{{APP_NAME}}'
+app_id='{{APP_ID}}'
+service="$app_id.service"
+
+usage() {
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//'
+}
+
+delete_data=no
+assume_yes=no
+for argument in "$@"; do
+    case "$argument" in
+        --delete-data) delete_data=yes ;;
+        --yes) assume_yes=yes ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "unknown option: $argument (see --help)" >&2
+            exit 2
+            ;;
+    esac
+done
+
+die() {
+    echo "$app_name: $*" >&2
+    exit 1
+}
+
+[ "$(id -u)" -ne 0 ] || die "do not run this as root. It removes the install of one person, from inside their home folder."
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "your home folder (HOME) is not set."
+
+opt_dir="$HOME/.local/opt"
+program_dir="$opt_dir/$app_id"
+uninstaller="$opt_dir/$app_id-uninstall.sh"
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+unit_file="$config_home/systemd/user/$service"
+menu_entry="$data_home/applications/$app_id.desktop"
+bindings="$config_home/hypr/bindings.conf"
+data="$data_home/{{APP_DIR_NAME}}"
+settings_dir="$config_home/{{APP_DIR_NAME}}"
+
+ask() {
+    local reply
+    [ "$assume_yes" = no ] || return 0
+    read -r -p "$1 [y/N] " reply || reply=''
+    case "$reply" in
+        [Yy] | [Yy][Ee][Ss]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+if [ "$assume_yes" = no ] && [ ! -t 0 ]; then
+    die "run it in a terminal, or add --yes to remove it without being asked."
+fi
+
+if [ -e "$program_dir" ] && { [ ! -f "$program_dir/anvil-update.json" ] || [ ! -f "$program_dir/$app_id-run" ]; }; then
+    die "$program_dir is not a $app_name program folder, so nothing was removed."
+fi
+
+anything=no
+for path in "$program_dir" "$program_dir.previous" "$program_dir.failed" "$program_dir.next" "$unit_file" "$menu_entry" "$uninstaller"; do
+    [ ! -e "$path" ] || anything=yes
+done
+if [ -f "$bindings" ] && grep -qF "# >>> $app_id keybinding" "$bindings"; then
+    anything=yes
+fi
+
+if [ "$anything" = no ] && [ "$delete_data" = no ]; then
+    echo "$app_name is not installed for this account (nothing in $program_dir). Your data, if any, is in $data."
+    exit 0
+fi
+
+if [ "$anything" = yes ]; then
+    ask "Remove $app_name from your account? Your data in $data is kept." || {
+        echo "Nothing changed."
+        exit 0
+    }
+fi
+if [ "$delete_data" = yes ] && [ -e "$data" ]; then
+    ask "Also DELETE your data folder $data, with your $app_name {{DATA_NOUN}}, settings, keys and backups? This cannot be undone." || {
+        echo "Nothing changed."
+        exit 0
+    }
+fi
+
+# Whether a process number is this install's server (its program is the program folder's frankenphp).
+ours() {
+    local pid="$1" exe
+    [ -n "$pid" ] || return 1
+    exe="$(readlink -f "/proc/$pid/exe" 2> /dev/null || true)"
+    case "$exe" in
+        "$(readlink -f "$program_dir" 2> /dev/null || echo "$program_dir")"/frankenphp) return 0 ;;
+    esac
+    return 1
+}
+
+# 1. Stop the app and its scheduler.
+if command -v systemctl > /dev/null 2>&1 && systemctl --user show-environment > /dev/null 2>&1; then
+    systemctl --user disable --now "$service" > /dev/null 2>&1 || true
+    systemctl --user stop "$service" > /dev/null 2>&1 || true
+fi
+pid="$(head -n 1 "$data/server.pid" 2> /dev/null | tr -cd '0-9' || true)"
+if ours "$pid"; then
+    kill "$pid" 2> /dev/null || true
+    for _ in $(seq 1 30); do
+        kill -0 "$pid" 2> /dev/null || break
+        sleep 0.5
+    done
+    kill -9 "$pid" 2> /dev/null || true
+fi
+# The scheduler ends by itself once nothing answers on the port; ask it to stop at once as well.
+scheduler="$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$data/scheduler.json" 2> /dev/null | head -n 1 || true)"
+if [ -n "$scheduler" ] && kill -0 "$scheduler" 2> /dev/null; then
+    : > "$data/scheduler.stop" 2> /dev/null || true
+    for _ in $(seq 1 60); do
+        kill -0 "$scheduler" 2> /dev/null || break
+        sleep 0.5
+    done
+    rm -f "$data/scheduler.stop"
+fi
+
+# 2. The service, the menu entry, the keybinding, the program and the uninstaller.
+if [ -e "$unit_file" ]; then
+    rm -f "$unit_file"
+    if command -v systemctl > /dev/null 2>&1 && systemctl --user show-environment > /dev/null 2>&1; then
+        systemctl --user daemon-reload || true
+        systemctl --user reset-failed "$service" > /dev/null 2>&1 || true
+    fi
+fi
+if [ -e "$menu_entry" ]; then
+    rm -f "$menu_entry"
+    if command -v update-desktop-database > /dev/null 2>&1; then
+        update-desktop-database "$data_home/applications" > /dev/null 2>&1 || true
+    fi
+fi
+if [ -f "$bindings" ] && grep -qF "# >>> $app_id keybinding" "$bindings"; then
+    awk -v start="# >>> $app_id keybinding" -v end="# <<< $app_id keybinding" '
+        index($0, start) == 1 { skipping = 1; next }
+        skipping && index($0, end) == 1 { skipping = 0; next }
+        !skipping { print }
+    ' "$bindings" > "$bindings.new" && mv -f "$bindings.new" "$bindings"
+fi
+for path in "$program_dir" "$program_dir.previous" "$program_dir.failed" "$program_dir.next" "$program_dir.installing"; do
+    rm -rf "$path"
+done
+rm -f "$uninstaller"
+rmdir "$opt_dir" 2> /dev/null || true
+
+if [ "$anything" = yes ]; then
+    echo "Removed $app_name from your account."
+fi
+
+# 3. The data, only when asked.
+if [ "$delete_data" = yes ]; then
+    rm -rf "$data" "$settings_dir"
+    echo "Deleted your data folder $data and the settings folder $settings_dir."
+else
+    echo "Your data is still in $data. Install $app_name again to use it, or delete that folder yourself if you want it gone."
+fi

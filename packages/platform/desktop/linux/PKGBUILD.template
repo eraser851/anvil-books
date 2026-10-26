@@ -1,59 +1,67 @@
 # Maintainer: {{MAINTAINER}}
 #
-# Status: planned; not built or tested. Template for an Arch User Repository
-# (AUR) package that repackages the prebuilt Linux tarball. Replace every
-# double-brace placeholder first (list: packages/platform/desktop/README.md).
+# {{APP_NAME}}: the Arch User Repository (AUR) package recipe, for the prebuilt
+# Linux tarball.
 #
-# The tarball is flat (no parent folder) and holds: the program, the runner
-# script (first-run steps, then the server), the launcher, the menu entry, the
-# user service, the license, and optionally an icon. See the README for the
-# exact file names.
+# Status: built (0.4 groundwork): package/aur.sh renders it, and makepkg builds it in
+# an Arch Linux container in CI (the release workflow and the AUR trial), which have
+# not run yet. It is NOT uploaded to the AUR: that waits for the public repository.
+# Replace every double-brace placeholder first (list: packages/platform/desktop/README.md).
 #
-# After installing, a person turns the service on for themselves with
-# "systemctl --user enable --now" and the service name. The package never does
-# that, and never touches anyone's home folder. The first-run steps (storage
-# folders, SQLite file, application key, migrations) are done by the runner in
-# the person's own data folder when the service first starts.
+# What it installs, through pacman:
+#   /opt/{{APP_ID}}                              the program folder, as the tarball holds it
+#   /usr/bin/{{APP_ID}}-launch, {{APP_ID}}-run   two one-line commands that run the program
+#                                                folder's own (the runner finds the program
+#                                                beside itself, so it is not linked)
+#   /usr/lib/systemd/user/{{APP_ID}}.service     the user service, run by /opt/{{APP_ID}}
+#   /usr/share/applications/{{APP_ID}}.desktop   the menu entry
+#   /usr/share/{{APP_ID}}/install-omarchy.sh     the Omarchy keybinding helper
+#   /usr/share/licenses/{{APP_ID}}-bin/LICENSE
+# It never enables the service and never touches anyone's home folder: each person
+# starts the app from the menu entry (or with "systemctl --user enable --now"), and
+# the runner does the first-run steps in that person's own data folder,
+# ~/.local/share/{{APP_DIR_NAME}}, which removing the package leaves alone.
+#
+# Updates come from a new recipe. The app's own updater (Settings > Updates) does not
+# replace /opt/{{APP_ID}}: only root can write there, and it says so.
 
 pkgname={{APP_ID}}-bin
-pkgver={{VERSION}}
+_relver={{VERSION}}
+pkgver={{PKGVER}}
 pkgrel=1
 pkgdesc='{{APP_SUMMARY}}'
-arch=('x86_64' 'aarch64')
+arch=('x86_64')
 url='{{PROJECT_URL}}'
 license=('{{LICENSE_ID}}')
-depends=('curl')
-optdepends=('{{BROWSER_PACKAGE}}: open the app in its own window')
+# The program is FrankenPHP's static build, with PHP inside; the scripts need bash
+# and curl, and the menu entry starts the systemd user service.
+depends=('bash' 'curl' 'systemd')
+optdepends=('{{BROWSER_PACKAGE}}: open the app in its own window'
+            'xdg-utils: open the app in the default browser instead')
 provides=('{{APP_ID}}')
 conflicts=('{{APP_ID}}')
+# The program is a prebuilt static build: leave it as it is.
+options=('!strip' '!debug')
+install={{APP_ID}}.install
 
-# The program is one prebuilt file with the app embedded in it. Stripping might
-# damage the embedded app, so leave it alone until the toolchain trial shows
-# otherwise.
-options=('!strip')
-
-source_x86_64=("$pkgname-$pkgver-x86_64.tar.gz::{{RELEASE_URL_X86_64}}")
-source_aarch64=("$pkgname-$pkgver-aarch64.tar.gz::{{RELEASE_URL_AARCH64}}")
+source_x86_64=("{{RELEASE_URL_X86_64}}")
 sha256sums_x86_64=('{{SHA256_X86_64}}')
-sha256sums_aarch64=('{{SHA256_AARCH64}}')
-
-prepare() {
-    cd "$srcdir"
-    # The service in the tarball points at the per-user program folder. A package
-    # installs the runner under /usr/bin (next to the program, which the runner
-    # looks for in its own folder), so point the service there.
-    sed 's|%h/.local/bin/|/usr/bin/|' '{{APP_ID}}.service' > '{{APP_ID}}.packaged.service'
-}
 
 package() {
-    cd "$srcdir"
-    install -Dm755 '{{BINARY_NAME}}' "$pkgdir/usr/bin/{{BINARY_NAME}}"
-    install -Dm755 '{{APP_ID}}-run' "$pkgdir/usr/bin/{{APP_ID}}-run"
-    install -Dm755 '{{APP_ID}}-launch' "$pkgdir/usr/bin/{{APP_ID}}-launch"
-    install -Dm644 '{{APP_ID}}.desktop' "$pkgdir/usr/share/applications/{{APP_ID}}.desktop"
-    install -Dm644 '{{APP_ID}}.packaged.service' "$pkgdir/usr/lib/systemd/user/{{APP_ID}}.service"
-    install -Dm644 'LICENSE' "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-    if [ -f '{{APP_ID}}.svg' ]; then
-        install -Dm644 '{{APP_ID}}.svg' "$pkgdir/usr/share/icons/hicolor/scalable/apps/{{APP_ID}}.svg"
-    fi
+    local folder="$srcdir/{{APP_ID}}-$_relver-linux-x86_64"
+
+    install -d "$pkgdir/opt"
+    cp -a "$folder/{{APP_ID}}" "$pkgdir/opt/{{APP_ID}}"
+    chown -R root:root "$pkgdir/opt/{{APP_ID}}"
+
+    install -d "$pkgdir/usr/bin"
+    printf '#!/bin/sh\nexec /opt/%s/%s-run "$@"\n' '{{APP_ID}}' '{{APP_ID}}' > "$pkgdir/usr/bin/{{APP_ID}}-run"
+    printf '#!/bin/sh\nexec /opt/%s/%s-launch "$@"\n' '{{APP_ID}}' '{{APP_ID}}' > "$pkgdir/usr/bin/{{APP_ID}}-launch"
+    chmod 755 "$pkgdir/usr/bin/{{APP_ID}}-run" "$pkgdir/usr/bin/{{APP_ID}}-launch"
+
+    sed 's|^ExecStart=.*|ExecStart=/opt/{{APP_ID}}/{{APP_ID}}-run|' "$folder/{{APP_ID}}.service" > "$srcdir/{{APP_ID}}.service"
+    install -Dm644 "$srcdir/{{APP_ID}}.service" "$pkgdir/usr/lib/systemd/user/{{APP_ID}}.service"
+    install -Dm644 "$folder/{{APP_ID}}/{{APP_ID}}.desktop" "$pkgdir/usr/share/applications/{{APP_ID}}.desktop"
+    install -Dm755 "$folder/install-omarchy.sh" "$pkgdir/usr/share/{{APP_ID}}/install-omarchy.sh"
+    install -Dm644 "$folder/{{APP_ID}}/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

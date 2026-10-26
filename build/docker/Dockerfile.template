@@ -1,0 +1,57 @@
+# {{APP_NAME}} - container image template, for Docker Compose. Optional; never required.
+#
+# Status: built (0.4 groundwork); the image is built and tried only in CI (the Docker
+# job of the desktop trial, and the release workflow), which have not run yet. No
+# image is published. Replace every double-brace placeholder first (list:
+# packages/platform/desktop/README.md): build/docker/build-image.sh renders it as
+# Dockerfile beside the staged app and builds it.
+#
+# The image is FrankenPHP's official image (BASE_IMAGE, given by the build, pinned to
+# a digest once a run has recorded one) with:
+# - the PHP extensions Anvil needs that it does not have built in (gd, intl, zip, and
+#   pdo_mysql for the optional MariaDB);
+# - the app in /opt/{{APP_ID}}/app, the same staged copy every desktop build ships,
+#   owned by root and read-only to the app;
+# - the Caddyfile and the entry point ({{APP_ID}}: the first-run steps, the scheduler and
+#   the server; see entrypoint.sh.template);
+# - an ordinary user, {{APP_ID}}, that runs it all, with the program's file capabilities
+#   removed, so it runs with none at all (Compose drops every capability);
+# - the data folder {{CONTAINER_DATA_DIR}}, owned by that user and private, which Compose
+#   mounts a named volume on (a new named volume takes this owner and mode);
+# - a health check on /up.
+
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+RUN install-php-extensions gd intl zip pdo_mysql \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && if ! command -v getcap > /dev/null; then apt-get update && apt-get install --yes --no-install-recommends libcap2-bin && rm -rf /var/lib/apt/lists/*; fi \
+    && if getcap /usr/local/bin/frankenphp | grep -q cap_; then setcap -r /usr/local/bin/frankenphp; fi \
+    && useradd --system --user-group --uid 10001 --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin {{APP_ID}} \
+    && mkdir -p {{CONTAINER_DATA_DIR}} \
+    && chown {{APP_ID}}:{{APP_ID}} {{CONTAINER_DATA_DIR}} \
+    && chmod 700 {{CONTAINER_DATA_DIR}}
+
+COPY app/ /opt/{{APP_ID}}/app/
+COPY Caddyfile /opt/{{APP_ID}}/Caddyfile
+COPY --chmod=755 entrypoint.sh /usr/local/bin/{{APP_ID}}
+
+ENV ANVIL_DATA_DIR={{CONTAINER_DATA_DIR}} \
+    ANVIL_APP_DIR=/opt/{{APP_ID}}/app \
+    ANVIL_PORT={{CONTAINER_PORT}}
+
+LABEL org.opencontainers.image.title="{{APP_NAME}}" \
+    org.opencontainers.image.description="{{APP_SUMMARY}}" \
+    org.opencontainers.image.version="{{VERSION}}" \
+    org.opencontainers.image.licenses="{{LICENSE_ID}}"
+
+USER {{APP_ID}}
+WORKDIR /opt/{{APP_ID}}/app
+EXPOSE {{CONTAINER_PORT}}
+
+# The first start runs the migrations, so the first answer may take a minute.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+    CMD ["php", "-r", "exit(@file_get_contents('http://127.0.0.1:{{CONTAINER_PORT}}/up') === false ? 1 : 0);"]
+
+ENTRYPOINT ["/usr/local/bin/{{APP_ID}}"]
+CMD ["serve"]

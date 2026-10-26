@@ -1,0 +1,69 @@
+{{APP_NAME}} {{VERSION}} for Linux (x86_64): the tarball
+==========================================================
+
+{{APP_SUMMARY}}
+
+This tarball holds the program folder ({{APP_ID}}/, the same folder as the portable
+ZIP) and the scripts that install it for your user account. Nothing here needs
+root, and nothing is written outside your home folder.
+
+This is a preview build: nothing has been published. Check the tarball you
+downloaded against the SHA256SUMS file beside it, in the folder that holds both:
+
+    sha256sum --check --ignore-missing SHA256SUMS
+
+Installing it
+-------------
+In this folder, in a terminal:
+
+    ./install.sh
+
+It copies the program folder to ~/.local/opt/{{APP_ID}}, adds the user service
+(~/.config/systemd/user/{{APP_ID}}.service) and the menu entry
+(~/.local/share/applications/{{APP_ID}}.desktop). It asks whether the app should
+start when you sign in; the answer is no unless you type y (or give
+--start-at-sign-in). Then open {{APP_NAME}} from your applications menu. The
+first time, it opens the setup pages with the setup code already entered.
+
+It listens only on this computer (127.0.0.1, port {{PORT}}); other computers
+cannot reach it. It sends nothing anywhere by itself and never checks for
+updates by itself. It needs systemd (for the user service) and curl.
+
+On Omarchy, run ./install-omarchy.sh after ./install.sh: it can add a
+keybinding that opens the app.
+
+Without installing it, you can also run the program folder from here:
+{{APP_ID}}/{{APP_ID}}-run starts the app in the foreground (Ctrl+C stops it).
+
+Your data
+---------
+Your {{DATA_NOUN}}, settings, keys and backups are in your own data folder,
+~/.local/share/{{APP_DIR_NAME}} (or $XDG_DATA_HOME/{{APP_DIR_NAME}}), never in the
+program folder. Back it up, or use Settings > Backups, and keep a copy of your
+backup key somewhere else.
+
+Updating it
+-----------
+Download the newer ZIP package for Linux, then use Settings > Updates in the app,
+or run:
+
+    ~/.local/opt/{{APP_ID}}/{{APP_ID}}-run --update <the package>.zip
+
+The update checks the package's signature, makes a backup of your {{DATA_NOUN}},
+puts the new version in place under the user service and keeps the old one as
+~/.local/opt/{{APP_ID}}.previous. If the new version does not work, the old one
+and your {{DATA_NOUN}} are put back by themselves.
+
+Removing it
+-----------
+
+    ~/.local/opt/{{APP_ID}}-uninstall.sh
+
+It stops the app and removes the program, the service and the menu entry. Your
+data folder is kept. Add --delete-data to delete it as well.
+
+License
+-------
+{{APP_NAME}} is free software under the GNU Affero General Public License,
+version 3 or later ({{APP_ID}}/LICENSE). The server program, frankenphp, is
+FrankenPHP, with PHP and Caddy inside it, under their own licenses.

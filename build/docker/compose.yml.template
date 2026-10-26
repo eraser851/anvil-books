@@ -1,41 +1,92 @@
-# {{APP_NAME}} - Docker Compose template. Optional; never required.
+# {{APP_NAME}} - Docker Compose file. Optional; never required.
 #
-# Status: planned; not built or tested. There is no image yet. Replace every
-# double-brace placeholder first (list: packages/platform/desktop/README.md).
+# Status: built (0.4 groundwork); started and smoke-tested only in CI (the Docker job
+# of the desktop trial, and the release workflow), which have not run yet. No image is
+# published: load the one a release build made (docker load), or build it from a
+# checkout with build/docker/build-image.sh. Rendered from
+# build/docker/compose.yml.template (list of placeholders:
+# packages/platform/desktop/README.md).
 #
-# One service and one named volume.
+# Start it:     docker compose up -d
+# Open it:      http://127.0.0.1:{{PORT}} on this computer. The setup pages ask for a
+#               setup code:  docker compose exec app {{APP_ID}} setup-code
+# Stop it:      docker compose down     (the data stays in the volume; "down -v" would
+#                                        delete the volume, and your data with it)
 #
-# - The port is published on the loopback address only, so only this computer
-#   can reach the app. To let other computers in, you would change the left
-#   side of the port line on purpose, and you should put a reverse proxy with
-#   HTTPS in front. That is not recommended.
-# - All the app's data (the SQLite file and uploads) lives in the named volume,
-#   not in the container, so removing or replacing the container keeps it.
-# - Inside the container the app listens on all addresses, because Docker's
-#   port publishing needs that. The loopback limit is applied on the host side.
+# - One service, the app, from the image {{IMAGE}}:{{VERSION}}.
+# - Its data (the SQLite database, settings, keys, backups and logs) is in the named
+#   volume "{{VOLUME_NAME}}", mounted at {{CONTAINER_DATA_DIR}}, so replacing or removing
+#   the container keeps it. Back it up from Settings > Backups (the backups are in the
+#   volume too: copy them out with "docker compose cp").
+# - The port is published on 127.0.0.1 only, so only this computer can reach the app.
+#   Choose another port with ANVIL_HOST_PORT (in the environment, or in a file called
+#   .env beside this one). Letting other computers in means changing "127.0.0.1" below
+#   yourself and putting a reverse proxy with HTTPS in front; that is not documented.
+# - The app runs as an ordinary user, with no capabilities and no new privileges.
+# - The health check asks the app's /up page every 30 seconds.
+#
+# MariaDB instead of SQLite (optional). Choose before you go through setup: an install
+# does not move from one database to the other by itself (export it and import it into
+# a new install to change). To use it:
+#   1. remove the "#db " in front of every line that has it, for example with
+#          sed -i 's/^\( *\)#db /\1/' compose.yml
+#   2. set a password for the app's database user in ANVIL_DB_PASSWORD (in the
+#      environment, or in .env beside this file);
+#   3. docker compose up -d
+# MariaDB then keeps the {{DATA_NOUN}} in its own volume ("{{VOLUME_NAME}}-mariadb"), and
+# the app's volume keeps the settings, keys, backups and logs.
+
+name: "{{APP_ID}}"
 
 services:
     app:
         image: "{{IMAGE}}:{{VERSION}}"
-        container_name: "{{APP_ID}}"
         restart: unless-stopped
-        command: ["php-server", "--listen", ":{{CONTAINER_PORT}}"]
+        init: true
         ports:
-            - "127.0.0.1:{{PORT}}:{{CONTAINER_PORT}}"
+            - "127.0.0.1:${ANVIL_HOST_PORT:-{{PORT}}}:{{CONTAINER_PORT}}"
         environment:
-            APP_ENV: "production"
-            APP_DEBUG: "false"
-            APP_URL: "http://127.0.0.1:{{PORT}}"
-            ANVIL_DATA_DIR: "{{CONTAINER_DATA_DIR}}"
-            LARAVEL_STORAGE_PATH: "{{CONTAINER_DATA_DIR}}/storage"
-            DB_CONNECTION: "sqlite"
-            DB_DATABASE: "{{CONTAINER_DATA_DIR}}/database.sqlite"
+            APP_URL: "http://127.0.0.1:${ANVIL_HOST_PORT:-{{PORT}}}"
+            #db DB_CONNECTION: "mariadb"
+            #db DB_HOST: "db"
+            #db DB_DATABASE: "{{APP_ID}}"
+            #db DB_USERNAME: "{{APP_ID}}"
+            #db DB_PASSWORD: "${ANVIL_DB_PASSWORD:?set ANVIL_DB_PASSWORD to a password for the database}"
         volumes:
             - "{{VOLUME_NAME}}:{{CONTAINER_DATA_DIR}}"
         security_opt:
             - "no-new-privileges:true"
         cap_drop:
             - ALL
+        # A backup that is running gets time to finish when the app is stopped.
+        stop_grace_period: 30s
+        healthcheck:
+            test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:{{CONTAINER_PORT}}/up') === false ? 1 : 0);"]
+            interval: 30s
+            timeout: 5s
+            start_period: 120s
+            retries: 3
+        #db depends_on:
+        #db     db:
+        #db         condition: service_healthy
+
+    #db db:
+    #db     image: "{{MARIADB_IMAGE}}"
+    #db     restart: unless-stopped
+    #db     environment:
+    #db         MARIADB_DATABASE: "{{APP_ID}}"
+    #db         MARIADB_USER: "{{APP_ID}}"
+    #db         MARIADB_PASSWORD: "${ANVIL_DB_PASSWORD:?set ANVIL_DB_PASSWORD to a password for the database}"
+    #db         MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    #db     volumes:
+    #db         - "{{VOLUME_NAME}}-mariadb:/var/lib/mysql"
+    #db     healthcheck:
+    #db         test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+    #db         interval: 10s
+    #db         timeout: 5s
+    #db         start_period: 60s
+    #db         retries: 10
 
 volumes:
     "{{VOLUME_NAME}}":
+    #db "{{VOLUME_NAME}}-mariadb":

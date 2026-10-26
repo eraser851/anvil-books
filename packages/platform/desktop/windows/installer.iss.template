@@ -1,62 +1,80 @@
 ; {{APP_NAME}} - Inno Setup script template.
 ;
-; Status: planned; not built or tested. Nothing here claims that Windows is
-; supported.
+; Status: built (0.4 groundwork), unsigned. package/installer.sh renders it and
+; compiles it with Inno Setup 6.3 or newer; the Windows installer trial and the
+; release workflow do that on GitHub's Windows runner, and neither has run yet.
 ;
 ; Replace every double-brace placeholder (the list is in packages/platform/desktop/README.md)
 ; before giving this file to the Inno Setup compiler. Inno Setup reads a double
 ; opening brace as an escape, so a file with unfilled placeholders will not
 ; produce a working installer.
 ;
-; What this installs: a per-user copy of the whole folder app (the program, PHP's
-; DLLs and its ext folder, php.exe, php.ini, the Caddyfile, the launcher and the
-; app folder; see "The Windows folder" in packages/platform/desktop/README.md), a Start-menu
-; shortcut that runs the launcher, and, only if the person ticks the box, a
-; scheduled task that starts the app at sign-in. It needs no administrator
-; rights.
+; What this installs, for the person running it and with no administrator rights:
+; - the whole folder app (the program, PHP's DLLs and its ext folder, php.exe,
+;   php.ini, the Caddyfile, the launcher and the app folder; see "The Windows folder"
+;   in packages/platform/desktop/README.md), exactly as the portable ZIP holds it,
+;   in %LOCALAPPDATA%\Programs\{{APP_NAME}};
+; - a Start-menu shortcut that runs the launcher, and a desktop shortcut if asked;
+; - only if the person ticks the box, a scheduled task that starts the app at
+;   sign-in (off by default);
+; - an entry in Installed apps, whose uninstaller is kept beside the program
+;   folder, in "{{APP_NAME}}.uninstall", so the app's own updates (which swap the
+;   program folder whole) never take it away.
 ;
-; Data: the app keeps its data in its own folder under the user's local
-; application data folder. This script never creates, moves or deletes that
-; folder, and the uninstaller leaves it alone. (The app folder itself holds one
-; thing made at run time, bootstrap\cache; the uninstaller removes that, below.)
+; Data: the app keeps its data in %LOCALAPPDATA%\{{APP_DIR_NAME}}. This script never
+; creates or moves that folder, and the uninstaller keeps it unless the person ticks
+; "Also delete my data" (or, silently, passes /DELETEDATA).
+;
+; Updating: the app's own update (Settings > Updates, or launcher.ps1 -Update with
+; the portable ZIP) keeps working on an installed copy. Running a newer installer
+; over an installed copy works too: it stops the app, empties the program folder and
+; puts the new one in place whole; the next start runs the migrations.
 
 [Setup]
 AppId={{APP_ID}}
 AppName={{APP_NAME}}
 AppVersion={{VERSION}}
+AppVerName={{APP_NAME}} {{VERSION}}
 AppPublisher={{PUBLISHER}}
 AppPublisherURL={{PROJECT_URL}}
 AppSupportURL={{SUPPORT_URL}}
 AppComments={{APP_SUMMARY}}
 
-; Per-user install. With "lowest", the {autopf} folder is inside the user's
-; profile, the Start-menu entry is the user's own, and no UAC prompt appears.
-; Do not add PrivilegesRequiredOverridesAllowed: nobody should be offered an
-; all-users install.
+; Per-user install. With "lowest", {autopf} is %LOCALAPPDATA%\Programs, the
+; Start-menu entry is the user's own, and no UAC prompt appears. Do not add
+; PrivilegesRequiredOverridesAllowed: nobody should be offered an all-users install.
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\{{APP_DIR_NAME}}
+DefaultDirName={autopf}\{{APP_NAME}}
+DisableDirPage=yes
 DefaultGroupName={{APP_NAME}}
 DisableProgramGroupPage=yes
+; The uninstaller's own files live beside the program folder, not in it: an update
+; swaps the program folder whole (the old one becomes "<folder>.previous").
+UninstallFilesDir={app}.uninstall
 
 ; A 64-bit program only. Needs Inno Setup 6.3 or newer.
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
-; MinVersion is deliberately not set. Set it once the toolchain trial shows
-; which Windows versions the program really runs on.
+; MinVersion is deliberately not set. Set it once a trial shows which Windows
+; versions the program really runs on.
 
 OutputDir={{OUTPUT_DIR}}
-OutputBaseFilename={{APP_ID}}-{{VERSION}}-windows-setup
-LicenseFile={{LICENSE_FILE}}
-SetupIconFile={{ICON_FILE}}
+OutputBaseFilename={{APP_ID}}-{{VERSION}}-windows-x86_64-setup
+; The license is shown, not "accepted": the GNU AGPL does not ask anyone to accept
+; it in order to run the program.
+InfoBeforeFile={{LICENSE_FILE}}
+; There is no icon of the app's own yet; the installer uses Inno Setup's.
+;SetupIconFile={{ICON_FILE}}
 UninstallDisplayName={{APP_NAME}}
 UninstallDisplayIcon={app}\{{BINARY_NAME}}.exe
-Compression=lzma2
+Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupLogging=yes
 
-; On an update, ask Windows to close the running program so its file can be
-; replaced. Untested.
+; The installer stops the app itself first (PrepareToInstall, below); this is the
+; fallback for a program that is still holding a file.
 CloseApplications=yes
 RestartApplications=no
 
@@ -74,6 +92,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "signin"; Description: "Start {{APP_NAME}} in the background when I sign in to Windows"; GroupDescription: "Optional:"; Flags: unchecked
 
+[InstallDelete]
+; Installing over an earlier version puts the new folder in place whole, as an
+; update does: the old program files go first, so nothing of the old version is left
+; (an old migration left in app\database would run again). The data folder is not here.
+Type: filesandordirs; Name: "{app}\*"
+
 [Files]
 ; The staging folder is the complete folder app, laid out as the README describes.
 ; Everything in it is copied, with its sub-folders (ext, app and the rest).
@@ -86,21 +110,133 @@ Name: "{autoprograms}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\pow
 Name: "{autodesktop}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{BINARY_NAME}}.exe"; Comment: "{{APP_SUMMARY}}"; Tasks: desktopicon
 
 [Run]
-; Optional sign-in task. The launcher creates it, for the signed-in person only,
-; at their normal privilege level, to start the program without opening a window.
-; Whether a standard user may create it is an open question (see the README).
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -RegisterSignInTask"; Flags: runhidden; Tasks: signin
+; The sign-in task. The launcher creates it, for the signed-in person only, at their
+; normal privilege level, to start the program without opening a window; and removes
+; it when the box is not ticked (an earlier install may have made one).
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -RegisterSignInTask"; Flags: runhidden waituntilterminated; Tasks: signin
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -UnregisterSignInTask"; Flags: runhidden waituntilterminated; Tasks: not signin
 ; Offer to start the app when the installer finishes.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; Description: "Start {{APP_NAME}} now"; Flags: nowait postinstall skipifsilent
 
-[UninstallDelete]
-; Laravel writes small files into bootstrap\cache the first time the app runs.
-; They are not part of the installer's file list, so remove them here. This is
-; inside the install folder; the data folder is never touched.
-Type: filesandordirs; Name: "{app}\app\bootstrap\cache"
-
 [UninstallRun]
-; Stop the program, then remove the sign-in task if there is one. The data folder
-; is not touched.
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -Stop"; Flags: runhidden; RunOnceId: "StopApp"
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -UnregisterSignInTask"; Flags: runhidden; RunOnceId: "RemoveSignInTask"
+; Stop the program and its scheduler, then remove the sign-in task if there is one.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -Stop"; Flags: runhidden waituntilterminated; RunOnceId: "StopApp"
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -UnregisterSignInTask"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveSignInTask"
+
+[UninstallDelete]
+; The whole program folder (an update may have put files in it that this
+; installer's list does not name, and Laravel writes app\bootstrap\cache), and the
+; copies an update keeps beside it. The data folder is not here: see [Code].
+Type: filesandordirs; Name: "{app}"
+Type: filesandordirs; Name: "{app}.previous"
+Type: filesandordirs; Name: "{app}.failed"
+Type: filesandordirs; Name: "{app}.next"
+
+[Code]
+var
+  DeleteData: Boolean;
+
+function DataFolder(): String;
+begin
+  Result := ExpandConstant('{localappdata}\{{APP_DIR_NAME}}');
+end;
+
+{ Stops a running copy (the server, and the scheduler beside it) with its own launcher, so its files can be replaced. }
+procedure StopRunningApp(const Folder: String);
+var
+  Launcher: String;
+  Code: Integer;
+begin
+  Launcher := AddBackslash(Folder) + 'launcher.ps1';
+  if FileExists(Launcher) then
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + Launcher + '" -Stop',
+      '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopRunningApp(ExpandConstant('{app}'));
+  Result := '';
+end;
+
+function CommandLineHas(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then
+      Result := True;
+end;
+
+{ The uninstaller's question: a box, not ticked unless the person ticks it. }
+function AskToDeleteData(): Boolean;
+var
+  Form: TSetupForm;
+  Note: TNewStaticText;
+  Box: TNewCheckBox;
+  Button: TNewButton;
+begin
+  Form := CreateCustomForm();
+  try
+    Form.Caption := 'Uninstall {{APP_NAME}}';
+    Form.ClientWidth := ScaleX(440);
+    Form.ClientHeight := ScaleY(176);
+
+    Note := TNewStaticText.Create(Form);
+    Note.Parent := Form;
+    Note.Left := ScaleX(16);
+    Note.Top := ScaleY(16);
+    Note.Width := Form.ClientWidth - ScaleX(32);
+    Note.Height := ScaleY(72);
+    Note.AutoSize := False;
+    Note.WordWrap := True;
+    Note.Caption := 'Your {{DATA_NOUN}}, settings, keys and backups are kept in ' + DataFolder() + ', so you can install {{APP_NAME}} again and carry on. Tick the box only if you want them deleted too.';
+
+    Box := TNewCheckBox.Create(Form);
+    Box.Parent := Form;
+    Box.Left := ScaleX(16);
+    Box.Top := Note.Top + Note.Height + ScaleY(8);
+    Box.Width := Form.ClientWidth - ScaleX(32);
+    Box.Height := ScaleY(20);
+    Box.Caption := 'Also delete my data. This cannot be undone.';
+    Box.Checked := False;
+
+    Button := TNewButton.Create(Form);
+    Button.Parent := Form;
+    Button.Width := ScaleX(90);
+    Button.Height := ScaleY(26);
+    Button.Left := Form.ClientWidth - Button.Width - ScaleX(16);
+    Button.Top := Form.ClientHeight - Button.Height - ScaleY(14);
+    Button.Caption := 'Continue';
+    Button.ModalResult := mrOk;
+    Button.Default := True;
+
+    Form.ActiveControl := Button;
+    Result := (Form.ShowModal() = mrOk) and Box.Checked;
+  finally
+    Form.Free();
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    if UninstallSilent() then
+      DeleteData := CommandLineHas('/DELETEDATA')
+    else
+    begin
+      try
+        DeleteData := AskToDeleteData();
+      except
+        { If the window cannot be shown, ask plainly; the answer is no unless the person says yes. }
+        DeleteData := MsgBox('Your {{DATA_NOUN}}, settings, keys and backups are kept in ' + DataFolder() + '.' + #13#10 + #13#10 +
+          'Delete them too? This cannot be undone.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+      end;
+    end;
+  end;
+  if (CurUninstallStep = usPostUninstall) and DeleteData and DirExists(DataFolder()) then
+    DelTree(DataFolder(), True, True, True);
+end;

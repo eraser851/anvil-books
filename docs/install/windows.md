@@ -1,61 +1,74 @@
 # Install on Windows
 
-Status: planned. **Nothing is installable yet, and there is no download.** No installer, no portable ZIP and no release exists. What exists is a set of build templates and the results of two hand trials, recorded below.
+Status: built (0.4 groundwork), not released. **There is no download yet.** The installer and the portable ZIP are built by the release workflow, which publishes nothing. The portable ZIP has run in the desktop trial on GitHub and in the maintainer's hands-on check (Books 0.3). **The installer has been tried only by a CI job that has not run yet** (below), and it is **not code-signed**.
 
-This page will explain how to install the Anvil Books desktop app on Windows. The plan is a folder that you start with a click: it runs on your own computer, listens only to that computer (so nobody else on your network can reach it), and keeps your data in a folder inside your user profile. The folder holds the program that serves the app (the official FrankenPHP release), the PHP files it needs, a `php.ini`, and an `app` folder with Anvil Books itself. Windows does not get a single file, because the Windows build of that program comes with PHP's own library files. Two ways to get the folder are planned: a signed installer, and a portable ZIP that needs no installation and no administrator rights. The page will also cover starting at sign-in, updating, and removing the app while keeping your data.
+The desktop app is a folder that you start with a click. It runs on your own computer, listens only to that computer (so nobody else on your network can reach it), and keeps your data in your own profile, in `%LOCALAPPDATA%\anvil-books`. The folder holds the program that serves the app (the official FrankenPHP release), the PHP files it needs, a `php.ini`, a small launcher script and an `app` folder with Anvil Books itself. Windows does not get a single file, because the Windows build of that program comes with PHP's own library files. Neither way needs administrator rights.
 
-What happens when you start it: a small launcher script prepares your data folder (it creates the folders the app writes to, an empty SQLite database file and a private application key, and brings the database up to date), starts the server in the background, waits for it to answer, and opens the app in its own window. Each step is safe to repeat, so the launcher does the same at every start, and it writes what it did to a log file in the data folder. In the launcher and the build notes, the program's name is written without `.exe`; the launcher adds that itself.
+## The ways to get it
 
-Until the releases are signed (planned for a later version), Windows SmartScreen is expected to warn the first time you run the program.
+| Way | What it is |
+|---|---|
+| **The installer** | `anvil-books-<version>-windows-x86_64-setup.exe`: installs the folder for you alone, with a Start-menu shortcut and an entry in Installed apps, and uninstalls it again keeping your data. |
+| **The portable ZIP** | `anvil-books-<version>-windows-x86_64.zip`: unpack it anywhere in your profile and double-click `start.cmd`. It is also the update package for both ways. |
 
-## The portable ZIP and updates (built, not released)
+Both hold the same folder and use the same data folder, so you can change from one to the other and keep your data.
 
-The portable ZIP can now be built (`packages/platform/desktop/package/package.sh`, or the manually started workflow `desktop-package.yml`), but none has been published. It is one folder, `anvil-books`: unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt` says how to start, stop and update it. The same ZIP is the update package: a newer one is installed from Settings › Updates, or with `.\launcher.ps1 -Update <the package>.zip` in the folder. The update checks the package's signature and every file in it, makes a backup of your books first, keeps the old folder beside the new one as `<folder>.previous`, and puts the old version and your books back by itself if the new version does not work. See [updates](../updates.md). This has been rehearsed with stand-ins on one PC, not with a real build.
+**Not signed yet.** Code signing waits for the public repository and the free open-source signing program. Until then Windows SmartScreen is expected to say "Windows protected your PC" the first time. Choose "More info" and "Run anyway" only if the file came from the project's own releases and its SHA-256 matches the `SHA256SUMS` file beside it (in PowerShell: `Get-FileHash .\<the file>`).
 
-## Backups on the desktop (planned)
+## The installer
 
-None of this has been tried on a real desktop. The app has the pieces, and the templates are wired to use them:
+Run `anvil-books-<version>-windows-x86_64-setup.exe`. It asks for no administrator rights and shows no folder choice: the program goes in `%LOCALAPPDATA%\Programs\Anvil Books`. On the way you can tick:
 
-- **The app runs its own scheduler.** A desktop has no cron, so the launcher starts a small scheduler beside the server (`php artisan anvil:scheduler`, hidden, in the background). Once a minute it runs Laravel's scheduler, which makes the daily backup and runs the hourly catch-up check. It takes a lock so two never run, writes `logs\scheduler.log` in the data folder, ends by itself when the server it belongs to is gone, and is stopped cleanly by the launcher's `-Stop` option. See [the desktop app's own scheduler](../backup-restore.md#the-desktop-apps-own-scheduler). It is tested in PHP and was run on a Windows PC beside PHP's built-in server; the launcher that starts it has not run in a desktop trial.
-- **A missed backup is still made up.** A computer that is switched off at the daily backup time makes no backup then. The launcher also starts a check in the background each time the app starts (once setup has finished), as a fallback: it makes the daily backup when the daily time has passed and there is none from the last 24 hours. See [a missed backup](../backup-restore.md#a-missed-backup-the-catch-up-check).
-- **The key.** The home page tells you to make a backup key and, once you have, to save a copy of it somewhere other than the computer, until you say you have. There is no terminal on the desktop, so this is where you are told.
-- **A restore without a terminal.** On a new computer, the setup pages have a "restore it" link that takes the backup file and the key file or passphrase in the browser (see [restoring on the setup pages](../backup-restore.md#restoring-on-the-setup-pages)). The `php.ini` template raises PHP's upload limits, which would otherwise stop a backup bigger than 2 MB. If you restore with a key file, a box offers to **keep that key file** as the new install's backup key, so it goes on making backups with the key you already have (it is off unless you tick it; see [keeping the key file after a restore](../backup-restore.md#keeping-the-key-file-after-a-restore)). A restore drill is part of the next desktop trial, which also tries a Windows job for the first time.
-- **A command with the app's settings.** `launcher.ps1 -Artisan <command>` runs an artisan command (for example `anvil:backup:restore` for a backup too big for the page) with the same data folder, database and key the app uses.
+- **Create a desktop shortcut** (off unless you tick it);
+- **Start Anvil Books in the background when I sign in to Windows** (off unless you tick it): a scheduled task of your own that starts the app without a window.
 
-## What the trials have shown
+Then start **Anvil Books** from the Start menu. The shortcut runs the launcher, which does the first-run steps, starts the server in the background, waits for it, and opens the app in its own window (Microsoft Edge in app mode, or your default browser). The first time, it opens the setup pages with the setup code already entered.
 
-The two trials were done by hand on a developer's Windows computer, with the official FrankenPHP release for Windows (FrankenPHP 1.13.0, with PHP 8.5) from its public releases page. A trial is not an install: the pieces were put together in a folder and run. The full records are in [the desktop build notes](../../packages/platform/desktop/README.md#open-verification-items).
+Silent install, for scripts: `anvil-books-<version>-windows-x86_64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` (add `/TASKS=signin` for the start at sign-in).
 
-**October 16, 2026** ([details](../../packages/platform/desktop/README.md#what-the-october-16-windows-trial-showed)):
+### Updating it
 
-- The Windows release is a folder (the program, PHP's library files, a folder of extension files and `php.exe`), not a single file.
-- With a `php.ini` beside the program, the ten PHP extensions Anvil needs loaded: curl, fileinfo, gd, intl, mbstring, openssl, pdo_sqlite, sqlite3, sodium and zip.
-- Laravel ran on it in production mode, and the database migrations ran on SQLite.
-- The server listened only on 127.0.0.1, with no admin port open. Every page carried the strict Content Security Policy and the other security headers, and the setup wizard ran from the welcome page to the sign-in page.
-- A launcher started the server, and its stop option stopped it.
+Two ways, both keeping your data:
 
-**October 18, 2026, re-trial** ([details](../../packages/platform/desktop/README.md#windows-re-trial-october-18-2026)), with the folder put together from the build templates, a folder name with a space in it, and the data folder in a scratch location:
+- **Settings › Updates** in the app, with the newer **ZIP** package (or `launcher.ps1 -Update <the package>.zip` in the program folder). It checks the package's signature, makes a backup of your books first, puts the new version in place, keeps the old one as `Anvil Books.previous`, and puts the old version and your books back by itself if the new one does not work. See [updates](../updates.md).
+- **A newer installer**, run over the installed one. It stops the app first, replaces the whole program folder, and the next start brings the database up to date. It makes no backup first: make one in Settings › Backups, or use the first way.
 
-- The server started from the Caddyfile (`run --config`) and listened on 127.0.0.1 only, with the admin port closed. Its own files and logs stayed in the data folder, and nothing was written under the roaming application data.
-- The launcher's first-run steps worked: the storage folders, the SQLite file, the application key (readable by the current user only) and the migrations. A second start skipped the migrations and kept the same key.
-- The detached start worked: the launcher returned while the server kept running, even when its caller captured the launcher's output. It took about 20 seconds the first time, with the migrations, and about 4 seconds after that. Stopping left no server process behind.
-- The project's smoke test passed 26 of 26 checks against the launcher-started server, including the whole setup wizard, the security headers on every response and no inline code.
-- The app used about 122 MB of memory once serving.
+### Uninstalling it
+
+From **Settings › Apps › Installed apps** (or Add or remove programs), choose Anvil Books, then Uninstall. It stops the app and removes the program folder (with the copies an update keeps beside it), the shortcuts, the sign-in task and the entry. **Your data is kept**: a box, not ticked, offers to delete it too. Tick it only if you want your books, settings, keys and backups gone; it cannot be undone.
+
+Silent uninstall: `"%LOCALAPPDATA%\Programs\Anvil Books.uninstall\unins000.exe" /VERYSILENT` keeps the data; add `/DELETEDATA` to delete it too. The uninstaller lives beside the program folder, in `Anvil Books.uninstall`, so that the app's own updates, which replace the program folder whole, never take it away.
+
+## The portable ZIP
+
+Unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt` says how to start, stop (`.\launcher.ps1 -Stop`) and update it. It needs no installation and leaves nothing behind but the data folder. Built since 0.3; none has been published.
+
+## Running it
+
+- **The port:** 48080, on 127.0.0.1 only. The user environment variable `ANVIL_PORT`, or the launcher's `-Port`, changes it.
+- **Stopping:** the app keeps running when its window is closed. In PowerShell, in the program folder: `.\launcher.ps1 -Stop`.
+- **A command with the app's settings:** `.\launcher.ps1 -Artisan <command>` (for example `anvil:backup:restore` for a backup too big for the setup page).
+- **Backups** happen by themselves once a day while the app runs (its own scheduler), and a missed one is made up at the next start; see [backup and restore](../backup-restore.md).
+- **What happened:** `logs\launcher.log`, `logs\server.log` and `logs\scheduler.log` in the data folder.
+
+## What has been tried
+
+**By hand, on a developer's Windows computer (October 16 and 18, 2026):** the official FrankenPHP 1.13.0 release assembled into a folder from the build templates: the server on 127.0.0.1 only, the first-run steps and their repeat, the detached start, the smoke test of the setup wizard and sign-in (26 of 26 checks), about 122 MB of memory ([details](../../packages/platform/desktop/README.md#windows-re-trial-october-18-2026)).
+
+**On GitHub, the desktop trial's Windows job (Books 0.3):** the launcher started through PowerShell, the scheduler, the backup and restore drill, and the update trial: an update through Settings › Updates with the helper started through Windows Management Instrumentation, and a failed update rolled back with the books restored (passed October 23 and 24, 2026).
+
+**The maintainer's hands-on check (Books 0.3):** the portable ZIP on a clean Windows computer, from `start.cmd` to setup, backups, an update and a restore ([the check](desktop-hands-on-check.md)).
+
+**Built and not run yet (0.4): the `installer` job** of the desktop trial workflow, on GitHub's Windows runner: the installer run silently; the program folder in `%LOCALAPPDATA%\Programs` exactly the package's; the uninstaller beside it and the Installed apps entry; the Start-menu shortcut; no desktop shortcut and no sign-in task unless asked; the app started with the shortcut's command, set up, given a backup key and a backup; the app's own update with the portable ZIP; a newer installer over the running app; the sign-in task turned on and off; the silent uninstall keeping the data whole; installing again over that data; and `/DELETEDATA`.
 
 ## What has not been tried
 
-These are open, and nothing on this page should be read as saying they work. The list is in [the build notes](../../packages/platform/desktop/README.md#still-open).
-
-- The installer and the portable ZIP. They are templates only, and nothing in the repository builds them.
-- A real Start-menu shortcut, and opening the app in its own Edge window (the trials ran the launcher without opening a window).
-- Renaming the program, and running the folder from `%LOCALAPPDATA%\Programs`.
-- The launcher's step that reads the setup code and opens setup already unlocked.
-- The launcher's scheduler (its start, and its stop with `-Stop`), the start-up check for a missed backup, the `-Artisan` mode, and the raised upload limits in `php.ini`: a restore of a real backup on the setup pages, on Windows, has not been tried. The desktop trial workflow now has a Windows job and a backup and restore drill for these, which has not run.
-- Starting the app when you sign in to Windows (the optional scheduled task) without administrator rights.
+- **The installer on a real desktop:** its pages, SmartScreen on an unsigned installer, the Start-menu shortcut clicked, and the uninstaller's window with its box (the `installer` job uninstalls silently). [The hands-on check](desktop-hands-on-check.md#windows-the-installer-04) covers these.
+- Starting at sign-in as a standard user: the job's runner user is an administrator.
+- Code signing. Until it is done, SmartScreen is expected to warn.
 - Whether PHP warnings and errors from the server reach a log you can find, and how SQLite behaves in your data folder next to a virus scanner.
 - Whether the idle app sends nothing at all over the network. "No telemetry" is a design rule; it is not yet confirmed by a network capture.
-- Code signing. Until it is done, SmartScreen is expected to warn.
 
-Templates: planned; not built or tested as an installer. The build templates are in [`packages/platform/desktop/`](../../packages/platform/desktop/README.md): the [Inno Setup script](../../packages/platform/desktop/windows/installer.iss.template), the [launcher](../../packages/platform/desktop/windows/launcher.ps1.template), the [`php.ini`](../../packages/platform/desktop/windows/php.ini.template), the [server configuration](../../packages/platform/desktop/Caddyfile.template) and the [start file for the portable ZIP](../../packages/platform/desktop/windows/start.cmd.template). The folder layout is described under [The Windows folder](../../packages/platform/desktop/README.md#the-windows-folder).
+The build files are in [`packages/platform/desktop/`](../../packages/platform/desktop/README.md#the-windows-installer): the [Inno Setup script](../../packages/platform/desktop/windows/installer.iss.template), the [launcher](../../packages/platform/desktop/windows/launcher.ps1.template), the [`php.ini`](../../packages/platform/desktop/windows/php.ini.template), the [server configuration](../../packages/platform/desktop/Caddyfile.template) and the [start file for the portable ZIP](../../packages/platform/desktop/windows/start.cmd.template). The folder layout is described under [The Windows folder](../../packages/platform/desktop/README.md#the-windows-folder).
 
-See also: [documentation index](../README.md), [upgrading](../upgrade.md), [backup and restore](../backup-restore.md).
+See also: [documentation index](../README.md), [updates](../updates.md), [upgrading](../upgrade.md), [backup and restore](../backup-restore.md).

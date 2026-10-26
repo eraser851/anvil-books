@@ -6,7 +6,7 @@ Anvil Books is not affiliated with any other product or company named Anvil.
 
 > **Pre-release. Nothing is installable yet.**
 >
-> This repository holds the starting structure of the project and its documentation. There is no download, no installer and no release. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; settings for how the app looks (themes and fonts, your business name, logo and accent color); and export and import, which together move an install's data to another install of the same version; and encrypted backups, which can be made by hand or every day, checked, and restored. There is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
+> This repository holds the starting structure of the project and its documentation. There is no download and no release. The desktop packages (a portable ZIP for Windows and Linux, a Windows installer, a Linux tarball and an AUR package) and a Docker image can be built by the project's own workflows as previews, and nothing has been published. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; settings for how the app looks (themes and fonts, your business name, logo and accent color); and export and import, which together move an install's data to another install of the same version; and encrypted backups, which can be made by hand or every day, checked, and restored. There is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
 >
 > Version numbers will start at 0.1.0, and everything before 1.0 is pre-release: it may change without notice.
 
@@ -34,15 +34,15 @@ These are settled. They guide every decision, and the project's review rules enf
 - **A strict Content Security Policy.** This is a browser rule that lets the app load code and styles only from itself. There are no inline scripts or styles, and nothing comes from a CDN or any other outside website.
 - **Records are permanent.** Issued invoices and posted entries are not edited. A correction is a new record, and every important change is written to an audit trail.
 
-## Install paths (all planned)
+## Install paths
 
-You cannot install Anvil Books today. These are the paths being designed, in priority order.
+You cannot download Anvil Books today: nothing has been released. These are the paths, in priority order.
 
 | Path | What it will be | Status |
 |---|---|---|
-| Desktop app | An app you click to start: a folder with an installer or a portable ZIP on Windows, one program on Linux. macOS later. Your data stays in a folder on your own computer. | Planned |
+| Desktop app | An app you click to start: a per-user installer or a portable ZIP on Windows; a tarball that installs for one person (with a menu entry and a background service), an AUR package or a portable ZIP on Linux. macOS later. Your data stays in a folder on your own computer. | Built as previews, not released. The portable ZIP has run on GitHub and by hand; the installer, the tarball and the AUR package have CI trials that have not run yet |
 | Web-host ZIP | A ZIP file for ordinary web hosting. You upload it, then finish setup in your browser with a setup wizard. | Planned |
-| Docker Compose | An optional file for people who already run containers. It will never be required. | Planned |
+| Docker Compose | An optional file for people who already run containers, with the data in a volume and the port on this computer only. It will never be required. | Built, not released; its CI trial has not run yet |
 
 Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests run on all three; so far that has been checked on a developer machine, not yet on GitHub.
 

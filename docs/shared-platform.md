@@ -69,7 +69,7 @@ Import and restore stay where they were: links on the owner step, open once the 
 
 ## What stays in an application
 
-Its own features (for Books: none yet beyond the chart step; clients, invoices and the rest arrive later), its home page and navigation, its design page, its error pages, its migrations, `database/schema-fingerprint.json` and its guard packs, `product.json`, `config/anvil.php`, and its workflows (`.github/workflows`, which run the desktop build from `packages/platform/desktop`).
+Its own features (for Books: none yet beyond the chart step; clients, invoices and the rest arrive later), its home page and navigation, its design page, its error pages, its migrations, `database/schema-fingerprint.json` and its guard packs, `product.json`, `config/anvil.php`, its workflows (`.github/workflows`, which run the desktop build from `packages/platform/desktop`), its Docker files (`build/docker`) and its release scripts (`scripts/bill-of-materials.php`, `scripts/sign-release.php`). The Docker files and the release scripts name no product either: they read `product.json`, so another application copies them as they are.
 
 ## The tests
 
@@ -80,4 +80,5 @@ Books' suite is the proof of the shared code: every change to `packages/` passes
 What another application (Anvil Keep) copies, and what it writes itself:
 
 - **Copied as they are** (and locked by checksums, plan decision K1): `packages/core`, `packages/platform` (with `desktop/`) and `packages/ui`.
-- **Written for the application,** following Books' files of the same name: `product.json`; `config/anvil.php` (the product's keys, `views.navigation` and `install.steps`); `bootstrap/providers.php` and `bootstrap/app.php` (steps 2 and 3 above); `resources/css/app.css`, `resources/js/app.js` and `vite.config.js` (step 5); its home route and view, its navigation view and its error pages; and, for the desktop, its own copies of the workflows `desktop-trial.yml` and `desktop-package.yml`.
+- **Written for the application,** following Books' files of the same name: `product.json`; `config/anvil.php` (the product's keys, `views.navigation` and `install.steps`); `bootstrap/providers.php` and `bootstrap/app.php` (steps 2 and 3 above); `resources/css/app.css`, `resources/js/app.js` and `vite.config.js` (step 5); its home route and view, its navigation view and its error pages; and, for the desktop, its own copies of the workflows `desktop-trial.yml`, `desktop-package.yml` and `release.yml`.
+- **Copied as they are, outside `packages/`:** `build/docker/` and `scripts/bill-of-materials.php` and `scripts/sign-release.php`, which take every name from `product.json` and `composer.json`.

@@ -1,0 +1,343 @@
+#!/usr/bin/env bash
+#
+# {{APP_NAME}} {{VERSION}} for Linux: install for your user account, without root.
+#
+# Status: built (0.4 groundwork); run by the Linux tarball trial on GitHub, not yet
+# on a person's desktop. Template: replace every double-brace placeholder first
+# (list: packages/platform/desktop/README.md). It becomes install.sh in the tarball.
+#
+# Run it from the unpacked tarball, in a terminal:   ./install.sh
+#
+# It puts, for you alone:
+#   the program folder  ~/.local/opt/{{APP_ID}}   (a copy of the {{APP_ID}} folder beside
+#                       this script: the same folder as the portable ZIP)
+#   the user service    ~/.config/systemd/user/{{APP_ID}}.service   (systemd --user)
+#   the menu entry      ~/.local/share/applications/{{APP_ID}}.desktop
+#   the uninstaller     ~/.local/opt/{{APP_ID}}-uninstall.sh
+# It never uses sudo, never installs a system package and never changes a system
+# file. It never touches your data folder, ~/.local/share/{{APP_DIR_NAME}} (or
+# $XDG_DATA_HOME/{{APP_DIR_NAME}}).
+#
+# The menu entry runs {{APP_ID}}-launch, which starts the service if it is not
+# running, waits for the app to answer and opens it in its own window. Nothing starts
+# by itself unless you ask for it with --start-at-sign-in (or answer yes when asked).
+#
+# Updating: use Settings > Updates in the app with the newer ZIP package, or
+# ~/.local/opt/{{APP_ID}}/{{APP_ID}}-run --update <the package>.zip. Either checks the
+# package, makes a backup first and puts everything back if the new version does not
+# work. Running a newer tarball's install.sh over an older install is refused unless
+# you add --replace (no backup is made then); an older version is never installed
+# over a newer one.
+#
+# Options:
+#   --start-at-sign-in     also start {{APP_NAME}} each time you sign in (systemctl
+#                          --user enable), and start it now
+#   --no-start-at-sign-in  do not start it at sign-in (the default; turns it off if it
+#                          was on)
+#   --replace              install this version in place of an older one that is
+#                          installed (prefer Settings > Updates, which backs up first)
+#   -h, --help             show this help
+#
+# Without either sign-in option it asks, when it runs in a terminal; the answer is no
+# unless you type y. Run without a terminal, it keeps what was chosen before (off for
+# a new install).
+#
+# Exit codes: 0 installed, 1 not installed (the reason is printed), 2 a bad option.
+
+set -euo pipefail
+umask 022
+
+app_name='{{APP_NAME}}'
+app_id='{{APP_ID}}'
+version='{{VERSION}}'
+service="$app_id.service"
+
+usage() {
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//'
+}
+
+sign_in=ask
+replace=no
+for argument in "$@"; do
+    case "$argument" in
+        --start-at-sign-in) sign_in=yes ;;
+        --no-start-at-sign-in) sign_in=no ;;
+        --replace) replace=yes ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "unknown option: $argument (see ./install.sh --help)" >&2
+            exit 2
+            ;;
+    esac
+done
+
+die() {
+    echo "$app_name: $*" >&2
+    exit 1
+}
+
+say() {
+    printf '%s\n' "$*"
+}
+
+[ "$(id -u)" -ne 0 ] || die "do not run this as root. It installs for one person, inside their home folder."
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "your home folder (HOME) is not set."
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source_dir="$here/$app_id"
+opt_dir="$HOME/.local/opt"
+program_dir="$opt_dir/$app_id"
+uninstaller="$opt_dir/$app_id-uninstall.sh"
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+unit_dir="$config_home/systemd/user"
+apps_dir="$data_home/applications"
+data="$data_home/{{APP_DIR_NAME}}"
+
+for needed in "$app_id/$app_id-run" "$app_id/$app_id-launch" "$app_id/$app_id.desktop" "$app_id/frankenphp" \
+    "$app_id/anvil-update.json" "$app_id/app/RELEASE.json" "$service" uninstall.sh; do
+    [ -e "$here/$needed" ] || die "$needed is missing beside this script. Run it from the unpacked tarball."
+done
+
+# A path as one quoted argument of a systemd ExecStart= line or a desktop entry's Exec= line. Paths with
+# characters that both formats would need escaped in different ways are refused rather than guessed at.
+case "$program_dir" in
+    *'"'* | *'\'* | *'`'* | *'$'* | *$'\n'*) die "the path $program_dir holds a character (\" \\ \` \$ or a line break) the service and the menu entry cannot hold. Install from an account whose home folder has a plainer name." ;;
+esac
+quoted_run="\"${program_dir//%/%%}/$app_id-run\""
+quoted_launch="\"${program_dir//%/%%}/$app_id-launch\""
+
+# The version in a RELEASE.json, or nothing.
+release_of() {
+    sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$1" 2> /dev/null | head -n 1 | tr -d '\r'
+}
+
+version_pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+
+valid_version() {
+    [[ $1 =~ $version_pattern ]]
+}
+
+# How version $1 compares with $2 (both valid), by Semantic Versioning's order: prints
+# -1, 0 or 1. A pre-release (a "-preview.1" after the numbers) comes before its release.
+semver_compare() {
+    local a="$1" b="$2" a_core b_core a_pre='' b_pre='' i x y
+    a_core="${a%%-*}"
+    b_core="${b%%-*}"
+    [ "$a_core" = "$a" ] || a_pre="${a#*-}"
+    [ "$b_core" = "$b" ] || b_pre="${b#*-}"
+    local -a ac bc ap bp
+    IFS=. read -r -a ac <<< "$a_core"
+    IFS=. read -r -a bc <<< "$b_core"
+    for i in 0 1 2; do
+        x="${ac[$i]:-0}"
+        y="${bc[$i]:-0}"
+        if ((10#$x < 10#$y)); then echo -1; return; fi
+        if ((10#$x > 10#$y)); then echo 1; return; fi
+    done
+    if [ -z "$a_pre" ] && [ -z "$b_pre" ]; then echo 0; return; fi
+    if [ -z "$a_pre" ]; then echo 1; return; fi
+    if [ -z "$b_pre" ]; then echo -1; return; fi
+    IFS=. read -r -a ap <<< "$a_pre"
+    IFS=. read -r -a bp <<< "$b_pre"
+    for ((i = 0; i < ${#ap[@]} || i < ${#bp[@]}; i++)); do
+        if [ "$i" -ge "${#ap[@]}" ]; then echo -1; return; fi
+        if [ "$i" -ge "${#bp[@]}" ]; then echo 1; return; fi
+        x="${ap[$i]}"
+        y="${bp[$i]}"
+        [ "$x" != "$y" ] || continue
+        if [[ $x =~ ^[0-9]+$ ]] && [[ $y =~ ^[0-9]+$ ]]; then
+            if ((10#$x < 10#$y)); then echo -1; else echo 1; fi
+        elif [[ $x =~ ^[0-9]+$ ]]; then
+            echo -1
+        elif [[ $y =~ ^[0-9]+$ ]]; then
+            echo 1
+        elif [[ $x < $y ]]; then
+            echo -1
+        else
+            echo 1
+        fi
+        return
+    done
+    echo 0
+}
+
+# Ask a yes or no question. The answer is no unless the person types y.
+ask() {
+    local reply
+    read -r -p "$1 [y/N] " reply || reply=''
+    case "$reply" in
+        [Yy] | [Yy][Ee][Ss]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+have_systemd=no
+if command -v systemctl > /dev/null 2>&1 && systemctl --user show-environment > /dev/null 2>&1; then
+    have_systemd=yes
+fi
+
+# ---- what is there already ------------------------------------------------------------
+
+installed=''
+if [ -e "$program_dir" ]; then
+    [ -f "$program_dir/anvil-update.json" ] && [ -f "$program_dir/$app_id-run" ] ||
+        die "$program_dir is there but is not a $app_name program folder, so it was left alone. Move it away first."
+    installed="$(release_of "$program_dir/app/RELEASE.json")"
+    valid_version "$installed" || die "$program_dir holds a $app_name whose version cannot be read, so it was left alone."
+fi
+valid_version "$version" || die "this tarball's version ($version) is not a version number."
+if [ -f "$data/update/applying" ] && [ -n "$(find "$data/update/applying" -mmin -30 2> /dev/null)" ]; then
+    die "an update of $app_name is being installed right now. Try again in a few minutes."
+fi
+# The version that last brought the database up to date (the runner records it after the migrations).
+used="$(head -n 1 "$data/migrated-version.txt" 2> /dev/null | tr -d '\r' || true)"
+if valid_version "$used" && [ "$(semver_compare "$version" "$used")" = -1 ]; then
+    die "your data was last used by version $used, which is newer than this one ($version). An older version cannot open it. Install version $used or newer, or restore a backup made by this version."
+fi
+
+mode=new
+if [ -n "$installed" ]; then
+    case "$(semver_compare "$version" "$installed")" in
+        0) mode=repair ;;
+        -1) die "version $installed is installed, which is newer than this one ($version). Nothing was changed." ;;
+        1)
+            if [ "$replace" != yes ]; then
+                say "Version $installed of $app_name is installed. To update it to $version, use Settings > Updates in"
+                say "the app with the ZIP package of $version, or run:"
+                say "    $program_dir/$app_id-run --update <the package>.zip"
+                say "Both make a backup first and put everything back if the new version does not work."
+                say "To install this tarball over it anyway (no backup is made), run: ./install.sh --replace"
+                exit 1
+            fi
+            mode=replace
+            ;;
+    esac
+fi
+
+# Whether the app is running from the installed folder, outside the service (started by hand).
+running_by_hand() {
+    local pid
+    pid="$(head -n 1 "$data/server.pid" 2> /dev/null | tr -cd '0-9' || true)"
+    [ -n "$pid" ] && [ "$(readlink -f "/proc/$pid/exe" 2> /dev/null || true)" = "$(readlink -f "$program_dir/frankenphp")" ]
+}
+
+was_active=no
+was_enabled=no
+if [ "$have_systemd" = yes ]; then
+    systemctl --user is-active --quiet "$service" 2> /dev/null && was_active=yes
+    systemctl --user is-enabled --quiet "$service" 2> /dev/null && was_enabled=yes
+fi
+if [ "$mode" != new ] && [ "$was_active" = no ] && running_by_hand; then
+    die "$app_name is running from $program_dir outside the service (started by hand). Stop it first, then run this again."
+fi
+
+if [ "$sign_in" = ask ]; then
+    if [ -t 0 ] && [ "$have_systemd" = yes ]; then
+        if ask "Start $app_name in the background each time you sign in?"; then
+            sign_in=yes
+        else
+            sign_in=no
+        fi
+    else
+        sign_in="$was_enabled"
+    fi
+fi
+
+# ---- the program folder ------------------------------------------------------------------
+
+mkdir -p "$opt_dir"
+staging="$program_dir.installing"
+rm -rf "$staging"
+cp -a "$source_dir" "$staging" || die "the program folder could not be copied to $staging."
+if [ "$(release_of "$staging/app/RELEASE.json")" != "$version" ]; then
+    rm -rf "$staging"
+    die "the copied program folder does not say it is version $version; the tarball may be damaged."
+fi
+
+if [ "$mode" != new ] && [ "$was_active" = yes ]; then
+    systemctl --user stop "$service" || die "the running service could not be stopped, so nothing was changed."
+fi
+
+case "$mode" in
+    new)
+        mv -T "$staging" "$program_dir"
+        ;;
+    repair)
+        # The same version again: the folder is put back as it came, with nothing kept beside it.
+        rm -rf "$program_dir.replaced"
+        mv -T "$program_dir" "$program_dir.replaced"
+        mv -T "$staging" "$program_dir"
+        rm -rf "$program_dir.replaced"
+        ;;
+    replace)
+        # The old version is kept beside it as <folder>.previous, as an update keeps it.
+        rm -rf "$program_dir.previous"
+        mv -T "$program_dir" "$program_dir.previous"
+        mv -T "$staging" "$program_dir"
+        ;;
+esac
+
+cp -f "$here/uninstall.sh" "$uninstaller.new"
+chmod 755 "$uninstaller.new"
+mv -f "$uninstaller.new" "$uninstaller"
+
+# ---- the menu entry ----------------------------------------------------------------------
+
+mkdir -p "$apps_dir"
+while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+        Exec=*) printf 'Exec=%s\n' "$quoted_launch" ;;
+        *) printf '%s\n' "$line" ;;
+    esac
+done < "$program_dir/$app_id.desktop" > "$apps_dir/$app_id.desktop.new"
+mv -f "$apps_dir/$app_id.desktop.new" "$apps_dir/$app_id.desktop"
+if command -v update-desktop-database > /dev/null 2>&1; then
+    update-desktop-database "$apps_dir" > /dev/null 2>&1 || true
+fi
+
+# ---- the user service --------------------------------------------------------------------
+
+mkdir -p "$unit_dir"
+while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+        ExecStart=*) printf 'ExecStart=%s\n' "$quoted_run" ;;
+        *) printf '%s\n' "$line" ;;
+    esac
+done < "$here/$service" > "$unit_dir/$service.new"
+mv -f "$unit_dir/$service.new" "$unit_dir/$service"
+
+started=no
+if [ "$have_systemd" = yes ]; then
+    systemctl --user daemon-reload
+    if [ "$sign_in" = yes ]; then
+        systemctl --user enable "$service" > /dev/null 2>&1 || die "the service could not be set to start at sign-in."
+    else
+        systemctl --user disable "$service" > /dev/null 2>&1 || true
+    fi
+    if [ "$sign_in" = yes ] || [ "$was_active" = yes ]; then
+        systemctl --user reset-failed "$service" > /dev/null 2>&1 || true
+        systemctl --user start --no-block "$service" && started=yes
+    fi
+fi
+
+# ---- what happened -----------------------------------------------------------------------
+
+case "$mode" in
+    new) say "Installed $app_name $version in $program_dir." ;;
+    repair) say "Installed $app_name $version again in $program_dir (the same version)." ;;
+    replace) say "Installed $app_name $version in $program_dir, in place of version $installed (kept as $program_dir.previous)." ;;
+esac
+say "Menu entry: $apps_dir/$app_id.desktop"
+if [ "$have_systemd" = yes ]; then
+    say "User service: $unit_dir/$service ($([ "$sign_in" = yes ] && echo 'starts when you sign in' || echo 'starts when you open the app'))."
+    [ "$started" = no ] || say "It is starting now."
+else
+    say "systemd's user service manager was not found, so the menu entry cannot start the app. Start it yourself with:"
+    say "    $program_dir/$app_id-run"
+fi
+say "Open $app_name from your applications menu, or run: $program_dir/$app_id-launch"
+say "Your data is kept in $data. To remove the program (your data stays): $uninstaller"

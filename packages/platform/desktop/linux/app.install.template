@@ -1,0 +1,27 @@
+# {{APP_NAME}}: the AUR package's install script (pacman runs it as root).
+#
+# Status: built (0.4 groundwork), with the PKGBUILD; makepkg in CI only. Replace every
+# double-brace placeholder first (list: packages/platform/desktop/README.md). It
+# becomes {{APP_ID}}.install beside the PKGBUILD.
+#
+# It only prints what to do next: a package cannot start, stop or enable anyone's
+# user service, and never touches anyone's home folder.
+
+post_install() {
+    echo "{{APP_NAME}} is in /opt/{{APP_ID}}. Open it from your applications menu, or run {{APP_ID}}-launch."
+    echo "To start it each time you sign in:  systemctl --user enable --now {{APP_ID}}.service"
+    echo "Your data will be in ~/.local/share/{{APP_DIR_NAME}}, never in /opt."
+    echo "On Omarchy, /usr/share/{{APP_ID}}/install-omarchy.sh can add a keybinding that opens it."
+}
+
+post_upgrade() {
+    echo "If {{APP_NAME}} is running, restart it to use the new version:  systemctl --user restart {{APP_ID}}.service"
+}
+
+pre_remove() {
+    echo "If {{APP_NAME}} is running, stop it as yourself:  systemctl --user disable --now {{APP_ID}}.service"
+}
+
+post_remove() {
+    echo "{{APP_NAME}} was removed. Each person's data is kept in ~/.local/share/{{APP_DIR_NAME}}; delete it yourself if you want it gone."
+}

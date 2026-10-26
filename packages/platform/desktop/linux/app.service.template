@@ -1,14 +1,18 @@
 # {{APP_NAME}} - systemd user service template.
 #
-# Status: planned; not built or tested. Replace every double-brace placeholder
-# first (list: packages/platform/desktop/README.md).
+# Status: built (0.4 groundwork); run by the Linux tarball trial on GitHub, not yet
+# on a person's desktop. Replace every double-brace placeholder first (list:
+# packages/platform/desktop/README.md). It becomes {{APP_ID}}.service.
 #
 # This is a per-user service: install it in the user's own systemd folder and
 # manage it with "systemctl --user". It needs no administrator rights.
 #
+# - The tarball's install.sh puts it in ~/.config/systemd/user and writes the
+#   program folder's real path into ExecStart (the default below is that folder,
+#   ~/.local/opt/{{APP_ID}}). The AUR package points it at /opt/{{APP_ID}}.
 # - ExecStart runs the runner script ({{APP_ID}}-run). The runner does the first-run
 #   steps (storage folders, SQLite file, application key, migrations) and then
-#   starts the server as its own process. Because the service type is "simple",
+#   becomes the server (exec). Because the service type is "simple",
 #   "systemctl --user start" returns as soon as the runner has been launched; it
 #   does not wait for the first-run steps or for the server.
 # - The server listens on the loopback address only (127.0.0.1).
@@ -17,8 +21,7 @@
 #   ANVIL_PORT= followed by the number).
 # - The data folder is $XDG_DATA_HOME/{{APP_DIR_NAME}}, or
 #   ~/.local/share/{{APP_DIR_NAME}} when XDG_DATA_HOME is not set. The runner works
-#   that out itself. The program and the runner are expected in ~/.local/bin; a
-#   package rewrites that to its own folder.
+#   that out itself.
 # - The runner exits with code 78 when a first-run step fails. systemd is told
 #   not to restart after that, so a failing step is not repeated every few
 #   seconds. The reason is in logs/launcher.log in the data folder and in
@@ -28,6 +31,15 @@
 #   this service's control group, and KillMode is left at its default (control-group),
 #   so stopping the service stops it too; it also ends by itself when nothing answers
 #   on the server's port. Do not set KillMode=process here.
+# - Updates work under the service: the runner's update helper runs as a unit of its
+#   own (systemd-run --user), stops this service, swaps the program folder and starts
+#   this service again. The path in ExecStart stays the same.
+# - "Start when I sign in" is "systemctl --user enable {{APP_ID}}.service" (the
+#   [Install] section below). Nothing enables it unless the person asks
+#   (install.sh --start-at-sign-in).
+# - No PrivateTmp: in a user service it needs unprivileged user namespaces, which
+#   some systems restrict (Ubuntu 24.04 does by default), and the service can then
+#   fail to start at all.
 
 [Unit]
 Description={{APP_NAME}} (local server, loopback only)
@@ -36,12 +48,11 @@ Description={{APP_NAME}} (local server, loopback only)
 Type=simple
 Environment=ANVIL_PORT={{PORT}}
 EnvironmentFile=-%E/{{APP_DIR_NAME}}/settings.env
-ExecStart=%h/.local/bin/{{APP_ID}}-run
+ExecStart=%h/.local/opt/{{APP_ID}}/{{APP_ID}}-run
 Restart=on-failure
 RestartPreventExitStatus=78
 RestartSec=5
 NoNewPrivileges=yes
-PrivateTmp=yes
 
 [Install]
 WantedBy=default.target

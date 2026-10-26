@@ -1,9 +1,8 @@
 # The desktop trial, on Linux and on Windows.
 #
-# Status: planned; not built or tested on GitHub as it stands. The Linux jobs ran
-# (the folder and the embedded job both passed on October 20, 2026) before the steps
-# marked "new" below were added, and the Windows job and those steps have not run: a
-# green run is verified only after someone starts it.
+# Status: the folder, embedded and windows jobs passed on GitHub (October 20 to 24,
+# 2026, the update trial included). The four install trials (0.4, at the end of this
+# list) have not run yet: a green run is verified only after someone starts it.
 #
 # It runs only when someone starts it by hand from the Actions tab
 # (workflow_dispatch). It publishes nothing, creates no release, uses no secret and
@@ -63,6 +62,27 @@
 # The "embedded" job may use a different FrankenPHP version from the "folder" job:
 # the static builder image is not pinned to the version input. The version each
 # program reports is in the summary.
+#
+# The install trials (0.4 groundwork; none has run yet), each with packages built in the
+# job with a throwaway key, and the product's real names, so they try what a person
+# gets. They install for the runner's own user, which is why their scripts refuse to
+# run outside CI:
+#   tarball    Linux: packages/platform/desktop/trial/tarball-trial.sh: the tarball's
+#              install.sh, the systemd user service started from the menu entry's
+#              command, setup, an update under the service, "start when I sign in" on
+#              and off, the Omarchy keybinding helper, uninstall.sh keeping the data,
+#              installing again over it, and uninstall.sh --delete-data
+#   aur        Arch Linux container: packages/platform/desktop/trial/aur-trial.sh:
+#              makepkg builds the AUR package from the tarball job's recipe, pacman
+#              installs it, an ordinary user starts the app and sets it up, the app's
+#              own updater leaves /opt alone, pacman removes it and the data stays.
+#              Nothing is uploaded to the AUR
+#   installer  Windows: packages/platform/desktop/trial/installer-trial.sh: the per-user
+#              installer silently, the shortcut's command, setup, the app's own update,
+#              a newer installer over it, the sign-in task on and off, the silent
+#              uninstall keeping the data, installing again, and /DELETEDATA
+#   docker     Linux: build/docker/build-image.sh, then build/docker/compose-trial.sh with
+#              SQLite (the default) and with the optional MariaDB service
 
 name: Desktop trial
 
@@ -70,7 +90,7 @@ on:
   workflow_dispatch:
     inputs:
       frankenphp_version:
-        description: 'FrankenPHP release tag for the folder and Windows jobs (for example v1.13.1)'
+        description: 'FrankenPHP release tag for the folder, Windows, tarball and installer jobs (for example v1.13.1)'
         required: true
         default: 'v1.13.1'
         type: string
@@ -84,6 +104,26 @@ on:
         required: true
         default: true
         type: boolean
+      run_tarball:
+        description: 'Also try the Linux tarball (install.sh, the user service, the menu entry, Omarchy) and the AUR package'
+        required: true
+        default: true
+        type: boolean
+      run_installer:
+        description: 'Also try the Windows installer (Inno Setup, per user, unsigned)'
+        required: true
+        default: true
+        type: boolean
+      run_docker:
+        description: 'Also try Docker Compose (SQLite, then MariaDB)'
+        required: true
+        default: true
+        type: boolean
+      docker_base_image:
+        description: "FrankenPHP's official image the container image is built on"
+        required: true
+        default: 'dunglas/frankenphp:1.13.1-php8.5'
+        type: string
 
 # The jobs only read the repository. Nothing here can write to it or publish anything.
 permissions:
@@ -510,5 +550,251 @@ jobs:
         with:
           name: windows-logs
           path: ${{ runner.temp }}/anvil-trial/logs
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # New (0.4): the Linux tarball, installed for the runner's user with its systemd user service and menu entry.
+  # It also writes the AUR recipe the "aur" job builds.
+  tarball:
+    name: Linux tarball (install.sh, user service, menu entry, Omarchy)
+    if: ${{ inputs.run_tarball }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.4 (for Composer and the package build)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Build the front end
+        run: |
+          npm ci
+          npm run build
+
+      # desktop-file-validate checks the menu entry; the rest is on the runner already.
+      - name: Install the menu entry checker
+        run: sudo apt-get install --yes --no-install-recommends desktop-file-utils
+
+      - name: Download the release program and check it
+        env:
+          VERSION: ${{ inputs.frankenphp_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          program="$(bash packages/platform/desktop/package/fetch-frankenphp.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux")"
+          echo "LINUX_PROGRAM=$program" >> "$GITHUB_ENV"
+
+      - name: Build the packages (two versions, a throwaway key) and the AUR recipe
+        run: bash packages/platform/desktop/trial/tarball-trial.sh build "$LINUX_PROGRAM"
+
+      - name: Keep the AUR recipe for the AUR job (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-trial-recipe
+          path: ${{ runner.temp }}/anvil-tarball-trial/aur
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Tarball trial
+        timeout-minutes: 45
+        run: bash packages/platform/desktop/trial/tarball-trial.sh run
+
+      - name: Upload the logs (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tarball-logs
+          path: ${{ runner.temp }}/anvil-tarball-trial/logs
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # New (0.4): the AUR package, built with makepkg and installed with pacman in an Arch Linux container.
+  # Nothing is uploaded to the AUR.
+  aur:
+    name: AUR package (makepkg and pacman in Arch Linux; not uploaded)
+    needs: tarball
+    if: ${{ !cancelled() && inputs.run_tarball }}
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 40
+
+    steps:
+      - name: Bring the container up to date
+        run: pacman -Syu --noconfirm --needed sudo curl
+
+      - name: Get the AUR recipe
+        uses: actions/download-artifact@v4
+        with:
+          name: aur-trial-recipe
+          path: /tmp/aur-recipe
+
+      - name: AUR package trial
+        timeout-minutes: 30
+        run: bash /tmp/aur-recipe/aur-trial.sh /tmp/aur-recipe
+
+      - name: Upload the logs (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-logs
+          path: /tmp/aur-recipe/trial/logs
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # New (0.4): the Windows installer, installed, updated and uninstalled for the runner's user. The steps run in
+  # Git Bash, as in the windows job.
+  installer:
+    name: Windows installer (per user, unsigned)
+    if: ${{ inputs.run_installer }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.4 (for Composer and the package build)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Build the front end
+        run: |
+          npm ci
+          npm run build
+
+      - name: Set up Inno Setup
+        shell: pwsh
+        env:
+          INNO_SETUP_VERSION: '6.4.3'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc)) {
+            choco install innosetup --version $env:INNO_SETUP_VERSION --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup $($env:INNO_SETUP_VERSION) could not be installed." }
+          }
+          if (-not (Test-Path -LiteralPath $iscc)) { throw "ISCC.exe is not at $iscc." }
+          $version = (Get-Item -LiteralPath $iscc).VersionInfo.ProductVersion
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "Inno Setup $version" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Download the release folder and check it
+        env:
+          VERSION: ${{ inputs.frankenphp_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          folder="$(bash packages/platform/desktop/package/fetch-frankenphp.sh windows "$VERSION" "$RUNNER_TEMP/frankenphp-windows")"
+          echo "WINDOWS_RELEASE_DIR=$folder" >> "$GITHUB_ENV"
+
+      - name: Build the packages (three versions, a throwaway key) and two installers
+        timeout-minutes: 60
+        run: bash packages/platform/desktop/trial/installer-trial.sh build "$WINDOWS_RELEASE_DIR"
+
+      - name: Installer trial
+        timeout-minutes: 45
+        run: bash packages/platform/desktop/trial/installer-trial.sh run
+
+      - name: Upload the logs (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-logs
+          path: ${{ runner.temp }}/anvil-installer-trial/logs
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # New (0.4): Docker Compose, with the image built from this checkout on FrankenPHP's official image.
+  docker:
+    name: Docker Compose (SQLite, then MariaDB)
+    if: ${{ inputs.run_docker }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.4 (for Composer and the build's scripts)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Build the front end
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the image
+        timeout-minutes: 30
+        env:
+          DOCKER_BASE_IMAGE: ${{ inputs.docker_base_image }}
+        run: |
+          set -euo pipefail
+          bash build/docker/build-image.sh 0.4.0-trial.1 "$RUNNER_TEMP/docker"
+          echo "Image built on $(cat "$RUNNER_TEMP/docker/docker-base-image.txt")" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compose trial with SQLite
+        timeout-minutes: 15
+        run: bash build/docker/compose-trial.sh "$RUNNER_TEMP/docker" sqlite
+
+      - name: Compose trial with MariaDB
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: bash build/docker/compose-trial.sh "$RUNNER_TEMP/docker" mariadb
+
+      - name: Upload the logs (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-logs
+          path: ${{ runner.temp }}/anvil-compose-trial/*/logs
           retention-days: 3
           if-no-files-found: ignore

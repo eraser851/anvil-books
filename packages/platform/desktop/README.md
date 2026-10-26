@@ -1,6 +1,6 @@
 # Desktop build templates
 
-Status: planned; not built or tested. Toolchain not verified.
+Status: built. The portable packages, the updater and the desktop trial have run on GitHub (Books 0.3). The 0.4 install paths are built and not yet run on GitHub: the Linux tarball with its user service and menu entry, the AUR package, the Omarchy helper, the per-user Windows installer (unsigned), Docker Compose and the release workflow (see [The install paths (0.4)](#the-install-paths-04)). The single Linux program with the app embedded is still a trial job only.
 
 This folder holds templates and notes for the planned desktop app, the desktop trial, and the build of the portable packages, for every application on the shared platform (Anvil Books today; see [the shared platform](../../../docs/shared-platform.md)). It is part of `packages/platform`, so an application gets it with the packages, and it takes every name from the application's `product.json` (see [The product's names](#the-products-names)). There is no binary here, and nothing downloads by itself: the package build (see [The portable packages](#the-portable-packages)) is given the FrankenPHP program by its caller, the manually started workflow `.github/workflows/desktop-package.yml`. Nothing in this folder claims that a platform works beyond what the trials recorded below have shown (see [Open verification items](#open-verification-items)). The updater's launcher half is described in [Updates](#updates).
 
@@ -31,14 +31,14 @@ The desktop app is meant to be "click an icon and it loads".
 
 ### Linux, including Omarchy
 
-- One program with PHP and the app embedded in it, built with FrankenPHP's static builder.
-- A `.desktop` entry (the menu icon) and a systemd `--user` service (a per-user background service that needs no administrator rights). The service runs a small runner script that does the [first-run steps](#first-run) and then starts the server.
-- A `PKGBUILD` for the Arch User Repository (AUR), and a plain tarball.
-- An install helper for Omarchy (an Arch Linux based desktop). It installs the menu entry, which opens the app in a Chromium app-mode window, and offers to enable the user service. It writes only inside your home folder and never changes system files.
+- The folder layout: the official FrankenPHP program with the app in a folder beside it (the portable ZIP's folder). One program with PHP and the app embedded in it, built with FrankenPHP's static builder, is tried by the desktop trial but not packaged.
+- A plain tarball whose `install.sh` installs that folder for one person without root, in `~/.local/opt/{{APP_ID}}`, with a `.desktop` entry (the menu icon) and a systemd `--user` service (a per-user background service that needs no administrator rights). The service runs a small runner script that does the [first-run steps](#first-run) and then starts the server. `uninstall.sh` removes it and keeps the data unless asked.
+- A `PKGBUILD` for the Arch User Repository (AUR), built from the tarball, built and tried in CI only and not uploaded.
+- An Omarchy helper (Omarchy is an Arch Linux based desktop): on top of the generic install, an optional keybinding that opens the app. It writes only inside your home folder and never changes system files.
 
 ### Docker Compose
 
-Optional and never required. One service, one named volume for data, and the port published on the loopback address only. See [the Docker templates](../../../build/docker/README.md).
+Optional and never required. One service, one named volume for data, the port published on the loopback address only, a health check, and an optional MariaDB service left commented out. See [the Docker files](../../../build/docker/README.md).
 
 ### macOS
 
@@ -147,6 +147,52 @@ Only a program folder that came from a package (it holds `anvil-update.json`, an
 
 On Linux the runner now also: uses the data folder `ANVIL_DATA_DIR` names when it is set (it sets it for everything it starts, so a runner started by the app finds the same folder), and uses the `app` folder beside it when `ANVIL_APP_DIR` is not set (the portable package).
 
+## The install paths (0.4)
+
+Built in the Books 0.4 groundwork (plan decisions P1 to P10, all as recommended). Each one is built and tried by a workflow on GitHub, and **none of those jobs has run yet**. Here, on a Windows PC, only this was tried: the syntax of every script, the template check, the Linux ZIP and tarball and the Windows ZIP built with a stand-in program (the tarball's layout and modes, and its program folder checked against the signed list), the installer script rendered (not compiled: Inno Setup is not installed here), `install.sh` and `uninstall.sh` in a scratch home folder without systemd (a new install, a repair, the refusals, `--replace`, the uninstall keeping the data and `--delete-data`), the AUR recipe rendered, the release scripts in the test suite, and `scripts/sign-release.php` on a package built that way with throwaway keys (signed, verified, and a package that does not trust the key refused). Nothing is published.
+
+| Path | Built by | What it installs | Tried by |
+|---|---|---|---|
+| Linux tarball | `package/package.sh linux` with `PACKAGE_TARBALL=1` | `~/.local/opt/{{APP_ID}}` (the ZIP's folder, exactly), the user service in `~/.config/systemd/user`, the menu entry in `~/.local/share/applications`, and `~/.local/opt/{{APP_ID}}-uninstall.sh` | the desktop trial's `tarball` job (`trial/tarball-trial.sh`) |
+| AUR package | `package/aur.sh` (the recipe), then `makepkg` | `/opt/{{APP_ID}}`, the commands `{{APP_ID}}-run` and `{{APP_ID}}-launch`, the user service in `/usr/lib/systemd/user`, the menu entry, the license and the Omarchy helper | the `aur` job (`trial/aur-trial.sh`, in an Arch Linux container) |
+| Omarchy | `linux/install-omarchy.sh.template`, in the tarball and the AUR package | on top of either: an optional Hyprland keybinding that opens the app | the `tarball` job, against a stand-in for Omarchy's folders |
+| Windows installer | `package/installer.sh` (Inno Setup 6.3 or newer) | `%LOCALAPPDATA%\Programs\{{APP_NAME}}` (the ZIP's folder, exactly), its uninstaller beside it, a Start-menu shortcut, the Installed apps entry and, if asked, the sign-in task | the `installer` job (`trial/installer-trial.sh`) |
+| Docker Compose | `build/docker/build-image.sh` | the image `{{APP_ID}}:<version>` and its `compose.yml` | the `docker` job (`build/docker/compose-trial.sh`) |
+
+One run of `.github/workflows/release.yml` builds all of them, with `SHA256SUMS`, the bill of materials and the notices (see [the release process](../../../docs/release-process.md)). The update package stays the portable ZIP on both platforms.
+
+### The tarball, the user service and the menu entry
+
+- **The tarball** holds one folder, `{{APP_ID}}-<version>-linux-x86_64`, with the program folder `{{APP_ID}}/` exactly as the updater unpacks the ZIP (`make-package.php extract`, so the modes are the manifest's), and beside it `install.sh`, `uninstall.sh`, `install-omarchy.sh`, the user service `{{APP_ID}}.service` and `INSTALL.txt`. It is written with fixed dates, owners and order, so the same folder gives the same tarball.
+- **`install.sh`** runs without root and refuses root. It copies the folder to `~/.local/opt/{{APP_ID}}` (through a `.installing` copy, then a rename), writes the service with the folder's real path in `ExecStart` and the menu entry with the launcher's real path in `Exec` (quoted, so a home folder with a space works; a path with a character either format would need escaped differently is refused), keeps a copy of the uninstaller, and reloads systemd. **"Start when I sign in" is off by default** (P2): it asks in a terminal (no unless you type y), keeps the earlier choice without one, and `--start-at-sign-in` / `--no-start-at-sign-in` decide it (`systemctl --user enable` or `disable`). It starts nothing unless the start at sign-in is turned on, or the app was running before.
+- **Versions.** The same version again is a repair (the folder put back as it came). A newer tarball over an older install is refused, pointing at Settings › Updates or `--update` (which make a backup first and roll back by themselves), unless `--replace` is given (then the old folder is kept as `.previous`, and no backup is made). An older version over a newer install, or over data a newer version last migrated, is always refused.
+- **The menu entry** runs `{{APP_ID}}-launch`, which starts the service without waiting, waits for `/up`, and opens the app (Chromium in app mode, or the default browser), with the setup code already entered until setup has finished.
+- **Updates under the service.** The app's update helper, started from the server, runs as a systemd unit of its own (`systemd-run --user`, `KillMode=process`), stops the service, swaps the program folder, and starts the service again; the service's path does not change. The 0.3 trial proved the helper's own unit; the `tarball` job tries it under the real service.
+- **`uninstall.sh`** (also kept as `~/.local/opt/{{APP_ID}}-uninstall.sh`) stops the service or a server started by hand from the folder, and the scheduler; removes the service (and its start at sign-in), the menu entry, the Omarchy keybinding, the program folder with its `.previous`, `.failed` and `.next`, and its own copy; and **keeps the data folder unless `--delete-data` is given** (which also removes `~/.config/{{APP_DIR_NAME}}`). Without a terminal it needs `--yes`.
+- The service no longer asks for `PrivateTmp`: in a user service that needs unprivileged user namespaces, which Ubuntu 24.04 restricts by default.
+
+### The AUR package
+
+- `package/aur.sh` renders `PKGBUILD` and `{{APP_ID}}.install` for a tarball, with its SHA-256. Without `PACKAGE_RELEASE_URL` the recipe names the tarball as a file beside it, which is how CI builds it; the recipe for the AUR itself is rendered again with the release's download address once there is one. `pkgver` is the version without its hyphen (`0.4.0-preview.1` becomes `0.4.0preview.1`), which pacman sorts before `0.4.0`.
+- The program folder goes in `/opt/{{APP_ID}}`, owned by root; `/usr/bin/{{APP_ID}}-run` and `{{APP_ID}}-launch` are one-line scripts that run the folder's own (the runner finds its program beside itself, so it cannot be a link). The user service runs `/opt/{{APP_ID}}/{{APP_ID}}-run`.
+- Nothing writes into `/opt` at run time: every data path is in the person's own data folder, and the cache files Laravel keeps in `app/bootstrap/cache` are made by the build (`composer install` runs `package:discover`), so they are only read. The `aur` job checks it with `pacman -Qkk` after the app has run.
+- The app's own updater does not replace `/opt/{{APP_ID}}`: the folder beside it cannot be written to by the person, and the updater says so and changes nothing (the `aur` job checks this). Updates come from a new recipe.
+- The package never enables the service and never touches a home folder; its `.install` file only prints what to do next.
+
+### The Omarchy helper (P8)
+
+`install-omarchy.sh` makes sure the generic install is there (the tarball's: it runs `./install.sh` first if needed; or the AUR package's, found on the PATH), which already puts the app in Omarchy's launcher through the menu entry. Then it offers a keybinding (no unless asked): one `bindd` line in `~/.config/hypr/bindings.conf`, Omarchy's own bindings file, between two marker comments; the default keys are `SUPER ALT, A`, `--keys` chooses others, and keys another binding in the Hyprland files already uses are refused. `--uninstall` (and the uninstaller) removes the block and nothing else. Following Omarchy's theme is 0.5 (I-8). It has not been tried on Omarchy itself.
+
+### The Windows installer
+
+- Per user and **without administrator rights** (P3, `PrivilegesRequired=lowest`): the program folder in `%LOCALAPPDATA%\Programs\{{APP_NAME}}`, exactly the ZIP's folder (`package/installer.sh` unpacks the ZIP the way the updater does, checking the signature and every file, and renders `windows/installer.iss.template` beside it). **Not code-signed**: signing waits for the public repository and the open-source signing program, and SmartScreen warns until then.
+- A Start-menu shortcut that runs the launcher, a desktop shortcut only if ticked, and the sign-in task only if ticked (**off by default**, P2). Running the installer again with the box unticked removes a task an earlier install made.
+- **Its uninstaller lives beside the program folder**, in `{{APP_NAME}}.uninstall` (`UninstallFilesDir`), because the app's own update swaps the program folder whole and would otherwise carry the uninstaller away into `.previous`. The app's own update keeps working on an installed copy.
+- **A newer installer over an installed copy** stops the app first (`launcher.ps1 -Stop`, from the copy that is there), empties the program folder (so nothing of the old version, such as an old migration, is left) and puts the new one in place; the next start runs the migrations. There is no backup first: the app's own update is the way that makes one.
+- **Uninstall keeps the data unless the box is ticked.** It stops the app and its scheduler, removes the sign-in task, the shortcuts, the Installed apps entry, the program folder and its `.previous`, `.failed` and `.next`. A small window of the uninstaller's own then has the box "Also delete my data" (not ticked); if that window cannot be shown it asks a plain yes-or-no question whose answer is no unless the person says yes. A silent uninstall keeps the data unless `/DELETEDATA` is given.
+- Silent install: `<setup>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` (`/TASKS=signin` for the sign-in task). Silent uninstall: `"%LOCALAPPDATA%\Programs\{{APP_NAME}}.uninstall\unins000.exe" /VERYSILENT` (with `/DELETEDATA` to delete the data too).
+- What only a person can check: the uninstall window and its box, SmartScreen on the unsigned installer, and the shortcut on a real desktop (the `installer` job runs the shortcut's command, without opening a window).
+
 ## What is in this folder
 
 | File | What it is |
@@ -156,12 +202,15 @@ On Linux the runner now also: uses the data folder `ANVIL_DATA_DIR` names when i
 | [frankenphp/build.sh](frankenphp/build.sh) | Build entry point. It stops with exit code 3 until the toolchain has been verified. After that gate it holds commented steps only. |
 | [trial/smoke.sh](trial/smoke.sh) | The smoke test: a bash and curl script that checks the health page, the redirect, the headers, the markup, a full setup wizard walk (with the setup code read from the data folder), and signing in and out. It is the check the toolchain trial runs. It can keep its throwaway owner password in a private file for the drill (`SMOKE_OWNER_PASSWORD_FILE`). |
 | [trial/run-trial.sh](trial/run-trial.sh) | The steps of the trial (prepare, extensions, first-run, validate, serve, drill, update, summary), for Linux and for Windows under Git Bash, called by the manually started workflow `.github/workflows/desktop-trial.yml`. Every check prints a `PASS:` or `FAIL:` line. See [What the next desktop trial checks](#what-the-next-desktop-trial-checks). |
-| [package/package.sh](package/package.sh) | Builds a portable package (see [The portable packages](#the-portable-packages)). |
-| [package/make-package.php](package/make-package.php) | The package's signed manifest, its ZIP, its check and `SHA256SUMS`, with the application's own classes; also makes a throwaway key pair. |
-| [package/stage-app.sh](package/stage-app.sh) | The staged copy of the app every desktop build ships, shared by the trial and the package build. |
+| [package/package.sh](package/package.sh) | Builds a portable package (see [The portable packages](#the-portable-packages)), and with `PACKAGE_TARBALL=1` the Linux tarball. `PACKAGE_TRUSTED_KEYS` gives the keys a release's packages trust. |
+| [package/make-package.php](package/make-package.php) | The package's signed manifest, its ZIP, its check and `SHA256SUMS`, with the application's own classes; also makes a throwaway key pair, unpacks a package as the updater does (`extract`), checks an unpacked or installed folder against its signed list (`verify-folder`) and checks a list of trusted keys (`trusted-keys`). |
+| [package/stage-app.sh](package/stage-app.sh) | The staged copy of the app every desktop build ships, shared by the trial, the package build and the container image. |
+| [package/aur.sh](package/aur.sh) | The AUR recipe (`PKGBUILD` and `<id>.install`) for a tarball. |
+| [package/installer.sh](package/installer.sh) | The Windows installer from a Windows portable package (Inno Setup). |
+| [package/fetch-frankenphp.sh](package/fetch-frankenphp.sh) | Downloads a FrankenPHP release asset and checks its digest, its pin and its provenance, for the 0.4 workflows. |
 | [windows/README.txt.template](windows/README.txt.template) | The README of the Windows portable package. |
 | [linux/README.txt.template](linux/README.txt.template) | The README of the Linux portable package. |
-| [windows/installer.iss.template](windows/installer.iss.template) | Inno Setup script: per-user install of the whole folder, Start-menu shortcut, optional sign-in task. |
+| [windows/installer.iss.template](windows/installer.iss.template) | Inno Setup script: per-user install of the whole folder, Start-menu shortcut, optional sign-in task, uninstaller beside the folder, uninstall that keeps the data unless a box is ticked. |
 | [windows/launcher.ps1.template](windows/launcher.ps1.template) | The launcher (PowerShell 5.1 compatible): first-run steps, then the server, then the window. |
 | [windows/php.ini.template](windows/php.ini.template) | The `php.ini` that sits next to the program. |
 | [windows/start.cmd.template](windows/start.cmd.template) | A double-clickable start file for the portable ZIP, because a `.ps1` file opens in an editor when double-clicked. |
@@ -169,19 +218,27 @@ On Linux the runner now also: uses the data folder `ANVIL_DATA_DIR` names when i
 | [linux/app.service.template](linux/app.service.template) | The systemd `--user` service. It runs the runner. |
 | [linux/run.sh.template](linux/run.sh.template) | The Linux runner: first-run steps, then the server. |
 | [linux/launch.sh.template](linux/launch.sh.template) | The Linux launcher: starts the service without waiting, waits for the app, opens the app window. |
-| [linux/PKGBUILD.template](linux/PKGBUILD.template) | An AUR package recipe for the prebuilt tarball. |
-| [linux/install-omarchy.sh.template](linux/install-omarchy.sh.template) | The per-user install helper. |
-| [compose.yml.template](../../../build/docker/compose.yml.template) | The optional Compose file, in the application's own `build/docker/`. |
+| [linux/install.sh.template](linux/install.sh.template) | The tarball's per-user installer. |
+| [linux/uninstall.sh.template](linux/uninstall.sh.template) | The tarball's uninstaller, which keeps the data unless asked. |
+| [linux/INSTALL.txt.template](linux/INSTALL.txt.template) | The tarball's instructions. |
+| [linux/PKGBUILD.template](linux/PKGBUILD.template) | The AUR package recipe, for the prebuilt tarball. |
+| [linux/app.install.template](linux/app.install.template) | The AUR package's install script (messages only). |
+| [linux/install-omarchy.sh.template](linux/install-omarchy.sh.template) | The Omarchy helper: the generic install, plus an optional keybinding. |
+| [trial/install-lib.sh](trial/install-lib.sh) | What the install trials share: the checks, the summary, requests with a cookie jar. |
+| [trial/tarball-trial.sh](trial/tarball-trial.sh) | The Linux tarball trial (and the AUR trial's recipe). |
+| [trial/aur-trial.sh](trial/aur-trial.sh) | The AUR package trial, in an Arch Linux container. |
+| [trial/installer-trial.sh](trial/installer-trial.sh) | The Windows installer trial. |
+| [compose.yml.template](../../../build/docker/compose.yml.template) | The optional Compose file, with the image's files, in the application's own `build/docker/`. |
 
 ### Naming rule
 
-A rendered file keeps its template name without the `.template` ending. `Caddyfile.template` becomes `Caddyfile` and `php.ini.template` becomes `php.ini`. The Linux menu entry and user service are `app.desktop.template` and `app.service.template`, where `app` stands in for `{{APP_ID}}`: they become `{{APP_ID}}.desktop` and `{{APP_ID}}.service`. `launch.sh.template` becomes `{{APP_ID}}-launch` and `run.sh.template` becomes `{{APP_ID}}-run`, with no extension.
+A rendered file keeps its template name without the `.template` ending. `Caddyfile.template` becomes `Caddyfile` and `php.ini.template` becomes `php.ini`. The Linux menu entry, user service and AUR install script are `app.desktop.template`, `app.service.template` and `app.install.template`, where `app` stands in for `{{APP_ID}}`: they become `{{APP_ID}}.desktop`, `{{APP_ID}}.service` and `{{APP_ID}}.install`. `launch.sh.template` becomes `{{APP_ID}}-launch` and `run.sh.template` becomes `{{APP_ID}}-run`, with no extension. `installer.iss.template` becomes `installer.iss`, and `PKGBUILD.template` becomes `PKGBUILD`.
 
 ### What the packages contain
 
-- **Windows staging folder (the installer's source, and the portable ZIP):** the folder shown in [The Windows folder](#the-windows-folder): `{{BINARY_NAME}}.exe`, the DLLs, `php.exe`, `ext\`, `php.ini`, `Caddyfile`, `launcher.ps1`, `start.cmd`, the license text, the icon and `app\`. The portable ZIP is built (see [The portable packages](#the-portable-packages)); the installer is not.
+- **Windows staging folder (the installer's source, and the portable ZIP):** the folder shown in [The Windows folder](#the-windows-folder): `{{BINARY_NAME}}.exe`, the DLLs, `php.exe`, `ext\`, `php.ini`, `Caddyfile`, `launcher.ps1`, `start.cmd`, `README.txt`, the license text and `app\`, with the signed list (`anvil-update.json`, `anvil-update.sig`). The portable ZIP is built (see [The portable packages](#the-portable-packages)); the installer holds the same folder (see [The Windows installer](#the-windows-installer)).
 - **Linux portable ZIP (0.3):** the folder layout described in [The portable packages](#the-portable-packages), built. A ZIP rather than a tarball, so the updater reads one format on both platforms; `unzip` and `bsdtar` keep the programs runnable, because the ZIP records their modes.
-- **Linux tarball (planned, 0.4; flat, no parent folder):** the program `{{BINARY_NAME}}` (with the app and the `Caddyfile` inside it), `{{APP_ID}}-run`, `{{APP_ID}}-launch`, `{{APP_ID}}.desktop`, `{{APP_ID}}.service`, `install-omarchy.sh`, `LICENSE` and, if there is one, `{{APP_ID}}.svg`.
+- **Linux tarball (0.4):** one folder, `{{APP_ID}}-<version>-linux-x86_64`, holding the ZIP's program folder `{{APP_ID}}/`, `install.sh`, `uninstall.sh`, `install-omarchy.sh`, `{{APP_ID}}.service` and `INSTALL.txt` (see [The tarball, the user service and the menu entry](#the-tarball-the-user-service-and-the-menu-entry)). There is no icon of the app's own yet.
 
 ## Building the app
 
@@ -226,7 +283,8 @@ Every changeable value in a template is a `{{PLACEHOLDER}}`: two opening braces,
 | `{{APP_SUMMARY}}` | A one-line description of the app. |
 | `{{DATA_NOUN}}` | What a person keeps in the app, in a sentence such as "your books were not changed" (`words.data` in `product.json`; "books" for Anvil Books). |
 | `{{BINARY_NAME}}` | The file name of the server program, **without `.exe`**: the Windows launcher adds `.exe` itself. On Linux it is the name of the single program. |
-| `{{VERSION}}` | The release version, with no leading `v`. For the PKGBUILD it must not contain a hyphen. The Linux runner also records it after the migrations. |
+| `{{VERSION}}` | The release version, with no leading `v`. The Linux runner also records it after the migrations. |
+| `{{PKGVER}}` | The version as the PKGBUILD's `pkgver`: without its hyphen (`0.4.0-preview.1` becomes `0.4.0preview.1`), because pacman takes no hyphen there and sorts letters straight after the numbers before the release itself. |
 | `{{PORT}}` | The default loopback port on the host. The user can change it; the Caddyfile and the launchers take the port from `ANVIL_PORT` and fall back to this one. |
 | `{{PUBLISHER}}` | The publisher's name, shown by Windows in the installer and in Installed apps. |
 | `{{PROJECT_URL}}` | The project's home page address. |
@@ -241,18 +299,17 @@ Every changeable value in a template is a `{{PLACEHOLDER}}`: two opening braces,
 | `{{BROWSER_COMMAND}}` | The command that starts a Chromium-based browser on Linux. |
 | `{{BROWSER_PACKAGE}}` | The package that provides that browser, listed as an optional dependency in the PKGBUILD. |
 | `{{MAINTAINER}}` | The package maintainer's name and contact line, for the PKGBUILD header. |
-| `{{RELEASE_URL_X86_64}}` | The full download address of the Linux tarball for x86_64. |
-| `{{RELEASE_URL_AARCH64}}` | The full download address of the Linux tarball for arm64. |
+| `{{RELEASE_URL_X86_64}}` | Where the PKGBUILD gets the Linux tarball for x86_64: its full download address, or (for a build beside the recipe, as in CI) its file name. |
 | `{{SHA256_X86_64}}` | The SHA-256 checksum of that x86_64 tarball. |
-| `{{SHA256_AARCH64}}` | The SHA-256 checksum of that arm64 tarball. |
 | `{{IMAGE}}` | The container image name for Docker Compose. |
 | `{{CONTAINER_PORT}}` | The port the app listens on inside the container. |
 | `{{CONTAINER_DATA_DIR}}` | The data folder inside the container. |
 | `{{VOLUME_NAME}}` | The name of the Docker volume that keeps the data. |
+| `{{MARIADB_IMAGE}}` | The MariaDB image the Compose file's optional database service uses. |
 
 ## How the templates are filled in
 
-A later build step replaces each `{{NAME}}` with its value and writes the result under the naming rule above. That step does not exist yet, and nothing in this repository is rendered by a build. The commented steps in `frankenphp/build.sh` sketch where it fits. Keep this table and the templates in step: the checker reads this table. Every placeholder is filled at build time. Values that change on each computer (the data folder, the app folder, the port) are not placeholders: they come from the environment at run time.
+The build scripts replace each `{{NAME}}` with its value and write the result under the naming rule above: `package/package.sh` (the Caddyfile, the launchers and runner, `php.ini`, `start.cmd`, the READMEs, and for the tarball `install.sh`, `uninstall.sh`, `install-omarchy.sh`, the service and `INSTALL.txt`), `package/aur.sh` (the PKGBUILD and its install script), `package/installer.sh` (the Inno Setup script) and `build/docker/build-image.sh` (the Dockerfile, the entry point, the container's Caddyfile and the Compose file); the desktop trial renders its own copies. Each refuses to leave a placeholder unfilled. Keep this table and the templates in step: the checker reads this table. Every placeholder is filled at build time. Values that change on each computer (the data folder, the app folder, the port) are not placeholders: they come from the environment at run time.
 
 ## Checking the templates
 
@@ -262,7 +319,7 @@ From the repository root:
 php scripts/check-templates.php
 ```
 
-It fails if a template contains a user path, a hard-coded port, a literal host name or address, a version number, an email address, a placeholder that is not in the table above, or an unclosed `{{`. It reads every file under `build/` whose name contains `.template`, so the Caddyfile, `php.ini` and runner templates are covered. See [the scripts page](../../../scripts/README.md). The templates are also covered by the forbidden-content scan.
+It fails if a template contains a user path, a hard-coded port, a literal host name or address, a version number, an email address, a placeholder that is not in the table above, or an unclosed `{{`. It reads every file under `build/` and under this folder whose name contains `.template`, so the Caddyfile, `php.ini`, runner, installer and Docker templates are covered. See [the scripts page](../../../scripts/README.md). The templates are also covered by the forbidden-content scan.
 
 ## Open verification items
 
@@ -394,19 +451,19 @@ Known weak points in the new steps, which a failure is most likely to be about:
 ### Still open
 
 1. **The Caddyfile on Windows:** verified on October 18 (above). Still open: whether PHP warnings and errors from the server process reach a log the user can find.
-2. **The Windows folder details:** OPcache, the relative `extension_dir` and a folder name with a space were verified on October 18. Still open: can the program be renamed from its release file name, and does the folder work from `%LOCALAPPDATA%\Programs`?
+2. **The Windows folder details:** OPcache, the relative `extension_dir` and a folder name with a space were verified on October 18. Still open: can the program be renamed from its release file name? Whether the folder works from `%LOCALAPPDATA%\Programs` is what the `installer` job tries first (not run yet).
 3. **The launcher from a real shortcut:** the detached start and the key file's access list were verified on October 18, from a PowerShell caller. Still open: a real Start-menu shortcut, the lock that stops two launchers colliding, and the message after a failed migration.
 4. **SQLite inside the user's data folder.** Does a database file there work, including locking and write-ahead mode, next to a virus scanner?
 5. **Edge app mode.** Does `msedge --app=<address>` open a window without browser chrome? What happens when Edge is already running? Is Edge present on every Windows version we target, and does the fallback to the default browser work? How does the window appear in the taskbar?
 6. **Signing.** Does the app qualify for a free open-source signing service, what does that service need (a public repository and public builds), and what does an unsigned build show to users in the meantime? The installer template only has a commented placeholder.
-7. **Start at sign-in without admin rights.** The launcher's `-RegisterSignInTask` option creates the scheduled task with the PowerShell task commands. Can a standard user create a sign-in task for themselves that way? The task is created with no time limit because a task made with `schtasks.exe` gets a 72-hour limit by default, and the app is started by the task so it would be stopped with it. Is that enough to keep the app running? If a standard user cannot create the task, use a shortcut in the Startup folder instead.
+7. **Start at sign-in without admin rights.** The launcher's `-RegisterSignInTask` option creates the scheduled task with the PowerShell task commands; the installer runs it when its box is ticked, and the `installer` job turns it on and off (as the runner's user, an administrator, so it does not answer this). Can a standard user create a sign-in task for themselves that way? The task is created with no time limit because a task made with `schtasks.exe` gets a 72-hour limit by default, and the app is started by the task so it would be stopped with it. Is that enough to keep the app running? If a standard user cannot create the task, use a shortcut in the Startup folder instead.
 8. **Quiet.** Does a packet capture of the idle app show no outbound traffic at all? The "no telemetry" statement stays a plan until it does.
 9. **Background work.** Built, not yet tried on a desktop: the scheduler runs beside the server as `artisan anvil:scheduler` (see [First run](#first-run)), so the 02:30 daily backup and the hourly catch-up check run on the desktop, and the start-up check for a missed backup is the fallback. The PHP side is tested, and was run live on a Windows PC beside PHP's built-in server: it made the scheduled backup at the set time and ended 13 seconds after the server was ended. Still open: the launchers' part of it on a real desktop (Windows `Start-Process` and `-Stop`, the Linux runner's background start, the `bin/php` script and `PHP_BINARY` for the single program, and `php-cli` running the scheduled commands), which the next trial checks. The queue workers are not needed yet (nothing queues work). Whether the scheduler should also be restarted by something if it dies while the server lives is not decided.
 10. **Stopping.** The app keeps running after its window is closed. Windows has `launcher.ps1 -Stop`; Linux has `systemctl --user stop`. Is that acceptable, or does the app need an in-app Quit?
 11. **Windows console flash.** Starting the launcher through PowerShell may flash a console window. A small compiled launcher would avoid it.
 12. **Linux: the single binary.** Partly answered by the trial that passed on October 20 (above): the static builder makes a working program with the extensions the app needs, `php-cli artisan.php` works against the embedded app from the install folder, and the program stays on 127.0.0.1 with no admin port. Still open: how big is the program (the summary has the figure; it is not recorded here)? Does `php-server` use the Caddyfile embedded in the app, or only its own `--listen` flag (both keep it on 127.0.0.1)? Where does the embedded app get unpacked on each start, and how long does that take? Does the program run on musl systems and on arm64 (the trial builds the glibc single program, and uses the official release as the app-folder program, on x86_64 only)?
-13. **Linux: the service and Omarchy.** Does the user service work as written, including the `$XDG_DATA_HOME` fallback and the exit code 78 that stops restarts? Does the app-mode window group correctly under Omarchy? Would Omarchy's own web-app helpers be a better fit than a plain menu entry? Does the PKGBUILD need `!strip`? Are `%E` and `%h` available in the systemd version Omarchy ships?
-14. **Docker.** There is no image and no Dockerfile yet. The Compose file assumes the image listens on all addresses inside the container and that a stock health check is possible. It also does not do the first-run steps (the application key and the migrations).
+13. **Linux: the service and Omarchy.** Built (see [The install paths (0.4)](#the-install-paths-04)); the `tarball` job is the first run of the service under systemd. Still open after it: a real desktop session (the menu entry in a real menu, the app-mode window, Omarchy itself), a session whose `XDG_DATA_HOME` differs from the user manager's (the launcher and the service would then disagree about the data folder), and the exit code 78 that stops restarts. Would Omarchy's own web-app helpers be a better fit than a plain menu entry? The PKGBUILD keeps `!strip`.
+14. **Docker.** Built: the image (`build/docker/Dockerfile.template`), its entry point, which does the first-run steps (the application key and the migrations), a health check, and the Compose file (see [the Docker files](../../../build/docker/README.md)). The `docker` job is its first run. Still open: the base image's digest is not pinned yet (pin it after the first green run), and whether `install-php-extensions` builds the same extensions on every run of the same base image.
 15. **Updates.** Built: see [Updates](#updates) and [docs/updates.md](../../../docs/updates.md). Rehearsed on a Windows PC with stand-ins; the trial's update step checks it on real FrankenPHP for the first time. Still open: the WMI start of the helper from a real FrankenPHP server, `systemd-run` under a real user service, the folder swap on a machine with a real virus scanner and a person's windows open, updating the single Linux program, and in-app updates for web hosting.
 
 ## Toolchain not verified

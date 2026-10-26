@@ -28,6 +28,14 @@ Both print how it went, and exit with 0 only when the new version is installed a
 
 `php artisan anvil:update:status` shows the latest update; `anvil:update:discard` throws a prepared one away.
 
+**Which installs it updates (0.4).** The same package updates every desktop install made from it:
+
+- the portable folder, wherever it was unpacked;
+- the Linux tarball's install in `~/.local/opt/anvil-books`, under its user service: the helper stops the service, swaps the folder and starts the service again;
+- the Windows installer's install in `%LOCALAPPDATA%\Programs\Anvil Books`: its uninstaller lives beside the folder, so the swap does not take it away. A newer installer run over it is the other way to update, without a backup first.
+
+Two kinds of install are not updated this way, and the app says so instead of changing anything: the AUR package (in `/opt`, which only root can write; a newer package updates it) and the container image (a new version is a new image; see [Install with Docker Compose](install/docker.md)).
+
 ## What happens, step by step
 
 Preparing (the app does this while it runs, from the page or from `anvil:update`):
@@ -104,6 +112,8 @@ The public keys an install trusts are in `resources/update/trusted-keys.txt` ins
 - a **second, backup key** in the trusted list from the first release, kept somewhere else, so losing one key does not strand every install.
 
 The alternative that was turned down, a signing key in a GitHub Actions secret behind a protected environment that needs the maintainer's approval, is easier but puts the key where a compromised workflow could use it.
+
+**Built for it (0.4 groundwork; run only with throwaway keys):** the release workflow (`.github/workflows/release.yml`) takes the release key's and the backup key's public halves (its `trusted_public_keys` input, through `PACKAGE_TRUSTED_KEYS` in `package.sh`) and writes them into every package's trusted keys, while the run signs the packages with a throwaway key of its own; then `scripts/sign-release.php` signs the packages again, and `SHA256SUMS`, with the release key on the maintainer's computer. The steps are on the [release process](release-process.md#signing-it-offline) page.
 
 `SHA256SUMS`, published beside the packages, lets a person check a download by hand. The signature inside the package is what the updater checks.
 

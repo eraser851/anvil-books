@@ -2,14 +2,14 @@
 
 Status: planned
 
-This is the index of the Anvil Books documentation. Anvil Books is a pre-release scaffold, and nothing is installable yet. Every page below is a stub, except the Databases page, which also describes the database scaffold that exists so far, the Shared hosting and Configuration pages, which also describe the setup wizard skeleton and the data folder, the Branding and themes page, which describes the settings that work today, the Backup and restore page, which describes backups, restores, export and import, the Updates page, which describes the desktop updater and the portable packages, and the Windows and Linux pages, which record the desktop trials. A stub says what the finished page will cover, and nothing more. When a page says "planned", the feature it describes is not built.
+This is the index of the Anvil Books documentation. Anvil Books is a pre-release scaffold, and nothing is installable yet. Every page below is a stub, except the Databases page, which also describes the database scaffold that exists so far, the Shared hosting and Configuration pages, which also describe the setup wizard skeleton and the data folder, the Branding and themes page, which describes the settings that work today, the Backup and restore page, which describes backups, restores, export and import, the Updates page, which describes the desktop updater and the portable packages, the Windows, Linux and Docker pages, which describe the install paths as built and record the trials, and the Release process page, which describes how a release is built and signed. A stub says what the finished page will cover, and nothing more. When a page says "planned", the feature it describes is not built.
 
 ## Installing
 
-- [Windows](install/windows.md): the planned desktop app for Windows, and what the trials have shown.
-- [Linux](install/linux.md): the planned desktop app for Linux, what the trial has shown, and a note for Omarchy users.
+- [Windows](install/windows.md): the desktop app for Windows (the per-user installer and the portable ZIP, built as previews), and what the trials have shown.
+- [Linux](install/linux.md): the desktop app for Linux (the tarball with its user service and menu entry, the AUR package and the portable ZIP, built as previews), Omarchy, and what the trials have shown.
 - [Shared hosting](install/shared-hosting.md): the planned web-host ZIP and setup wizard.
-- [Docker](install/docker.md): the planned optional Docker Compose setup.
+- [Docker](install/docker.md): the optional Docker Compose setup (built, not released).
 - [macOS](install/macos.md): planned for later, after Windows and Linux.
 
 ## Running it
@@ -31,7 +31,7 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 - [Security model](security-model.md): how the app protects your data.
 - [Architecture](architecture.md): how the code is organized.
 - [The shared platform](shared-platform.md): what Anvil Books shares with Anvil Keep (setup, sign-in, the Settings pages, backups, export, updates, the look and the desktop build), and how an application uses it.
-- [Release process](release-process.md): how versions are made.
+- [Release process](release-process.md): how a release is built (with checksums, a bill of materials and notices), signed offline and uploaded.
 - [FAQ](faq.md): short answers to common questions.
 
 ## Other project files

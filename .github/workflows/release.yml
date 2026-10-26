@@ -1,41 +1,396 @@
-# Placeholder: nothing is built or published until the release process is approved.
+# The release build: every package of a version, its checksums, its software bill of
+# materials and its third-party notices, in one workflow artifact. It PUBLISHES NOTHING.
 #
-# This workflow only prints the stages a release is planned to have. It checks out no
-# code, builds nothing, signs nothing and attaches nothing to any GitHub Release. It runs
-# only when someone starts it by hand from the Actions tab (workflow_dispatch), and even
-# then every step is an echo.
+# Status: built (0.4 groundwork); not run on GitHub yet. A green run is verified only
+# after someone starts it.
 #
-# When the release process is approved, the real steps replace the echo lines one stage
-# at a time. The last stage will then need permission to write to the repository's
-# releases, and that permission will be given to that one job only. See
-# docs/release-process.md.
+# It runs only when someone starts it by hand from the Actions tab (workflow_dispatch).
+# It creates no release and no tag, uploads to no package registry and not to the AUR,
+# uses no secret, and can only read the repository. What it makes is one workflow
+# artifact, <id>-<version>-release, deleted after 7 days:
+#
+#   <id>-<version>-windows-x86_64.zip         the Windows portable package (also the update package)
+#   <id>-<version>-linux-x86_64.zip           the Linux portable package (also the update package)
+#   <id>-<version>-linux-x86_64.tar.gz        the Linux tarball, with install.sh and uninstall.sh
+#   <id>-<version>-windows-x86_64-setup.exe   the Windows installer (Inno Setup, per user; NOT code-signed)
+#   <id>-bin-<pkgver>-1-x86_64.pkg.tar.zst    the AUR package, built with makepkg in Arch Linux
+#   <id>-<version>-aur-recipe.tar.gz          its recipe: PKGBUILD, the .install file and .SRCINFO
+#   <id>-<version>-docker-image.tar.gz        the container image (docker load -i reads it)
+#   <id>-<version>-compose.yml                the Docker Compose file for it
+#   <id>-<version>-sbom.cdx.json              the software bill of materials (CycloneDX 1.6 JSON)
+#   <id>-<version>-THIRD-PARTY-NOTICES.txt    the third-party notices
+#   SHA256SUMS                                the SHA-256 of every file above
+#   ci-public-key.txt                         the public half of this run's throwaway signing key
+#                                             (for scripts/sign-release.php; not for publishing)
+#
+# Signing: the update packages are signed with a THROWAWAY key made in this run, whose
+# secret half is deleted before the upload. They trust the keys given in
+# trusted_public_keys (the release key and its backup key, once they exist), or, when
+# that is empty, the throwaway key itself, as the Desktop packages workflow does. The
+# maintainer signs the packages and SHA256SUMS offline with the release key
+# (scripts/sign-release.php; docs/release-process.md). No real key exists yet.
+#
+# FrankenPHP is fetched as the desktop workflows fetch it (the digest GitHub publishes,
+# the pinned digests, and the provenance its own release workflows sign), by
+# packages/platform/desktop/package/fetch-frankenphp.sh. The container image is built on
+# FrankenPHP's official image (docker_base_image); its digest goes into the bill of
+# materials.
 
-name: Release (placeholder)
+name: Release (build only, publishes nothing)
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version (MAJOR.MINOR.PATCH, optionally with a label: 0.4.0-preview.1 while the 0.4 groundwork lands)'
+        required: true
+        type: string
+      frankenphp_version:
+        description: 'FrankenPHP release tag (for example v1.13.1)'
+        required: true
+        default: 'v1.13.1'
+        type: string
+      docker_base_image:
+        description: "FrankenPHP's official image the container image is built on (best with its @sha256: digest)"
+        required: true
+        default: 'dunglas/frankenphp:1.13.1-php8.5'
+        type: string
+      trusted_public_keys:
+        description: 'Optional: the public keys the update packages trust (anvil-update-public-key:1:... lines, separated by spaces). Empty: the run''s throwaway key.'
+        required: false
+        default: ''
+        type: string
 
+# Every job only reads the repository. Nothing here can write to it or publish anything.
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The same pins as the desktop trial and the Desktop packages workflow. Keep them in step.
+  PINNED_VERSION: 'v1.13.1'
+  PINNED_DIGEST: '5c8b81c1d093fbc188f4ee09ed9bde6e5ef4f40c9a22b453fb60eeaf8b161767'
+  PINNED_WINDOWS_DIGEST: '7e9f99ddf82b6119500bc931c528e113c6844500e2e9d120f1426e89aade911c'
+  # The Inno Setup the installer is compiled with, when the runner has none.
+  INNO_SETUP_VERSION: '6.4.3'
+
 jobs:
-  plan:
-    name: Planned release stages (print only)
+  build:
+    name: Portable packages, tarball, AUR recipe, image, bill of materials and notices
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 75
+    outputs:
+      id: ${{ steps.product.outputs.id }}
 
     steps:
-      - name: Stage 1, build
-        run: echo "Planned, not run - build the release (the web-hosting ZIP, the installers and any desktop binaries)."
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Stage 2, software bill of materials
-        run: echo "Planned, not run - generate a CycloneDX software bill of materials listing every library in the release."
+      - name: Set up PHP 8.4 (for Composer, the package build and the bill of materials)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
 
-      - name: Stage 3, signing
-        run: echo "Planned, not run - sign the Windows artifacts through the free open-source code-signing service, once it has been applied for and approved."
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
 
-      - name: Stage 4, GitHub Release
-        run: echo "Planned, not run - attach the artifacts, their checksums and the software bill of materials to a GitHub Release for a tag the maintainer created by hand."
+      - name: Check the version, and read the product's id
+        id: product
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "The version must be MAJOR.MINOR.PATCH with an optional label of letters, digits and dots, such as 0.4.0-preview.1 ($VERSION)." >&2
+            exit 1
+          fi
+          id="$(php -r 'echo json_decode(file_get_contents("product.json"), true)["id"];')"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Release build of $id $VERSION. Nothing is published." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Nothing was published
-        run: echo "This workflow is a placeholder. Nothing was built, signed or published."
+      # No "php artisan config:cache": a cached configuration records absolute paths.
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Build the front end
+        run: |
+          npm ci
+          npm run build
+
+      - name: Download FrankenPHP for Linux and Windows, and check them
+        env:
+          VERSION: ${{ inputs.frankenphp_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          linux="$(bash packages/platform/desktop/package/fetch-frankenphp.sh linux "$VERSION" "$RUNNER_TEMP/frankenphp-linux")"
+          windows="$(bash packages/platform/desktop/package/fetch-frankenphp.sh windows "$VERSION" "$RUNNER_TEMP/frankenphp-windows")"
+          {
+            echo "LINUX_PROGRAM=$linux"
+            echo "WINDOWS_RELEASE_DIR=$windows"
+            echo "LINUX_SHA256=$(sha256sum "$linux" | cut -d' ' -f1)"
+            echo "WINDOWS_SHA256=$(sha256sum "$RUNNER_TEMP/frankenphp-windows/frankenphp-windows-x86_64.zip" | cut -d' ' -f1)"
+          } >> "$GITHUB_ENV"
+
+      # A key for this run only. Its secret half never leaves this job and is deleted at its end.
+      - name: Make a throwaway signing key, and the list of keys the packages trust
+        env:
+          TRUSTED: ${{ inputs.trusted_public_keys }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/keys" dist
+          chmod 700 "$RUNNER_TEMP/keys"
+          id="$(php packages/platform/desktop/package/make-package.php key "$RUNNER_TEMP/keys/ci-signing.key" dist/ci-public-key.txt)"
+          echo "Update packages signed with the throwaway key $id (made in this run, deleted at its end; not a release key)." >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$TRUSTED" ]; then
+            printf '%s\n' $TRUSTED > "$RUNNER_TEMP/trusted-keys.txt"
+            php packages/platform/desktop/package/make-package.php trusted-keys "$RUNNER_TEMP/trusted-keys.txt" > /dev/null
+            echo "PACKAGE_TRUSTED_KEYS=$RUNNER_TEMP/trusted-keys.txt" >> "$GITHUB_ENV"
+            echo "The packages trust the keys given in trusted_public_keys, not the throwaway key." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No trusted_public_keys were given: the packages trust the throwaway key only, so only packages from this run can update them." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build the Windows portable package
+        env:
+          VERSION: ${{ inputs.version }}
+          PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/ci-signing.key
+        run: bash packages/platform/desktop/package/package.sh windows "$VERSION" "$WINDOWS_RELEASE_DIR" dist
+
+      - name: Build the Linux portable package and the tarball
+        env:
+          VERSION: ${{ inputs.version }}
+          PACKAGE_SIGNING_KEY: ${{ runner.temp }}/keys/ci-signing.key
+          PACKAGE_TARBALL: '1'
+        run: bash packages/platform/desktop/package/package.sh linux "$VERSION" "$LINUX_PROGRAM" dist
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
+
+      # The recipe names the tarball as a file beside it, so makepkg builds it here without a download. The recipe
+      # for the AUR itself is rendered again with the release's address (PACKAGE_RELEASE_URL) when there is one.
+      - name: Write the AUR recipe
+        env:
+          VERSION: ${{ inputs.version }}
+          ID: ${{ steps.product.outputs.id }}
+        run: bash packages/platform/desktop/package/aur.sh "dist/$ID-$VERSION-linux-x86_64.tar.gz" "$RUNNER_TEMP/aur-recipe"
+
+      - name: Build the container image, and the Compose file
+        env:
+          VERSION: ${{ inputs.version }}
+          ID: ${{ steps.product.outputs.id }}
+          DOCKER_BASE_IMAGE: ${{ inputs.docker_base_image }}
+          DOCKER_SAVE: '1'
+        run: |
+          set -euo pipefail
+          bash build/docker/build-image.sh "$VERSION" "$RUNNER_TEMP/docker"
+          mv "$RUNNER_TEMP/docker/$ID-$VERSION-docker-image.tar.gz" dist/
+          mv "$RUNNER_TEMP/docker/compose.yml" "dist/$ID-$VERSION-compose.yml"
+          echo "DOCKER_BASE=$(cat "$RUNNER_TEMP/docker/docker-base-image.txt")" >> "$GITHUB_ENV"
+          echo "Container image built on $(cat "$RUNNER_TEMP/docker/docker-base-image.txt")." >> "$GITHUB_STEP_SUMMARY"
+
+      # FrankenPHP's license text, at the release's tag, for the notices.
+      - name: Write the bill of materials and the third-party notices
+        env:
+          VERSION: ${{ inputs.version }}
+          ID: ${{ steps.product.outputs.id }}
+          TAG: ${{ inputs.frankenphp_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/php/frankenphp/contents/LICENSE?ref=$TAG" --jq .content | base64 --decode > "$RUNNER_TEMP/frankenphp-LICENSE"
+          php scripts/bill-of-materials.php sbom --version "$VERSION" --frankenphp "$TAG" \
+            --asset "frankenphp-linux-x86_64=$LINUX_SHA256" --asset "frankenphp-windows-x86_64.zip=$WINDOWS_SHA256" \
+            --docker-base "$DOCKER_BASE" --out "dist/$ID-$VERSION-sbom.cdx.json"
+          php scripts/bill-of-materials.php notices --version "$VERSION" --frankenphp "$TAG" \
+            --frankenphp-license "$RUNNER_TEMP/frankenphp-LICENSE" --out "dist/$ID-$VERSION-THIRD-PARTY-NOTICES.txt"
+          php -r 'exit(json_decode(file_get_contents($argv[1]), true)["bomFormat"] === "CycloneDX" ? 0 : 1);' "dist/$ID-$VERSION-sbom.cdx.json"
+          rm -f dist/SHA256SUMS
+
+      - name: Keep the Windows package for the installer job (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: |
+            dist/*-windows-x86_64.zip
+            dist/ci-public-key.txt
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Keep the AUR recipe for the AUR job (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-recipe
+          path: ${{ runner.temp }}/aur-recipe
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Keep the build for the last job (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: dist
+          retention-days: 1
+          if-no-files-found: error
+
+  installer:
+    name: Windows installer (Inno Setup, per user, unsigned)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # make-package.php unpacks the package the way the updater does, with the app's own classes.
+      - name: Set up PHP 8.4 (for the package check)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Install PHP dependencies (no development packages)
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Get the Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-package
+          path: dist
+
+      - name: Set up Inno Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc)) {
+            choco install innosetup --version $env:INNO_SETUP_VERSION --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup $($env:INNO_SETUP_VERSION) could not be installed." }
+          }
+          if (-not (Test-Path -LiteralPath $iscc)) { throw "ISCC.exe is not at $iscc." }
+          $version = (Get-Item -LiteralPath $iscc).VersionInfo.ProductVersion
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "Inno Setup $version" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Build the installer
+        env:
+          VERSION: ${{ inputs.version }}
+          ID: ${{ needs.build.outputs.id }}
+        run: bash packages/platform/desktop/package/installer.sh "dist/$ID-$VERSION-windows-x86_64.zip" dist/ci-public-key.txt installer
+
+      - name: Keep the installer for the last job (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: installer/*-setup.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  aur:
+    name: AUR package (makepkg in Arch Linux; not uploaded)
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 30
+
+    steps:
+      - name: Bring the container up to date
+        run: pacman -Syu --noconfirm --needed sudo
+
+      - name: Get the AUR recipe
+        uses: actions/download-artifact@v4
+        with:
+          name: aur-recipe
+          path: /tmp/aur-recipe
+
+      # makepkg refuses to run as root, so an ordinary user builds the package. Nothing is uploaded to the AUR.
+      - name: Build the package with makepkg
+        env:
+          VERSION: ${{ inputs.version }}
+          ID: ${{ needs.build.outputs.id }}
+        run: |
+          set -euo pipefail
+          useradd --create-home builder
+          printf 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman\n' > /etc/sudoers.d/builder
+          chmod 440 /etc/sudoers.d/builder
+          chown -R builder: /tmp/aur-recipe
+          cd /tmp/aur-recipe
+          runuser -u builder -- makepkg --syncdeps --noconfirm --cleanbuild
+          runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
+          mkdir -p /tmp/aur-out
+          cp "$ID"-bin-*.pkg.tar.zst /tmp/aur-out/
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@1767225600 \
+            -czf "/tmp/aur-out/$ID-$VERSION-aur-recipe.tar.gz" PKGBUILD "$ID.install" .SRCINFO
+          pacman -Qip /tmp/aur-out/*.pkg.tar.zst
+          {
+            echo ""
+            echo "AUR package built with makepkg (not uploaded): $(basename /tmp/aur-out/*.pkg.tar.zst)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the package for the last job (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-package
+          path: /tmp/aur-out
+          retention-days: 1
+          if-no-files-found: error
+
+  collect:
+    name: Checksums, and the release artifact (7 days; nothing is published)
+    needs: [build, installer, aur]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Get every part
+        uses: actions/download-artifact@v4
+        with:
+          path: parts
+
+      - name: Put the release together, with SHA256SUMS
+        env:
+          VERSION: ${{ inputs.version }}
+          ID: ${{ needs.build.outputs.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp parts/build-output/* parts/windows-installer/* parts/aur-package/* release/
+          cd release
+          # Every file but the throwaway key's public half, which is for sign-release.php only.
+          find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name ci-public-key.txt -printf '%f\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          {
+            echo ""
+            echo "| File | Size | SHA-256 |"
+            echo "|---|---|---|"
+            while read -r sum name; do
+              echo "| $name | $(wc -c < "$name" | tr -d ' ') bytes | \`$sum\` |"
+            done < SHA256SUMS
+            echo ""
+            echo "Nothing was published: no release, no tag, no registry, no AUR upload. The artifact is deleted after 7 days."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the release (7 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.id }}-${{ inputs.version }}-release
+          path: release
+          retention-days: 7
+          if-no-files-found: error

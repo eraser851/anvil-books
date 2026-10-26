@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+#
+# {{APP_NAME}} - the container's entry point. It becomes /usr/local/bin/{{APP_ID}} in
+# the image.
+#
+# Status: built (0.4 groundwork); tried only in CI. Replace every double-brace
+# placeholder first (list: packages/platform/desktop/README.md).
+#
+# Usage (the container's command; "serve" when none is given):
+#   serve                the first-run steps, then the scheduler and the server
+#   artisan COMMAND ...  the first-run steps, then one artisan command with the
+#                        server's settings, and its exit code. For example:
+#                          docker compose exec app {{APP_ID}} artisan anvil:backup:key
+#   setup-code           prints the setup code the setup pages ask for, until setup
+#                        has finished:  docker compose exec app {{APP_ID}} setup-code
+#
+# The first-run steps, at every start, each safe to repeat (the desktop runner's, for
+# a container):
+#   1. the data folder ({{CONTAINER_DATA_DIR}}, the named volume) can be written to;
+#   2. the storage folders, the log folder and Caddy's folders in it;
+#   3. the database: SQLite unless the environment names another (database.sqlite in
+#      the data folder, made when it is missing), or the MariaDB or MySQL server the
+#      environment names (DB_CONNECTION, DB_HOST, DB_DATABASE, DB_USERNAME,
+#      DB_PASSWORD), waited for up to two minutes;
+#   4. the application key: APP_KEY from the environment, or app.key in the data
+#      folder, made once, readable by the app's user only, and never replaced (a new
+#      key could not read what the old one protected);
+#   5. the migrations, when the database is new or the app's version differs from the
+#      one recorded in migrated-version.txt; the version is recorded only after they
+#      succeed;
+#   6. the setup code, until setup has finished. It is never written to a log.
+# Then "serve" starts the scheduler in the background (a container has no cron: it
+# runs Laravel's scheduler once a minute, for the daily backup and the hourly catch-up
+# check, and ends by itself when the server is gone), the check for a missed backup
+# once setup has finished, and the server, which takes over this process.
+#
+# This is not the desktop app: a new version is a new image, so the app's own updater
+# has no program folder to replace (it says so), and there is no window to open. What
+# it does is written to the container's output (docker compose logs) and, with the
+# server's own log, to logs/ in the data folder.
+#
+# Exit codes: 78 a first-run step failed (the reason is printed), 2 a bad command;
+# with artisan, the command's.
+
+set -euo pipefail
+umask 077
+
+app_version='{{VERSION}}'
+app_dir="${ANVIL_APP_DIR:-/opt/{{APP_ID}}/app}"
+caddyfile="/opt/{{APP_ID}}/Caddyfile"
+data="${ANVIL_DATA_DIR:-{{CONTAINER_DATA_DIR}}}"
+port="${ANVIL_PORT:-{{CONTAINER_PORT}}}"
+key_pattern='^base64:[A-Za-z0-9+/]{43}=$'
+
+log() {
+    local line
+    line="$(date -u +%Y-%m-%dT%H:%M:%SZ)  $*"
+    printf '%s\n' "$line" >&2
+    printf '%s\n' "$line" >> "$data/logs/launcher.log" 2> /dev/null || true
+}
+
+fail() {
+    log "$1"
+    exit 78
+}
+
+mode="${1:-serve}"
+[ "$#" -eq 0 ] || shift
+case "$mode" in
+    serve | setup-code) ;;
+    artisan) [ "$#" -gt 0 ] || { echo "give the artisan command after 'artisan', for example: artisan anvil:backup:key" >&2; exit 2; } ;;
+    *)
+        echo "usage: {{APP_ID}} [serve | artisan COMMAND ... | setup-code]" >&2
+        exit 2
+        ;;
+esac
+
+# 1. The data folder.
+[ -d "$data" ] && [ -w "$data" ] ||
+    fail "the data folder $data cannot be written to by $(id -un) (user $(id -u)). Is a volume made for another user mounted there?"
+
+# 2. The folders Laravel and Caddy write to.
+mkdir -p \
+    "$data/logs" \
+    "$data/storage/app/private" \
+    "$data/storage/framework/cache/data" \
+    "$data/storage/framework/sessions" \
+    "$data/storage/framework/views" \
+    "$data/storage/logs" \
+    "$data/caddy" \
+    "$data/xdg/data" \
+    "$data/xdg/config"
+
+# 3. The database.
+connection="${DB_CONNECTION:-sqlite}"
+database_created=no
+case "$connection" in
+    sqlite)
+        export DB_CONNECTION=sqlite
+        export DB_DATABASE="${DB_DATABASE:-$data/database.sqlite}"
+        if [ ! -e "$DB_DATABASE" ]; then
+            : > "$DB_DATABASE"
+            database_created=yes
+            log "First run: created the SQLite file."
+        fi
+        ;;
+    mariadb | mysql)
+        [ -n "${DB_HOST:-}" ] && [ -n "${DB_DATABASE:-}" ] && [ -n "${DB_USERNAME:-}" ] ||
+            fail "DB_CONNECTION is $connection, so DB_HOST, DB_DATABASE and DB_USERNAME (and DB_PASSWORD) must be set too."
+        ready=no
+        for _ in $(seq 1 60); do
+            if (exec 3<> "/dev/tcp/$DB_HOST/${DB_PORT:-3306}") 2> /dev/null; then
+                ready=yes
+                break
+            fi
+            sleep 2
+        done
+        [ "$ready" = yes ] || fail "the database server $DB_HOST did not answer within two minutes."
+        ;;
+    *) fail "DB_CONNECTION must be sqlite, mariadb or mysql, not '$connection'." ;;
+esac
+
+# 4. The application key.
+if [ -n "${APP_KEY:-}" ]; then
+    [[ $APP_KEY =~ $key_pattern ]] || fail "APP_KEY is set, but it is not a key (base64: and 32 random bytes)."
+else
+    key_file="$data/app.key"
+    if [ ! -e "$key_file" ]; then
+        printf 'base64:%s\n' "$(head -c 32 /dev/urandom | base64 | tr -d '\n')" > "$key_file.new"
+        mv -f "$key_file.new" "$key_file"
+        log "First run: created the application key (readable by the app's user only)."
+    fi
+    chmod 600 "$key_file"
+    APP_KEY="$(head -n 1 "$key_file")"
+    [[ $APP_KEY =~ $key_pattern ]] ||
+        fail "$key_file does not hold a valid key. It was not replaced. Restore it from a backup, or move it away to start with a new key."
+    export APP_KEY
+fi
+
+# The environment the server and artisan both get (the desktop runner's names).
+export ANVIL_DATA_DIR="$data"
+export ANVIL_APP_DIR="$app_dir"
+export ANVIL_PORT="$port"
+export LARAVEL_STORAGE_PATH="$data/storage"
+export APP_ENV=production
+export APP_DEBUG=false
+export APP_URL="${APP_URL:-http://127.0.0.1:{{PORT}}}"
+export XDG_DATA_HOME="$data/xdg/data"
+export XDG_CONFIG_HOME="$data/xdg/config"
+unset ANVIL_INSTALL_DIR
+cd "$app_dir"
+
+# 5. The migrations.
+marker="$data/migrated-version.txt"
+reason=''
+if [ "$database_created" = yes ]; then
+    reason='the database is new'
+elif [ ! -f "$marker" ]; then
+    reason='this is the first run'
+elif [ "$(head -n 1 "$marker")" != "$app_version" ]; then
+    reason="the app version changed from $(head -n 1 "$marker") to $app_version"
+fi
+if [ -n "$reason" ]; then
+    log "Migrations: running, because $reason."
+    php artisan migrate --force >> "$data/logs/launcher.log" 2>&1 ||
+        fail "updating the database failed. Details are in logs/launcher.log in the data folder."
+    printf '%s\n' "$app_version" > "$marker"
+    log "Migrations: done; recorded version $app_version."
+fi
+
+# 6. The setup code, until setup has finished. Its output (the code) is thrown away.
+if [ ! -e "$data/install.json" ]; then
+    php artisan anvil:setup-code --raw > /dev/null 2>> "$data/logs/launcher.log" ||
+        fail "making the setup code failed. Details are in logs/launcher.log in the data folder."
+fi
+
+case "$mode" in
+    artisan)
+        exec php artisan "$@"
+        ;;
+    setup-code)
+        if [ -e "$data/install.json" ]; then
+            echo "Setup has finished, so there is no setup code any more." >&2
+            exit 1
+        fi
+        exec php artisan anvil:setup-code --raw
+        ;;
+esac
+
+# The scheduler and the check for a missed backup, in the background; neither stops the server from starting.
+( php artisan anvil:scheduler --port="$port" < /dev/null > /dev/null 2>> "$data/logs/launcher.log" || true ) &
+log "Started the scheduler (in the background)."
+if [ -e "$data/install.json" ]; then
+    ( php artisan anvil:backup:catch-up --scheduled < /dev/null > /dev/null 2>> "$data/logs/launcher.log" || true ) &
+    log "Started the check for a missed backup (in the background)."
+fi
+
+log "Starting the server on port $port inside the container."
+exec frankenphp run --config "$caddyfile"

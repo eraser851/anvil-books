@@ -1,64 +1,97 @@
 # Install on Linux
 
-Status: planned. **Nothing is installable yet, and there is no download.** No tarball, no package and no release exists. What exists is a set of build templates and the results of a trial that ran on GitHub, recorded below.
+Status: built (0.4 groundwork), not released. **There is no download yet.** The portable ZIP, the tarball with its installer, the AUR package and the Omarchy helper are all built by the release workflow, which publishes nothing. The portable folder has run in the desktop trial on GitHub (Books 0.3). **The tarball's install, its user service and the AUR package have been tried only by CI jobs that have not run yet** (below), and nothing on this page has been tried on a person's own Linux desktop.
 
-This page will explain how to install the Anvil Books desktop app on Linux. The plan is one program that you start from your application menu: PHP, the web server and the app are all inside that one file. It runs on your own computer, listens only to that computer, and keeps your data in your home folder. Planned ways to get it are a plain tarball (a single compressed archive), a desktop entry (the menu icon), an optional per-user background service (a small program that starts when you log in, using systemd, and needs no administrator rights), and a package for the Arch User Repository (AUR, the community package source for Arch Linux).
+The desktop app runs on your own computer, listens only to that computer (127.0.0.1), and keeps your data in your home folder, in `~/.local/share/anvil-books`. The program is the official FrankenPHP release program (PHP and its web server in one file) with the app in a folder beside it. It needs no administrator rights for anything but the AUR package, which pacman installs.
 
-What happens when you start it: the service runs a small runner script, which prepares your data folder (it creates the folders the app writes to, an empty SQLite database file and a private application key, and brings the database up to date) and then starts the server. Each step is safe to repeat, so the runner does the same at every start, and it writes what it did to a log file in the data folder. Starting the service never waits for the server. The plan is that the server's settings come from a Caddyfile embedded in the program with the app, so Caddy keeps its own files in your data folder and not in your home folder's Caddy folders.
+## The ways to get it
 
-Only Linux gets the single file. On Windows the server comes as a folder (see [Install on Windows](windows.md)).
+| Way | For | What it is |
+|---|---|---|
+| **The tarball** | most Linux desktops with systemd | `anvil-books-<version>-linux-x86_64.tar.gz`: `install.sh` installs it for you alone, with a menu entry and a background service, and `uninstall.sh` removes it again, keeping your data. |
+| **The AUR package** | Arch Linux and Omarchy | `anvil-books-bin`, built from the same tarball with `makepkg`. Not on the AUR yet: that waits for the public repository. |
+| **The portable ZIP** | trying it without installing | `anvil-books-<version>-linux-x86_64.zip`: unpack it anywhere and run it in a terminal. It is also the update package for every way. |
 
-## The portable ZIP and updates (built, not released)
+Check a download against the `SHA256SUMS` file beside it first: `sha256sum --check --ignore-missing SHA256SUMS`.
 
-For 0.3 there is also a portable ZIP with the folder layout (the official FrankenPHP program with the app beside it, not the single file): it can be built (`packages/platform/desktop/package/package.sh`, or the manually started workflow `desktop-package.yml`), but none has been published. Unpack it with `unzip` anywhere in your home folder and run `./anvil-books-run` in the `anvil-books` folder; it runs in the foreground and serves the app on 127.0.0.1. Its `README.txt` says how to start and update it. The same ZIP is the update package: a newer one is installed from Settings › Updates, or with `./anvil-books-run --update <the package>.zip`. The update checks the package's signature and every file in it, makes a backup of your books first, keeps the old folder beside the new one as `<folder>.previous`, and puts the old version and your books back by itself if the new version does not work. See [updates](../updates.md). On Linux this has only been checked for syntax and in a partial run with stand-ins; the desktop trial's update step is its first real run.
+## The tarball
 
-## What the trial has shown
+```bash
+tar -xzf anvil-books-<version>-linux-x86_64.tar.gz
+cd anvil-books-<version>-linux-x86_64
+./install.sh
+```
 
-The trial is a workflow that is started by hand on GitHub, `.github/workflows/desktop-trial.yml`. It runs on GitHub's Ubuntu runner (x86_64), uses the official FrankenPHP program for Linux, and runs the checks in `packages/platform/desktop/trial/run-trial.sh` for two ways of holding the app. Several runs stopped on problems that were then fixed (see [php-cli on Linux](../../packages/platform/desktop/README.md#php-cli-on-linux)). On **October 20, 2026** the fourth run passed **both jobs**, as reported by the project owner ([details](../../packages/platform/desktop/README.md#linux-trial-passed-october-20-2026)):
+Do not use `sudo`: it installs for you alone and refuses to run as root. It puts:
 
-- **The folder layout:** the official FrankenPHP v1.13.1 program (its checksum pinned), with the app in a folder beside it.
-- **The single program:** one program built with FrankenPHP's static builder, with the app inside it.
+- the program folder in `~/.local/opt/anvil-books` (the same folder as the portable ZIP);
+- the user service in `~/.config/systemd/user/anvil-books.service` (a systemd `--user` service: a background service of your own, with no administrator rights);
+- the menu entry in `~/.local/share/applications/anvil-books.desktop`;
+- the uninstaller in `~/.local/opt/anvil-books-uninstall.sh`.
 
-In both layouts, every check passed:
+It asks whether the app should **start when you sign in**. The answer is no unless you type `y`; `--start-at-sign-in` or `--no-start-at-sign-in` answer without asking, and running `./install.sh` again changes it. Without it, the app starts when you open it from the menu.
 
-- Every PHP extension Anvil needs is present.
-- The runner's first-run steps work, and running them again changes nothing: the storage folders, the SQLite file, the application key (readable by you only), the migrations and the setup code. They run through the program's own `php-cli` and the app's `artisan.php`.
-- The server answers on 127.0.0.1 only, and no admin port is open.
-- The project's smoke test passes: setup with the code read from the data folder, then signing in and signing out.
-- Caddy wrote nothing into the home folder.
+Then open **Anvil Books** from your applications menu. The menu entry starts the service if it is not running, waits for the app to answer, and opens it in its own window (Chromium in app mode, or your default browser). The first time, it opens the setup pages with the setup code already entered. It needs systemd and curl.
 
-The figures from the run's summaries (program size, build time, timings, memory) were not copied into the project's notes.
+### Updating it
 
-## Backups on the desktop (planned)
+Use **Settings › Updates** in the app with the newer **ZIP** package, or `~/.local/opt/anvil-books/anvil-books-run --update <the package>.zip`. Either checks the package's signature, makes a backup of your books first, stops the service, puts the new version in place, starts the service again, and puts the old version and your books back by itself if the new one does not work. The old version is kept as `~/.local/opt/anvil-books.previous`. See [updates](../updates.md).
 
-None of this has been tried on a real desktop. The app has the pieces, and the templates are wired to use most of them:
+Running a newer tarball's `install.sh` over an install is refused, and says to update as above; `./install.sh --replace` installs it anyway, keeping the old folder as `.previous`, but makes no backup. An older version is never installed over a newer one, or over books a newer version has opened.
 
-- **The app runs its own scheduler.** A desktop has no cron, so the runner starts a small scheduler in the background just before the server (`artisan.php anvil:scheduler`). Once a minute it runs Laravel's scheduler, which makes the daily backup and runs the hourly catch-up check. It takes a lock so two never run, writes `logs/scheduler.log` in the data folder, and ends by itself when the server it belongs to is gone (under systemd it is also stopped with the service). The single program has no `php` for the scheduled commands to be started with, so the runner makes a one-line script, `bin/php` in the data folder, that runs the program's own `php-cli`. See [the desktop app's own scheduler](../backup-restore.md#the-desktop-apps-own-scheduler). It is tested in PHP and was run on a Windows PC beside PHP's built-in server; the runner's part has not run in a desktop trial, and the next trial is the first time the single program's version of it is tried.
-- **A missed backup is still made up.** A computer that is switched off at the daily backup time makes no backup then. The runner also starts a check in the background each time the app starts (once setup has finished), as a fallback: it makes the daily backup when the daily time has passed and there is none from the last 24 hours. See [a missed backup](../backup-restore.md#a-missed-backup-the-catch-up-check).
-- **The key.** The home page tells you to make a backup key and, once you have, to save a copy of it somewhere other than the computer, until you say you have.
-- **A restore without a terminal.** On a new computer, the setup pages have a "restore it" link that takes the backup file and the key file or passphrase in the browser (see [restoring on the setup pages](../backup-restore.md#restoring-on-the-setup-pages)).
-- **The upload limit (not tried).** The Linux program has no `php.ini`, so PHP's defaults would apply to it (2 MB for a file, 8 MB for a request), and a backup bigger than that would be refused by the restore page, with a message that names the limit. The Windows `php.ini` template raises them. For Linux the Caddyfile now raises them with `php_ini` lines in the `frankenphp` block of the global options. That has not been tried: FrankenPHP stops with an error on a setting it does not know, so the next desktop trial checks the file with `validate` before it starts a server with it, and reads the limit off the restore page. Until it has passed, restore a bigger backup with the runner's `--artisan` mode: `anvil-books-run --artisan anvil:backup:restore FILE --key-file=KEY`.
-- **Keeping the key.** If you restore with a key file, a box on the restore page offers to **keep that key file** as the new install's backup key, so it goes on making backups with the key you already have (it is off unless you tick it; see [keeping the key file after a restore](../backup-restore.md#keeping-the-key-file-after-a-restore)).
+### Removing it
+
+```bash
+~/.local/opt/anvil-books-uninstall.sh
+```
+
+It stops the app, and removes the service, the menu entry, the program folder (with the copies an update keeps beside it) and itself. **Your data folder is kept.** Add `--delete-data` to delete it too, with `~/.config/anvil-books`; it asks again first, and cannot be undone. `uninstall.sh` in any unpacked tarball does the same.
+
+## The AUR package (Arch Linux, Omarchy)
+
+The package is `anvil-books-bin`. It is not on the AUR yet. With a release's recipe (`anvil-books-<version>-aur-recipe.tar.gz`) and its tarball in one folder:
+
+```bash
+tar -xzf anvil-books-<version>-aur-recipe.tar.gz
+makepkg --syncdeps --install
+```
+
+It installs the program folder in `/opt/anvil-books`, the commands `anvil-books-launch` and `anvil-books-run`, the user service, the menu entry and the Omarchy helper. It never starts or enables anything: open the app from the menu, and to start it when you sign in, run `systemctl --user enable --now anvil-books.service`. Your data is in your own `~/.local/share/anvil-books`, never in `/opt`.
+
+Updates come from a newer package. The app's own Settings › Updates does not replace `/opt/anvil-books` (only root can write there) and says so. Removing the package (`sudo pacman -R anvil-books-bin`) leaves every person's data folder alone; stop the app first with `systemctl --user disable --now anvil-books.service`.
+
+## Omarchy
+
+Omarchy is an Arch Linux based desktop. Both ways above put Anvil Books in Omarchy's app launcher, through the menu entry. After either, `install-omarchy.sh` (in the tarball's folder, or `/usr/share/anvil-books/install-omarchy.sh` from the AUR package) can add a **keybinding** that opens the app: one line in `~/.config/hypr/bindings.conf`, between two marker comments. The keys are `SUPER ALT, A` unless you give `--keys "MODS, KEY"`, and keys another binding already uses are refused. `install-omarchy.sh --uninstall` removes it (and so does the uninstaller). Following Omarchy's theme, so the app takes your Omarchy colors, is planned for a later version. The helper has been tried only against stand-ins for Omarchy's folders, in CI, not on Omarchy itself.
+
+## The user service
+
+- **Port:** 48080, on 127.0.0.1 only. To change it, put one line, `ANVIL_PORT=` and the number, in `~/.config/anvil-books/settings.env`.
+- **Start and stop:** `systemctl --user start anvil-books` and `systemctl --user stop anvil-books`. Closing the window leaves the app running.
+- **What happened:** `journalctl --user -u anvil-books`, and `logs/launcher.log`, `logs/server.log` and `logs/scheduler.log` in the data folder.
+- **Every start** runs the runner's first-run steps (the folders, the SQLite file, a private application key, the migrations when the version changed, the setup code until setup has finished), then the scheduler (the daily backup and the hourly catch-up check) and the server. A step that fails stops the service with a reason in the log, without retrying every few seconds.
+
+## The portable ZIP
+
+Unpack it with `unzip` anywhere in your home folder and run `./anvil-books-run` in the `anvil-books` folder: it runs in the foreground (Ctrl+C stops it) and serves the app on 127.0.0.1. Its `README.txt` says how to start and update it. The same ZIP is the update package for every way above. Built since 0.3; none has been published.
+
+## What has been tried
+
+**On GitHub, the desktop trial (Books 0.3):** the official FrankenPHP v1.13.1 program with the app beside it, on GitHub's Ubuntu runner (x86_64). It passed on October 20, 2026 (the first-run steps and their repeat, the extensions, the server on 127.0.0.1 only with no admin port, the smoke test of setup and sign-in), on October 23 with the backup and restore drill and the scheduled backup, and on October 24 (commit 572e50e) with the update trial: an update through Settings › Updates, and a failed update rolled back with the books restored ([details](../../packages/platform/desktop/README.md#open-verification-items)). A single program with the app embedded in it passed too, but is not packaged.
+
+**Built and not run yet (0.4), in the desktop trial workflow:**
+- the **`tarball` job**: the tarball installed by `install.sh` for the runner's user, with systemd's user service manager; the menu entry's command starting the service and opening setup with the code entered (with a stand-in browser); setup; an update to a newer version through Settings › Updates under the service; the start at sign-in turned on and off; the Omarchy keybinding added and removed; the uninstaller keeping the data; installing again over that data; and `--delete-data`;
+- the **`aur` job**: the package built with `makepkg` and installed with `pacman` in an Arch Linux container, the app started from it by an ordinary user (the container runs no systemd) and set up, nothing written into `/opt`, the app's own updater leaving `/opt` alone, and `pacman -R` leaving the data.
+
+On a Windows PC, the tarball was built with a stand-in program and its layout checked, and `install.sh` and `uninstall.sh` were run in a scratch home folder without systemd.
 
 ## What has not been tried
 
-These are open, and nothing on this page should be read as saying they work. The list is in [the build notes](../../packages/platform/desktop/README.md#still-open).
-
-- A real desktop session: the menu entry, the user service under systemd, the app window, and Omarchy. The trial did not cover these.
-- Other kinds of computer: arm64, and musl-based systems other than the official program's own. The trial is x86_64, and the single program it builds is for glibc systems.
-- Packaging: the AUR package recipe and the tarball are plans, and nothing in the repository builds them.
-- Whether the single program uses the Caddyfile embedded in it, or only its own listen flag. Either keeps it on 127.0.0.1.
-- How large the single program is, where the embedded app is unpacked on each start, and how long that takes.
-- The launcher's step that reads the setup code and opens setup already unlocked.
-- The runner's scheduler (its background start, the `bin/php` script, and `schedule:run` starting scheduled commands through `php-cli`), its `--artisan` and `--validate` modes, the start-up check for a missed backup, and a restore of a real backup on the setup pages with the program's upload limits. The next desktop trial is built to check these (see [the build notes](../../packages/platform/desktop/README.md#what-the-next-desktop-trial-checks)); it has not run.
+- **A real desktop:** the menu entry in a real menu, the app-mode window, a sign-in with the start at sign-in on, Omarchy itself. [The hands-on check](desktop-hands-on-check.md#linux-the-tarball-04) covers it, when there is a Linux computer at hand.
+- arm64, and Linux systems without systemd (the tarball installs there, but the menu entry cannot start the app).
+- A desktop session whose `XDG_DATA_HOME` differs from the one systemd's user manager has: the launcher and the service would look in different data folders.
 - Whether the idle app sends nothing at all over the network. "No telemetry" is a design rule; it is not yet confirmed by a network capture.
 
-Templates: planned; the trial above is the only thing that has run them. The build templates are in [`packages/platform/desktop/`](../../packages/platform/desktop/README.md): the [menu entry](../../packages/platform/desktop/linux/app.desktop.template), the [user service](../../packages/platform/desktop/linux/app.service.template), the [runner](../../packages/platform/desktop/linux/run.sh.template), the [launcher](../../packages/platform/desktop/linux/launch.sh.template), the [server configuration](../../packages/platform/desktop/Caddyfile.template), the [AUR package recipe](../../packages/platform/desktop/linux/PKGBUILD.template) and the [Omarchy install helper](../../packages/platform/desktop/linux/install-omarchy.sh.template).
+The build files are in [`packages/platform/desktop/`](../../packages/platform/desktop/README.md#the-install-paths-04): the [installer](../../packages/platform/desktop/linux/install.sh.template), the [uninstaller](../../packages/platform/desktop/linux/uninstall.sh.template), the [menu entry](../../packages/platform/desktop/linux/app.desktop.template), the [user service](../../packages/platform/desktop/linux/app.service.template), the [runner](../../packages/platform/desktop/linux/run.sh.template), the [launcher](../../packages/platform/desktop/linux/launch.sh.template), the [AUR recipe](../../packages/platform/desktop/linux/PKGBUILD.template) and the [Omarchy helper](../../packages/platform/desktop/linux/install-omarchy.sh.template).
 
-## Omarchy users
-
-Status: planned
-
-Omarchy is an Arch Linux based desktop setup. Because it is built on Arch, the AUR package is the planned install route for it. A planned option, "follow the Omarchy theme", would let Anvil Books pick up your current Omarchy colors instead of its own themes. Both are only plans for now, and Omarchy has not been tried.
-
-See also: [documentation index](../README.md), [upgrading](../upgrade.md), [backup and restore](../backup-restore.md).
+See also: [documentation index](../README.md), [updates](../updates.md), [upgrading](../upgrade.md), [backup and restore](../backup-restore.md).

@@ -26,8 +26,23 @@ declare(strict_types=1);
  *       Open a package the way the updater does, trusting only PUBLIC_FILE, and
  *       unpack it into a temporary folder that is removed again. Exit 0 when the
  *       updater would accept it.
+ *   php make-package.php extract PACKAGE PUBLIC_FILE FOLDER
+ *       Open a package the way the updater does, trusting only PUBLIC_FILE, and
+ *       unpack it into FOLDER (which must not exist yet), with the modes the manifest
+ *       lists: the program folder exactly as the updater would install it, plus its
+ *       manifest and signature. The Linux tarball holds this folder.
+ *   php make-package.php verify-folder FOLDER PUBLIC_FILE
+ *       Check an unpacked or installed program folder against the signed manifest in
+ *       it: the signature by the key in PUBLIC_FILE, then every listed file there with
+ *       the listed size and SHA-256 (and, on Linux, runnable when the list says 0755),
+ *       and nothing else there but the files Laravel writes into app/bootstrap/cache.
+ *   php make-package.php trusted-keys FILE
+ *       Check a file of public keys (one per line, "#" comments allowed), the way the
+ *       app reads resources/update/trusted-keys.txt, and print its key lines. Exit 1
+ *       when a line is not a key or there is none.
  *   php make-package.php sums OUT_DIR
- *       Write OUT_DIR/SHA256SUMS: one "<sha256>  <name>" line for every .zip there.
+ *       Write OUT_DIR/SHA256SUMS: one "<sha256>  <name>" line for every .zip and
+ *       .tar.gz there.
  *
  * Exit codes: 0 done, 1 refused or failed (the reason is printed), 2 usage.
  *
@@ -41,6 +56,7 @@ use Anvil\Platform\Update\PackageBuilder;
 use Anvil\Platform\Update\TrustedKeys;
 use Anvil\Platform\Update\UpdateException;
 use Anvil\Platform\Update\UpdateFormat;
+use Anvil\Platform\Update\UpdateManifest;
 use Anvil\Platform\Update\UpdatePackage;
 use Anvil\Platform\Update\UpdateSignature;
 use Illuminate\Config\Repository;
@@ -74,7 +90,7 @@ exit(main(array_slice($argv, 1)));
 
 function usage(): int
 {
-    fwrite(STDERR, "Usage: php make-package.php key|public-key|build|check|sums ... (see the comment at the top of this file)\n");
+    fwrite(STDERR, "Usage: php make-package.php key|public-key|build|check|extract|verify-folder|trusted-keys|sums ... (see the comment at the top of this file)\n");
 
     return 2;
 }
@@ -89,6 +105,9 @@ function main(array $args): int
             'public-key' => publicKey($args),
             'build' => build($args),
             'check' => check($args),
+            'extract' => extractPackage($args),
+            'verify-folder' => verifyFolder($args),
+            'trusted-keys' => trustedKeys($args),
             'sums' => sums($args),
             default => usage(),
         };
@@ -202,6 +221,109 @@ function check(array $args): int
     return 0;
 }
 
+function extractPackage(array $args): int
+{
+    if (count($args) !== 3) {
+        return usage();
+    }
+
+    [$package, $publicFile, $target] = $args;
+    $trusted = TrustedKeys::parse((string) @file_get_contents($publicFile));
+    $opened = UpdatePackage::open($package, $trusted);
+
+    try {
+        $opened->extractTo($target);
+    } finally {
+        $opened->close();
+    }
+
+    printf("Unpacked %s (version %s, %d files, signed with key %s) into %s.\n", basename($package), $opened->manifest->version, count($opened->manifest->files), $opened->keyId, $target);
+
+    return 0;
+}
+
+function verifyFolder(array $args): int
+{
+    if (count($args) !== 2 || ! is_dir($args[0])) {
+        return usage();
+    }
+
+    [$folder, $publicFile] = $args;
+    $folder = rtrim($folder, '/\\');
+    $manifestBytes = @file_get_contents($folder.DIRECTORY_SEPARATOR.UpdateFormat::MANIFEST);
+    $signature = @file_get_contents($folder.DIRECTORY_SEPARATOR.UpdateFormat::SIGNATURE);
+
+    if (! is_string($manifestBytes) || ! is_string($signature)) {
+        throw new UpdateException('The folder holds no '.UpdateFormat::MANIFEST.' and '.UpdateFormat::SIGNATURE.', so it is not a program folder made from a package.');
+    }
+
+    $keyId = UpdateSignature::verify($manifestBytes, $signature, TrustedKeys::parse((string) @file_get_contents($publicFile)));
+    $manifest = UpdateManifest::fromJson($manifestBytes);
+    $problems = [];
+    $listed = [UpdateFormat::MANIFEST => true, UpdateFormat::SIGNATURE => true];
+
+    foreach ($manifest->files as $file) {
+        $listed[$file['path']] = true;
+        $path = $folder.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $file['path']);
+
+        if (! is_file($path) || is_link($path)) {
+            $problems[] = $file['path'].' is missing';
+        } elseif (filesize($path) !== $file['size'] || hash_file('sha256', $path) !== $file['sha256']) {
+            $problems[] = $file['path'].' differs from the signed list';
+        } elseif (DIRECTORY_SEPARATOR === '/' && $file['mode'] === '0755' && ! is_executable($path)) {
+            $problems[] = $file['path'].' is not runnable';
+        }
+    }
+
+    $items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS));
+
+    foreach ($items as $item) {
+        $relative = ltrim(str_replace('\\', '/', substr($item->getPathname(), strlen($folder))), '/');
+
+        // Laravel writes its own cache files here the first time the app runs; nothing else belongs in the folder.
+        if (! isset($listed[$relative]) && ! str_starts_with($relative, 'app/bootstrap/cache/')) {
+            $problems[] = $relative.' is not in the signed list';
+        }
+    }
+
+    foreach (array_slice($problems, 0, 20) as $problem) {
+        echo 'FAIL: ', $problem, "\n";
+    }
+
+    if ($problems !== []) {
+        printf("FAIL: %s does not match its signed list (%d problems).\n", $folder, count($problems));
+
+        return 1;
+    }
+
+    printf("PASS: %s is version %s for %s %s, %d files, exactly as signed with key %s.\n", $folder, $manifest->version, $manifest->platform, $manifest->arch, count($manifest->files), $keyId);
+
+    return 0;
+}
+
+function trustedKeys(array $args): int
+{
+    if (count($args) !== 1 || ! is_file($args[0])) {
+        return usage();
+    }
+
+    $text = (string) file_get_contents($args[0]);
+
+    if (TrustedKeys::parse($text) === []) {
+        throw new UpdateException('The file holds no public key, or a line that is not one ("anvil-update-public-key:1:..."), so the app would trust nothing.');
+    }
+
+    foreach (preg_split('/\r\n|\r|\n/', $text) ?: [] as $line) {
+        $line = trim($line);
+
+        if ($line !== '' && ! str_starts_with($line, '#')) {
+            echo $line, "\n";
+        }
+    }
+
+    return 0;
+}
+
 function sums(array $args): int
 {
     if (count($args) !== 1 || ! is_dir($args[0])) {
@@ -209,7 +331,8 @@ function sums(array $args): int
     }
 
     $lines = [];
-    $files = glob(rtrim($args[0], '/\\').DIRECTORY_SEPARATOR.'*.zip') ?: [];
+    $base = rtrim($args[0], '/\\').DIRECTORY_SEPARATOR;
+    $files = [...(glob($base.'*.zip') ?: []), ...(glob($base.'*.tar.gz') ?: [])];
     sort($files, SORT_STRING);
 
     foreach ($files as $file) {

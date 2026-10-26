@@ -169,6 +169,134 @@ As W7:
 
 Stop it, then delete `~/anvil-books`, `~/anvil-books.previous`, `~/.local/share/anvil-books` and `~/.local/share/anvil-books-old`.
 
+## The 0.4 install paths by hand (optional)
+
+Books 0.4's groundwork adds the Linux tarball (with its menu entry and user service), the AUR package and the Windows installer. CI tries each of them on its runners; what only a person can check is the same list as above: a real desktop, the window, the menu, SmartScreen, and how it reads. **Both sections are optional** (plan decision P10): do them when you have the computer at hand. About 30 minutes each.
+
+### Get the release build (GitHub, in the browser)
+
+1. **Actions → Release (build only, publishes nothing) → Run workflow**, with **version** `0.4.0-preview.1` and the rest as it is.
+2. When it is green, download the artifact **`anvil-books-0.4.0-preview.1-release`** (deleted after 7 days). It holds every package, `SHA256SUMS`, the bill of materials and the notices.
+3. Unpack it and check the files: `sha256sum --check SHA256SUMS` on Linux (each line `OK`), `Get-FileHash` on Windows (each hash equal to its line).
+
+The update between two versions is not part of these sections: CI tries it under the user service and on the installed folder, and the 0.3 check above tried it by hand.
+
+## Linux: the tarball (0.4)
+
+Any Linux desktop with systemd, where Anvil Books has not run under your account (no `~/.local/share/anvil-books`).
+
+### T1. Install
+
+```bash
+tar -xzf anvil-books-0.4.0-preview.1-linux-x86_64.tar.gz
+cd anvil-books-0.4.0-preview.1-linux-x86_64
+./install.sh
+```
+
+It asks whether to start the app when you sign in: answer **n** for now.
+
+**Pass:** it says where it installed the program (`~/.local/opt/anvil-books`), the menu entry and the service, and that your data will be kept in `~/.local/share/anvil-books`. Nothing has started.
+
+### T2. Open it from the menu
+
+Open your applications menu and look for **Anvil Books** (Omarchy: Super+Space, then type it).
+
+**Pass:**
+- after a short wait (note how long), a window opens: Chromium in app mode, or your browser;
+- it shows the setup pages with the setup code already filled in;
+- note how the menu entry looks (there is no icon of the app's own yet) and how the window shows in your taskbar or dock.
+
+### T3. Setup, a key and a backup
+
+As W3 and W4 above.
+
+### T4. Close and open again
+
+Close the window, then open Anvil Books from the menu again.
+
+**Pass:** it opens straight to the app (sign-in or home). In a terminal, `systemctl --user status anvil-books` says `active (running)`.
+
+### T5. Start when I sign in
+
+```bash
+./install.sh --start-at-sign-in
+```
+
+Sign out and back in (or restart). Without opening anything, in a terminal: `curl -s http://127.0.0.1:48080/up`.
+
+**Pass:** it prints `OK`. Then turn it off again: `./install.sh --no-start-at-sign-in`.
+
+### T6. Remove it, keeping the data
+
+```bash
+~/.local/opt/anvil-books-uninstall.sh
+```
+
+Answer **y**.
+
+**Pass:** it says it removed Anvil Books and that your data is still in `~/.local/share/anvil-books`; that folder is there; the menu entry is gone (some menus need you to sign out and in to notice).
+
+### T7. Install again over the data
+
+`./install.sh` again, then open Anvil Books from the menu.
+
+**Pass:** it opens the sign-in page, not setup, and your password and the business name are as before.
+
+### T8. The AUR package (only on Arch or Omarchy)
+
+1. First remove the tarball install: `~/.local/opt/anvil-books-uninstall.sh` (your data stays).
+2. In a folder with `anvil-books-0.4.0-preview.1-aur-recipe.tar.gz` and the tarball:
+
+   ```bash
+   tar -xzf anvil-books-0.4.0-preview.1-aur-recipe.tar.gz
+   makepkg --syncdeps --install
+   ```
+
+3. Open Anvil Books from the menu. **Pass:** the sign-in page, with your data.
+4. **Omarchy only:** `/usr/share/anvil-books/install-omarchy.sh --keybinding`, then press **Super+Alt+A**. **Pass:** the app opens. `/usr/share/anvil-books/install-omarchy.sh --uninstall` removes the keybinding again.
+5. `systemctl --user disable --now anvil-books.service`, then `sudo pacman -R anvil-books-bin`. **Pass:** `~/.local/share/anvil-books` is still there.
+
+### T9. Tidy up (when you like)
+
+From the unpacked tarball: `./uninstall.sh --delete-data` (it asks again; this deletes your data folder too).
+
+## Windows: the installer (0.4)
+
+A Windows computer where Anvil Books has not run under your account (no `%LOCALAPPDATA%\anvil-books`), or a second user account, or Windows Sandbox.
+
+### I1. Install
+
+Run `anvil-books-0.4.0-preview.1-windows-x86_64-setup.exe`.
+
+- **SmartScreen:** the installer is not code-signed, so Windows may say "Windows protected your PC". Note its exact wording; choose "More info", then "Run anyway", only because you checked the hash.
+- **Pass:**
+  - no administrator prompt appears;
+  - the pages show the license text, then two boxes, both not ticked (a desktop shortcut; starting at sign-in);
+  - the last page offers "Start Anvil Books now", which opens setup with the code already filled in.
+
+### I2. Setup, a key and a backup
+
+As W3 and W4 above.
+
+### I3. From the Start menu
+
+Close the window, then open **Anvil Books** from the Start menu.
+
+**Pass:** it opens straight to the app; no console window stays in the way.
+
+### I4. Uninstall, keeping the data
+
+**Settings → Apps → Installed apps → Anvil Books → Uninstall.**
+
+**Pass:**
+- a small window explains that your data is kept, with a box "Also delete my data", **not ticked**; leave it so and continue;
+- the program folder `%LOCALAPPDATA%\Programs\Anvil Books` and the Start-menu entry are gone;
+- `%LOCALAPPDATA%\anvil-books` is still there.
+
+### I5. Install again, then uninstall with the box ticked
+
+Run the installer again and start the app. **Pass:** the sign-in page, with your data. Then uninstall again, and this time tick **Also delete my data**. **Pass:** `%LOCALAPPDATA%\anvil-books` is gone.
+
 ## What to send back
 
 - **For each step:** pass, or what you saw instead, with the exact wording of any message.
