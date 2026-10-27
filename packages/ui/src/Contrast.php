@@ -42,6 +42,66 @@ final class Contrast
     ];
 
     /**
+     * The focus indicator's pairs (WCAG 1.4.11 and 2.4.7): the outline, --focus
+     * (--accent-800), against everything it can sit on, at 3:1. In the sidebar the
+     * outline is the sidebar's own text color.
+     *
+     * @var list<array{0: string, 1: string, 2: float}>
+     */
+    public const FOCUS_CHECKS = [
+        ['focus', 'surface', 3.0],
+        ['focus', 'paper', 3.0],
+        ['focus', 'accent-soft', 3.0],
+        ['focus', 'accent-100', 3.0],
+        ['sidebar-ink', 'sidebar', 3.0],
+        ['sidebar-ink', 'sidebar-active', 3.0],
+    ];
+
+    /**
+     * What the accent ramp guarantees (see Ramp): 100 behind selected rows, 200
+     * under the pointer, 700 for indicators, 800 for the focus outline and accent
+     * text, 900 the strongest.
+     *
+     * @var list<array{0: string, 1: string, 2: float}>
+     */
+    public const RAMP_CHECKS = [
+        ['ink', 'accent-100', 7.0],
+        ['muted', 'accent-100', 4.5],
+        ['accent', 'accent-100', 4.5],
+        ['ink', 'accent-200', 4.5],
+        ['accent-700', 'paper', 3.0],
+        ['accent-700', 'surface', 3.0],
+        ['accent-800', 'paper', 4.5],
+        ['accent-800', 'surface', 4.5],
+        ['accent-800', 'accent-100', 3.0],
+        ['accent-800', 'accent-soft', 3.0],
+        ['accent-900', 'paper', 7.0],
+    ];
+
+    /**
+     * Text on the sidebar color: the split sign-in's panel (one accent word) and
+     * the sidebar's backup line (its warning and danger states).
+     *
+     * @var list<array{0: string, 1: string, 2: float}>
+     */
+    public const SIDEBAR_CHECKS = [
+        ['sidebar-accent', 'sidebar', 4.5],
+        ['sidebar-warning', 'sidebar', 4.5],
+        ['sidebar-danger', 'sidebar', 4.5],
+    ];
+
+    /**
+     * Every pair a theme with the ramp must pass: the 16, the focus pairs, the
+     * ramp's and the sidebar's.
+     *
+     * @return list<array{0: string, 1: string, 2: float}>
+     */
+    public static function allChecks(): array
+    {
+        return [...self::CHECKS, ...self::FOCUS_CHECKS, ...self::RAMP_CHECKS, ...self::SIDEBAR_CHECKS];
+    }
+
+    /**
      * The contrast ratio of a text color on a background color.
      */
     public static function ratio(string $foreground, string $background): float
@@ -61,31 +121,94 @@ final class Contrast
     /**
      * Run every check against one set of tokens.
      *
-     * @param  array<string, string>  $tokens  token name (no dashes) => hex color
+     * @param  array<string, string>  $tokens  token name (no dashes) => hex color (or var(--name) of one)
+     * @param  list<array{0: string, 1: string, 2: float}>|null  $checks  the pairs; null for the 16 of CHECKS
      * @return list<ContrastResult>
      *
      * @throws InvalidArgumentException when a token the checks need is missing or is not a hex color
      */
-    public static function check(array $tokens): array
+    public static function check(array $tokens, ?array $checks = null): array
     {
         $results = [];
 
-        foreach (self::CHECKS as [$foreground, $background, $minimum]) {
+        foreach ($checks ?? self::CHECKS as [$foreground, $background, $minimum]) {
+            $colors = [];
+
             foreach ([$foreground, $background] as $name) {
-                if (! isset($tokens[$name]) || ! Color::isHex($tokens[$name])) {
+                $value = self::resolve($tokens, $name);
+
+                if ($value === null) {
                     throw new InvalidArgumentException("Token \"{$name}\" is missing or is not a hex color.");
                 }
+
+                $colors[$name] = $value;
             }
 
             $results[] = new ContrastResult(
                 $foreground,
                 $background,
                 $minimum,
-                self::ratio($tokens[$foreground], $tokens[$background]),
+                self::ratio($colors[$foreground], $colors[$background]),
             );
         }
 
         return $results;
+    }
+
+    /**
+     * Every check in {@see self::allChecks()}.
+     *
+     * @param  array<string, string>  $tokens
+     * @return list<ContrastResult>
+     *
+     * @throws InvalidArgumentException when a token the checks need is missing or is not a hex color
+     */
+    public static function checkAll(array $tokens): array
+    {
+        return self::check($tokens, self::allChecks());
+    }
+
+    /**
+     * The checks of {@see self::allChecks()} a set of tokens fails.
+     *
+     * @param  array<string, string>  $tokens
+     * @return list<ContrastResult>
+     */
+    public static function allFailures(array $tokens): array
+    {
+        return array_values(array_filter(
+            self::checkAll($tokens),
+            static fn (ContrastResult $result): bool => ! $result->passed(),
+        ));
+    }
+
+    /**
+     * A token's color: its hex value, or the hex value of the token it names as
+     * var(--name) (--focus is var(--accent-800)). Null when there is none.
+     *
+     * @param  array<string, string>  $tokens
+     */
+    public static function resolve(array $tokens, string $name): ?string
+    {
+        for ($hops = 0; $hops < 4; $hops++) {
+            $value = $tokens[$name] ?? null;
+
+            if (! is_string($value)) {
+                return null;
+            }
+
+            if (Color::isHex($value)) {
+                return $value;
+            }
+
+            if (preg_match('/^var\(--([a-z0-9-]+)\)$/', trim($value), $match) !== 1) {
+                return null;
+            }
+
+            $name = $match[1];
+        }
+
+        return null;
     }
 
     /**

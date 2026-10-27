@@ -15,8 +15,8 @@ Each application describes itself once, in `product.json` at the root of its rep
 | `key` | `books` | The short id written into `install.json`, export manifests, backup headers and update manifests. An install refuses an export, a backup or an update made by another product. |
 | `name` | `Anvil Books` | Page titles and headings, messages, the desktop menu entry, shortcut and README. `ANVIL_PRODUCT_NAME` can change it for one install. |
 | `id` | `anvil-books` | File names (`anvil-books-backup-…`, `anvil-books-export-…`, `anvil-books-0.3.0-windows-x86_64.zip`), the top folder of a package, the Linux runner (`anvil-books-run`), the menu entry and the user service. |
-| `summary` | `Free, open-source bookkeeping that runs on your own computer.` | The Linux menu entry and the packages' README. |
-| `palette`, `theme`, `accent` | `harbor`, `system`, `#1d5fbf` | The look a new browser starts with, and the starting color of the Custom theme. `ANVIL_PALETTE`, `ANVIL_THEME` and `ANVIL_ACCENT` override them. |
+| `summary` | `Free, open-source bookkeeping that runs on your own computer.` | The Linux menu entry, the packages' README, the web manifest and the line on the sign-in and setup pages' panel. |
+| `palette`, `theme`, `accent` | `harbor`, `system`, `#1d5fbf` | The look a new browser starts with, and the starting color of the Custom theme. `ANVIL_PALETTE`, `ANVIL_THEME` and `ANVIL_ACCENT` override them, and the owner's look for everyone (Settings › Appearance, `appearance.json` in the data folder) overrides those. The palette may not be `terminal`, `hearth`, `custom` or `omarchy`. |
 | `desktop.data_folder` | `anvil-books` | The desktop app's data folder (`%LOCALAPPDATA%\anvil-books`, `~/.local/share/anvil-books`). |
 | `desktop.port` | `48080` | The desktop app's loopback port. Keep uses 48081, so both can run on one computer. |
 | `desktop.trial_setup` | `{"chart": {"chart": "template"}}` | The answers the desktop trial's smoke test gives the product's own setup steps. |
@@ -24,7 +24,9 @@ Each application describes itself once, in `product.json` at the root of its rep
 | `words.organization` | `business` | What setup and Settings › Branding ask the name of ("Your business", "Business name"). Keep: `household`. |
 | `words.organization_help` | `As you want it to appear on your documents later.` | The hint under that name. Optional. |
 | `words.prerelease` | `The bookkeeping itself is not built yet.` | A sentence the setup page adds while the product is a pre-release. Optional. |
+| `words.summary_accent` | `own` | The word of `summary` the sign-in and setup panel sets in the sidebar's accent. Optional. |
 | `transfer.excluded_tables` | none | Tables of the product's own that an export and a backup leave out, each with the reason. Every other table travels; Laravel's runtime tables never do. |
+| `icons.folder`, `icons.tile` | `resources/icons`, `#0b2a4f` | Optional. The product's icons and its tile color: `/favicon.ico`, `/icons/<file>` and the web manifest (`/manifest.webmanifest`), the small icon in the sidebar, the mark and the tiled icon on the sign-in, setup and error pages. `ProductDefinition` checks that the folder holds every file of `ICON_FILES` (`<id>.svg`, `<id>-small.svg`, `<id>-mark.svg`, the PNGs from 16 to 1024 px, `<id>.ico` and `favicon.ico`) and that each PNG is the size its name says. A product without the block has no icons. |
 
 `config/anvil.php` reads the file with `Anvil\Core\ProductDefinition`, which refuses a missing or wrong field and names it, so `config('anvil.*')` is the one place the running code asks; `Anvil\Core\Product` reads it back (`Product::name()`, `id()`, `key()`, `version()`, `word()`). The version is not in `product.json`: every build writes it into `RELEASE.json` in the app (`Anvil\Core\ReleaseFile`, `config('anvil.version')`; a checkout has none).
 

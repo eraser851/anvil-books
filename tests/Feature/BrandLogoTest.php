@@ -28,26 +28,27 @@ class BrandLogoTest extends TestCase
         return route('branding.logo', ['v' => $this->branding()->logoVersion()], absolute: false);
     }
 
-    /** The src of every image inside the element with this class. */
+    /** The src of every logo image inside the element with this class (the product's own icons, class brand-..., are not logos). */
     private function imageSources(string $html, string $class): array
     {
         $document = $this->loadHtml($html);
         $sources = [];
 
-        foreach ((new DOMXPath($document))->query('//*[contains(concat(" ", normalize-space(@class), " "), " '.$class.' ")]//img/@src') as $source) {
+        foreach ((new DOMXPath($document))->query('//*[contains(concat(" ", normalize-space(@class), " "), " '.$class.' ")]//img[not(starts-with(@class, "brand-"))]/@src') as $source) {
             $sources[] = $source->value;
         }
 
         return $sources;
     }
 
-    public function test_with_no_logo_anywhere_the_sidebar_shows_only_the_name(): void
+    public function test_with_no_logo_anywhere_the_sidebar_shows_the_products_icon_and_the_name(): void
     {
         config(['anvil.logo' => null]);
 
         $html = $this->get('/')->assertOk()->getContent();
 
         $this->assertSame([], $this->imageSources($html, 'brand'));
+        $this->assertStringContainsString('<img class="brand-icon" src="/icons/anvil-books-small.svg" alt="" width="28" height="28">', $html);
         $this->assertStringContainsString('<span>'.config('anvil.name').'</span>', $html);
     }
 

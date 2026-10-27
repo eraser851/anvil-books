@@ -1,4 +1,4 @@
-@extends('anvil-ui::layouts.plain')
+@extends('anvil-ui::layouts.split')
 
 @use('Anvil\Core\Product')
 
@@ -11,6 +11,7 @@
       uploadLimit  the server's upload limit as PHP reports it, such as 64M
 --}}
 
+@section('status', 'Setup')
 @section('title', 'Import an export')
 
 @section('content')

@@ -1,6 +1,7 @@
 @extends('anvil-ui::layouts.app')
 
 @use('Anvil\Core\Product')
+@use('Anvil\Platform\Support\ProductIcons')
 
 {{--
     Settings > Branding: the business name and address, the logo, and the
@@ -26,16 +27,7 @@
             </div>
         @endif
 
-        @if ($errors->any())
-            <div class="notice danger" role="alert">
-                <strong>Some choices need fixing</strong>
-                <ul>
-                    @foreach ($errors->all() as $message)
-                        <li>{{ $message }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        @include('anvil-ui::partials.error-summary', ['title' => 'Some choices need fixing', 'fields' => ['accent' => 'accent', 'business' => null]])
 
         {{-- Business name and address --}}
         <section class="panel" aria-labelledby="business-title">
@@ -93,7 +85,10 @@
                     </div>
                     <p class="help">This logo comes from the installation's own settings (<code>ANVIL_LOGO</code>). Uploading a logo here replaces it; removing the upload brings it back.</p>
                 @else
-                    <p class="muted">There is no logo yet, so pages show the name on its own.</p>
+                    <div class="empty-state">
+                        @include('anvil-ui::partials.illustration', ['name' => 'branding'])
+                        <p>There is no logo yet, so pages show {{ ProductIcons::exist() ? config('anvil.name')."'s own icon beside the name" : 'the name on its own' }}.</p>
+                    </div>
                 @endif
 
                 @unless ($canProcessLogos)

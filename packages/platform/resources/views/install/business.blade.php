@@ -1,4 +1,4 @@
-@extends('anvil-ui::layouts.plain')
+@extends('anvil-ui::layouts.split')
 
 @use('Anvil\Core\Product')
 @use('Anvil\Platform\Install\Wizard')

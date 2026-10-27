@@ -60,7 +60,7 @@ class ProductDefinitionTest extends TestCase
         $this->assertSame('anvil-keep', $product->id);
         $this->assertSame(48081, $product->port);
         $this->assertSame('#0a6d82', $product->accent, 'The accent is kept in lower case.');
-        $this->assertSame(['data' => 'records', 'organization' => 'household', 'organization_help' => '', 'prerelease' => ''], $product->words, 'The optional words are empty when left out.');
+        $this->assertSame(['data' => 'records', 'organization' => 'household', 'organization_help' => '', 'prerelease' => '', 'summary_accent' => ''], $product->words, 'The optional words are empty when left out.');
         $this->assertSame(['imports_scratch' => 'Work in progress, rebuilt on the next import.'], $product->excludedTables);
         $this->assertSame([], $product->trialSetup, 'A product with no steps of its own gives the trial nothing to answer.');
     }

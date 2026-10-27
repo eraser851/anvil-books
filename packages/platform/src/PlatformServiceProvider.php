@@ -4,7 +4,10 @@ namespace Anvil\Platform;
 
 use Anvil\Core\Product;
 use Anvil\Core\RecordSchemaFingerprint;
+use Anvil\Platform\Backup\BackupLine;
+use Anvil\Platform\Backup\BackupRuns;
 use Anvil\Platform\Backup\BackupSchedule;
+use Anvil\Platform\Backup\KeySource;
 use Anvil\Platform\Console\Commands\ApplyGuardsCommand;
 use Anvil\Platform\Console\Commands\BackupCatchUpCommand;
 use Anvil\Platform\Console\Commands\BackupCommand;
@@ -26,9 +29,12 @@ use Anvil\Platform\Http\Middleware\EnsureInstallStep;
 use Anvil\Platform\Support\BrandLogo;
 use Anvil\Platform\Support\LiveConfiguration;
 use Anvil\Platform\Support\Owner;
+use Anvil\Platform\Support\ProductIcons;
 use Anvil\Platform\Update\UpdateTarget;
 use Anvil\Ui\InstallAccent;
+use Anvil\Ui\InstallAppearance;
 use Anvil\Ui\Palettes;
+use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -40,7 +46,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\ServiceProvider;
+use Throwable;
 
 /**
  * The shared platform, for an application on it (see docs/shared-platform.md).
@@ -56,7 +64,10 @@ use Illuminate\Support\ServiceProvider;
  *  - the commands, and the daily backup and its catch-up in Laravel's scheduler;
  *  - who may use the Backups and Updates pages (the owner; see Owner);
  *  - the health check at /up;
- *  - the install's accent color for the design system (Settings > Branding);
+ *  - the install's accent color for the design system (Settings > Branding),
+ *    and the look for everyone (appearance.json, Settings > Appearance);
+ *  - the product's icons on every page, its web manifest, and the brand, the
+ *    sign-in panel's line and the sidebar's backup line for the layouts;
  *  - the schema fingerprint recorded after every migration run.
  */
 class PlatformServiceProvider extends ServiceProvider
@@ -67,6 +78,9 @@ class PlatformServiceProvider extends ServiceProvider
 
         // The Custom theme starts from the accent saved in Settings > Branding.
         $this->app->bind(InstallAccent::class, Branding::class);
+
+        // The look for everyone, set by the owner in Settings > Appearance.
+        $this->app->bind(InstallAppearance::class, AppearanceFile::class);
 
         // The setup wizard tests a database connection through this interface,
         // so tests can swap in a fake.
@@ -131,14 +145,85 @@ class PlatformServiceProvider extends ServiceProvider
         // So is the Updates page: installing a version replaces the program everyone uses.
         Gate::define('manage-updates', static fn (Authenticatable $user): bool => Owner::is($user));
 
+        // And the look for everyone (Settings > Appearance), which everyone sees.
+        Gate::define('manage-appearance', static fn (Authenticatable $user): bool => Owner::is($user));
+
         // After a migration run, record the live schema fingerprint.
         Event::listen(MigrationsEnded::class, [RecordSchemaFingerprint::class, 'handle']);
 
-        // The two layouts that show the brand get $brandLogo: the address of the
-        // logo to show beside the name, or null (see BrandLogo for which logo wins).
-        View::composer(['anvil-ui::layouts.app', 'anvil-ui::layouts.plain'], function (ViewContract $view): void {
+        // The layouts that show the brand get $brandLogo: the address of the logo to
+        // show beside the name, or null (see BrandLogo for which logo wins); and the
+        // product's icons: the small one for the sidebar, the mark and the tiled icon
+        // for the pages without it (see ProductIcons).
+        View::composer(['anvil-ui::layouts.app', 'anvil-ui::layouts.plain', 'anvil-ui::layouts.split'], function (ViewContract $view): void {
             $view->with('brandLogo', BrandLogo::url());
+            $view->with('brandIcon', ProductIcons::small());
+            $view->with('brandMark', ProductIcons::mark());
         });
+
+        // Every page: the favicon, the icon, Apple's icon and the web manifest.
+        View::composer('anvil-ui::layouts.base', function (ViewContract $view): void {
+            $view->with('headLinks', ProductIcons::headLinks());
+        });
+
+        // The sign-in panel's line: the product's summary, its accent word in the sidebar's accent.
+        View::composer('anvil-ui::layouts.split', function (ViewContract $view): void {
+            $view->with('promise', self::promise());
+        });
+
+        // The sidebar's backup line, for people who may manage backups.
+        View::composer('anvil-ui::layouts.app', function (ViewContract $view): void {
+            $view->with('sidebarStatus', self::backupLine());
+        });
+    }
+
+    /**
+     * The product's summary as HTML, with its accent word (words.summary_accent) in
+     * <em>: the text is escaped first, so only that element is markup. Null when
+     * there is no summary.
+     */
+    private static function promise(): ?HtmlString
+    {
+        $summary = trim((string) config('anvil.summary'));
+
+        if ($summary === '') {
+            return null;
+        }
+
+        $html = e($summary);
+        $word = trim((string) config('anvil.words.summary_accent'));
+
+        if ($word !== '') {
+            $html = (string) preg_replace('/\b('.preg_quote(e($word), '/').')\b/u', '<em>$1</em>', $html, 1);
+        }
+
+        return new HtmlString($html);
+    }
+
+    /**
+     * The sidebar's backup line, or null for someone who may not manage backups (or
+     * when it cannot be worked out, which never stops a page).
+     *
+     * @return array{text: string, link: string|null, href: string|null, tone: string|null}|null
+     */
+    private static function backupLine(): ?array
+    {
+        $user = auth()->user();
+
+        if ($user === null || ! Gate::forUser($user)->allows('manage-backups')) {
+            return null;
+        }
+
+        try {
+            return BackupLine::describe(
+                (new BackupRuns)->all(),
+                (new KeySource)->isSet(),
+                CarbonImmutable::now('UTC'),
+                route('backups.show', absolute: false),
+            );
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

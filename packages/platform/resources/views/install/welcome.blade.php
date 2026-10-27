@@ -1,7 +1,8 @@
-@extends('anvil-ui::layouts.plain')
+@extends('anvil-ui::layouts.split')
 
 @use('Anvil\Core\Product')
 
+@section('status', 'Setup')
 @section('title', 'Set up')
 
 @section('content')

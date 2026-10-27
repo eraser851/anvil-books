@@ -3,6 +3,7 @@
 namespace Anvil\Ui\Console;
 
 use Anvil\Ui\Contrast;
+use Anvil\Ui\ContrastResult;
 use Anvil\Ui\Palettes;
 use Anvil\Ui\TokensCss;
 use Illuminate\Console\Attributes\Description;
@@ -13,8 +14,10 @@ use RuntimeException;
 
 /**
  * Checks every palette in tokens.css, light and dark, against the WCAG 2.2 AA
- * contrast list in {@see Contrast::CHECKS}, and prints one row per palette
- * and mode. Exits with a non-zero code if any pair fails.
+ * contrast lists in {@see Contrast}: the 16 pairs of Contrast::CHECKS, the focus
+ * indicator's pairs, the accent ramp's and the sidebar's. It prints one row per
+ * palette and mode, with the lowest of the 16, the lowest focus pair and the
+ * lowest ramp pair. Exits with a non-zero code if any pair fails.
  */
 #[Signature('anvil:contrast {--file= : Check this stylesheet instead of the shipped tokens.css} {--details : Print every pair, not only the lowest}')]
 #[Description('Check every theme palette, light and dark, against the contrast rules')]
@@ -49,7 +52,7 @@ class ContrastCommand extends Command
                 $tokens = $palettes[$key][$mode] ?? [];
 
                 if ($tokens === []) {
-                    $rows[] = [Palettes::label($key), $mode, '-', '-', 'FAIL (not found)'];
+                    $rows[] = [Palettes::label($key), $mode, '-', '-', '-', '-', 'FAIL (not found)'];
                     $problems[] = "{$name}: no tokens found in the stylesheet.";
 
                     continue;
@@ -57,22 +60,25 @@ class ContrastCommand extends Command
 
                 try {
                     $results = Contrast::check($tokens);
+                    $focus = Contrast::check($tokens, Contrast::FOCUS_CHECKS);
+                    $ramp = Contrast::check($tokens, [...Contrast::RAMP_CHECKS, ...Contrast::SIDEBAR_CHECKS]);
                 } catch (InvalidArgumentException $e) {
-                    $rows[] = [Palettes::label($key), $mode, '-', '-', 'FAIL (bad token)'];
+                    $rows[] = [Palettes::label($key), $mode, '-', '-', '-', '-', 'FAIL (bad token)'];
                     $problems[] = "{$name}: {$e->getMessage()}";
 
                     continue;
                 }
 
-                $checks += count($results);
+                $all = [...$results, ...$focus, ...$ramp];
+                $checks += count($all);
                 $low = Contrast::lowest($results);
-                $failed = array_filter($results, static fn ($result): bool => ! $result->passed());
+                $failed = array_filter($all, static fn ($result): bool => ! $result->passed());
 
                 foreach ($failed as $result) {
                     $problems[] = sprintf('%s: %s is %s:1, needs %s:1.', $name, $result->label(), $this->ratio($result->ratio), $this->ratio($result->minimum));
                 }
 
-                foreach ($results as $result) {
+                foreach ($all as $result) {
                     $details[] = [Palettes::label($key), $mode, $result->label(), $this->ratio($result->ratio).':1', $this->ratio($result->minimum).':1', $result->passed() ? 'pass' : 'FAIL'];
                 }
 
@@ -85,12 +91,14 @@ class ContrastCommand extends Command
                     $mode,
                     $this->ratio(Contrast::bodyText($tokens)).':1',
                     $this->ratio($low->ratio).':1 ('.$low->label().')',
+                    $this->lowestOf($focus),
+                    $this->lowestOf($ramp),
                     $failed === [] ? 'pass' : 'FAIL ('.count($failed).')',
                 ];
             }
         }
 
-        $this->table(['Palette', 'Mode', 'Body text', 'Lowest pair', 'Result'], $rows);
+        $this->table(['Palette', 'Mode', 'Body text', 'Lowest pair', 'Lowest focus pair', 'Lowest ramp or sidebar pair', 'Result'], $rows);
 
         if ($this->option('details')) {
             $this->newLine();
@@ -120,6 +128,25 @@ class ContrastCommand extends Command
         ));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The lowest result of a list, measured against what each pair needs, as
+     * "7.9:1 (focus on accent-soft)".
+     *
+     * @param  list<ContrastResult>  $results
+     */
+    private function lowestOf(array $results): string
+    {
+        $low = $results[0];
+
+        foreach ($results as $result) {
+            if ($result->ratio / $result->minimum < $low->ratio / $low->minimum) {
+                $low = $result;
+            }
+        }
+
+        return $this->ratio($low->ratio).':1 ('.$low->label().')';
     }
 
     /** A ratio to the given number of decimal places. */

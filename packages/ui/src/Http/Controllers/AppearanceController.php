@@ -5,7 +5,11 @@ namespace Anvil\Ui\Http\Controllers;
 use Anvil\Ui\Appearance;
 use Anvil\Ui\Color;
 use Anvil\Ui\CustomTheme;
+use Anvil\Ui\EveryoneLook;
 use Anvil\Ui\Fonts;
+use Anvil\Ui\InstallAppearance;
+use Anvil\Ui\Omarchy;
+use Anvil\Ui\OmarchyLook;
 use Anvil\Ui\Palettes;
 use Anvil\Ui\RequestAppearance;
 use Anvil\Ui\ThemeDeriver;
@@ -14,14 +18,18 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Cookie;
+use Throwable;
 
 /**
- * Settings > Appearance: the eight themes, high contrast, a custom theme,
- * light or dark mode, and fonts. Choices are kept in cookies, because there
- * is no database for them yet.
+ * Settings > Appearance: the eight themes, High contrast, the Terminal and Hearth
+ * presets, a custom theme, Follow Omarchy where it is offered, light or dark mode,
+ * and fonts. A person's choices are kept in cookies, in their browser. The owner
+ * also sets the look for everyone (the sign-in and setup pages, and anyone who has
+ * not chosen), kept by the install (see InstallAppearance).
  */
 class AppearanceController
 {
@@ -32,6 +40,8 @@ class AppearanceController
     {
         $appearance = RequestAppearance::from($request);
         $custom = $appearance->formCustom();
+        $omarchy = Omarchy::offered() ? ($appearance->omarchy ?? Omarchy::current()) : null;
+        $everyone = $appearance->everyone ?? EveryoneLook::current();
 
         $values = [
             'theme' => (string) old('theme', $appearance->mode),
@@ -51,7 +61,7 @@ class AppearanceController
 
         $presets = [];
 
-        foreach (Palettes::keys() as $key) {
+        foreach (Palettes::startingPoints() as $key) {
             $preset = Palettes::startingPoint($key);
 
             if ($preset !== null) {
@@ -59,18 +69,34 @@ class AppearanceController
             }
         }
 
+        $cards = [...($omarchy !== null || Omarchy::offered() ? [Palettes::OMARCHY] : []), ...Palettes::shipped(), Palettes::CUSTOM];
+
+        $owner = Gate::has('manage-appearance') && Gate::allows('manage-appearance') && app()->bound(InstallAppearance::class);
+
         return view('anvil-ui::settings.appearance', [
+            'appearance' => $appearance,
             'values' => $values,
-            'cards' => [...Palettes::shipped(), Palettes::CUSTOM],
+            'cards' => $cards,
             'presets' => $presets,
             'preview' => $this->previewFor($values),
+            'omarchy' => $omarchy,
+            'omarchyOffered' => Omarchy::offered(),
+            'everyone' => $everyone,
+            'owner' => $owner,
+            'everyoneValues' => [
+                'palette' => (string) old('everyone_palette', $everyone->palette),
+                'theme' => (string) old('everyone_theme', $everyone->mode),
+                'font_heading' => (string) old('everyone_font_heading', $everyone->fontHeading),
+                'font_body' => (string) old('everyone_font_body', $everyone->fontBody),
+            ],
+            'everyoneChoices' => $this->everyoneChoices($custom, Omarchy::offered()),
         ]);
     }
 
     /** Save the choices and remember them in cookies. */
     public function update(Request $request): RedirectResponse
     {
-        $palettes = [...Palettes::shipped(), Palettes::CUSTOM];
+        $palettes = [...Palettes::shipped(), Palettes::CUSTOM, ...(Omarchy::offered() ? [Palettes::OMARCHY] : [])];
 
         $rules = [
             'theme' => ['required', Rule::in(Appearance::MODES)],
@@ -112,11 +138,80 @@ class AppearanceController
                 $validated['corners'],
             );
 
-            // Encrypted by the cookie middleware; only the server can read it.
+            // Encrypted by the cookie middleware; only the server reads it.
             $response->withCookie($this->cookie($request, Appearance::CUSTOM_COOKIE, $custom->toJson(), httpOnly: true));
         }
 
         return $response;
+    }
+
+    /**
+     * "Use the look for everyone": forget the person's own mode, theme and fonts in
+     * this browser. Their Custom colors are kept, so choosing Custom again brings them back.
+     */
+    public function useEveryone(Request $request): RedirectResponse
+    {
+        $response = redirect()
+            ->route('appearance.edit')
+            ->with('status', 'You now see the look for everyone.');
+
+        foreach ([Appearance::THEME_COOKIE, Appearance::PALETTE_COOKIE, Appearance::FONT_HEADING_COOKIE, Appearance::FONT_BODY_COOKIE] as $name) {
+            $response->withCookie(cookie()->forget($name, '/'));
+        }
+
+        return $response;
+    }
+
+    /**
+     * Save the look for everyone (the owner only). Custom means the owner's own
+     * Custom choices as they are now (BM8): a later change to their own Custom
+     * theme does not change everyone's.
+     */
+    public function updateEveryone(Request $request): RedirectResponse
+    {
+        if (! app()->bound(InstallAppearance::class) || ! Gate::has('manage-appearance')) {
+            abort(404);
+        }
+
+        Gate::authorize('manage-appearance');
+
+        $appearance = RequestAppearance::from($request);
+        $palettes = [...Palettes::shipped(), Palettes::CUSTOM, ...(Omarchy::offered() ? [Palettes::OMARCHY] : [])];
+
+        $validated = Validator::make($request->all(), [
+            'everyone_palette' => ['required', Rule::in($palettes)],
+            'everyone_theme' => ['required', Rule::in(Appearance::MODES)],
+            'everyone_font_heading' => ['required', Rule::in(array_keys(Fonts::HEADINGS))],
+            'everyone_font_body' => ['required', Rule::in(array_keys(Fonts::BODIES))],
+        ], [
+            'everyone_palette.in' => 'Choose one of the listed themes for everyone.',
+            'everyone_theme.in' => 'Choose light, dark or follow the device for everyone.',
+            'everyone_font_heading.in' => 'Choose one of the listed heading fonts for everyone.',
+            'everyone_font_body.in' => 'Choose one of the listed body fonts for everyone.',
+        ])->validateWithBag('everyone');
+
+        $look = [
+            'palette' => $validated['everyone_palette'],
+            'theme' => $validated['everyone_theme'],
+            'font_heading' => $validated['everyone_font_heading'],
+            'font_body' => $validated['everyone_font_body'],
+        ];
+
+        if ($look['palette'] === Palettes::CUSTOM) {
+            $look['custom'] = $appearance->formCustom()->toArray();
+        }
+
+        try {
+            app(InstallAppearance::class)->save($look);
+        } catch (Throwable $exception) {
+            return redirect()
+                ->to(route('appearance.edit').'#everyone-title')
+                ->withErrors(['everyone' => 'The look for everyone could not be saved. Check that this site may write to its data folder.'], 'everyone');
+        }
+
+        return redirect()
+            ->to(route('appearance.edit').'#everyone-title')
+            ->with('status', 'Saved for everyone.');
     }
 
     /** The full set of colors for a custom theme, for the live preview. */
@@ -147,17 +242,92 @@ class AppearanceController
             abort(404);
         }
 
-        $hash = $custom->hash();
+        return $this->css($custom->derive()->css(), $custom->hash(), $request, private: true);
+    }
+
+    /** The stylesheet for the Custom colors chosen for everyone. Not personal, so no cookie is read. */
+    public function everyoneStylesheet(Request $request): Response
+    {
+        $custom = EveryoneLook::current()->custom;
+
+        if ($custom === null) {
+            abort(404);
+        }
+
+        return $this->css($custom->derive()->css(), $custom->hash(), $request, private: false);
+    }
+
+    /** The stylesheet for the current Omarchy theme. Its address carries the theme's fingerprint. */
+    public function omarchyStylesheet(Request $request): Response
+    {
+        $omarchy = Omarchy::current();
+
+        if ($omarchy === null) {
+            abort(404);
+        }
+
+        return $this->css($omarchy->css(), $omarchy->hash(), $request, private: false);
+    }
+
+    /**
+     * What the page needs to see whether the Omarchy theme has changed since it was
+     * drawn: the fingerprint, the stylesheet's address and the mode. The page asks
+     * when its window comes back into focus.
+     */
+    public function omarchyStatus(): JsonResponse
+    {
+        $omarchy = Omarchy::current();
+
+        return response()->json($omarchy === null
+            ? ['available' => false]
+            : ['available' => true, 'hash' => $omarchy->hash(), 'href' => self::omarchyHref($omarchy), 'mode' => $omarchy->mode()])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /** The address of the Omarchy stylesheet for this theme. */
+    public static function omarchyHref(OmarchyLook $omarchy): string
+    {
+        return route('appearance.omarchy', ['v' => $omarchy->hash()], absolute: false);
+    }
+
+    private function css(string $css, string $hash, Request $request, bool $private): Response
+    {
         $current = hash_equals($hash, (string) $request->query('v'));
 
-        return response($custom->derive()->css(), 200, [
+        return response($css, 200, [
             'Content-Type' => 'text/css; charset=UTF-8',
             'ETag' => '"'.$hash.'"',
             'Vary' => 'Cookie',
             // A copy is kept for a year only when the address names these exact
-            // choices. An out-of-date address gets the current colors, uncached.
-            'Cache-Control' => $current ? 'private, max-age=31536000, immutable' : 'no-store',
+            // colors. An out-of-date address gets the current colors, uncached.
+            'Cache-Control' => $current ? ($private ? 'private' : 'public').', max-age=31536000, immutable' : 'no-store',
         ]);
+    }
+
+    /**
+     * The choices of the "For everyone" theme list: value => label.
+     *
+     * @return array<string, string>
+     */
+    private function everyoneChoices(CustomTheme $custom, bool $omarchy): array
+    {
+        $choices = [];
+        $product = (string) config('anvil.name');
+
+        foreach (Palettes::keys() as $key) {
+            $choices[$key] = Palettes::label($key).($key === Palettes::default() ? ' ('.$product.(str_ends_with($product, 's') ? "'" : "'s").' default)' : '');
+        }
+
+        $choices[Palettes::CONTRAST] = Palettes::label(Palettes::CONTRAST);
+        $choices[Palettes::TERMINAL] = Palettes::label(Palettes::TERMINAL).' (dark only)';
+        $choices[Palettes::HEARTH] = Palettes::label(Palettes::HEARTH).' (dark only)';
+        $choices[Palettes::CUSTOM] = 'Custom: my colors ('.$custom->accent.')';
+
+        if ($omarchy) {
+            $choices[Palettes::OMARCHY] = Palettes::label(Palettes::OMARCHY);
+        }
+
+        return $choices;
     }
 
     /**
@@ -183,8 +353,11 @@ class AppearanceController
             'accent.required' => 'Enter an accent color, like #1d5fbf.',
             'accent.regex' => 'The accent color must be a hex value like #1d5fbf.',
             'sidebar.regex' => 'The sidebar color must be a hex value like #0b2a4f, or empty.',
+            'tone.required' => 'Choose cool, neutral or warm for the page tone.',
             'tone.in' => 'Choose cool, neutral or warm for the page tone.',
+            'heading.required' => 'Choose one of the listed heading fonts.',
             'heading.in' => 'Choose one of the listed heading fonts.',
+            'corners.required' => 'Choose square, soft or round corners.',
             'corners.in' => 'Choose square, soft or round corners.',
             'theme.in' => 'Choose light, dark or follow the device.',
             'palette.in' => 'Choose one of the listed themes.',
@@ -213,7 +386,7 @@ class AppearanceController
      * values are not (yet) a valid custom theme.
      *
      * @param  array<string, string>  $values
-     * @return array{light: array<string, string>, dark: array<string, string>, adjustments: list<string>}|null
+     * @return array{light: array<string, string>, dark: array<string, string>, adjustments: list<string>, only: string|null}|null
      */
     private function previewFor(array $values): ?array
     {

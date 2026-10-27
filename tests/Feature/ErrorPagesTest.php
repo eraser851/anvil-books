@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Anvil\Ui\CustomTheme;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssertsStrictMarkup;
@@ -115,6 +116,32 @@ class ErrorPagesTest extends TestCase
     public function test_error_pages_for_json_requests_stay_json(): void
     {
         $this->getJson('/there/is/nothing/here')->assertNotFound()->assertJsonStructure(['message']);
+    }
+
+    public function test_the_maintenance_page_keeps_the_persons_custom_theme_and_its_stylesheet_answers(): void
+    {
+        // The maintenance page is answered before the cookie middleware runs, so the
+        // Custom theme's cookie is still encrypted there (the browser test's baseline
+        // found the page in Harbor). It is decrypted the same way the middleware does it.
+        $custom = CustomTheme::make('#c2185b', null, 'neutral', 'montserrat', 'soft');
+        $this->artisan('down')->assertExitCode(0);
+
+        try {
+            $html = $this->withCookie('anvil_custom', $custom->toJson())
+                ->withUnencryptedCookies(['anvil_palette' => 'custom', 'anvil_theme' => 'dark'])
+                ->get('/')
+                ->assertStatus(503)
+                ->getContent();
+
+            $this->assertSame('custom', $this->htmlAttributes($html)['data-palette']);
+            $this->assertStringContainsString('Back soon', $html);
+            $this->assertStringContainsString('class="illustration"', $html);
+
+            $this->withCookie('anvil_custom', $custom->toJson())->get('/appearance/custom.css')->assertOk();
+            $this->get('/favicon.ico')->assertOk();
+        } finally {
+            $this->artisan('up');
+        }
     }
 
     public function test_the_error_pages_link_home_and_say_what_to_do(): void

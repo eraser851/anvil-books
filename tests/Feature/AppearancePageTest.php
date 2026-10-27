@@ -115,8 +115,8 @@ class AppearancePageTest extends TestCase
 
         $this->assertStringContainsString('id="accent" name="accent" value="#c0392b"', $html);
         $this->assertStringContainsString('id="sidebar" name="sidebar" value="#223344"', $html);
-        $this->assertMatchesRegularExpression('/name="palette" value="custom"\s+class="visually-hidden"\s+checked/', $html);
-        $this->assertMatchesRegularExpression('/name="theme" value="dark"\s+checked/', $html);
+        $this->assertMatchesRegularExpression('/name="palette" value="custom" id="palette-custom" class="visually-hidden"[^>]*\schecked>/', $html);
+        $this->assertMatchesRegularExpression('/name="theme" value="dark" id="theme-dark"[^>]*\schecked>/', $html);
         $this->assertMatchesRegularExpression('/<option value="atkinson"\s+selected>/', $html);
         $this->assertMatchesRegularExpression('/<option value="montserrat"\s+selected>/', $html);
         // The preview starts from the derived colors, so it is right before any script runs.
@@ -320,7 +320,7 @@ class AppearancePageTest extends TestCase
 
         $this->assertStringContainsString('id="accent" name="accent" value="red"', $html);
         $this->assertStringContainsString('id="sidebar" name="sidebar" value="#112233"', $html);
-        $this->assertMatchesRegularExpression('/name="corners" value="square"\s+checked/', $html);
+        $this->assertMatchesRegularExpression('/name="corners" value="square" id="corners-square"\s+checked/', $html);
         $this->assertStrictMarkup($html, 'appearance page with errors');
     }
 

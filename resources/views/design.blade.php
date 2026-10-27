@@ -124,7 +124,7 @@
                 <button type="button" class="button primary small">New invoice</button>
             </div>
             <div class="table-wrap">
-                <table>
+                <table class="table-stack">
                     <caption>Sample invoices</caption>
                     <thead>
                         <tr>
@@ -136,40 +136,40 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td>INV-0042</td>
-                            <td>Sample client</td>
-                            <td><span class="status success">Paid</span></td>
-                            <td class="numeric">$1,240.00</td>
+                            <td data-label="Invoice">INV-0042</td>
+                            <td data-label="Client">Sample client</td>
+                            <td data-label="Status"><span class="status success">Paid</span></td>
+                            <td class="numeric" data-label="Amount">$1,240.00</td>
                         </tr>
                         <tr>
-                            <td>INV-0043</td>
-                            <td>Another client</td>
-                            <td><span class="status warning">Due soon</span></td>
-                            <td class="numeric">$860.50</td>
+                            <td data-label="Invoice">INV-0043</td>
+                            <td data-label="Client">Another client</td>
+                            <td data-label="Status"><span class="status warning">Due soon</span></td>
+                            <td class="numeric" data-label="Amount">$860.50</td>
                         </tr>
                         <tr aria-selected="true">
-                            <td>INV-0044</td>
-                            <td>Third client</td>
-                            <td><span class="status">Sent</span></td>
-                            <td class="numeric">$2,975.00</td>
+                            <td data-label="Invoice">INV-0044</td>
+                            <td data-label="Client">Third client</td>
+                            <td data-label="Status"><span class="status">Sent</span></td>
+                            <td class="numeric" data-label="Amount">$2,975.00</td>
                         </tr>
                         <tr>
-                            <td>INV-0041</td>
-                            <td>Fourth client</td>
-                            <td><span class="status danger">Overdue</span></td>
-                            <td class="numeric">$415.25</td>
+                            <td data-label="Invoice">INV-0041</td>
+                            <td data-label="Client">Fourth client</td>
+                            <td data-label="Status"><span class="status danger">Overdue</span></td>
+                            <td class="numeric" data-label="Amount">$415.25</td>
                         </tr>
                         <tr>
-                            <td>INV-0045</td>
-                            <td>Fifth client</td>
-                            <td><span class="status neutral">Draft</span></td>
-                            <td class="numeric">$120.00</td>
+                            <td data-label="Invoice">INV-0045</td>
+                            <td data-label="Client">Fifth client</td>
+                            <td data-label="Status"><span class="status neutral">Draft</span></td>
+                            <td class="numeric" data-label="Amount">$120.00</td>
                         </tr>
                     </tbody>
                     <tfoot>
                         <tr>
                             <td colspan="3">Total</td>
-                            <td class="numeric">$5,610.75</td>
+                            <td class="numeric" data-label="Amount">$5,610.75</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -284,7 +284,7 @@
                 </div>
             </div>
             <div class="token-grid">
-                @foreach (['surface', 'paper', 'line', 'ink', 'muted', 'heading', 'accent', 'accent-ink', 'accent-soft', 'sidebar', 'sidebar-ink', 'sidebar-muted', 'sidebar-active', 'success', 'warning', 'danger'] as $token)
+                @foreach (['surface', 'paper', 'line', 'ink', 'muted', 'heading', 'accent', 'accent-ink', 'accent-soft', 'sidebar', 'sidebar-ink', 'sidebar-muted', 'sidebar-active', 'success', 'warning', 'danger', 'accent-100', 'accent-200', 'accent-300', 'accent-400', 'accent-500', 'accent-600', 'accent-700', 'accent-800', 'accent-900', 'focus', 'sidebar-accent', 'sidebar-warning', 'sidebar-danger'] as $token)
                     <div class="token token-{{ $token }}">
                         <i aria-hidden="true"></i>
                         <code>--{{ $token }}</code>

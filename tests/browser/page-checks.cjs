@@ -149,4 +149,138 @@ function focusState() {
   };
 }
 
-module.exports = { layout, focusState };
+/**
+ * What axe cannot see (plan R8, step 4):
+ *  - every error message tied to its field: a visible .error has an id that a control
+ *    or its fieldset names in aria-describedby, a control marked aria-invalid names a
+ *    visible error, and a control's own error is announced with it;
+ *  - error summaries link to their fields (BM18): each message in a danger notice's
+ *    list is a link to an element on the page that can take focus;
+ *  - the skip link and the landmarks: one main, a skip link to it as the first stop,
+ *    and no visible text outside the landmarks (header, nav, main, aside, footer);
+ *  - targets of at least 24 by 24 CSS pixels (WCAG 2.5.8), a checkbox or radio
+ *    through its label, or enough space around a smaller one; a link inside a
+ *    sentence is exempt.
+ *
+ * @returns {{untied: string[], summaries: string[], landmarks: string[], targets: string[]}}
+ */
+function gaps() {
+  const visible = (el) => el && el.getClientRects().length > 0 && el.checkVisibility({ visibilityProperty: true });
+  const desc = (el) => {
+    const name = el.getAttribute('name') ? `[name="${el.getAttribute('name')}"]` : '';
+    return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${name}`;
+  };
+  const ids = (el, attr) => (el.getAttribute(attr) || '').split(/\s+/).filter(Boolean);
+  const untied = [];
+  const describers = [...document.querySelectorAll('[aria-describedby]')];
+
+  for (const error of document.querySelectorAll('.error')) {
+    if (!visible(error)) continue;
+    const text = error.textContent.replace(/\s+/g, ' ').trim().slice(0, 50);
+    if (!error.id) { untied.push(`.error "${text}" has no id`); continue; }
+    const owners = describers.filter((el) => ids(el, 'aria-describedby').includes(error.id));
+    if (owners.length === 0) { untied.push(`#${error.id} "${text}" is named by no field's aria-describedby`); continue; }
+    for (const owner of owners) {
+      if (owner.matches('input:not([type="radio"]):not([type="checkbox"]), select, textarea') && owner.getAttribute('aria-invalid') !== 'true') {
+        untied.push(`${desc(owner)} names #${error.id} but is not aria-invalid`);
+      }
+    }
+  }
+
+  for (const control of document.querySelectorAll('[aria-invalid="true"]')) {
+    if (!visible(control)) continue;
+    const named = ids(control, 'aria-describedby').map((id) => document.getElementById(id)).filter((el) => el && el.matches('.error') && visible(el));
+    if (named.length === 0) untied.push(`${desc(control)} is aria-invalid but names no visible error`);
+  }
+
+  const summaries = [];
+  for (const list of document.querySelectorAll('.notice.danger ul')) {
+    if (!visible(list)) continue;
+    for (const item of list.querySelectorAll(':scope > li')) {
+      const text = item.textContent.replace(/\s+/g, ' ').trim().slice(0, 50);
+      const link = item.querySelector('a[href^="#"]');
+      if (!link) { summaries.push(`"${text}" is not a link to its field`); continue; }
+      const target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+      if (!target) { summaries.push(`"${text}" links to ${link.getAttribute('href')}, which is not on the page`); continue; }
+      const focusable = target.matches('input, select, textarea, button, a[href], summary, [tabindex]') && !target.disabled;
+      if (!focusable || !visible(target.matches('.visually-hidden') ? target.closest('label') : target)) summaries.push(`"${text}" links to ${desc(target)}, which cannot take focus`);
+    }
+  }
+
+  const landmarks = [];
+  const mains = [...document.querySelectorAll('main, [role="main"]')];
+  if (mains.length !== 1) landmarks.push(`${mains.length} main landmarks`);
+  const skip = document.querySelector('a.skip-link');
+  if (!skip) landmarks.push('no skip link');
+  else {
+    const target = document.getElementById((skip.getAttribute('href') || '').replace(/^#/, ''));
+    if (!target || !target.matches('main, [role="main"]')) landmarks.push(`the skip link points to ${skip.getAttribute('href')}, not to main`);
+    const first = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')].find((el) => el.tabIndex >= 0 && !el.disabled && el.type !== 'hidden');
+    if (first !== skip) landmarks.push('the skip link is not the first stop');
+  }
+  const LANDMARK = 'header, nav, main, aside, footer, [role="banner"], [role="navigation"], [role="main"], [role="complementary"], [role="contentinfo"], [role="region"], .skip-link';
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const outside = new Set();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent.trim()) continue;
+    const parent = node.parentElement;
+    if (!parent || parent.closest('script, style, template') || !visible(parent) || parent.closest(LANDMARK)) continue;
+    outside.add(`"${node.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)}" is outside the landmarks`);
+  }
+  landmarks.push(...outside);
+
+  const targets = [];
+  const boxes = [];
+  const inSentence = (el) => {
+    if (el.tagName !== 'A') return false;
+    const block = el.closest('p, li, td, th, dd, figcaption, span.palette-desc, .help, label');
+    return Boolean(block) && block.textContent.replace(/\s+/g, ' ').trim().length > el.textContent.replace(/\s+/g, ' ').trim().length + 2;
+  };
+  for (const el of document.querySelectorAll('a[href], button, input, select, textarea, summary')) {
+    if (el.type === 'hidden' || el.disabled) continue;
+    const target = el.matches('input[type="checkbox"], input[type="radio"], .visually-hidden') ? el.closest('label') || el : el;
+    if (!visible(target) || target.closest('.skip-link') || el.matches('.skip-link')) continue;
+    if (el.closest('.visually-hidden') && !el.matches('.visually-hidden')) continue;
+    if (inSentence(el)) continue;
+    const r = target.getBoundingClientRect();
+    boxes.push({ el, target, r });
+  }
+  for (const box of boxes) {
+    const { r } = box;
+    if (r.width >= 23.5 && r.height >= 23.5) continue;
+    // A smaller target passes when a 24 px circle on its centre touches no other target.
+    const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+    const clash = boxes.some((other) => {
+      if (other === box || other.target === box.target) return false;
+      const o = other.r;
+      const nx = Math.max(o.left, Math.min(cx, o.right)); const ny = Math.max(o.top, Math.min(cy, o.bottom));
+      return Math.hypot(nx - cx, ny - cy) < 12;
+    });
+    if (clash) targets.push(`${desc(box.el)} "${(box.target.textContent || box.el.value || '').replace(/\s+/g, ' ').trim().slice(0, 30)}" is ${Math.round(r.width)} x ${Math.round(r.height)} px and crowded`);
+  }
+  return { untied, summaries, landmarks, targets };
+}
+
+/**
+ * Under forced colors (a Windows contrast theme): the focused element's outline is
+ * still drawn (a box-shadow ring would vanish), and the chosen theme card and the
+ * current page keep a visible mark.
+ *
+ * @returns {string[]}
+ */
+function forcedMarks() {
+  const out = [];
+  const card = document.querySelector('.palette-card input:checked + .palette-body');
+  if (card) {
+    const s = getComputedStyle(card);
+    if (s.outlineStyle === 'none' || parseFloat(s.outlineWidth) < 2) out.push('the chosen theme card has no outline in forced colors');
+  }
+  const current = document.querySelector('.main-nav a[aria-current="page"]');
+  if (current) {
+    const s = getComputedStyle(current);
+    if (parseFloat(s.borderLeftWidth) < 2 || s.borderLeftStyle === 'none') out.push('the current page has no mark in forced colors');
+  }
+  return out;
+}
+
+module.exports = { layout, focusState, gaps, forcedMarks };

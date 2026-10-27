@@ -51,8 +51,18 @@ final class Wiring
             Appearance::FONT_BODY_COOKIE,
         ]);
 
-        // The health check keeps answering while the site is in maintenance mode.
-        $middleware->preventRequestsDuringMaintenance(except: ['up']);
+        // The health check keeps answering while the site is in maintenance mode, and so
+        // do the icons and the theme stylesheets the maintenance page itself links to.
+        $middleware->preventRequestsDuringMaintenance(except: [
+            'up',
+            'favicon.ico',
+            'manifest.webmanifest',
+            'icons/*',
+            'appearance/custom.css',
+            'appearance/everyone.css',
+            'appearance/omarchy.css',
+            'appearance/omarchy.json',
+        ]);
 
         // A backup passphrase is used exactly as it was typed, like a password: a space at either end is part of it.
         $middleware->trimStrings(except: ['passphrase']);

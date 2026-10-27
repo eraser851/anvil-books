@@ -1,4 +1,4 @@
-@extends('anvil-ui::layouts.plain')
+@extends('anvil-ui::layouts.split')
 
 @section('title', 'Database')
 
@@ -42,21 +42,21 @@
                 </div>
             @endif
 
-            @include('anvil-platform::install.partials.errors')
+            @include('anvil-platform::install.partials.errors', ['fields' => ['driver' => 'field-driver-sqlite']])
 
-            <fieldset class="field">
+            <fieldset class="field" aria-describedby="field-driver-help @error('driver') field-driver-error @enderror">
                 <legend>Where should your data be kept?</legend>
                 <div class="choice-row">
                     @foreach (['sqlite' => 'SQLite', 'mysql' => 'MySQL', 'mariadb' => 'MariaDB'] as $key => $label)
                         <label class="choice">
-                            <input type="radio" name="driver" value="{{ $key }}" @checked($values['driver'] === $key)>
+                            <input type="radio" name="driver" id="field-driver-{{ $key }}" value="{{ $key }}" @checked($values['driver'] === $key)>
                             <span>{{ $label }}</span>
                         </label>
                     @endforeach
                 </div>
-                <p class="help">SQLite keeps everything in one file and suits one person on one computer. Choose MySQL 8 or MariaDB 11.8 if several people will use this site.</p>
+                <p class="help" id="field-driver-help">SQLite keeps everything in one file and suits one person on one computer. Choose MySQL 8 or MariaDB 11.8 if several people will use this site.</p>
                 @error('driver')
-                    <p class="error">{{ $message }}</p>
+                    <p class="error" id="field-driver-error">{{ $message }}</p>
                 @enderror
             </fieldset>
 

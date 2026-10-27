@@ -1,5 +1,6 @@
 // The standing browser test (plan R8, R9): every page that exists, in every
-// theme, light and dark, at 320, 390, 768 and 1280 px, in a real browser.
+// theme, light and dark (Terminal and Hearth are dark only), at 320, 390, 768 and
+// 1280 px, in a real browser.
 //
 //   npm run test:browser                 the whole matrix
 //   npm run test:browser -- --sample     a fixed sample (for pull requests): Harbor,
@@ -22,8 +23,14 @@
 //     overflow rather than scroll), a control's own text fits in it, and text stays
 //     in its box;
 //   - no sideways scroll of the page;
+//   - what axe cannot see (page-checks.cjs, gaps): every error tied to its field,
+//     error summaries that link to their fields, the skip link to main as the first
+//     stop, no text outside the landmarks, and targets of at least 24 px;
 //   - no console errors, script errors, Content Security Policy violations or failed
 //     requests, and the theme and mode asked for are the ones the page shows.
+// And once per page (the first theme, light, at 1280 px), with forced colors on (a
+// Windows contrast theme): every stop in the tab order still shows an outline, and
+// the chosen theme card and the current page keep their mark.
 //
 // The app runs from this working tree: PHP's built-in server, SQLite and a new data
 // folder under the system's temporary folder (see app.cjs). It needs the front-end
@@ -40,9 +47,11 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { AxeBuilder } = require('@axe-core/playwright');
 const App = require('./app.cjs');
-const { layout, focusState } = require('./page-checks.cjs');
+const { layout, focusState, gaps, forcedMarks } = require('./page-checks.cjs');
 
-const ALL_THEMES = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast', 'custom'];
+const ALL_THEMES = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast', 'terminal', 'hearth', 'custom'];
+/** The presets with one mode only: the matrix draws them in dark only. */
+const DARK_ONLY = ['terminal', 'hearth'];
 const SAMPLE_THEMES = ['harbor', 'glacier', 'contrast', 'custom'];
 const ALL_WIDTHS = [320, 390, 768, 1280];
 const SAMPLE_WIDTHS = [320, 1280];
@@ -72,7 +81,10 @@ const KEEP = argv.includes('--keep');
 for (const t of THEMES) if (!ALL_THEMES.includes(t)) throw new Error(`Unknown theme ${t}.`);
 
 const CELLS = [];
-for (const theme of THEMES) for (const mode of MODES) for (const width of WIDTHS) CELLS.push({ theme, mode, width });
+for (const theme of THEMES) for (const mode of MODES) for (const width of WIDTHS) {
+  if (DARK_ONLY.includes(theme) && mode !== 'dark') continue;
+  CELLS.push({ theme, mode, width });
+}
 
 const wanted = (name) => !PAGES || PAGES.some((p) => name.startsWith(p));
 
@@ -123,7 +135,8 @@ async function check(w, name, cell, prepare) {
   renders++;
 
   const shown = await page.evaluate(() => [document.documentElement.dataset.palette, document.documentElement.dataset.theme]);
-  if (shown[0] !== cell.theme || shown[1] !== cell.mode) add({ ...where, rule: 'theme-not-applied', source: 'test', target: 'html', detail: `HTTP ${status}; the page shows ${shown.filter(Boolean).join(' ') || 'no theme'}` });
+  const wantedMode = DARK_ONLY.includes(cell.theme) ? 'dark' : cell.mode;
+  if (shown[0] !== cell.theme || shown[1] !== wantedMode) add({ ...where, rule: 'theme-not-applied', source: 'test', target: 'html', detail: `HTTP ${status}; the page shows ${shown.filter(Boolean).join(' ') || 'no theme'}` });
 
   const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   axeStats.runs++;
@@ -144,11 +157,30 @@ async function check(w, name, cell, prepare) {
   for (const c of lay.cut) add({ ...where, rule: 'control-text-cut', source: 'layout', target: c.split(' "')[0], detail: c });
   for (const s of lay.spilled) add({ ...where, rule: 'text-out-of-its-box', source: 'layout', target: s.split(' "')[0], detail: s });
 
+  const gap = await page.evaluate(gaps);
+  for (const g of gap.untied) add({ ...where, rule: 'error-not-tied-to-its-field', source: 'gaps', target: g.split(' ')[0], detail: g });
+  for (const g of gap.summaries) add({ ...where, rule: 'error-summary-not-linked', source: 'gaps', target: g.split(' links')[0].split(' is not')[0], detail: g });
+  for (const g of gap.landmarks) add({ ...where, rule: 'skip-link-or-landmarks', source: 'gaps', target: g.slice(0, 60), detail: g });
+  for (const g of gap.targets) add({ ...where, rule: 'target-under-24px', source: 'gaps', target: g.split(' "')[0], detail: g });
+
   const stops = await focusWalk(page);
   for (const s of stops) {
     if (s.zero) continue;
     if (s.width < 2 || s.ratio < 3) {
       add({ ...where, rule: s.width === 0 ? 'focus-not-visible' : 'focus-indicator-weak', source: 'focus', target: s.target, detail: `${s.text ? `"${s.text}": ` : ''}${s.kind}${s.color ? `, ${s.color} on ${s.behind}, ${s.ratio.toFixed(2)}:1` : ''}` });
+    }
+  }
+
+  // Forced colors (a Windows contrast theme), once per page: the focus outline and the marks stay.
+  if (cell.theme === THEMES[0] && cell.mode === MODES[0] && cell.width === Math.max(...WIDTHS)) {
+    await page.emulateMedia({ forcedColors: 'active' });
+    try {
+      for (const s of await focusWalk(page)) {
+        if (!s.zero && (s.width < 2 || !/^outline/.test(s.kind))) add({ ...where, rule: 'forced-colors-focus-lost', source: 'forced-colors', target: s.target, detail: `${s.text ? `"${s.text}": ` : ''}${s.kind} with forced colors` });
+      }
+      for (const m of await page.evaluate(forcedMarks)) add({ ...where, rule: 'forced-colors-mark-lost', source: 'forced-colors', target: m.slice(0, 40), detail: m });
+    } finally {
+      await page.emulateMedia({ forcedColors: 'none' });
     }
   }
 
@@ -346,6 +378,7 @@ async function worker(w, sync, app) {
     await signIn(page, PERSON);
   }
   await each(w, 'error 403 (backups, not the owner)', cells, at('/settings/backups'));
+  await each(w, 'settings: appearance, not the owner', cells, at('/settings/appearance'));
   await sync();
 
   // Maintenance mode, last.
@@ -392,8 +425,8 @@ function summarise(meta) {
 
   const lines = [];
   lines.push(`Anvil Books browser test: ${meta.result}`);
-  lines.push(`${meta.started} to ${meta.finished} (${meta.minutes} minutes); ${renders} renders: ${meta.pages} page states x ${THEMES.length} themes x ${MODES.length} modes x ${WIDTHS.length} widths (${WIDTHS.join(', ')} px).`);
-  lines.push(`Themes: ${THEMES.join(', ')} (Custom: accent ${CUSTOM.accent}, ${CUSTOM.tone}, ${CUSTOM.heading}, ${CUSTOM.corners}). axe-core ${meta.axe} with ${AXE_TAGS.join(', ')}; Playwright ${meta.playwright}; ${meta.browser}.`);
+  lines.push(`${meta.started} to ${meta.finished} (${meta.minutes} minutes); ${renders} renders: ${meta.pages} page states x ${CELLS.length} theme, mode and width cells (${THEMES.length} themes, ${MODES.join(' and ')}, ${WIDTHS.join(', ')} px).`);
+  lines.push(`Themes: ${THEMES.join(', ')} (${THEMES.filter((t) => DARK_ONLY.includes(t)).join(' and ') || 'none'} dark only; Custom: accent ${CUSTOM.accent}, ${CUSTOM.tone}, ${CUSTOM.heading}, ${CUSTOM.corners}). axe-core ${meta.axe} with ${AXE_TAGS.join(', ')}; Playwright ${meta.playwright}; ${meta.browser}.`);
   lines.push(`Commit ${meta.commit}${meta.dirty ? ' with uncommitted changes' : ''}. ${WORKERS} workers. axe ran ${meta.axeRuns} times, up to ${meta.axeRules} rules a page (${meta.axePassedChecks} rule passes in all).`);
   lines.push('');
   lines.push(`Findings: ${all.length} (a rule, a page and an element), seen ${findings.length} times across the renders.`);

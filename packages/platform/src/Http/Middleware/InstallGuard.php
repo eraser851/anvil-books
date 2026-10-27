@@ -12,8 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
  * "web" group, before cookies and sessions are touched.
  *
  *  - Not installed: every web request except the setup pages, the built
- *    assets and the custom-theme stylesheet goes to the start of setup. (The
- *    health check at /up is not in the web group, so it is always reachable.)
+ *    assets, the product's icons and web manifest, and the theme stylesheets
+ *    (the visitor's Custom theme, the look for everyone, Follow Omarchy) goes to
+ *    the start of setup. (The health check at /up is not in the web group, so it
+ *    is always reachable.)
  *  - Installed: the setup pages go to the sign-in page, so setup cannot be
  *    run a second time.
  *
@@ -32,10 +34,16 @@ use Symfony\Component\HttpFoundation\Response;
 final class InstallGuard
 {
     /** Addresses that work before setup has finished, besides /install and everything under it. */
-    private const OPEN_BEFORE_SETUP = [
+    public const OPEN_BEFORE_SETUP = [
         'up',
         'build/*',
+        'favicon.ico',
+        'manifest.webmanifest',
+        'icons/*',
         'appearance/custom.css',
+        'appearance/everyone.css',
+        'appearance/omarchy.css',
+        'appearance/omarchy.json',
     ];
 
     public function __construct(private readonly InstallState $state) {}

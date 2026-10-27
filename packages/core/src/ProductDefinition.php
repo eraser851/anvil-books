@@ -26,9 +26,19 @@ use RuntimeException;
  *                  organization: what setup asks the name of ("business");
  *                  organization_help: the hint under that name (may be empty);
  *                  prerelease: a sentence the setup page adds while the product is a
- *                  pre-release (may be empty)
+ *                  pre-release (may be empty);
+ *                  summary_accent: the one word of the summary the sign-in panel sets in
+ *                  the sidebar's accent ("own"; may be empty)
  *     transfer     excluded_tables: tables of the product's own that exports and
  *                  backups leave out, each with the reason
+ *     icons        (optional) folder: where the product's icons are, relative to the
+ *                  application (resources/icons); tile: the icon's tile color, as #rrggbb.
+ *                  The folder must hold every file of ICON_FILES (with <id> the product
+ *                  id), each PNG the size its name says; load() checks them.
+ *
+ * The palette is the theme a new browser starts with, so it may not be a theme
+ * with one mode only (Terminal, Hearth), the person's own Custom theme or the
+ * desktop's Omarchy theme: NOT_A_DEFAULT.
  *
  * The desktop build reads the same file (packages/platform/desktop/product.php).
  * The version is not here: every build writes it into RELEASE.json (see ReleaseFile).
@@ -36,12 +46,30 @@ use RuntimeException;
 final class ProductDefinition
 {
     /** The words every product gives. */
-    public const WORDS = ['data', 'organization', 'organization_help', 'prerelease'];
+    public const WORDS = ['data', 'organization', 'organization_help', 'prerelease', 'summary_accent'];
 
     /** The words that may be empty (or left out). */
-    public const OPTIONAL_WORDS = ['organization_help', 'prerelease'];
+    public const OPTIONAL_WORDS = ['organization_help', 'prerelease', 'summary_accent'];
 
     public const THEMES = ['light', 'dark', 'system'];
+
+    /** Palettes that may never be a product's default: the dark-only presets, Custom and Follow Omarchy. */
+    public const NOT_A_DEFAULT = ['terminal', 'hearth', 'custom', 'omarchy'];
+
+    /**
+     * The files of the icons folder, with <id> for the product id: the icon, its small
+     * variant (16 to 32 px) and the mark (no tile) as SVG; PNGs at each size (16 to 32
+     * from the small variant; 180 for Apple's home screen, 192 and 512 for the web
+     * manifest); the full Windows icon (16 to 256) and a lighter favicon (16, 32, 48).
+     *
+     * @var list<string>
+     */
+    public const ICON_FILES = [
+        '<id>.svg', '<id>-small.svg', '<id>-mark.svg',
+        '<id>-16.png', '<id>-24.png', '<id>-32.png', '<id>-48.png', '<id>-64.png', '<id>-128.png',
+        '<id>-180.png', '<id>-192.png', '<id>-256.png', '<id>-512.png', '<id>-1024.png',
+        '<id>.ico', 'favicon.ico',
+    ];
 
     /**
      * @param  array<string, string>  $words
@@ -61,7 +89,71 @@ final class ProductDefinition
         public readonly array $words,
         public readonly array $excludedTables,
         public readonly array $trialSetup = [],
+        public readonly ?string $iconFolder = null,
+        public readonly ?string $iconTile = null,
     ) {}
+
+    /**
+     * The icon files this product has, by name, or [] when product.json names no icons.
+     *
+     * @return list<string>
+     */
+    public function iconFiles(): array
+    {
+        return $this->iconFolder === null ? [] : array_map(fn (string $file): string => str_replace('<id>', $this->id, $file), self::ICON_FILES);
+    }
+
+    /**
+     * Check that the icons folder under the application folder $root holds every
+     * file, that each PNG is the size its name says and is square, that each .ico
+     * is an icon file, and that each SVG is a drawing with no script in it.
+     *
+     * @throws RuntimeException a file is missing or wrong (the message names it)
+     */
+    public function checkIcons(string $root): void
+    {
+        if ($this->iconFolder === null) {
+            return;
+        }
+
+        $folder = rtrim($root, '/\\').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $this->iconFolder);
+
+        foreach ($this->iconFiles() as $file) {
+            $path = $folder.DIRECTORY_SEPARATOR.$file;
+            $name = $this->iconFolder.'/'.$file;
+
+            if (! is_file($path) || filesize($path) === 0 || filesize($path) > 1048576) {
+                throw new RuntimeException("The product's icon {$name} is missing, empty or too big.");
+            }
+
+            $head = (string) file_get_contents($path, false, null, 0, 32);
+
+            if (str_ends_with($file, '.png')) {
+                preg_match('/-(\d+)\.png$/', $file, $size);
+
+                if (! str_starts_with($head, "\x89PNG\r\n\x1a\n") || strlen($head) < 24) {
+                    throw new RuntimeException("The product's icon {$name} is not a PNG picture.");
+                }
+
+                $width = unpack('N', substr($head, 16, 4))[1];
+                $height = unpack('N', substr($head, 20, 4))[1];
+
+                if ($width !== (int) $size[1] || $height !== (int) $size[1]) {
+                    throw new RuntimeException("The product's icon {$name} is {$width} x {$height} pixels, not {$size[1]} x {$size[1]}.");
+                }
+            } elseif (str_ends_with($file, '.ico')) {
+                if (! str_starts_with($head, "\x00\x00\x01\x00")) {
+                    throw new RuntimeException("The product's icon {$name} is not a Windows icon file.");
+                }
+            } else {
+                $svg = (string) file_get_contents($path);
+
+                if (! str_starts_with(ltrim($svg), '<svg') || preg_match('/<script|\son[a-z]+\s*=|javascript:/i', $svg) === 1) {
+                    throw new RuntimeException("The product's icon {$name} is not a plain SVG drawing.");
+                }
+            }
+        }
+    }
 
     /**
      * Read and check a product.json.
@@ -84,7 +176,10 @@ final class ProductDefinition
             throw new RuntimeException('The product definition '.$path.' is not a list of fields.');
         }
 
-        return self::fromArray($data);
+        $product = self::fromArray($data);
+        $product->checkIcons(dirname($path));
+
+        return $product;
     }
 
     /**
@@ -159,12 +254,32 @@ final class ProductDefinition
             throw new RuntimeException('The product definition\'s accent must be a color like #1d5fbf.');
         }
 
+        $palette = self::matching($data, 'palette', '/^[a-z][a-z0-9-]{0,31}$/D', 'a palette key');
+
+        if (in_array($palette, self::NOT_A_DEFAULT, true)) {
+            throw new RuntimeException("The product definition's palette cannot be {$palette}: a product starts in one of the eight themes or High contrast.");
+        }
+
+        [$iconFolder, $iconTile] = [null, null];
+
+        if (array_key_exists('icons', $data)) {
+            $icons = self::section($data, 'icons');
+            $iconFolder = self::matching($icons, 'folder', '~^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$~D', 'a folder inside the application (letters, digits, dashes and underscores, separated by /)', 'icons.');
+            $iconTile = self::text($icons, 'tile', 'icons.');
+
+            if (preg_match('/^#[0-9a-f]{6}$/iD', $iconTile) !== 1) {
+                throw new RuntimeException("The product definition's icons.tile must be a color like #0b2a4f.");
+            }
+
+            $iconTile = strtolower($iconTile);
+        }
+
         return new self(
             key: self::matching($data, 'key', '/^[a-z][a-z0-9-]{0,31}$/D', 'lower-case letters, digits and dashes'),
             name: self::text($data, 'name'),
             id: self::matching($data, 'id', '/^[a-z][a-z0-9-]{0,63}$/D', 'lower-case letters, digits and dashes'),
             summary: self::text($data, 'summary'),
-            palette: self::matching($data, 'palette', '/^[a-z][a-z0-9-]{0,31}$/D', 'a palette key'),
+            palette: $palette,
             theme: $theme,
             accent: strtolower($accent),
             dataFolder: self::matching($desktop, 'data_folder', '/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/D', 'letters, digits, dots, dashes and underscores', 'desktop.'),
@@ -172,6 +287,8 @@ final class ProductDefinition
             words: $clean,
             excludedTables: $excluded,
             trialSetup: $trialSetup,
+            iconFolder: $iconFolder,
+            iconTile: $iconTile,
         );
     }
 

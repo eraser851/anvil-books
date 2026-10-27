@@ -182,6 +182,7 @@ class BrandingLogoRouteTest extends TestCase
 
     public function test_the_sign_in_page_has_no_logo_image_when_there_is_none(): void
     {
-        $this->get('/login')->assertOk()->assertDontSee('<img', false);
+        // The product's own tiled icon is there; no logo is.
+        $this->get('/login')->assertOk()->assertDontSee('/branding/logo', false)->assertSee('class="brand-tile"', false);
     }
 }

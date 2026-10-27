@@ -57,6 +57,10 @@
             </div>
 
             <div class="stack">
+                @if ($ready === null && ($record === null || $record['state'] !== 'backed-up'))
+                    @include('anvil-ui::partials.illustration', ['name' => 'updates'])
+                @endif
+
                 @if ($installDir !== null)
                     <p>The program is in <code>{{ $installDir }}</code>. Your {{ Product::word('data') }}, settings, keys and backups are in the data folder, <code>{{ $dataDir }}</code>, which an update never replaces.</p>
                 @endif

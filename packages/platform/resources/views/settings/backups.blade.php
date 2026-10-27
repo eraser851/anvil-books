@@ -224,10 +224,13 @@
 
             <div class="stack">
                 @if ($backups === [])
-                    <p class="muted">There are no backups in the backups folder yet.</p>
+                    <div class="empty-state">
+                        @include('anvil-ui::partials.illustration', ['name' => 'backups'])
+                        <p>There are no backups in the backups folder yet.</p>
+                    </div>
                 @else
                     <div class="table-wrap">
-                        <table>
+                        <table class="table-stack">
                             <caption>Newest first. Times are UTC.</caption>
                             <thead>
                                 <tr>
@@ -240,9 +243,9 @@
                             <tbody>
                                 @foreach ($backups as $backup)
                                     <tr>
-                                        <td><code>{{ $backup['name'] }}</code></td>
-                                        <td>{{ $backup['made'] }}</td>
-                                        <td class="numeric">{{ $backup['size'] }}</td>
+                                        <td data-label="Backup"><code>{{ $backup['name'] }}</code></td>
+                                        <td data-label="Made">{{ $backup['made'] }}</td>
+                                        <td class="numeric" data-label="Size">{{ $backup['size'] }}</td>
                                         <td>
                                             <form method="post" action="{{ route('backups.download') }}" novalidate>
                                                 @csrf
@@ -299,7 +302,7 @@
                     <p class="muted">Nothing has run yet.</p>
                 @else
                     <div class="table-wrap">
-                        <table>
+                        <table class="table-stack">
                             <caption>Latest first. Times are UTC. A failure says why, in words that never include the key.</caption>
                             <thead>
                                 <tr>
@@ -312,10 +315,10 @@
                             <tbody>
                                 @foreach ($runs as $run)
                                     <tr>
-                                        <td>{{ $run['when'] }}</td>
-                                        <td>{{ $run['trigger'] }}</td>
-                                        <td><span class="status {{ $run['ok'] ? 'success' : 'danger' }}">{{ $run['status'] }}</span></td>
-                                        <td>
+                                        <td data-label="When">{{ $run['when'] }}</td>
+                                        <td data-label="Started by">{{ $run['trigger'] }}</td>
+                                        <td data-label="Result"><span class="status {{ $run['ok'] ? 'success' : 'danger' }}">{{ $run['status'] }}</span></td>
+                                        <td data-label="Details">
                                             @if ($run['ok'])
                                                 {{ $run['file'] }} ({{ $run['size'] }})
                                             @else

@@ -1,11 +1,18 @@
-// Settings > Appearance: live choices and the custom theme preview.
+// Settings > Appearance: live choices, the preview and the custom theme.
 //
 // Mode, palette and font choices apply to the page straight away (Save keeps
-// them). For a custom theme, the server works out the full set of colors, so
-// the colors are always the same ones that are saved and checked for contrast.
-// This script asks the server for them and sets them on the two preview panels
-// with element.style.setProperty. That is the CSS object model, which the
-// Content Security Policy allows; there are no inline style attributes.
+// them). The Preview shows the chosen theme in both modes (or its one mode) with
+// its accent ramp: for a shipped theme the preview boxes simply carry its
+// data-palette, so the stylesheet draws them. For a custom theme, the server works
+// out the full set of colors, so the colors are always the same ones that are
+// saved and checked for contrast. This script asks the server for them and sets
+// them on the preview boxes with element.style.setProperty. That is the CSS object
+// model, which the Content Security Policy allows; there are no inline style
+// attributes.
+//
+// A theme with one mode only (Terminal, Hearth, Follow Omarchy) switches the mode
+// radios off, with the reason tied to them, and keeps the person's own choice for
+// when another theme is chosen.
 
 import { applyMode, applyPalette } from './theme.js';
 
@@ -23,13 +30,13 @@ function normalizeHex(value) {
 }
 
 function checked(form, name) {
-  const input = form.querySelector(`input[name="${name}"]:checked`);
+  const input = form.querySelector(`input[type="radio"][name="${name}"]:checked`);
 
   return input ? input.value : '';
 }
 
 function setRadio(form, name, value) {
-  const input = form.querySelector(`input[name="${name}"][value="${value}"]`);
+  const input = form.querySelector(`input[type="radio"][name="${name}"][value="${value}"]`);
 
   if (input) {
     input.checked = true;
@@ -38,37 +45,50 @@ function setRadio(form, name, value) {
 
 function init(form) {
   const customFields = form.querySelector('[data-custom-fields]');
+  const omarchyPanel = form.querySelector('[data-omarchy-panel]');
   const accent = form.querySelector('[data-hex="accent"]');
   const accentPicker = form.querySelector('[data-color-picker="accent"]');
   const sidebar = form.querySelector('[data-hex="sidebar"]');
   const sidebarPicker = form.querySelector('[data-color-picker="sidebar"]');
   const heading = form.querySelector('[name="heading"]');
   const startFrom = form.querySelector('[data-start-from]');
-  const panels = form.querySelectorAll('[data-preview-mode]');
+  const boxes = form.querySelectorAll('[data-preview-mode]');
+  const previewTitle = form.querySelector('[data-preview-title]');
+  const previewModes = form.querySelector('[data-preview-modes]');
   const note = form.querySelector('[data-preview-note]');
   const adjustments = form.querySelector('[data-preview-adjustments]');
-  const used = form.querySelector('[data-preview-used]');
   const problem = form.querySelector('[data-preview-problem]');
+  const modeFieldset = form.querySelector('[data-mode-fieldset]');
+  const modeNote = form.querySelector('[data-mode-note]');
+  const ownModeInput = form.querySelector('[data-own-mode]');
   const presets = JSON.parse(form.dataset.presets || '{}');
   const previewUrl = form.dataset.previewUrl;
 
   let lastTokens = null;
   let timer = null;
   let request = null;
+  let ownMode = ownModeInput ? ownModeInput.value : 'system';
 
-  function showCustomFields() {
-    if (customFields) {
-      customFields.hidden = checked(form, 'palette') !== 'custom';
-    }
+  const chosenCard = () => form.querySelector('input[name="palette"]:checked');
+
+  /** The Custom colors set on the preview boxes, removed again when another theme is chosen. */
+  function clearCustomTokens() {
+    boxes.forEach((box) => {
+      Array.from(box.style).forEach((name) => box.style.removeProperty(name));
+    });
   }
 
-  function apply(data) {
+  function applyCustomTokens(data) {
     lastTokens = data;
+
+    if (checked(form, 'palette') !== 'custom') {
+      return;
+    }
 
     const headingOverride = root.dataset.fontHeading && root.dataset.fontHeading !== 'theme';
 
-    panels.forEach((panel) => {
-      const mode = panel.dataset.previewMode;
+    boxes.forEach((box) => {
+      const mode = box.dataset.previewMode;
       const tokens = data[mode];
 
       if (!tokens) {
@@ -77,20 +97,20 @@ function init(form) {
 
       Object.entries(tokens).forEach(([name, value]) => {
         if (name === 'font-heading' && headingOverride) {
-          panel.style.removeProperty('--font-heading');
+          box.style.removeProperty('--font-heading');
 
           return;
         }
 
-        panel.style.setProperty(`--${name}`, value);
+        box.style.setProperty(`--${name}`, value);
       });
 
-      panel.style.setProperty('color-scheme', mode);
+      box.style.setProperty('color-scheme', mode);
     });
+  }
 
-    if (used) {
-      used.textContent = `Accent in use: ${data.light['accent']} in light mode, ${data.dark['accent']} in dark mode.`;
-    }
+  function apply(data) {
+    applyCustomTokens(data);
 
     if (note && adjustments) {
       adjustments.replaceChildren(
@@ -174,6 +194,76 @@ function init(form) {
     timer = window.setTimeout(refresh, 150);
   }
 
+  /** The mode radios: off, with the reason, for a one-mode theme; the person's own choice otherwise. */
+  function syncMode(card) {
+    if (!modeFieldset) {
+      return;
+    }
+
+    const lock = card ? card.dataset.modeLocked || null : null;
+
+    modeFieldset.disabled = Boolean(lock);
+
+    if (lock) {
+      const own = form.querySelector(`input[type="radio"][name="theme"][value="${ownMode}"]`);
+
+      setRadio(form, 'theme', lock);
+
+      if (modeNote) {
+        modeNote.textContent = (card.dataset.lockNote || '').replace('{own}', own ? own.dataset.label : ownMode);
+        modeNote.hidden = false;
+      }
+
+      modeFieldset.setAttribute('aria-describedby', 'mode-note');
+    } else {
+      setRadio(form, 'theme', ownMode);
+
+      if (modeNote) {
+        modeNote.hidden = true;
+      }
+
+      modeFieldset.removeAttribute('aria-describedby');
+    }
+  }
+
+  /** The preview boxes, its title and the panels that belong to the chosen theme. */
+  function showChosen() {
+    const card = chosenCard();
+    const key = card ? card.value : root.dataset.palette;
+    const lock = card ? card.dataset.modeLocked || null : null;
+
+    if (customFields) {
+      customFields.hidden = key !== 'custom';
+    }
+
+    if (omarchyPanel) {
+      omarchyPanel.hidden = key !== 'omarchy';
+    }
+
+    if (key !== 'custom') {
+      clearCustomTokens();
+    }
+
+    boxes.forEach((box) => {
+      box.dataset.palette = key;
+      box.hidden = Boolean(lock) && box.dataset.previewMode !== lock;
+    });
+
+    if (key === 'custom' && lastTokens) {
+      applyCustomTokens(lastTokens);
+    }
+
+    if (previewTitle && card) {
+      previewTitle.textContent = `How ${card.dataset.label} looks`;
+    }
+
+    if (previewModes) {
+      previewModes.textContent = lock ? (lock === 'dark' ? 'Dark only.' : 'Light only.') : 'Light and dark.';
+    }
+
+    syncMode(card);
+  }
+
   // Color picker and hex field stay in step.
   [[accent, accentPicker], [sidebar, sidebarPicker]].forEach(([text, picker]) => {
     if (!text || !picker) {
@@ -232,16 +322,28 @@ function init(form) {
   // Palette, mode and font choices apply to the page as they are made.
   form.querySelectorAll('input[name="palette"]').forEach((input) => {
     input.addEventListener('change', () => {
-      showCustomFields();
+      showChosen();
 
       if (input.value !== 'custom') {
-        applyPalette(input.value, { persist: false });
+        applyPalette(input.value, { persist: false, href: input.dataset.href || null, lock: input.dataset.modeLocked || null });
       }
     });
   });
 
-  form.querySelectorAll('input[name="theme"]').forEach((input) => {
-    input.addEventListener('change', () => applyMode(input.value, false));
+  form.querySelectorAll('input[type="radio"][name="theme"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      if (modeFieldset && modeFieldset.disabled) {
+        return;
+      }
+
+      ownMode = input.value;
+
+      if (ownModeInput) {
+        ownModeInput.value = ownMode;
+      }
+
+      applyMode(input.value, false);
+    });
   });
 
   const fontHeading = form.querySelector('[name="font_heading"]');
@@ -252,7 +354,7 @@ function init(form) {
       root.dataset.fontHeading = fontHeading.value;
 
       if (lastTokens) {
-        apply(lastTokens);
+        applyCustomTokens(lastTokens);
       }
     });
   }
@@ -263,7 +365,7 @@ function init(form) {
     });
   }
 
-  showCustomFields();
+  showChosen();
 
   if (form.dataset.initial) {
     apply(JSON.parse(form.dataset.initial));

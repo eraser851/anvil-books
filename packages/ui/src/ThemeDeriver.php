@@ -32,7 +32,7 @@ use InvalidArgumentException;
 final class ThemeDeriver
 {
     /** Bump when the derivation changes, so cached stylesheets are replaced. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     /** @var list<string> */
     public const TONES = ['cool', 'neutral', 'warm'];
@@ -56,7 +56,7 @@ final class ThemeDeriver
     private const STEP = 0.004;
 
     /** Extra contrast asked for when a color has to be moved, so it does not land on the edge. */
-    private const MARGIN = 0.12;
+    public const MARGIN = 0.12;
 
     /**
      * Neutral colors per mode and tone, as [lightness, chroma]; the hue is per tone.
@@ -154,11 +154,205 @@ final class ThemeDeriver
         $light = $this->mode(false);
         $dark = $this->mode(true);
 
-        if (Contrast::failures($light) !== [] || Contrast::failures($dark) !== []) {
+        if (Contrast::allFailures($light) !== [] || Contrast::allFailures($dark) !== []) {
             return $this->fallback();
         }
 
         return new DerivedTheme($light, $dark, $this->notes);
+    }
+
+    /**
+     * A theme from six colors read elsewhere (Follow Omarchy, BM10): a background
+     * and a foreground, which seed the page, card, line, text and secondary text
+     * instead of a tone; a blue, which is the accent; and a green, a yellow and a
+     * red, which start the status colors. Every color then goes through the same
+     * rule as a Custom theme (kept if it passes, else its lightness moves), so the
+     * result passes every check in Contrast. Light or dark is the background's own:
+     * the theme has that one mode, written for both.
+     *
+     * Each change is in the adjustments, as "The accent (blue) lightened from
+     * #5f7fcf to #7c9ef1 so it stays readable.".
+     *
+     * @param  array{background: string, foreground: string, blue: string, green: string, yellow: string, red: string}  $seeds  hex colors
+     * @return DerivedTheme|null null when a seed is not a hex color, or (it should not happen) the result cannot pass
+     */
+    public static function fromSeeds(array $seeds): ?DerivedTheme
+    {
+        foreach (['background', 'foreground', 'blue', 'green', 'yellow', 'red'] as $key) {
+            if (! isset($seeds[$key]) || ! Color::isHex($seeds[$key])) {
+                return null;
+            }
+        }
+
+        $make = static fn (float $l, float $c, float $h): string => Color::fromOklch($l, $c, $h)->hex();
+        $notes = [];
+
+        $background = Color::normalize($seeds['background']);
+        [$bl, $bc, $bh] = Color::fromHex($background)->toOklch();
+        $dark = Color::fromHex($background)->luminance() < 0.179;
+
+        // Away from the page, toward the text.
+        $direction = $dark ? 1 : -1;
+
+        $note = static function (string $name, string $from, string $to) use (&$notes, $dark): void {
+            if (Color::normalize($from) !== $to) {
+                $notes[] = $name.' '.($dark ? 'lightened' : 'darkened').' from '.Color::normalize($from).' to '.$to.' so it stays readable.';
+            }
+        };
+
+        $surface = $background;
+        $paper = $make($bl + $direction * 0.035, $bc, $bh);
+        $line = $make($bl + $direction * 0.13, $bc * 0.9, $bh);
+
+        [, $blueC, $blueH] = Color::fromHex($seeds['blue'])->toOklch();
+
+        $soft = $make(
+            $dark ? max(0.28, $bl + 0.1) : min(0.955, $bl - 0.03),
+            min($dark ? 0.06 : 0.03, $blueC * 0.35),
+            $blueH,
+        );
+
+        $ink = self::seekColor(
+            Color::normalize($seeds['foreground']),
+            $direction,
+            static fn (string $c, float $m): bool => Contrast::meets($c, $paper, 7.0 + $m)
+                && Contrast::meets($c, $surface, 7.0 + $m)
+                && Contrast::meets($c, $soft, 4.5 + $m),
+        );
+        $note('Text', $seeds['foreground'], $ink);
+
+        [$il, $ic, $ih] = Color::fromHex($ink)->toOklch();
+
+        $muted = self::seekColor(
+            $make($bl + 0.62 * ($il - $bl), max($bc, $ic), $ih),
+            $direction,
+            static fn (string $c, float $m): bool => Contrast::meets($c, $paper, 4.5 + $m)
+                && Contrast::meets($c, $surface, 4.5 + $m),
+        );
+
+        $heading = self::seekColor(
+            $make($dark ? 0.86 : 0.32, min(0.07, $blueC * 0.5), $blueH),
+            $direction,
+            static fn (string $c, float $m): bool => Contrast::meets($c, $paper, 4.5 + $m),
+        );
+
+        $accent = self::seekColor(
+            Color::normalize($seeds['blue']),
+            $direction,
+            static fn (string $c, float $m): bool => Contrast::meets($c, $paper, 4.5 + $m)
+                && Contrast::meets($c, $surface, 4.5 + $m)
+                && Contrast::meets($c, $soft, 4.5 + $m)
+                && ($dark || Contrast::meets('#ffffff', $c, 4.5 + $m)),
+        );
+        $note('The accent (blue)', $seeds['blue'], $accent);
+
+        $accentInk = $dark
+            ? self::seekColor(
+                $make(0.2, min(0.06, $blueC), $blueH),
+                -1,
+                static fn (string $c, float $m): bool => Contrast::meets($c, $accent, 4.5 + $m),
+            )
+            : '#ffffff';
+
+        $status = [];
+
+        foreach (['success' => 'green', 'warning' => 'yellow', 'danger' => 'red'] as $key => $name) {
+            $status[$key] = self::seekColor(
+                Color::normalize($seeds[$name]),
+                $direction,
+                static fn (string $c, float $m): bool => Contrast::meets($c, $paper, 4.5 + $m),
+            );
+            $note(ucfirst($name), $seeds[$name], $status[$key]);
+        }
+
+        // The sidebar sits a little further from the text than the page does.
+        $sidebar = $make($bl - $direction * 0.025, $bc, $bh);
+        $sidebarInk = self::seekColor($ink, $direction, static fn (string $c, float $m): bool => Contrast::meets($c, $sidebar, 7.0 + $m));
+
+        [$sl, $sc, $sh] = Color::fromHex($sidebar)->toOklch();
+        [$sil] = Color::fromHex($sidebarInk)->toOklch();
+
+        $sidebarMuted = self::seekColor(
+            $make($sl + 0.62 * ($sil - $sl), $sc, $sh),
+            $direction,
+            static fn (string $c, float $m): bool => Contrast::meets($c, $sidebar, 4.5 + $m),
+        );
+
+        $sidebarActive = $sidebar;
+
+        foreach ([0.06, 0.05, 0.04, 0.03, 0.02] as $step) {
+            $candidate = $make($sl + $direction * $step, $sc, $sh);
+
+            if (Contrast::meets($sidebarInk, $candidate, 4.5 + self::MARGIN)) {
+                $sidebarActive = $candidate;
+                break;
+            }
+        }
+
+        $mode = $dark ? 'dark' : 'light';
+
+        $tokens = [
+            'surface' => $surface,
+            'paper' => $paper,
+            'line' => $line,
+            'ink' => $ink,
+            'muted' => $muted,
+            'heading' => $heading,
+            'accent' => $accent,
+            'accent-ink' => $accentInk,
+            'accent-soft' => $soft,
+            'sidebar' => $sidebar,
+            'sidebar-ink' => $sidebarInk,
+            'sidebar-muted' => $sidebarMuted,
+            'sidebar-active' => $sidebarActive,
+            'success' => $status['success'],
+            'warning' => $status['warning'],
+            'danger' => $status['danger'],
+            'focus-ring' => Color::fromHex($accent)->rgba(0.35),
+            'radius' => '10px',
+            'radius-md' => '8px',
+            'radius-sm' => '5px',
+            'font-heading' => self::HEADING_FONTS['inter'],
+        ];
+
+        $tokens += Ramp::tokens($tokens, $mode);
+
+        if (Contrast::allFailures($tokens) !== []) {
+            return null;
+        }
+
+        return new DerivedTheme($tokens, $tokens, $notes, false, $mode);
+    }
+
+    /**
+     * Keep a color if it passes. Otherwise move its lightness, in small steps
+     * in the given direction (1 lighter, -1 darker) with hue and chroma kept,
+     * and return the first color that passes with a little to spare
+     * ({@see self::MARGIN}). The one rule every derived color follows.
+     *
+     * @param  Closure(string, float): bool  $passes  takes a hex color and a contrast margin
+     */
+    public static function seekColor(string $start, int $direction, Closure $passes): string
+    {
+        if ($passes($start, 0.0)) {
+            return $start;
+        }
+
+        [$lightness, $chroma, $hue] = Color::fromHex($start)->toOklch();
+
+        $candidate = $start;
+
+        for ($i = 1; $i <= 260; $i++) {
+            $candidate = Color::fromOklch($lightness + $direction * $i * self::STEP, $chroma, $hue)->hex();
+
+            if ($passes($candidate, self::MARGIN)) {
+                return $candidate;
+            }
+        }
+
+        // By now the lightness has reached pure black or white, the strongest
+        // choice there is.
+        return $candidate;
     }
 
     /**
@@ -225,7 +419,7 @@ final class ThemeDeriver
 
         [$radius, $radiusMd, $radiusSm] = self::CORNERS[$this->corners];
 
-        return [
+        $tokens = [
             'surface' => $surface,
             'paper' => $paper,
             'line' => $line,
@@ -248,6 +442,9 @@ final class ThemeDeriver
             'radius-sm' => $radiusSm.'px',
             'font-heading' => self::HEADING_FONTS[$this->headingFont],
         ];
+
+        // The accent ramp, the focus color and the sidebar's status colors.
+        return $tokens + Ramp::tokens($tokens, $name);
     }
 
     /**
@@ -405,25 +602,7 @@ final class ThemeDeriver
      */
     private function seek(string $start, int $direction, Closure $passes): string
     {
-        if ($passes($start, 0.0)) {
-            return $start;
-        }
-
-        [$lightness, $chroma, $hue] = Color::fromHex($start)->toOklch();
-
-        $candidate = $start;
-
-        for ($i = 1; $i <= 260; $i++) {
-            $candidate = Color::fromOklch($lightness + $direction * $i * self::STEP, $chroma, $hue)->hex();
-
-            if ($passes($candidate, self::MARGIN)) {
-                return $candidate;
-            }
-        }
-
-        // By now the lightness has reached pure black or white, the strongest
-        // choice there is.
-        return $candidate;
+        return self::seekColor($start, $direction, $passes);
     }
 
     private function make(float $lightness, float $chroma, float $hue): string

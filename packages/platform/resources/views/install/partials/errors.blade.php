@@ -1,11 +1,6 @@
-{{-- A summary of everything that needs fixing, above the form. Each message is repeated by its field. --}}
-@if ($errors->any())
-    <div class="notice danger" role="alert">
-        <strong>Some answers need fixing</strong>
-        <ul>
-            @foreach ($errors->all() as $message)
-                <li>{{ $message }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
+{{--
+    A summary of everything that needs fixing, above the form. Each message links to its
+    field, which repeats it (see anvil-ui::partials.error-summary).
+      fields  error key => field id, for the fields not named "field-<key>" (optional)
+--}}
+@include('anvil-ui::partials.error-summary', ['fields' => $fields ?? []])

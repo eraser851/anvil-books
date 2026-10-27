@@ -1,4 +1,4 @@
-@extends('anvil-ui::layouts.plain')
+@extends('anvil-ui::layouts.split')
 
 @use('Anvil\Platform\Install\Wizard')
 
@@ -12,14 +12,14 @@
 
         <p class="muted">The chart of accounts is the list of accounts your books use, such as income, expenses and bank accounts. How do you want to start?</p>
 
-        @include('anvil-platform::install.partials.errors')
+        @include('anvil-platform::install.partials.errors', ['fields' => ['chart' => 'field-chart-'.array_key_first($choices)]])
 
-        <fieldset class="field">
+        <fieldset class="field" @error('chart') aria-describedby="field-chart-error" @enderror>
             <legend class="visually-hidden">How to start your chart of accounts</legend>
             <div class="stack">
                 @foreach ($choices as $key => $choice)
                     <label class="choice">
-                        <input type="radio" name="chart" value="{{ $key }}" @checked($selected === $key)>
+                        <input type="radio" name="chart" id="field-chart-{{ $key }}" value="{{ $key }}" @checked($selected === $key)>
                         <span class="stack-sm">
                             <strong>{{ $choice['label'] }}</strong>
                             <span class="muted">{{ $choice['help'] }}</span>
@@ -28,7 +28,7 @@
                 @endforeach
             </div>
             @error('chart')
-                <p class="error">{{ $message }}</p>
+                <p class="error" id="field-chart-error">{{ $message }}</p>
             @enderror
         </fieldset>
 

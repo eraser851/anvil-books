@@ -19,9 +19,14 @@
         "data": "books",
         "organization": "business",
         "organization_help": "As you want it to appear on your documents later.",
-        "prerelease": "The bookkeeping itself is not built yet."
+        "prerelease": "The bookkeeping itself is not built yet.",
+        "summary_accent": "own"
     },
     "transfer": {
         "excluded_tables": {}
+    },
+    "icons": {
+        "folder": "resources/icons",
+        "tile": "#0b2a4f"
     }
 }

@@ -117,6 +117,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Icons
+    |--------------------------------------------------------------------------
+    |
+    | The product's icons (product.json's "icons"): the folder, relative to the
+    | application, the tile color, and the files in it (checked when product.json
+    | is read). The pages, the favicon and the web manifest use them.
+    |
+    */
+
+    'icons' => [
+        'folder' => $product->iconFolder,
+        'tile' => $product->iconTile,
+        'files' => $product->iconFiles(),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | The desktop app
     |--------------------------------------------------------------------------
     |

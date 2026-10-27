@@ -1,4 +1,4 @@
-@extends('anvil-ui::layouts.plain')
+@extends('anvil-ui::layouts.split')
 
 {{--
     The review page. The database and the owner have their rows here; each of the
@@ -12,6 +12,8 @@
     <form method="post" action="{{ route('install.finish') }}" class="stack-lg">
         @csrf
 
+        @include('anvil-ui::partials.illustration', ['name' => 'setup-done'])
+
         @include('anvil-platform::install.partials.heading', ['step' => 'done', 'title' => 'Review and finish'])
 
         @error('finish')
@@ -22,7 +24,7 @@
         @enderror
 
         <div class="table-wrap">
-            <table>
+            <table class="table-stack">
                 <caption class="visually-hidden">Your answers</caption>
                 <tbody>
                     <tr>

@@ -176,6 +176,16 @@ final class KeySource
     }
 
     /**
+     * Whether a key is set at all: a setting, or the key file's presence. Nothing
+     * is read or tried, so it is cheap enough for every page (the sidebar's backup
+     * line); describe() says whether it can be used.
+     */
+    public function isSet(): bool
+    {
+        return $this->source() !== null;
+    }
+
+    /**
      * Which of the four places is in use.
      *
      * @return array{kind: string, label: string, path: string|null, ignored: list<string>}|null

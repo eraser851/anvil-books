@@ -21,7 +21,7 @@ class DesignPageTest extends TestCase
             // inputs
             '<input id="d-client"', '<select id="d-terms"', '<textarea id="d-notes"', 'type="checkbox"', 'type="radio"', 'type="color"', 'aria-invalid="true"', 'class="help"', 'class="error"',
             // table
-            '<table>', '<caption>', '<thead>', '<tfoot>', 'class="numeric"', 'aria-selected="true"',
+            '<table class="table-stack">', '<caption>', '<thead>', '<tfoot>', 'class="numeric"', 'aria-selected="true"',
             // status pills
             'class="status success"', 'class="status warning"', 'class="status danger"', 'class="status neutral"', 'class="status">',
             // notices
@@ -43,7 +43,8 @@ class DesignPageTest extends TestCase
 
         $tokens = array_filter(DerivedTheme::TOKEN_ORDER, static fn (string $token): bool => ! in_array($token, ['focus-ring', 'radius', 'radius-md', 'radius-sm', 'font-heading'], true));
 
-        $this->assertCount(16, $tokens);
+        // The 16 of the contrast table, the nine steps of the accent ramp, the focus color and the sidebar's three.
+        $this->assertCount(29, $tokens);
 
         foreach ($tokens as $token) {
             $this->assertStringContainsString("token token-{$token}", $html);

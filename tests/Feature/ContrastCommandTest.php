@@ -39,7 +39,7 @@ class ContrastCommandTest extends TestCase
     public function test_it_passes_on_the_shipped_stylesheet(): void
     {
         $this->artisan('anvil:contrast')
-            ->expectsOutputToContain('PASS: 9 palettes, light and dark, 288 checks.')
+            ->expectsOutputToContain('PASS: 11 palettes, light and dark, 792 checks.')
             ->assertExitCode(0);
     }
 

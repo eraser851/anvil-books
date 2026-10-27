@@ -8,6 +8,9 @@
 #           check, the forbidden-content scan and the dependency audits.
 #   tests   the test suite on PHP 8.3 and 8.4, each against SQLite, MySQL 8.0 and
 #           MariaDB 11.8 (the two database servers run as service containers).
+#   browser the standing browser test (tests/browser/accessibility.cjs, plan R8, R9,
+#           BM17) on the built app with SQLite: a fixed sample on pull requests, every
+#           theme, mode and width on main. It is not in scripts/ci-local.
 #
 # This file has not run on GitHub yet: a green run is verified only after the first push.
 #
@@ -115,6 +118,9 @@ jobs:
 
       - name: Palette contrast (anvil:contrast)
         run: php artisan anvil:contrast
+
+      - name: The accent ramp in tokens.css is up to date (anvil:ramp --check)
+        run: php artisan anvil:ramp --check
 
       - name: Markdown links
         run: php scripts/check-links.php
@@ -236,3 +242,65 @@ jobs:
           DB_USERNAME: anvil
           DB_PASSWORD: ci-only-password
         run: php artisan test
+
+  # The standing browser test (plan R8, R9; BM17), on the built app with SQLite: on pull
+  # requests and branches a fixed sample (Harbor, Glacier, High contrast and Custom; light
+  # and dark; 320 and 1280 px), on main every theme (Terminal and Hearth in dark only), mode and
+  # width. Every page is checked with axe-core's WCAG A and AA rules, the focus walk, the
+  # layout checks and the checks axe cannot make (errors tied to their fields, linked
+  # error summaries, the skip link and landmarks, 24 px targets, forced colors). The
+  # runner's own Google Chrome is used (Playwright's "chrome" channel), so no browser is
+  # downloaded. The report is kept as an artifact for 14 days.
+  browser:
+    name: Browser test (accessibility)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, zip, dom, libxml, xml, curl, iconv, openssl, pdo_sqlite, sqlite3, fileinfo, sodium
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Front-end build (npm run build)
+        run: npm run build
+
+      - name: Chrome is there
+        run: google-chrome --version
+
+      # A push to main: the whole matrix. Pull requests and other branches: the sample.
+      - name: Browser test
+        env:
+          ANVIL_PHP: php
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            npm run test:browser -- --out="$RUNNER_TEMP/browser-report"
+          else
+            npm run test:browser -- --sample --out="$RUNNER_TEMP/browser-report"
+          fi
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-report
+          path: ${{ runner.temp }}/browser-report
+          retention-days: 14

@@ -284,7 +284,7 @@ class BackupsPageTest extends TestCase
         $html = $this->get('/settings/backups')->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression('~<span class="status success">Checked</span>\s*2026-10-22 09:15 UTC, started by the catch-up check, because a scheduled backup was missed\.~', $html);
-        $this->assertMatchesRegularExpression('~<td>Catch-up</td>~', $html);
+        $this->assertMatchesRegularExpression('~<td data-label="Started by">Catch-up</td>~', $html);
         $this->assertStrictMarkup($html, 'backups page after a catch-up');
     }
 

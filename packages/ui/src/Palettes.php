@@ -4,7 +4,8 @@ namespace Anvil\Ui;
 
 /**
  * The theme palettes: the eight themes from config/anvil.php, the high-contrast
- * option, and the custom palette.
+ * option, the two dark-only presets (Terminal and Hearth), the custom palette,
+ * and Follow Omarchy where it is offered.
  */
 final class Palettes
 {
@@ -13,6 +14,18 @@ final class Palettes
 
     /** The person's own colors, made by {@see ThemeDeriver}. */
     public const CUSTOM = 'custom';
+
+    /** A preset: dark only, monospace for numbers and labels. Never a product's default. */
+    public const TERMINAL = 'terminal';
+
+    /** A preset: a warm dark, dark only. Never a product's default. */
+    public const HEARTH = 'hearth';
+
+    /** The desktop's Omarchy theme, made readable (see Omarchy). Linux desktop installs only. */
+    public const OMARCHY = 'omarchy';
+
+    /** The presets that have one mode only: choosing one fixes the mode at dark. */
+    public const DARK_ONLY = [self::TERMINAL, self::HEARTH];
 
     /**
      * What each palette is called and what it starts from when it is used as
@@ -66,6 +79,20 @@ final class Palettes
             'label' => 'High contrast',
             'description' => 'Strong text and borders for the clearest reading.',
         ],
+        self::TERMINAL => [
+            'label' => 'Terminal',
+            'description' => 'Deep blue-black with a periwinkle accent; numbers, labels and pills in monospace.',
+            'accent' => '#86a6ff', 'sidebar' => '#0a0d20', 'tone' => 'cool', 'heading' => 'inter', 'corners' => 'square',
+        ],
+        self::HEARTH => [
+            'label' => 'Hearth',
+            'description' => 'Warm charcoal with an amber accent. Quiet and low-glare.',
+            'accent' => '#e9a15c', 'sidebar' => '#120f0c', 'tone' => 'warm', 'heading' => 'inter', 'corners' => 'soft',
+        ],
+        self::OMARCHY => [
+            'label' => 'Follow Omarchy',
+            'description' => 'Your desktop\'s Omarchy theme, made readable. It changes when your Omarchy theme does.',
+        ],
         self::CUSTOM => [
             'label' => 'Custom',
             'description' => 'Your own accent, sidebar, tone, heading font and corners.',
@@ -83,20 +110,46 @@ final class Palettes
     }
 
     /**
-     * The eight themes plus the high-contrast option: every palette that has a
-     * stylesheet in tokens.css.
+     * The eight themes, the high-contrast option and the two presets: every
+     * palette that has a stylesheet in tokens.css.
      *
      * @return list<string>
      */
     public static function shipped(): array
     {
-        return [...self::keys(), self::CONTRAST];
+        return [...self::keys(), self::CONTRAST, self::TERMINAL, self::HEARTH];
     }
 
-    /** The palette used when no choice has been made. */
+    /**
+     * The themes a Custom theme can start from: the eight and the two presets.
+     *
+     * @return list<string>
+     */
+    public static function startingPoints(): array
+    {
+        return [...self::keys(), self::TERMINAL, self::HEARTH];
+    }
+
+    /** Whether the palette has one mode only (dark): Terminal and Hearth. Follow Omarchy is the Omarchy theme's own. */
+    public static function isDarkOnly(string $key): bool
+    {
+        return in_array($key, self::DARK_ONLY, true);
+    }
+
+    /**
+     * The palette used when no choice has been made, before the owner's choice for
+     * everyone: the environment's (ANVIL_PALETTE), else the product's. Anything
+     * that is not a shipped palette gives Harbor's place to the first of the eight.
+     */
     public static function default(): string
     {
-        return (string) config('anvil.palette');
+        $palette = config('anvil.palette');
+
+        if (is_string($palette) && self::has($palette)) {
+            return $palette;
+        }
+
+        return self::keys()[0] ?? 'harbor';
     }
 
     /** Whether the given key is one of the eight themes or the high-contrast option. */

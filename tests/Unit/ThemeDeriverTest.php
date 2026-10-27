@@ -96,6 +96,12 @@ class ThemeDeriverTest extends TestCase
                     continue;
                 }
 
+                if ($token === 'focus') {
+                    $this->assertSame('var(--accent-800)', $value, "{$mode} --focus is the ramp's 800");
+
+                    continue;
+                }
+
                 $this->assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $value, "{$mode} --{$token}");
             }
         }

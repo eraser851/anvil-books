@@ -5,6 +5,7 @@ use Anvil\Platform\Http\Controllers\BackupsController;
 use Anvil\Platform\Http\Controllers\BrandingController;
 use Anvil\Platform\Http\Controllers\ExportController;
 use Anvil\Platform\Http\Controllers\HealthController;
+use Anvil\Platform\Http\Controllers\IconsController;
 use Anvil\Platform\Http\Controllers\InstallController;
 use Anvil\Platform\Http\Controllers\InstallImportController;
 use Anvil\Platform\Http\Controllers\InstallRestoreController;
@@ -115,6 +116,15 @@ Route::middleware('web')->group(function (): void {
             Route::post('/settings/updates/install', [UpdatesController::class, 'install'])->name('updates.install')->middleware('throttle:update');
             Route::post('/settings/updates/discard', [UpdatesController::class, 'discard'])->name('updates.discard')->middleware('throttle:update');
         });
+    });
+
+    // The product's icons and web manifest (from product.json): no session and no sign-in,
+    // because the browser asks for them on every page, the setup and sign-in pages too.
+    // Before setup they are open (see InstallGuard), and during maintenance (see Wiring).
+    Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])->group(function (): void {
+        Route::get('/favicon.ico', [IconsController::class, 'favicon'])->name('icons.favicon');
+        Route::get('/manifest.webmanifest', [IconsController::class, 'manifest'])->name('icons.manifest');
+        Route::get('/icons/{file}', [IconsController::class, 'show'])->name('icons.show')->where('file', '[A-Za-z0-9._-]+');
     });
 
     // The uploaded logo, as an image: no session, so fetching it writes nothing and

@@ -23,6 +23,7 @@
         @include('anvil-platform::partials.backup-reminder', ['reminder' => $backupReminder])
 
         <section class="panel stack">
+            @include('anvil-ui::partials.illustration', ['name' => 'home'])
             <p>You are signed in as {{ auth()->user()->name }}.</p>
             <div class="notice warning" role="status">
                 <strong>Pre-release</strong>

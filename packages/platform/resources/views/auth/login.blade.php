@@ -1,4 +1,4 @@
-@extends('anvil-ui::layouts.plain')
+@extends('anvil-ui::layouts.split')
 
 @section('title', 'Sign in')
 
@@ -26,7 +26,7 @@
         @error('email')
             <div class="notice danger" role="alert">
                 <strong>You are not signed in</strong>
-                {{ $message }}
+                <a href="#field-email">{{ $message }}</a>
             </div>
         @enderror
 

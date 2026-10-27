@@ -1,4 +1,4 @@
-@extends('anvil-ui::layouts.plain')
+@extends('anvil-ui::layouts.split')
 
 @use('Anvil\Core\Product')
 
@@ -14,6 +14,7 @@
       keepRefusal  null when a key file can be kept here for new backups, else the reason (a key is already set)
 --}}
 
+@section('status', 'Setup')
 @section('title', 'Restore from a backup')
 
 @section('content')

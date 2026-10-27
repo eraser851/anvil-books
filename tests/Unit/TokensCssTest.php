@@ -9,9 +9,12 @@ use PHPUnit\Framework\TestCase;
 
 class TokensCssTest extends TestCase
 {
-    private const PALETTES = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast'];
+    private const PALETTES = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast', 'terminal', 'hearth'];
 
-    public function test_the_stylesheet_holds_the_eight_themes_and_high_contrast(): void
+    /** The presets with one mode only: their light rule repeats the dark one. */
+    private const DARK_ONLY = ['terminal', 'hearth'];
+
+    public function test_the_stylesheet_holds_the_eight_themes_high_contrast_and_the_two_presets(): void
     {
         $this->assertSame(self::PALETTES, array_keys(TokensCss::palettes()));
     }
@@ -26,7 +29,11 @@ class TokensCssTest extends TestCase
                     $this->assertArrayHasKey($token, $tokens, "{$key} {$mode} is missing --{$token}");
                 }
 
-                $this->assertSame($mode, $tokens['color-scheme'], "{$key} {$mode} has the wrong color-scheme");
+                $this->assertSame(in_array($key, self::DARK_ONLY, true) ? 'dark' : $mode, $tokens['color-scheme'], "{$key} {$mode} has the wrong color-scheme");
+            }
+
+            if (in_array($key, self::DARK_ONLY, true)) {
+                $this->assertSame($modes['dark'], $modes['light'], "{$key} is dark only, so its light rule repeats the dark one");
             }
         }
     }
