@@ -381,6 +381,9 @@ fi
 
 update_folder="$data/update"
 applying="$update_folder/applying"
+# The one start the update helper lets through while it holds "applying": under the systemd user service,
+# systemd starts the runner, so the helper can't hand it ANVIL_UPDATE_HELPER (0.4 tarball trial, October 27).
+start_allowed="$update_folder/start-allowed"
 
 # Runs an artisan command with the app that is in this folder now (the new one after
 # the swap, the old one after it is put back): the folder is looked up by its path
@@ -487,6 +490,7 @@ start_app() {
     local started=''
     if [ "$use_service" = yes ]; then
         systemctl --user reset-failed "$service" > /dev/null 2>&1 || true
+        : > "$start_allowed"
         systemctl --user start --no-block "$service" >> "$log_file" 2>&1 || return 1
     else
         if command -v setsid > /dev/null 2>&1; then
@@ -532,7 +536,7 @@ apply_update() {
 
     mkdir -p "$update_folder"
     printf '%s\n' "$$" > "$applying"
-    trap 'rm -f "$applying"' EXIT
+    trap 'rm -f "$applying" "$start_allowed"' EXIT
     # Work from the data folder, not from inside the folder that is about to be moved.
     cd "$data"
 
@@ -635,7 +639,12 @@ apply_update() {
 
 # While the update helper swaps the program folders, a start from the menu would race it.
 updating_now() {
-    [ -f "$applying" ] && [ -z "${ANVIL_UPDATE_HELPER:-}" ] && [ -n "$(find "$applying" -mmin -30 2> /dev/null)" ]
+    [ -f "$applying" ] && [ -z "${ANVIL_UPDATE_HELPER:-}" ] && [ -n "$(find "$applying" -mmin -30 2> /dev/null)" ] || return 1
+    # The start the helper itself asked systemd for: let it through, once.
+    if [ -f "$start_allowed" ] && rm "$start_allowed" 2> /dev/null; then
+        return 1
+    fi
+    return 0
 }
 
 if [ "$apply_mode" = yes ]; then
