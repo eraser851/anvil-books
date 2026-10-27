@@ -91,7 +91,9 @@ step_build() {
     local release="${1:-}"
     [ -f "$release/frankenphp.exe" ] && [ -f "$release/php.exe" ] || die "usage: installer-trial.sh build <the unpacked FrankenPHP release folder for Windows>"
     rm -rf "$work"
-    mkdir -p "$packages" "$work/keys"
+    # The logs folder exists from the start, so the workflow's upload has something to show when
+    # the build itself fails.
+    mkdir -p "$packages" "$work/keys" "$work/logs"
     php "$desktop/package/make-package.php" key "$(cygpath -w "$work/keys/trial-signing.key")" "$(cygpath -w "$public_key")" > /dev/null
     local v
     for v in "$version_a" "$version_b" "$version_c"; do
@@ -100,7 +102,11 @@ step_build() {
     done
     rm -rf "$work/keys"
     for v in "$version_a" "$version_c"; do
-        bash "$desktop/package/installer.sh" "$packages/$app_id-$v-windows-x86_64.zip" "$public_key" "$packages"
+        if ! bash "$desktop/package/installer.sh" "$packages/$app_id-$v-windows-x86_64.zip" "$public_key" "$packages" 2>&1 |
+            tee -a "$work/logs/build-installers.log"; then
+            cp -f "$packages/installer-source/installer.iss" "$work/logs/" 2> /dev/null || true
+            die "the installer for $v did not build (logs: build-installers.log, and the script it compiled: installer.iss)."
+        fi
     done
     ls -l "$packages"
 }

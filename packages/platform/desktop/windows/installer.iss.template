@@ -178,11 +178,20 @@ var
   Box: TNewCheckBox;
   Button: TNewButton;
 begin
+  { Inno Setup changed CreateCustomForm in its 6.6 release: the size is given when the form is
+    made, and is read-only after. The runners' Inno Setup is newer than the one the workflows fall
+    back to (INNO_SETUP_VERSION), so the script compiles with either. }
+#if Ver >= EncodeVer(6, 6, 0, 0)
+  Form := CreateCustomForm(ScaleX(440), ScaleY(176), False, False);
+#else
   Form := CreateCustomForm();
+#endif
   try
     Form.Caption := 'Uninstall {{APP_NAME}}';
+#if Ver < EncodeVer(6, 6, 0, 0)
     Form.ClientWidth := ScaleX(440);
     Form.ClientHeight := ScaleY(176);
+#endif
 
     Note := TNewStaticText.Create(Form);
     Note.Parent := Form;
