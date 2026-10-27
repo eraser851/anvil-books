@@ -21,6 +21,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const http = require('node:http');
+const net = require('node:net');
 const { spawn, execFileSync } = require('node:child_process');
 
 const REPO = path.resolve(__dirname, '..', '..');
@@ -118,6 +119,17 @@ async function waitUp(base, ms = 30000) {
   throw new Error(`The app did not answer at ${base}/up.`);
 }
 
+/** Refuses a port something else already listens on: its /up could answer for another app. */
+function assertPortFree(port) {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', (error) => reject(error.code === 'EADDRINUSE'
+      ? new Error(`Port ${port} on 127.0.0.1 is already in use; choose others with --port=<first port>.`)
+      : error));
+    probe.listen(port, '127.0.0.1', () => probe.close(resolve));
+  });
+}
+
 /** One PHP built-in server on the loopback address. */
 function startServer(env, port, logFile) {
   const out = fs.openSync(logFile, 'a');
@@ -132,6 +144,9 @@ function startServer(env, port, logFile) {
 async function start({ count = 1, port = 48180 } = {}) {
   if (!fs.existsSync(path.join(REPO, 'public', 'build', 'manifest.json'))) {
     throw new Error('There is no front-end build. Run "npm run build" first.');
+  }
+  for (let i = 0; i < count; i++) {
+    await assertPortFree(port + i);
   }
   const data = makeDataFolder();
   const env = environment(data, port);
@@ -150,6 +165,9 @@ async function start({ count = 1, port = 48180 } = {}) {
   }
   try {
     await Promise.all(servers.map((s) => waitUp(s.base)));
+    // A server that could not take its port has exited; whatever answered was not this app.
+    const gone = servers.find((s) => s.child.exitCode !== null);
+    if (gone) throw new Error(`The server for port ${gone.port} stopped; see its log in ${data}.`);
   } catch (error) {
     await stop({ servers, data, keep: true });
     throw error;

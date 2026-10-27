@@ -9,6 +9,7 @@
 //   options: --pages=home,setup   only page names that start with these
 //            --themes=harbor,custom --modes=dark --widths=320,1280
 //            --workers=4          servers and browser tabs in parallel (default 4)
+//            --port=48180         the first server's port; the others follow it
 //            --out=<folder>       where the report goes (default: a temporary folder)
 //            --report-only        exit 0 even when there are findings (a baseline run)
 //            --keep               keep the temporary data folder for a look afterwards
@@ -76,6 +77,7 @@ const PAGES = list('pages');
 const WORKERS = Math.max(1, Number(opt('workers') || 4));
 const OUT = path.resolve(opt('out') || fs.mkdtempSync(path.join(os.tmpdir(), 'anvil-browser-report-')));
 const REPORT_ONLY = argv.includes('--report-only');
+const PORT = Number(opt('port') || 48180);
 const KEEP = argv.includes('--keep');
 
 for (const t of THEMES) if (!ALL_THEMES.includes(t)) throw new Error(`Unknown theme ${t}.`);
@@ -454,7 +456,7 @@ function summarise(meta) {
 
 (async () => {
   const startedAt = new Date();
-  const app = await App.start({ count: WORKERS });
+  const app = await App.start({ count: WORKERS, port: PORT });
   let browser;
   let exitCode = 1;
   try {

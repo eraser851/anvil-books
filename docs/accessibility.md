@@ -1,0 +1,51 @@
+# Accessibility
+
+Status: built for the pages that exist today (setup, sign-in, the home page, the design page, every Settings page, and the error pages). The aim is WCAG 2.2 level AA. The bookkeeping pages, when they come, are held to the same checks.
+
+## What every page does
+
+- **A visible focus outline on every control,** text fields included: a 2 px outline 2 px from the control, in the theme's own focus color (the accent ramp's 800 step; 3 px in High contrast). It reaches at least 3:1 against what is behind it in every theme, light and dark, Custom, Terminal, Hearth and High contrast.
+- **"Skip to the page"** is the first stop on every page, and every page has its landmarks: a header, the navigation where there is a sidebar, and one main region.
+- **Errors are tied to their fields.** Each field with a problem says so under it, and is announced as invalid with the message. The summary at the top of the form lists the problems, and each one is a link to its field.
+- **Text contrast** of at least 4.5:1 (body text at least 7:1) in every theme, both modes, checked by `php artisan anvil:contrast`. A Custom theme, and a theme worked out from Omarchy, cannot fail it.
+- **Targets of at least 24 px.** Checkboxes and radio buttons are clicked through their labels.
+- **Windows contrast themes** (forced colors): borders, the focus outline, the chosen theme and the current page stay visible.
+- **Phones and zoom:** every page works at 320 px wide (what a 1280 px window shows at 400% zoom) without scrolling sideways. Tables become short labelled lists on narrow screens, and a region that still scrolls sideways can be reached and scrolled with the keyboard.
+- **Motion** only plays when the computer has not asked for reduced motion.
+
+## How it is checked
+
+- **The browser test** (`npm run test:browser`, in `tests/browser`) opens every page in every theme, light and dark, at 320, 390, 768 and 1280 px, in a real browser. On each it runs axe-core's WCAG 2.0, 2.1 and 2.2 A and AA rules and tabs through every control to check its focus outline. It also checks the points above that axe cannot see (errors tied to their fields, the landmarks and skip link, target sizes, forced colors), and that nothing is cut and nothing scrolls sideways. CI runs a sample of it on every pull request and all of it on `main`. It found 101 problems on the pages as they were before 0.5; it finds none now.
+- **The PHP tests** check the markup of every page on the server: labels, `aria-invalid` and `aria-describedby` on fields with errors, and no inline scripts or styles.
+- **A keyboard walk** (below) through every form, done with Tab, Shift+Tab, typing, the arrow keys, Space and Enter only.
+
+## The keyboard walk (October 27, 2026)
+
+Done on a fresh install at 1280 px, with nothing but the keyboard: setup was completed from the setup code to "Finish setup", then signing in, then every Settings page. Every stop showed its focus outline. A group of radio buttons is one stop (the arrow keys move within it, Space chooses).
+
+| Page | The stops, in order |
+|---|---|
+| Setup: welcome | Skip to the page · Anvil Books · Setup code · Continue |
+| Setup: database | Skip to the page · Anvil Books · Back · Continue |
+| Setup: owner | Skip to the page · Anvil Books · "import it" · "restore it" · Your name · Email address · Password · Type the password again · Back · Continue |
+| Setup: business | Skip to the page · Anvil Books · Business name · Address · Back · Continue |
+| Setup: chart of accounts | Skip to the page · Anvil Books · the chart choices (one group) · Back · Continue |
+| Setup: review and finish | Skip to the page · Anvil Books · Back · Finish setup |
+| Sign in | Skip to the page · Anvil Books · Email address · Password · Sign in |
+
+Every page with the sidebar starts the same way: Skip to the page · Anvil Books · Home · Appearance · Branding · Export · Backups · Updates · Design system · the backup line's link · Theme · Color mode · Sign out. Then:
+
+| Page | The stops after the sidebar |
+|---|---|
+| Home | Appearance settings · Branding settings · See every component |
+| Settings: Appearance | Just for you · Preview · Fonts · For everyone · Use the look for everyone · Light or dark (one group) · Theme (one group) · Headings · Body text · Save appearance · Cancel · then, for the owner: Theme · Light or dark (one group) · Headings · Body text · Save for everyone |
+| Settings: Branding | Business name · Address · Save business details · Choose a picture · Upload logo · Pick the accent color · Accent color · Save accent color |
+| Settings: Export | Download an export |
+| Settings: Backups (no key yet) | Create a key file |
+| Settings: Updates | Settings > Backups |
+
+## Reporting a problem
+
+If something can't be reached or used with the keyboard, a screen reader, zoom or a contrast theme, please open an issue and say which page, which browser and which assistive technology. A problem that exposes someone's data goes to [SECURITY.md](../SECURITY.md) instead.
+
+See also: [branding and themes](branding-theming.md).

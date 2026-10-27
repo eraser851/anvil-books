@@ -1,6 +1,6 @@
 # Branding and themes
 
-Status: partly built. [Settings > Branding](#settings--branding) (business name and address, logo, accent color) and [Settings > Appearance](#settings--appearance) (themes, Custom, light and dark, fonts) work in the app today and are covered by the project's automated tests. Everything under [Planned](#planned) is not built. Anvil Books is a pre-release and nothing is installable yet, so none of this has been used by anyone outside the project.
+Status: built. [Settings > Branding](#settings--branding) (business name and address, logo, accent color) and [Settings > Appearance](#settings--appearance) (themes, Custom, the dark-only presets, following Omarchy, light and dark, fonts, the look for everyone, the accent ramp) work in the app today and are covered by the project's automated tests and its browser test. What is still to come is under [Planned](#planned). Anvil Books is a pre-release and nothing is installable yet, so none of this has been used by anyone outside the project.
 
 ## Settings > Branding
 
@@ -62,20 +62,26 @@ A choice made in the app is more specific than a default in the environment file
 
 ## Settings > Appearance
 
-Open it from "Appearance" in the sidebar. These choices are each person's own and are kept in cookies in that person's browser, not in the install. High contrast and the other choices can differ from person to person.
+Open it from "Appearance" in the sidebar. It has two parts: **Just for you**, kept in cookies in your own browser, and **For everyone**, which only the owner can change. A person's own choices win in the browser where they made them; anyone who has not made any sees the look for everyone, and so do the sign-in and setup pages.
 
 - **Light, dark or follow the device.**
 - **Eight ready-made themes,** each in a light and a dark version: Harbor, Fern, Clay, Glacier, Orchid, Volt, Saffron and Lagoon. **High contrast** is a separate accessibility choice and is not one of the eight.
-- **Custom,** a ninth choice. You pick an accent color, an optional sidebar color, a page tone (cool, neutral or warm), a heading font and the corners (square, soft or round), and the app works out every other color, light and dark, from those. "Start from" copies the choices of one of the ready-made themes. A live preview shows both modes.
-- **Contrast.** If a color you pick would be hard to read, the app keeps its hue and moves its lightness until the text passes the accessibility contrast checks (WCAG 2.2 level AA), and the page tells you what it changed ("Adjusted so text stays readable"). A Custom theme cannot fail those checks. The project's tests feed the derivation a wide range of colors, and `php artisan anvil:contrast` checks every shipped theme.
+- **Two dark-only presets: Terminal** (deep blue-black with a periwinkle accent; numbers, table headings and labels in a monospaced font) **and Hearth** (warm charcoal with an amber accent). Choosing one switches the mode off, and says why; your own mode comes back when you choose another theme. No product opens in either by default.
+- **Custom,** a choice of its own. You pick an accent color, an optional sidebar color, a page tone (cool, neutral or warm), a heading font and the corners (square, soft or round), and the app works out every other color, light and dark, from those. "Start from" copies the choices of one of the ready-made themes, Terminal or Hearth. A live preview shows both modes.
+- **Follow Omarchy,** on a Linux desktop install where an Omarchy theme is found: the app reads the current Omarchy theme's colors (`colors.toml`, or else `alacritty.toml`) and works out a theme from them with Custom's rules, so it always passes the contrast checks. It follows a change of Omarchy theme the next time a page loads or the window comes back into focus. If the theme cannot be read, the look for everyone is used.
+- **The accent ramp.** Every theme has nine shades of its accent, from the one nearest the page (100) to the farthest (900), worked out from the one accent color and checked like everything else: selected rows use 100, a row under the pointer 200, and the keyboard's focus outline 800. The Preview section shows any theme with its ramp. `php artisan anvil:ramp --check` confirms the shipped stylesheet's ramps are up to date.
+- **Contrast.** If a color you pick would be hard to read, the app keeps its hue and moves its lightness until the text passes the accessibility contrast checks (WCAG 2.2 level AA), and the page tells you what it changed ("Adjusted so text stays readable"). A Custom theme cannot fail those checks. The project's tests feed the derivation a wide range of colors, and `php artisan anvil:contrast` checks every shipped theme: the sixteen text pairs, the focus outline, the ramp and the sidebar's own colors.
 - **Fonts,** chosen separately from the theme: for headings the theme's own font, Inter, Montserrat, Source Serif 4 or JetBrains Mono; for body text Inter, Source Serif 4, the system font or Atkinson Hyperlegible. The fonts are bundled with the app, so nothing is loaded from the internet.
-- **Custom colors are served as a normal stylesheet** (`/appearance/custom.css`), so the strict Content Security Policy needs no exception. There are no inline styles or scripts anywhere.
+- **For everyone** (owner only): the install's theme, mode and fonts, or a copy of the owner's Custom colors as they are when saved. It is kept in `appearance.json` in the data folder; with no file, the environment's `ANVIL_PALETTE` and `ANVIL_THEME` apply, and else the product's own default.
+- **Custom colors are served as a normal stylesheet** (`/appearance/custom.css`, and `/appearance/everyone.css` for the look for everyone), so the strict Content Security Policy needs no exception. There are no inline styles or scripts anywhere.
+
+## The app's icon
+
+Each product carries its icon in `resources/icons` (the icon, a small variant for 16 to 32 px and the mark without its tile, as SVG; PNGs from 16 to 512 px; a Windows `.ico` and the favicon), named in `product.json`'s `icons` and checked when the app starts. The app serves them at `/favicon.ico`, `/icons/<file>` and `/manifest.webmanifest`, also before setup, so a browser tab and an app window show the icon. The mark sits beside the product name on the sign-in, setup and error pages, and the small icon beside the name in the sidebar; a business's uploaded logo takes the sidebar's place. The desktop installers and menu entries get the icon in a later step.
 
 ## Planned
 
-- Choosing the install's default theme and mode in Settings. Today only the environment file sets them (`ANVIL_PALETTE` and `ANVIL_THEME`).
-- Theme presets in Settings and an accent-color ramp (several shades worked out from one accent).
 - The business name and address on invoices and other documents, once those exist.
-- An option to follow your Omarchy theme on Linux.
+- The icon in the desktop installers, the Linux menu entries and the AUR package.
 
-See also: [configuration](configuration.md), [security model](security-model.md).
+See also: [accessibility](accessibility.md), [configuration](configuration.md), [security model](security-model.md).

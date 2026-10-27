@@ -20,7 +20,7 @@
 #      --keybinding): one line in Omarchy's own bindings file,
 #      ~/.config/hypr/bindings.conf, between two marker comments, so it can be
 #      removed again. It refuses keys that another binding there already uses.
-# Following Omarchy's theme is planned for a later version.
+# Following Omarchy's theme is the app's own choice, in Settings > Appearance.
 #
 # Options:
 #   --keybinding        add the keybinding without asking
