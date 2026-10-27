@@ -1,0 +1,474 @@
+// The standing browser test (plan R8, R9): every page that exists, in every
+// theme, light and dark, at 320, 390, 768 and 1280 px, in a real browser.
+//
+//   npm run test:browser                 the whole matrix
+//   npm run test:browser -- --sample     a fixed sample (for pull requests): Harbor,
+//                                        Glacier, High contrast and Custom, light and
+//                                        dark, at 320 and 1280
+//   options: --pages=home,setup   only page names that start with these
+//            --themes=harbor,custom --modes=dark --widths=320,1280
+//            --workers=4          servers and browser tabs in parallel (default 4)
+//            --out=<folder>       where the report goes (default: a temporary folder)
+//            --report-only        exit 0 even when there are findings (a baseline run)
+//            --keep               keep the temporary data folder for a look afterwards
+//   environment: ANVIL_PHP (default "php"), ANVIL_CHROME (a browser to use instead of
+//   the installed Chrome), ANVIL_BROWSER_DATA_DIR (an empty folder for the data).
+//
+// What it checks on every page, theme, mode and width:
+//   - axe-core with the WCAG 2.0, 2.1 and 2.2 level A and AA rules;
+//   - a visible focus indicator on every control in tab order: an outline (or a
+//     ring) at least 2 px wide that reaches 3:1 against what is behind it;
+//   - nothing cut: nothing reaches past the window's edge (the pages clip sideways
+//     overflow rather than scroll), a control's own text fits in it, and text stays
+//     in its box;
+//   - no sideways scroll of the page;
+//   - no console errors, script errors, Content Security Policy violations or failed
+//     requests, and the theme and mode asked for are the ones the page shows.
+//
+// The app runs from this working tree: PHP's built-in server, SQLite and a new data
+// folder under the system's temporary folder (see app.cjs). It needs the front-end
+// build (npm run build), PHP with pdo_sqlite, and Chrome. Nothing is downloaded.
+// The run walks the setup wizard (checking each step on the way), finishes setup,
+// signs in as the owner, then as a second person who is not the owner, and last puts
+// the app in maintenance mode for the 503 page.
+
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const { AxeBuilder } = require('@axe-core/playwright');
+const App = require('./app.cjs');
+const { layout, focusState } = require('./page-checks.cjs');
+
+const ALL_THEMES = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast', 'custom'];
+const SAMPLE_THEMES = ['harbor', 'glacier', 'contrast', 'custom'];
+const ALL_WIDTHS = [320, 390, 768, 1280];
+const SAMPLE_WIDTHS = [320, 1280];
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
+
+/** The Custom theme the test uses: a pink accent that the derivation has to adjust in dark mode. */
+const CUSTOM = { accent: '#c2185b', sidebar: null, tone: 'neutral', heading: 'montserrat', corners: 'soft' };
+
+const OWNER = { name: 'Robin Okafor', email: 'owner@example.test', password: App.password() };
+const PERSON = { name: 'Sam Reyes', email: 'person@example.test', password: App.password() };
+
+// ---------- Options ----------
+
+const argv = process.argv.slice(2);
+const opt = (name) => { const a = argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : null; };
+const list = (name) => (opt(name) ? opt(name).split(',').map((s) => s.trim()).filter(Boolean) : null);
+const sample = argv.includes('--sample');
+const THEMES = list('themes') || (sample ? SAMPLE_THEMES : ALL_THEMES);
+const MODES = list('modes') || ['light', 'dark'];
+const WIDTHS = (list('widths') || (sample ? SAMPLE_WIDTHS : ALL_WIDTHS)).map(Number);
+const PAGES = list('pages');
+const WORKERS = Math.max(1, Number(opt('workers') || 4));
+const OUT = path.resolve(opt('out') || fs.mkdtempSync(path.join(os.tmpdir(), 'anvil-browser-report-')));
+const REPORT_ONLY = argv.includes('--report-only');
+const KEEP = argv.includes('--keep');
+
+for (const t of THEMES) if (!ALL_THEMES.includes(t)) throw new Error(`Unknown theme ${t}.`);
+
+const CELLS = [];
+for (const theme of THEMES) for (const mode of MODES) for (const width of WIDTHS) CELLS.push({ theme, mode, width });
+
+const wanted = (name) => !PAGES || PAGES.some((p) => name.startsWith(p));
+
+// ---------- One render ----------
+
+const findings = [];
+let renders = 0;
+const axeStats = { runs: 0, rules: 0, passes: 0 };
+
+function add(f) { findings.push(f); }
+
+async function setLook(w, cell) {
+  if (w.look === `${cell.theme} ${cell.mode}`) return;
+  const url = w.base;
+  const cookies = [
+    { name: 'anvil_palette', value: cell.theme, url },
+    { name: 'anvil_theme', value: cell.mode, url },
+  ];
+  if (cell.theme === 'custom') cookies.push({ name: 'anvil_custom', value: encodeURIComponent(w.customCookie), url });
+  await w.context.addCookies(cookies);
+  await w.page.emulateMedia({ colorScheme: cell.mode, reducedMotion: 'reduce' });
+  w.look = `${cell.theme} ${cell.mode}`;
+}
+
+/** Tab through the page from the top; every stop needs a 2 px indicator at 3:1. */
+async function focusWalk(page) {
+  await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); window.scrollTo(0, 0); });
+  const stops = [];
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    await page.keyboard.press('Tab');
+    const st = await page.evaluate(focusState);
+    if (!st || seen.has(st.key)) break;
+    seen.add(st.key);
+    stops.push(st);
+  }
+  return stops;
+}
+
+async function check(w, name, cell, prepare) {
+  const { page } = w;
+  await setLook(w, cell);
+  await page.setViewportSize({ width: cell.width, height: 900 });
+  w.log = { console: [], errors: [], failed: [] };
+  const status = await prepare(page);
+  await page.evaluate(() => document.fonts.ready);
+  const where = { page: name, theme: cell.theme, mode: cell.mode, width: cell.width };
+  renders++;
+
+  const shown = await page.evaluate(() => [document.documentElement.dataset.palette, document.documentElement.dataset.theme]);
+  if (shown[0] !== cell.theme || shown[1] !== cell.mode) add({ ...where, rule: 'theme-not-applied', source: 'test', target: 'html', detail: `HTTP ${status}; the page shows ${shown.filter(Boolean).join(' ') || 'no theme'}` });
+
+  const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  axeStats.runs++;
+  axeStats.rules = Math.max(axeStats.rules, axe.passes.length + axe.violations.length + axe.incomplete.length + axe.inapplicable.length);
+  axeStats.passes += axe.passes.length;
+  for (const v of axe.violations) {
+    for (const node of v.nodes) {
+      add({ ...where, rule: v.id, source: 'axe', impact: v.impact, help: v.help, helpUrl: v.helpUrl, tags: v.tags.filter((t) => /^wcag/.test(t)), target: node.target.join(' '), detail: (node.failureSummary || '').replace(/\s+/g, ' ').slice(0, 300) });
+    }
+  }
+  for (const v of axe.incomplete.filter((x) => x.id === 'color-contrast')) {
+    for (const node of v.nodes) add({ ...where, rule: 'color-contrast (needs review)', source: 'axe-review', impact: 'review', help: v.help, target: node.target.join(' '), detail: (node.any[0] && node.any[0].message || '').slice(0, 200) });
+  }
+
+  const lay = await page.evaluate(layout);
+  if (lay.overflow > 0) add({ ...where, rule: 'page-scrolls-sideways', source: 'layout', target: lay.culprit || 'html', detail: `${lay.overflow} px wider than the window` });
+  for (const o of lay.outside) add({ ...where, rule: 'cut-off-at-the-edge', source: 'layout', target: o.split(' spans ')[0], detail: o });
+  for (const c of lay.cut) add({ ...where, rule: 'control-text-cut', source: 'layout', target: c.split(' "')[0], detail: c });
+  for (const s of lay.spilled) add({ ...where, rule: 'text-out-of-its-box', source: 'layout', target: s.split(' "')[0], detail: s });
+
+  const stops = await focusWalk(page);
+  for (const s of stops) {
+    if (s.zero) continue;
+    if (s.width < 2 || s.ratio < 3) {
+      add({ ...where, rule: s.width === 0 ? 'focus-not-visible' : 'focus-indicator-weak', source: 'focus', target: s.target, detail: `${s.text ? `"${s.text}": ` : ''}${s.kind}${s.color ? `, ${s.color} on ${s.behind}, ${s.ratio.toFixed(2)}:1` : ''}` });
+    }
+  }
+
+  const csp = await page.evaluate(() => window.__anvilCsp || []);
+  for (const c of csp) add({ ...where, rule: 'csp-violation', source: 'console', target: c, detail: c });
+  for (const e of w.log.errors) add({ ...where, rule: 'script-error', source: 'console', target: e.slice(0, 120), detail: e });
+  for (const e of w.log.console) {
+    // The browser reports the HTTP status of an error page as a console error; that is the page under test, not a fault.
+    if (/^Failed to load resource: the server responded with a status of (403|404|419|503)/.test(e) && status >= 400) continue;
+    add({ ...where, rule: 'console-error', source: 'console', target: e.slice(0, 120), detail: e });
+  }
+  for (const f of w.log.failed) add({ ...where, rule: 'request-failed', source: 'network', target: f, detail: f });
+}
+
+async function each(w, name, cells, prepare) {
+  if (!wanted(name)) return;
+  for (const cell of cells) {
+    try {
+      await check(w, name, cell, prepare);
+    } catch (error) {
+      add({ page: name, theme: cell.theme, mode: cell.mode, width: cell.width, rule: 'test-error', source: 'test', target: name, detail: String(error.message).split('\n')[0] });
+    }
+  }
+}
+
+// ---------- Steps through the app ----------
+
+async function go(page, url) {
+  const res = await page.goto(url, { waitUntil: 'load' });
+  return res ? res.status() : 0;
+}
+
+/** Fill the named fields of the page's main form and press its submit button with this label. */
+async function submit(page, label, fields = {}) {
+  for (const [name, value] of Object.entries(fields)) {
+    const field = page.locator(`main [name="${name}"]`).first();
+    const type = await field.getAttribute('type');
+    if (type === 'radio') await page.locator(`main [name="${name}"][value="${value}"]`).check({ force: true });
+    else await field.fill(value);
+  }
+  const [res] = await Promise.all([
+    page.waitForNavigation({ waitUntil: 'load' }),
+    page.locator('main button[type="submit"]:not([tabindex="-1"])', { hasText: label }).first().click(),
+  ]);
+  return res ? res.status() : 0;
+}
+
+async function expectPath(page, wantedPath, what) {
+  const now = new URL(page.url()).pathname;
+  if (now !== wantedPath) throw new Error(`${what}: expected ${wantedPath}, got ${now}`);
+}
+
+/**
+ * A form posted without its token, as a forged one would be: the 419 page. The
+ * framework also accepts a post that the browser marks as coming from the same
+ * origin (Sec-Fetch-Site), and the browser will not let a page change that header,
+ * so this one post is sent by the test without it and its answer shown in the page.
+ */
+async function post419(page) {
+  await go(page, '/settings/appearance');
+  const handler = async (route) => {
+    const headers = { ...(await route.request().allHeaders()) };
+    delete headers['sec-fetch-site'];
+    await route.fulfill({ response: await route.fetch({ headers, maxRedirects: 0 }) });
+  };
+  await page.route('**/logout', handler);
+  const [res] = await Promise.all([
+    page.waitForNavigation({ waitUntil: 'load' }),
+    page.evaluate(() => {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/logout';
+      document.body.append(form);
+      form.submit();
+    }),
+  ]);
+  await page.unroute('**/logout', handler);
+  return res ? res.status() : 0;
+}
+
+async function signIn(page, who) {
+  await go(page, '/login');
+  await submit(page, 'Sign in', { email: who.email, password: who.password });
+  await expectPath(page, '/', `signing in as ${who.name}`);
+}
+
+// ---------- The run ----------
+
+function barrier(n) {
+  let waiting = 0; let release; let promise = new Promise((r) => { release = r; });
+  return async () => {
+    waiting++;
+    const mine = promise;
+    if (waiting === n) { waiting = 0; const r = release; promise = new Promise((x) => { release = x; }); r(); }
+    await mine;
+  };
+}
+
+async function worker(w, sync, app) {
+  const cells = CELLS.filter((_, i) => i % WORKERS === w.index);
+  const { page } = w;
+  const at = (p) => async (pg) => go(pg, p);
+
+  // Setup, step by step. Each worker walks the wizard in its own session; only the
+  // first one finishes it, once every worker has checked every step.
+  await each(w, 'setup: welcome, before the code', cells, at('/install'));
+  await go(page, '/install');
+  const code = fs.readFileSync(path.join(app.data, 'setup-code.txt'), 'utf8').trim();
+  await submit(page, 'Continue', { code });
+  await expectPath(page, '/install/database', 'the setup code');
+  await each(w, 'setup: welcome, after the code', cells, at('/install'));
+  await each(w, 'setup: database', cells, at('/install/database'));
+  await go(page, '/install/database');
+  await submit(page, 'Continue');
+  await expectPath(page, '/install/owner', 'the database step');
+  await each(w, 'setup: owner', cells, at('/install/owner'));
+  await each(w, 'setup: owner, with errors', cells, async (pg) => { await go(pg, '/install/owner'); return submit(pg, 'Continue', { name: '', email: 'not an email', password: 'short', password_confirmation: 'other' }); });
+  await each(w, 'setup: import an export', cells, at('/install/import'));
+  await each(w, 'setup: restore a backup', cells, at('/install/restore'));
+  await go(page, '/install/owner');
+  await submit(page, 'Continue', { name: OWNER.name, email: OWNER.email, password: OWNER.password, password_confirmation: OWNER.password });
+  await expectPath(page, '/install/business', 'the owner step');
+  await each(w, 'setup: business', cells, at('/install/business'));
+  await go(page, '/install/business');
+  await submit(page, 'Continue', { name: 'Juniper Lane Studio', address: '12 Juniper Lane\nPortland, OR 97201' });
+  await expectPath(page, '/install/chart', 'the business step');
+  await each(w, 'setup: chart of accounts', cells, at('/install/chart'));
+  await each(w, 'setup: chart of accounts, with errors', cells, async (pg) => {
+    await go(pg, '/install/chart');
+    await pg.evaluate(() => document.querySelectorAll('main input[name="chart"]').forEach((r) => { r.checked = false; }));
+    return submit(pg, 'Continue');
+  });
+  await go(page, '/install/chart');
+  await submit(page, 'Continue', { chart: 'template' });
+  await expectPath(page, '/install/done', 'the chart step');
+  await each(w, 'setup: review and finish', cells, at('/install/done'));
+  await sync();
+  if (w.index === 0) {
+    await go(page, '/install/done');
+    await submit(page, 'Finish setup');
+    await expectPath(page, '/login', 'finishing setup');
+  }
+  await sync();
+
+  // Signed out.
+  await each(w, 'sign in', cells, at('/login'));
+  await each(w, 'sign in, with errors', cells, async (pg) => { await go(pg, '/login'); return submit(pg, 'Sign in', { email: OWNER.email, password: 'not the password' }); });
+  await signIn(page, OWNER);
+
+  // The owner's pages.
+  await each(w, 'home', cells, at('/'));
+  await each(w, 'design system', cells, at('/design'));
+  await each(w, 'settings: appearance', cells, at('/settings/appearance'));
+  await each(w, 'settings: appearance, with errors', cells, async (pg) => {
+    await go(pg, '/settings/appearance');
+    await pg.locator('main input[name="palette"][value="custom"]').check({ force: true });
+    await pg.locator('#accent').fill('not a color');
+    return submit(pg, 'Save appearance');
+  });
+  await each(w, 'settings: branding', cells, at('/settings/branding'));
+  await each(w, 'settings: branding, with errors', cells, async (pg) => {
+    await go(pg, '/settings/branding');
+    await pg.locator('main input[name="accent"][type="text"]').fill('not a color');
+    return submit(pg, 'Save accent color');
+  });
+  await each(w, 'settings: export', cells, at('/settings/export'));
+  await each(w, 'settings: backups, no key yet', cells, at('/settings/backups'));
+  await each(w, 'settings: updates', cells, at('/settings/updates'));
+  await each(w, 'error 404', cells, at('/no-such-page'));
+  await each(w, 'error 419', cells, post419);
+  await sync();
+
+  // Backups once there is a key and a backup.
+  if (w.index === 0 && (wanted('settings: backups, with a key') || wanted('home, with the backup key reminder'))) {
+    try {
+      await go(page, '/settings/backups');
+      await submit(page, 'Create a key file');
+      await go(page, '/settings/backups');
+      await submit(page, 'Back up now');
+    } catch (error) {
+      add({ page: 'settings: backups', theme: '-', mode: '-', width: 0, rule: 'test-error', source: 'test', target: 'making a key and a backup', detail: String(error.message).split('\n')[0] });
+    }
+  }
+  await sync();
+  await each(w, 'home, with the backup key reminder', cells, at('/'));
+  await each(w, 'settings: backups, with a key and a backup', cells, at('/settings/backups'));
+
+  // Someone who is not the owner.
+  if (w.index === 0 && wanted('error 403')) App.helper(app.env, ['add-person', PERSON.name, PERSON.email], { ANVIL_BROWSER_PASSWORD: PERSON.password });
+  await sync();
+  if (wanted('error 403')) {
+    await go(page, '/');
+    await page.locator('.sidebar form button[type="submit"]').click();
+    await page.waitForURL('**/login');
+    await signIn(page, PERSON);
+  }
+  await each(w, 'error 403 (backups, not the owner)', cells, at('/settings/backups'));
+  await sync();
+
+  // Maintenance mode, last.
+  if (w.index === 0 && wanted('error 503')) App.artisan(app.env, ['down']);
+  await sync();
+  await each(w, 'error 503 (maintenance)', cells, at('/'));
+  await sync();
+  if (w.index === 0 && wanted('error 503')) App.artisan(app.env, ['up']);
+}
+
+function summarise(meta) {
+  // One instance is a rule, a page and a target; it may show in many renders.
+  const instances = new Map();
+  for (const f of findings) {
+    const k = `${f.rule}\u0000${f.page}\u0000${f.target}`;
+    const i = instances.get(k) || { rule: f.rule, source: f.source, impact: f.impact, help: f.help, helpUrl: f.helpUrl, tags: f.tags, page: f.page, target: f.target, detail: f.detail, renders: [] };
+    i.renders.push(`${f.theme} ${f.mode} ${f.width}`);
+    instances.set(k, i);
+  }
+  const all = [...instances.values()];
+  const byRule = {};
+  for (const i of all) {
+    const r = byRule[i.rule] || (byRule[i.rule] = { rule: i.rule, source: i.source, impact: i.impact, help: i.help, helpUrl: i.helpUrl, tags: i.tags, instances: 0, occurrences: 0, pages: {} });
+    r.instances++;
+    r.occurrences += i.renders.length;
+    (r.pages[i.page] = r.pages[i.page] || []).push(i);
+  }
+  const byPage = {};
+  for (const i of all) {
+    const p = byPage[i.page] || (byPage[i.page] = { page: i.page, instances: 0, occurrences: 0, rules: new Set() });
+    p.instances++; p.occurrences += i.renders.length; p.rules.add(i.rule);
+  }
+  const cellCount = CELLS.length;
+  const where = (renders) => {
+    const set = new Set(renders);
+    if (set.size === cellCount) return `every render (${cellCount})`;
+    const themes = [...new Set(renders.map((r) => r.split(' ')[0]))];
+    const modes = [...new Set(renders.map((r) => r.split(' ')[1]))];
+    const widths = [...new Set(renders.map((r) => r.split(' ')[2]))];
+    return `${set.size} of ${cellCount}: ${themes.length === THEMES.length ? 'all themes' : themes.join(', ')}; ${modes.length === MODES.length ? 'both modes' : modes.join(', ')}; ${widths.length === WIDTHS.length ? 'all widths' : widths.join(', ') + ' px'}`;
+  };
+  const rules = Object.values(byRule).sort((a, b) => b.instances - a.instances || b.occurrences - a.occurrences);
+  const pages = Object.values(byPage).map((p) => ({ ...p, rules: [...p.rules] })).sort((a, b) => b.instances - a.instances);
+
+  const lines = [];
+  lines.push(`Anvil Books browser test: ${meta.result}`);
+  lines.push(`${meta.started} to ${meta.finished} (${meta.minutes} minutes); ${renders} renders: ${meta.pages} page states x ${THEMES.length} themes x ${MODES.length} modes x ${WIDTHS.length} widths (${WIDTHS.join(', ')} px).`);
+  lines.push(`Themes: ${THEMES.join(', ')} (Custom: accent ${CUSTOM.accent}, ${CUSTOM.tone}, ${CUSTOM.heading}, ${CUSTOM.corners}). axe-core ${meta.axe} with ${AXE_TAGS.join(', ')}; Playwright ${meta.playwright}; ${meta.browser}.`);
+  lines.push(`Commit ${meta.commit}${meta.dirty ? ' with uncommitted changes' : ''}. ${WORKERS} workers. axe ran ${meta.axeRuns} times, up to ${meta.axeRules} rules a page (${meta.axePassedChecks} rule passes in all).`);
+  lines.push('');
+  lines.push(`Findings: ${all.length} (a rule, a page and an element), seen ${findings.length} times across the renders.`);
+  lines.push('');
+  lines.push('By rule (findings / times seen / pages):');
+  for (const r of rules) lines.push(`  ${r.rule.padEnd(34)} ${String(r.instances).padStart(5)} ${String(r.occurrences).padStart(7)}  ${Object.keys(r.pages).length} pages${r.impact ? `, ${r.impact}` : ''}${r.tags && r.tags.length ? `, ${r.tags.join(' ')}` : ''}`);
+  lines.push('');
+  lines.push('By page (findings / times seen / rules):');
+  for (const p of pages) lines.push(`  ${p.page.padEnd(46)} ${String(p.instances).padStart(5)} ${String(p.occurrences).padStart(7)}  ${p.rules.join(', ')}`);
+  lines.push('');
+  lines.push('Every finding, by rule and page:');
+  for (const r of rules) {
+    lines.push('');
+    lines.push(`== ${r.rule}${r.help ? `: ${r.help}` : ''}${r.helpUrl ? ` (${r.helpUrl.replace(/\?.*$/, '')})` : ''}`);
+    for (const [pageName, list] of Object.entries(r.pages)) {
+      lines.push(`  ${pageName}`);
+      for (const i of list) lines.push(`    ${i.target}\n      ${where(i.renders)}\n      ${i.detail}`);
+    }
+  }
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, 'browser-report.txt'), lines.join('\n') + '\n');
+  fs.writeFileSync(path.join(OUT, 'browser-report.json'), JSON.stringify({ meta, byRule: rules.map((r) => ({ ...r, pages: Object.fromEntries(Object.entries(r.pages).map(([k, v]) => [k, v.map((i) => ({ target: i.target, detail: i.detail, where: where(i.renders), renders: i.renders }))])) })), byPage: pages }, null, 2));
+  return { lines, instances: all.length };
+}
+
+(async () => {
+  const startedAt = new Date();
+  const app = await App.start({ count: WORKERS });
+  let browser;
+  let exitCode = 1;
+  try {
+    const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
+    browser = await chromium.launch(process.env.ANVIL_CHROME ? { executablePath: process.env.ANVIL_CHROME } : { channel: 'chrome' });
+    const workers = [];
+    for (let index = 0; index < WORKERS; index++) {
+      const base = app.servers[index].base;
+      const context = await browser.newContext({ baseURL: base, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+      await context.addInitScript(() => {
+        window.__anvilCsp = [];
+        document.addEventListener('securitypolicyviolation', (e) => window.__anvilCsp.push(`${e.violatedDirective} ${e.blockedURI || 'inline'}`));
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(30000);
+      const w = { index, base, context, page, customCookie, look: null, log: { console: [], errors: [], failed: [] } };
+      page.on('console', (m) => { if (m.type() === 'error') w.log.console.push(m.text()); });
+      page.on('pageerror', (e) => w.log.errors.push(e.message));
+      page.on('requestfailed', (r) => { if (!/^data:/.test(r.url())) w.log.failed.push(`${r.method()} ${new URL(r.url()).pathname} ${r.failure() ? r.failure().errorText : ''}`); });
+      page.on('response', (r) => { if (r.request().resourceType() !== 'document' && r.status() >= 400) w.log.failed.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
+      workers.push(w);
+    }
+    const sync = barrier(WORKERS);
+    await Promise.all(workers.map((w) => worker(w, sync, app)));
+    const finishedAt = new Date();
+    const pageStates = new Set(findings.map((f) => f.page)).size;
+    const run = (cmd) => { try { return require('node:child_process').execFileSync('git', cmd, { cwd: App.REPO }).toString().trim(); } catch { return ''; } };
+    const meta = {
+      started: startedAt.toISOString(), finished: finishedAt.toISOString(),
+      minutes: ((finishedAt - startedAt) / 60000).toFixed(1),
+      renders, pages: Math.round(renders / CELLS.length), pageStatesWithFindings: pageStates,
+      themes: THEMES, modes: MODES, widths: WIDTHS, workers: WORKERS,
+      axe: JSON.parse(fs.readFileSync(path.join(App.REPO, 'node_modules', 'axe-core', 'package.json'), 'utf8')).version,
+      playwright: JSON.parse(fs.readFileSync(path.join(App.REPO, 'node_modules', 'playwright', 'package.json'), 'utf8')).version,
+      browser: `${browser.browserType().name()} ${browser.version()}`,
+      commit: run(['rev-parse', '--short', 'HEAD']), dirty: run(['status', '--porcelain']) !== '',
+      axeRuns: axeStats.runs, axeRules: axeStats.rules, axePassedChecks: axeStats.passes,
+      result: findings.length ? 'FINDINGS' : 'PASS',
+    };
+    const { lines, instances } = summarise(meta);
+    console.log(lines.slice(0, lines.indexOf('Every finding, by rule and page:')).join('\n'));
+    console.log(`\nReport: ${path.join(OUT, 'browser-report.txt')}`);
+    exitCode = instances && !REPORT_ONLY ? 1 : 0;
+  } finally {
+    if (browser) await browser.close();
+    await App.stop({ ...app, keep: KEEP });
+    if (KEEP) console.log(`Data folder kept: ${app.data}`);
+  }
+  process.exit(exitCode);
+})().catch((error) => { console.error(error); process.exit(2); });
