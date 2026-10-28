@@ -2,7 +2,7 @@
 
 Status: partly built. The database scaffold exists. The whole test suite has passed on SQLite, MySQL 8.0 and MariaDB 11.8 on a developer machine (October 16, 2026). Nothing has run in public CI yet.
 
-Anvil Books is planned to run on three databases. **SQLite** is the default: it is a single file on your computer and needs no server, and it suits one person on one machine. **MySQL 8** and **MariaDB 11.8** are database servers, and they are the recommended choice for web hosting and for several people using one install. Other databases are not part of the plan for the first full release.
+Anvil Books runs on three databases. **SQLite** is the default: it is a single file on your computer and needs no server, and it suits one person on one machine. **MySQL 8** and **MariaDB 11.8** are database servers, and they are the recommended choice for web hosting and for several people using one install. Other databases are not part of the plan for the first full release.
 
 This page describes what exists today in the repository, and what has and has not been checked. There are no accounting tables yet. The only table Anvil adds is the one that records the schema fingerprint, described below.
 
@@ -21,7 +21,7 @@ This page describes what exists today in the repository, and what has and has no
 
 ## Choosing a database
 
-- **SQLite** is for one person on one computer. It is the default and the desktop app is planned to use it.
+- **SQLite** is for one person on one computer. It is the default, and the desktop app uses it.
 - **MySQL 8 or MariaDB 11.8** is for web hosting and for several people using the same install. Use the `mariadb` connection (`DB_CONNECTION=mariadb`) for a MariaDB server and `mysql` for a MySQL server. Using the `mysql` driver against a MariaDB server is refused by the guard pack command, so that the right pack is chosen.
 
 ## Migrations

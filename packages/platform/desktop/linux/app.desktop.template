@@ -1,16 +1,23 @@
 [Desktop Entry]
-# Status: planned; not built or tested. Template: replace every double-brace
-# placeholder first (list: packages/platform/desktop/README.md).
+# Status: built; installed by the tarball's install.sh and by the AUR package, and
+# checked by their trials. Template: replace every double-brace placeholder first
+# (list: packages/platform/desktop/README.md).
 #
 # Exec names the launcher by its file name only. The install helper rewrites it
 # to the full path for a per-user install; a package puts the launcher in a
 # folder that is already on the path.
+#
+# Icon is the app id: the install puts the icons, named by the id, in the hicolor
+# icon theme (~/.local/share/icons/hicolor, or /usr/share/icons/hicolor from the
+# AUR package). The menu words (GenericName, Categories, Keywords) come from
+# product.json's desktop.menu; package/package.sh leaves out a line whose words the
+# product leaves out.
 Type=Application
 Name={{APP_NAME}}
-GenericName=Bookkeeping
+GenericName={{MENU_GENERIC_NAME}}
 Comment={{APP_SUMMARY}}
 Exec={{APP_ID}}-launch
 Icon={{APP_ID}}
 Terminal=false
-Categories=Office;Finance;
-Keywords=bookkeeping;invoices;accounting;
+Categories={{MENU_CATEGORIES}}
+Keywords={{MENU_KEYWORDS}}

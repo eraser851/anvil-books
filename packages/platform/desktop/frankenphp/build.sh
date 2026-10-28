@@ -2,9 +2,13 @@
 #
 # build.sh - entry point for building the desktop app.
 #
-# Status: planned; not built or tested. This script builds nothing yet.
+# Status: a gate and notes only; it builds nothing. The packages it was planned for
+# are built by package/package.sh (the portable ZIPs and the Linux tarball),
+# package/installer.sh (the Windows installer) and package/aur.sh (the AUR recipe),
+# which the release workflow runs. What is left here is the single Linux program
+# with the app embedded (Step 3, Linux), which is still a desktop trial job only.
 #
-# What it is meant to build:
+# What it was meant to build:
 #   Windows  a folder (an installer or a portable ZIP of it), assembled from the
 #            official FrankenPHP release ZIP. Windows has no single embedded file:
 #            the Windows build uses PHP's own DLLs.
@@ -78,8 +82,10 @@ fi
 #     Caddyfile       (rendered from Caddyfile.template)
 #     launcher.ps1    (rendered from windows/launcher.ps1.template)
 #     start.cmd       (rendered from windows/start.cmd.template)
-#     the license text and the icon
+#     LICENSE         (the app's license text; the release's own license files go in licenses\)
+#     <id>.ico        (the app's icon, from product.json's icons folder)
 #     app/            (the prepared copy from step 2)
+#   package/package.sh does exactly this now (the portable ZIP, which the installer holds).
 #   Keep the release's own file names for the program and its DLLs; whether the
 #   program can be renamed has not been tried.
 

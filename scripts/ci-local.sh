@@ -195,7 +195,8 @@ step_contrast() {
 
 step_links_templates() {
     run_cmd php scripts/check-links.php &&
-        run_cmd php scripts/check-templates.php
+        run_cmd php scripts/check-templates.php &&
+        run_cmd php scripts/bill-of-materials.php check-notices
 }
 
 step_scan() {
@@ -233,7 +234,7 @@ run_server_leg "MariaDB" "mariadb" "ANVIL_CI_MARIADB" || stop_run
 run_step "schema fingerprint (fresh SQLite migrate, --check)" step_fingerprint || stop_run
 run_step "front-end build (npm run build)" step_build || stop_run
 run_step "palette contrast (anvil:contrast)" step_contrast || stop_run
-run_step "Markdown links and build templates" step_links_templates || stop_run
+run_step "Markdown links, build templates and notices" step_links_templates || stop_run
 run_step "forbidden-content scan" step_scan || stop_run
 run_step "dependency audits (composer audit, npm audit)" step_audits || stop_run
 

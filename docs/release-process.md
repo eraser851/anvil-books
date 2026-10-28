@@ -1,6 +1,6 @@
 # Release process
 
-Status: written for the first public release, and not run yet. The release workflow builds everything and **publishes nothing**; no release has been made, the repository is private, and **no real signing key exists**. Version numbers start at 0.1.0, follow Semantic Versioning, and everything before 1.0 is pre-release; while the 0.4 groundwork lands the versions are `0.4.0-preview.N` (plan decision P9), and 0.4.0 itself needs the signed installer and a public release.
+Status: written for the first public release. The release workflow has run on GitHub (October 27, 2026: `0.4.0-preview.1`, build only, every job green); it builds everything and **publishes nothing**; no release has been made, the repository is private, and **no real signing key exists**. Version numbers start at 0.1.0, follow Semantic Versioning, and everything before 1.0 is pre-release; while the 0.4 groundwork lands the versions are `0.4.0-preview.N` (plan decision P9), and 0.4.0 itself needs the signed installer and a public release.
 
 This page says how a version of Anvil Books is built, checked, signed offline and uploaded. The building and the checking can be done today; the signing and the upload wait for the first public release.
 
@@ -28,7 +28,7 @@ One run of `.github/workflows/release.yml` builds every file a release holds, an
 | `anvil-books-<version>-docker-image.tar.gz` | The container image (`docker load -i` reads it), built on FrankenPHP's official image (see [Install with Docker Compose](install/docker.md)). |
 | `anvil-books-<version>-compose.yml` | The Compose file for it. |
 | `anvil-books-<version>-sbom.cdx.json` | The software bill of materials: CycloneDX 1.6 JSON, from the Composer and npm lock files, the FrankenPHP release (with its assets' checksums) and the container's base image (with its digest). Made by `scripts/bill-of-materials.php`, which needs no dependency (P6). |
-| `anvil-books-<version>-THIRD-PARTY-NOTICES.txt` | The third-party notices: every shipped package with its license, the license texts the installed packages carry, and FrankenPHP's own license. |
+| `anvil-books-<version>-THIRD-PARTY-NOTICES.txt` | The third-party notices: every shipped package with its license, the license texts the installed packages carry, FrankenPHP's own license, and the license texts of everything built into FrankenPHP (PHP, Caddy, Go's runtime, and the Linux program's libraries and PHP extensions), gathered once per pinned FrankenPHP version in `packages/platform/desktop/notices` (CI checks that the pinned version has its folder). |
 | `SHA256SUMS` | The SHA-256 of every file above. |
 | `ci-public-key.txt` | The public half of the run's throwaway signing key, for the signing step only. **Not for publishing.** |
 
@@ -89,6 +89,7 @@ Not done yet, and not automated. Once the repository is public:
 ## What has been checked
 
 - The scripts on their own: the bill of materials and the signing (`tests/Feature/Release`, with throwaway keys made in a temporary folder), the packages built with a stand-in program on a Windows PC (the ZIPs, the tarball, the rendered installer script).
-- **Not run yet:** the release workflow on GitHub, the installer compiled by Inno Setup, the AUR package built by `makepkg`, the image built by Docker, and a signing with a real key (none exists).
+- **On GitHub (October 27, 2026):** the release workflow built `0.4.0-preview.1` on `main` and published nothing: both portable packages and the tarball, the installer compiled by Inno Setup, the AUR package built by `makepkg`, the image built by Docker on FrankenPHP's official image by its digest, the bill of materials and the notices, with the update packages signed by a throwaway key made and deleted in the run. The desktop trial's install jobs installed, updated and removed the installer, the tarball and the AUR package (October 28).
+- **Not done yet:** a signing with a real key (none exists), and the first public release.
 
 See also: [CHANGELOG](../CHANGELOG.md), [updates](updates.md), [upgrading](upgrade.md), [SECURITY](../SECURITY.md), [the desktop build](../packages/platform/desktop/README.md#the-install-paths-04).

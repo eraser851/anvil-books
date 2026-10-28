@@ -259,10 +259,11 @@ if (-not (Invoke-Step 'palette contrast (anvil:contrast)' {
     Invoke-Cmd 'php' @('artisan', 'anvil:contrast')
 })) { Stop-Run }
 
-# ---- 11. Markdown links and build templates -----------------------------------
-if (-not (Invoke-Step 'Markdown links and build templates' {
+# ---- 11. Markdown links, build templates and notices ---------------------------
+if (-not (Invoke-Step 'Markdown links, build templates and notices' {
     Invoke-Cmd 'php' @('scripts/check-links.php')
     Invoke-Cmd 'php' @('scripts/check-templates.php')
+    Invoke-Cmd 'php' @('scripts/bill-of-materials.php', 'check-notices')
 })) { Stop-Run }
 
 # ---- 12. forbidden-content scan -----------------------------------------------

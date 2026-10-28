@@ -5,7 +5,7 @@
 # from it by an ordinary user, set up, and the package removed with that user's data
 # kept. NOTHING IS UPLOADED TO THE AUR.
 #
-# Status: built (0.4 groundwork); not run on GitHub yet. The manually started workflow
+# Status: built; run on GitHub (October 2026). The manually started workflow
 # .github/workflows/desktop-trial.yml runs it (the "aur" job, in the archlinux
 # container), with the folder tarball-trial.sh's build step makes: the PKGBUILD, the
 # .install file, the tarball, the newer version's ZIP, product.env (the product's
@@ -18,8 +18,9 @@
 #   1. makepkg builds the package as an ordinary user, and writes .SRCINFO; namcap's
 #      notes on the recipe and the package are printed (not judged);
 #   2. pacman installs it: the program folder in /opt, the two commands, the user
-#      service pointed at /opt, the menu entry, the license and the Omarchy helper,
-#      and pacman's own check of the installed files passes;
+#      service pointed at /opt, the menu entry and its icons (in /usr/share/icons/hicolor,
+#      named by the app id), the license and the Omarchy helper, and pacman's own check
+#      of the installed files passes;
 #   3. an ordinary user starts the app with the command on the PATH, as the user
 #      service would (the container has no systemd to run it): it answers on
 #      127.0.0.1 only, its data folder is in that user's home and private, setup and
@@ -27,7 +28,7 @@
 #      again);
 #   4. the app's own updater refuses to replace /opt (only root can write there) and
 #      changes nothing;
-#   5. pacman removes the package: everything under /opt and /usr is gone, and the
+#   5. pacman removes the package: everything under /opt and /usr (the icons too) is gone, and the
 #      user's data folder is kept.
 
 set -euo pipefail
@@ -93,7 +94,15 @@ package_files_intact() {
 nothing_left() {
     [ ! -e "/opt/$app_id" ] && [ ! -e "/usr/bin/$app_id-run" ] && [ ! -e "/usr/bin/$app_id-launch" ] &&
         [ ! -e "/usr/lib/systemd/user/$app_id.service" ] && [ ! -e "/usr/share/applications/$app_id.desktop" ] &&
-        ! pacman -Q "$package" > /dev/null 2>&1
+        it_no_icons_in /usr/share/icons/hicolor "$app_id" && ! pacman -Q "$package" > /dev/null 2>&1
+}
+
+# Every icon of the app in /usr/share/icons/hicolor belongs to the package.
+icons_owned() {
+    local icon
+    for icon in /usr/share/icons/hicolor/*/apps/"$app_id".png /usr/share/icons/hicolor/scalable/apps/"$app_id".svg; do
+        [ "$(pacman -Qqo "$icon" 2> /dev/null)" = "$package" ] || return 1
+    done
 }
 
 # 1. makepkg, as an ordinary user (it refuses to run as root).
@@ -133,6 +142,12 @@ it_check "the program folder is in /opt/$app_id, with its runner, launcher and s
 it_check "the commands $app_id-run and $app_id-launch are on the PATH" test -x "/usr/bin/$app_id-run" -a -x "/usr/bin/$app_id-launch"
 it_check "the user service runs /opt/$app_id/$app_id-run" grep -qx "ExecStart=/opt/$app_id/$app_id-run" "/usr/lib/systemd/user/$app_id.service"
 it_check "the menu entry runs $app_id-launch" grep -qx "Exec=$app_id-launch" "/usr/share/applications/$app_id.desktop"
+if [ -n "${product_icon_folder:-}" ]; then
+    it_check "the menu entry's icon is Icon=$app_id" grep -qx "Icon=$app_id" "/usr/share/applications/$app_id.desktop"
+    it_check "the icons are in /usr/share/icons/hicolor, named $app_id: a PNG at each of the theme's sizes, and the SVG" \
+        it_icons_in /usr/share/icons/hicolor "$app_id"
+    it_check "pacman knows the icons as the package's own" icons_owned
+fi
 it_check "the license and the Omarchy helper are installed" \
     test -f "/usr/share/licenses/$package/LICENSE" -a -x "/usr/share/$app_id/install-omarchy.sh"
 it_check "the program folder belongs to root and cannot be written by others" \

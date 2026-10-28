@@ -4,7 +4,7 @@
 # rendered, brought up with the image it built, checked, set up through the smoke
 # test, restarted with its data kept, and taken down with its volumes.
 #
-# Status: built (0.4 groundwork); not run on GitHub yet. The manually started
+# Status: built; its results on GitHub are not recorded here yet. The manually started
 # workflow .github/workflows/desktop-trial.yml runs it (the "docker" job), once with
 # SQLite (the default) and once with the optional MariaDB service switched on the way
 # the Compose file's own comment says. It publishes nothing.

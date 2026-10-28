@@ -29,8 +29,10 @@ use Illuminate\Console\Command;
  * On a new computer, give the key with --key-file or --passphrase-file; the
  * passphrase is asked for when it is not given.
  *
- * A restore does not bring the key back, so the install has none afterwards and
- * makes no backups until it has one. --keep-key, with --key-file, keeps that key
+ * A restore does not bring the key back, so a new install has none afterwards and
+ * makes no backups until it has one; the command says so only when no key is set
+ * (an update's rollback restores into the same data folder, whose key stays, and
+ * then it says that new backups go on with that key). --keep-key, with --key-file, keeps that key
  * file as this install's backup key (backup.key in the data folder) once the
  * restore has worked, so new backups are sealed with the key the person already
  * has. It is off unless asked for, is refused before anything is restored when it
@@ -95,6 +97,10 @@ class BackupRestoreCommand extends Command
             $this->newLine();
             $this->components->info('The key file was kept as the backup key of this install, so new backups are sealed with it.');
             $this->line('Keep your own copy of it somewhere other than this computer. Settings > Backups reminds the owner until a copy is saved.');
+        } elseif ($keys->isSet()) {
+            // A key the restore did not touch: an update's rollback restores into the same data folder, whose
+            // backup.key stays, and an install may have its key in the environment.
+            $this->line('New backups go on with this install\'s own backup key, as before the restore.');
         } else {
             $this->line('This install has no backup key yet: run "php artisan anvil:backup:key" to make one, or restore with --keep-key next time to keep the key file you used.');
         }

@@ -1,8 +1,8 @@
 # {{APP_NAME}} - Docker Compose file. Optional; never required.
 #
-# Status: built (0.4 groundwork); started and smoke-tested only in CI (the Docker job
-# of the desktop trial, and the release workflow), which have not run yet. No image is
-# published: load the one a release build made (docker load), or build it from a
+# Status: built; started and smoke-tested only in CI (the Docker job of the desktop
+# trial); the release workflow writes it beside the image it built on GitHub (October
+# 2026). No image is published: load the one a release build made (docker load), or build it from a
 # checkout with build/docker/build-image.sh. Rendered from
 # build/docker/compose.yml.template (list of placeholders:
 # packages/platform/desktop/README.md).

@@ -1,6 +1,6 @@
 # Install on Linux
 
-Status: built (0.4 groundwork), not released. **There is no download yet.** The portable ZIP, the tarball with its installer, the AUR package and the Omarchy helper are all built by the release workflow, which publishes nothing. The portable folder has run in the desktop trial on GitHub (Books 0.3). **The tarball's install, its user service and the AUR package have been tried only by CI jobs that have not run yet** (below), and nothing on this page has been tried on a person's own Linux desktop.
+Status: built (0.4 groundwork), not released. **There is no download yet.** The portable ZIP, the tarball with its installer, the AUR package and the Omarchy helper are all built by the release workflow, which publishes nothing. The portable folder has run in the desktop trial on GitHub (Books 0.3). **The tarball's install, its user service and the AUR package have been tried only by CI jobs** (below; they passed on GitHub in October 2026), and nothing on this page has been tried on a person's own Linux desktop.
 
 The desktop app runs on your own computer, listens only to that computer (127.0.0.1), and keeps your data in your home folder, in `~/.local/share/anvil-books`. The program is the official FrankenPHP release program (PHP and its web server in one file) with the app in a folder beside it. It needs no administrator rights for anything but the AUR package, which pacman installs.
 
@@ -26,7 +26,7 @@ Do not use `sudo`: it installs for you alone and refuses to run as root. It puts
 
 - the program folder in `~/.local/opt/anvil-books` (the same folder as the portable ZIP);
 - the user service in `~/.config/systemd/user/anvil-books.service` (a systemd `--user` service: a background service of your own, with no administrator rights);
-- the menu entry in `~/.local/share/applications/anvil-books.desktop`;
+- the menu entry in `~/.local/share/applications/anvil-books.desktop`, and its icon in `~/.local/share/icons/hicolor` (`anvil-books.png` at each size, and `anvil-books.svg`);
 - the uninstaller in `~/.local/opt/anvil-books-uninstall.sh`.
 
 It asks whether the app should **start when you sign in**. The answer is no unless you type `y`; `--start-at-sign-in` or `--no-start-at-sign-in` answer without asking, and running `./install.sh` again changes it. Without it, the app starts when you open it from the menu.
@@ -45,7 +45,7 @@ Running a newer tarball's `install.sh` over an install is refused, and says to u
 ~/.local/opt/anvil-books-uninstall.sh
 ```
 
-It stops the app, and removes the service, the menu entry, the program folder (with the copies an update keeps beside it) and itself. **Your data folder is kept.** Add `--delete-data` to delete it too, with `~/.config/anvil-books`; it asks again first, and cannot be undone. `uninstall.sh` in any unpacked tarball does the same.
+It stops the app, and removes the service, the menu entry and its icon, the program folder (with the copies an update keeps beside it) and itself. **Your data folder is kept.** Add `--delete-data` to delete it too, with `~/.config/anvil-books`; it asks again first, and cannot be undone. `uninstall.sh` in any unpacked tarball does the same.
 
 ## The AUR package (Arch Linux, Omarchy)
 
@@ -56,7 +56,7 @@ tar -xzf anvil-books-<version>-aur-recipe.tar.gz
 makepkg --syncdeps --install
 ```
 
-It installs the program folder in `/opt/anvil-books`, the commands `anvil-books-launch` and `anvil-books-run`, the user service, the menu entry and the Omarchy helper. It never starts or enables anything: open the app from the menu, and to start it when you sign in, run `systemctl --user enable --now anvil-books.service`. Your data is in your own `~/.local/share/anvil-books`, never in `/opt`.
+It installs the program folder in `/opt/anvil-books`, the commands `anvil-books-launch` and `anvil-books-run`, the user service, the menu entry with its icon (in `/usr/share/icons/hicolor`) and the Omarchy helper. It never starts or enables anything: open the app from the menu, and to start it when you sign in, run `systemctl --user enable --now anvil-books.service`. Your data is in your own `~/.local/share/anvil-books`, never in `/opt`.
 
 Updates come from a newer package. The app's own Settings › Updates does not replace `/opt/anvil-books` (only root can write there) and says so. Removing the package (`sudo pacman -R anvil-books-bin`) leaves every person's data folder alone; stop the app first with `systemctl --user disable --now anvil-books.service`.
 
@@ -79,9 +79,11 @@ Unpack it with `unzip` anywhere in your home folder and run `./anvil-books-run` 
 
 **On GitHub, the desktop trial (Books 0.3):** the official FrankenPHP v1.13.1 program with the app beside it, on GitHub's Ubuntu runner (x86_64). It passed on October 20, 2026 (the first-run steps and their repeat, the extensions, the server on 127.0.0.1 only with no admin port, the smoke test of setup and sign-in), on October 23 with the backup and restore drill and the scheduled backup, and on October 24 (commit 572e50e) with the update trial: an update through Settings › Updates, and a failed update rolled back with the books restored ([details](../../packages/platform/desktop/README.md#open-verification-items)). A single program with the app embedded in it passed too, but is not packaged.
 
-**Built and not run yet (0.4), in the desktop trial workflow:**
+**On GitHub (0.4, passed in October 2026), in the desktop trial workflow:**
 - the **`tarball` job**: the tarball installed by `install.sh` for the runner's user, with systemd's user service manager; the menu entry's command starting the service and opening setup with the code entered (with a stand-in browser); setup; an update to a newer version through Settings › Updates under the service; the start at sign-in turned on and off; the Omarchy keybinding added and removed; the uninstaller keeping the data; installing again over that data; and `--delete-data`;
 - the **`aur` job**: the package built with `makepkg` and installed with `pacman` in an Arch Linux container, the app started from it by an ordinary user (the container runs no systemd) and set up, nothing written into `/opt`, the app's own updater leaving `/opt` alone, and `pacman -R` leaving the data.
+
+Added in 0.5, not run on GitHub yet: the app's icons, installed in the hicolor icon theme (`~/.local/share/icons/hicolor`, or `/usr/share/icons/hicolor` from the AUR package) and removed again by the uninstaller and by `pacman -R`, and the menu entry's words from `product.json`; the trials check both.
 
 On a Windows PC, the tarball was built with a stand-in program and its layout checked, and `install.sh` and `uninstall.sh` were run in a scratch home folder without systemd.
 

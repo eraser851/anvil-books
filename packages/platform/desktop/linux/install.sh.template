@@ -2,7 +2,7 @@
 #
 # {{APP_NAME}} {{VERSION}} for Linux: install for your user account, without root.
 #
-# Status: built (0.4 groundwork); run by the Linux tarball trial on GitHub, not yet
+# Status: built; run by the Linux tarball trial on GitHub (October 2026), not yet
 # on a person's desktop. Template: replace every double-brace placeholder first
 # (list: packages/platform/desktop/README.md). It becomes install.sh in the tarball.
 #
@@ -13,6 +13,8 @@
 #                       this script: the same folder as the portable ZIP)
 #   the user service    ~/.config/systemd/user/{{APP_ID}}.service   (systemd --user)
 #   the menu entry      ~/.local/share/applications/{{APP_ID}}.desktop
+#   the icons           ~/.local/share/icons/hicolor/<size>/apps/{{APP_ID}}.png and
+#                       .../hicolor/scalable/apps/{{APP_ID}}.svg (the menu entry's icon)
 #   the uninstaller     ~/.local/opt/{{APP_ID}}-uninstall.sh
 # It never uses sudo, never installs a system package and never changes a system
 # file. It never touches your data folder, ~/.local/share/{{APP_DIR_NAME}} (or
@@ -95,6 +97,7 @@ config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 unit_dir="$config_home/systemd/user"
 apps_dir="$data_home/applications"
+icons_dir="$data_home/icons/hicolor"
 data="$data_home/{{APP_DIR_NAME}}"
 
 for needed in "$app_id/$app_id-run" "$app_id/$app_id-launch" "$app_id/$app_id.desktop" "$app_id/frankenphp" \
@@ -297,6 +300,30 @@ done < "$program_dir/$app_id.desktop" > "$apps_dir/$app_id.desktop.new"
 mv -f "$apps_dir/$app_id.desktop.new" "$apps_dir/$app_id.desktop"
 if command -v update-desktop-database > /dev/null 2>&1; then
     update-desktop-database "$apps_dir" > /dev/null 2>&1 || true
+fi
+
+# ---- the icons -----------------------------------------------------------------------------
+
+# The tarball's icons/hicolor holds them as the icon theme keeps them, named by the app id, so the
+# menu entry's Icon={{APP_ID}} finds them. Only files of that name are copied.
+icons_installed=no
+if [ -d "$here/icons/hicolor" ]; then
+    while IFS= read -r icon; do
+        relative="${icon#"$here/icons/hicolor/"}"
+        mkdir -p "$icons_dir/$(dirname "$relative")"
+        cp -f "$icon" "$icons_dir/$relative.new"
+        mv -f "$icons_dir/$relative.new" "$icons_dir/$relative"
+        icons_installed=yes
+    done < <(find "$here/icons/hicolor" -type f \( -name "$app_id.png" -o -name "$app_id.svg" \))
+fi
+if [ "$icons_installed" = yes ]; then
+    # A changed folder tells the desktop to look again. An icon cache is refreshed only where there is one
+    # and its tool exists: without a cache the desktop reads the folder itself, and a cache made here would
+    # hide the icons that other programs add later without refreshing it.
+    touch "$icons_dir" 2> /dev/null || true
+    if [ -f "$icons_dir/icon-theme.cache" ] && command -v gtk-update-icon-cache > /dev/null 2>&1; then
+        gtk-update-icon-cache --quiet --force --ignore-theme-index "$icons_dir" > /dev/null 2>&1 || true
+    fi
 fi
 
 # ---- the user service --------------------------------------------------------------------

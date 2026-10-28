@@ -47,6 +47,8 @@ class BillOfMaterialsScriptTest extends TestCase
         ]));
         file_put_contents($this->root.'/vendor/acme/widgets/LICENSE', "Widgets license text.\n");
         file_put_contents($this->root.'/node_modules/@fontsource/inter/LICENSE', "Inter font license text.\n");
+        $this->writeNotices('v1.13.1');
+        $this->writeWorkflowPins('v1.13.1');
 
         $this->beforeApplicationDestroyed(function (): void {
             foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $item) {
@@ -54,6 +56,44 @@ class BillOfMaterialsScriptTest extends TestCase
             }
             @rmdir($this->root);
         });
+    }
+
+    /**
+     * A small folder of license texts for a FrankenPHP version, shaped like
+     * packages/platform/desktop/notices/frankenphp-<tag>: FrankenPHP's, PHP's and Caddy's, and one library.
+     */
+    private function writeNotices(string $tag): string
+    {
+        $folder = $this->root.'/packages/platform/desktop/notices/frankenphp-'.$tag;
+        mkdir($folder.'/texts', 0700, true);
+        $components = [];
+
+        foreach ([
+            ['frankenphp', 'program', 'FrankenPHP', ltrim($tag, 'v'), 'MIT', 'https://github.com/php/frankenphp', $tag, "FrankenPHP license text.\n"],
+            ['php', 'component', 'PHP', '8.5.12', 'PHP-3.01', 'https://github.com/php/php-src', 'php-8.5.12', "PHP license text.\n"],
+            ['caddy', 'component', 'Caddy', '2.11.7', 'Apache-2.0', 'https://github.com/caddyserver/caddy', 'v2.11.7', "Caddy license text.\n"],
+            ['zlib', 'library', 'zlib', '1.3.2', 'Zlib', 'https://zlib.example.org/zlib', 'v1.3.2', "zlib license text.\n"],
+        ] as [$name, $kind, $project, $version, $license, $repository, $ref, $text]) {
+            file_put_contents($folder.'/texts/'.$name.'.txt', $text);
+            $components[] = [
+                'name' => $name, 'kind' => $kind, 'project' => $project, 'version' => $version, 'license' => $license,
+                'file' => 'texts/'.$name.'.txt', 'repository' => $repository, 'ref' => $ref, 'commit' => '', 'paths' => ['LICENSE'],
+                'urls' => [], 'sha256' => hash('sha256', $text), 'version_basis' => 'a test', 'note' => '',
+            ];
+        }
+
+        file_put_contents($folder.'/sources.json', json_encode(['frankenphp' => $tag, 'components' => $components], JSON_PRETTY_PRINT));
+
+        return $folder;
+    }
+
+    private function writeWorkflowPins(string $tag, ?string $packageTag = null): void
+    {
+        @mkdir($this->root.'/.github/workflows', 0700, true);
+
+        foreach (['release.yml' => $tag, 'desktop-trial.yml' => $tag, 'desktop-package.yml' => $packageTag ?? $tag] as $file => $pin) {
+            file_put_contents($this->root.'/.github/workflows/'.$file, "env:\n  PINNED_VERSION: '{$pin}'\n");
+        }
     }
 
     /** @param  list<string>  $arguments */
@@ -92,9 +132,18 @@ class BillOfMaterialsScriptTest extends TestCase
             'pkg:composer/acme/widgets@v2.3.4',
             'pkg:composer/anvil/core@0.1.0',
             'pkg:docker/dunglas/frankenphp@sha256%3A'.str_repeat('b', 64).'?tag=1.13.1-php8.5',
+            'pkg:generic/zlib@1.3.2',
+            'pkg:github/caddyserver/caddy@v2.11.7',
             'pkg:github/php/frankenphp@v1.13.1',
+            'pkg:github/php/php-src@php-8.5.12',
             'pkg:npm/%40fontsource/inter@5.3.0',
-        ], $purls, 'the runtime packages, FrankenPHP and the base image; no development or optional package');
+        ], $purls, 'the runtime packages, FrankenPHP and what is built into it, and the base image; no development or optional package');
+
+        $php = $byPurl['pkg:github/php/php-src@php-8.5.12'];
+        $this->assertSame('library', $php['type']);
+        $this->assertSame([['expression' => 'PHP-3.01']], $php['licenses']);
+        $this->assertContains(['name' => 'anvil:inside', 'value' => 'frankenphp v1.13.1'], $php['properties']);
+        $this->assertSame([['type' => 'vcs', 'url' => 'https://github.com/php/php-src']], $php['externalReferences']);
 
         $widgets = $byPurl['pkg:composer/acme/widgets@v2.3.4'];
         $this->assertSame([['expression' => 'MIT OR Apache-2.0']], $widgets['licenses']);
@@ -139,6 +188,68 @@ class BillOfMaterialsScriptTest extends TestCase
         $this->assertStringNotContainsString('vite', $text);
         $this->assertStringNotContainsString('multiplex', $text);
         $this->assertStringNotContainsString('acme/test-tool', $text);
+        $this->assertStringContainsString('=== php 8.5.12 (PHP-3.01), built into frankenphp v1.13.1 ===', $text);
+        $this->assertStringContainsString('PHP license text.', $text);
+        $this->assertStringContainsString('Caddy license text.', $text);
+        $this->assertStringContainsString('zlib license text.', $text);
+        $this->assertStringNotContainsString('not collected here yet', $text);
+    }
+
+    public function test_the_notices_take_frankenphps_own_text_from_the_folder_when_none_is_given(): void
+    {
+        $result = $this->script(['notices', '--version', '0.5.0-preview.1', '--frankenphp', 'v1.13.1']);
+
+        $this->assertSame(0, $result->exitCode(), $result->errorOutput());
+        $this->assertStringContainsString("FrankenPHP license text.\n", $result->output());
+    }
+
+    public function test_a_frankenphp_version_without_its_license_texts_is_refused(): void
+    {
+        foreach (['sbom', 'notices'] as $command) {
+            $result = $this->script([$command, '--version', '0.5.0', '--frankenphp', 'v1.14.0']);
+
+            $this->assertSame(1, $result->exitCode(), $command);
+            $this->assertStringContainsString('There are no license texts for this FrankenPHP version', $result->errorOutput());
+        }
+    }
+
+    public function test_a_license_text_that_is_not_the_one_recorded_is_refused(): void
+    {
+        file_put_contents($this->root.'/packages/platform/desktop/notices/frankenphp-v1.13.1/texts/caddy.txt', "Something else.\n");
+
+        $result = $this->script(['notices', '--version', '0.5.0', '--frankenphp', 'v1.13.1']);
+
+        $this->assertSame(1, $result->exitCode());
+        $this->assertStringContainsString('texts/caddy.txt is not the text sources.json records', $result->errorOutput());
+    }
+
+    public function test_check_notices_passes_when_the_pinned_version_has_its_folder_whole(): void
+    {
+        $result = $this->script(['check-notices']);
+
+        $this->assertSame(0, $result->exitCode(), $result->output());
+        $this->assertStringContainsString('PASS: FrankenPHP v1.13.1 (pinned in 3 workflows) has its license texts: 4 components', $result->output());
+    }
+
+    public function test_check_notices_fails_for_a_pin_without_a_folder_or_pins_that_differ(): void
+    {
+        $this->writeWorkflowPins('v1.14.0');
+        $missing = $this->script(['check-notices']);
+        $this->assertSame(1, $missing->exitCode());
+        $this->assertStringContainsString('FAIL: There are no license texts for this FrankenPHP version', $missing->output());
+
+        $this->writeWorkflowPins('v1.13.1', 'v1.14.0');
+        $differ = $this->script(['check-notices']);
+        $this->assertSame(1, $differ->exitCode());
+        $this->assertStringContainsString('FAIL: the workflows pin different FrankenPHP versions', $differ->output());
+    }
+
+    public function test_the_repositorys_own_pin_has_its_folder(): void
+    {
+        $result = Process::path(base_path())->timeout(60)->run([PHP_BINARY, 'scripts/bill-of-materials.php', 'check-notices']);
+
+        $this->assertSame(0, $result->exitCode(), $result->output());
+        $this->assertStringStartsWith('PASS: FrankenPHP v', $result->output());
     }
 
     public function test_it_refuses_a_missing_lock_file_and_a_bad_command_line(): void

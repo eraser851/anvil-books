@@ -191,7 +191,7 @@ The scheduler only decides *when*. Something has to run it:
   * * * * * cd /path/to/anvil-books && php artisan schedule:run >> /dev/null 2>&1
   ```
 
-- **On the desktop app:** the app runs the scheduler for you while it is open: see [the desktop app's own scheduler](#the-desktop-apps-own-scheduler). It is built and tested in PHP; the launchers that start it have not yet run in a desktop trial.
+- **On the desktop app:** the app runs the scheduler for you while it is open: see [the desktop app's own scheduler](#the-desktop-apps-own-scheduler). It is built and tested in PHP, and the desktop trial on GitHub has seen it make the daily backup on Windows and Linux.
 
 #### The desktop app's own scheduler
 

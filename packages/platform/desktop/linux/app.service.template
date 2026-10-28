@@ -1,6 +1,6 @@
 # {{APP_NAME}} - systemd user service template.
 #
-# Status: built (0.4 groundwork); run by the Linux tarball trial on GitHub, not yet
+# Status: built; run by the Linux tarball trial on GitHub (October 2026), not yet
 # on a person's desktop. Replace every double-brace placeholder first (list:
 # packages/platform/desktop/README.md). It becomes {{APP_ID}}.service.
 #

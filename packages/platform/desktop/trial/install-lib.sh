@@ -3,7 +3,7 @@
 # package trial (aur-trial.sh) and the Docker Compose trial
 # (build/docker/compose-trial.sh). A library: they source it.
 #
-# Status: built (0.4 groundwork); the trials that use it have not run on GitHub yet.
+# Status: built; the trials that use it have run on GitHub (October 2026).
 #
 # Every check prints a line that starts with PASS: or FAIL:, and it_finish ends the
 # script with an error when one failed, so a trial step is green or clearly failing.
@@ -29,6 +29,9 @@
 #   it_ci_only                  stops unless this is CI (CI=true) or TRIAL_ALLOW_INSTALL=1:
 #                               the install trials install the real product for the user
 #                               they run as, which is meant for a throwaway runner only
+#   it_icons_in FOLDER ID       whether a hicolor icon folder holds the app's icons, named
+#                               by its id: a PNG at each of it_icon_sizes, and the SVG
+#   it_no_icons_in FOLDER ID    whether no icon named by the id is left in it
 #
 # Paths given to curl go through it_path, which on Git Bash (Windows) gives the form
 # curl understands.
@@ -44,6 +47,8 @@ it_location=''
 it_body=''
 it_finish_hook=''
 it_secrets=()
+# The hicolor sizes the packages install the icons at (package/package.sh's list).
+it_icon_sizes='16 24 32 48 64 128 192 256 512'
 
 it_begin() {
     it_title="$1"
@@ -211,4 +216,24 @@ it_ci_only() {
         echo "       Set TRIAL_ALLOW_INSTALL=1 to run it anyway." >&2
         exit 2
     fi
+}
+
+it_icons_in() {
+    local folder="$1" id="$2" size file
+    for size in $it_icon_sizes; do
+        file="$folder/${size}x$size/apps/$id.png"
+        if [ ! -s "$file" ] || [ "$(head -c 4 "$file" | tail -c 3)" != PNG ]; then
+            echo "missing, or not a PNG picture: $file" >&2
+            return 1
+        fi
+    done
+    file="$folder/scalable/apps/$id.svg"
+    if [ ! -s "$file" ] || ! grep -q '<svg' "$file"; then
+        echo "missing, or not an SVG drawing: $file" >&2
+        return 1
+    fi
+}
+
+it_no_icons_in() {
+    [ -z "$(find "$1" -type f \( -name "$2.png" -o -name "$2.svg" \) 2> /dev/null | head -n 1)" ]
 }

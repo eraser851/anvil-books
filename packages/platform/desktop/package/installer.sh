@@ -5,10 +5,10 @@
 # installer holds exactly the folder the ZIP holds, and windows/installer.iss.template
 # is rendered beside it and compiled.
 #
-# Status: built (0.4 groundwork); compiled only on GitHub's Windows runner (the
-# release workflow and the Windows installer trial), which has not run yet. It
-# publishes nothing and signs nothing: the installer is not code-signed (signing
-# waits for the public repository and the open-source signing program).
+# Status: built; compiled on GitHub's Windows runner by the Windows installer trial
+# and the release workflow, both of which have run (October 2026). It publishes
+# nothing and signs nothing: the installer is not code-signed (signing waits for the
+# public repository and the open-source signing program).
 #
 # Usage:    bash packages/platform/desktop/package/installer.sh [--render-only] <windows-zip> <public-key-file> <out-dir>
 #
@@ -110,14 +110,21 @@ sed \
     -e "s|{{STAGING_DIR}}|staging|g" \
     -e "s|{{OUTPUT_DIR}}|..|g" \
     -e 's|{{LICENSE_FILE}}|staging\\LICENSE|g' \
-    -e "s|{{ICON_FILE}}|$product_id.ico|g" \
+    -e "s|{{ICON_FILE}}|staging\\\\$product_id.ico|g" \
     -e "s|{{SIGN_TOOL_NAME}}|signtool|g" \
     "$desktop/windows/installer.iss.template" |
     sed -e '/^AppPublisherURL=$/d' -e '/^AppSupportURL=$/d' -e 's/\r$//' -e 's/$/\r/' > "$iss"
 if grep -q '{{' "$iss"; then
     die "placeholders are left in $iss"
 fi
-echo "Rendered $iss (version $version, data folder $data_folder)."
+# The app's icon is in the program folder (package.sh copies it there from the product's icons). A product
+# without icons gets Inno Setup's own icon for the installer, and the program's for the shortcuts.
+icon="app's own icon"
+if [ ! -f "$source_dir/staging/$product_id.ico" ]; then
+    sed -i -e '/^SetupIconFile=/d' -e "s/{app}\\\\$product_id\\.ico/{app}\\\\frankenphp.exe/g" "$iss"
+    icon="no icon of the product's own"
+fi
+echo "Rendered $iss (version $version, data folder $data_folder, $icon)."
 
 if [ "$render_only" = yes ]; then
     exit 0

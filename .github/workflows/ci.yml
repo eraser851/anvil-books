@@ -5,17 +5,22 @@
 #   checks  PHP 8.4: composer validate, PHP syntax, code style, compiled views, the tests
 #           on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end
 #           build, the palette contrast check, the Markdown link check, the build-template
-#           check, the forbidden-content scan and the dependency audits.
+#           check, the third-party notices of the pinned FrankenPHP, Omarchy's themes
+#           (its pinned release's theme files, read by Follow Omarchy; this step needs the
+#           network and is not in scripts/ci-local), the forbidden-content scan and the
+#           dependency audits.
 #   tests   the test suite on PHP 8.3 and 8.4, each against SQLite, MySQL 8.0 and
 #           MariaDB 11.8 (the two database servers run as service containers).
 #   browser the standing browser test (tests/browser/accessibility.cjs, plan R8, R9,
 #           BM17) on the built app with SQLite: a fixed sample on pull requests, every
 #           theme, mode and width on main. It is not in scripts/ci-local.
 #
-# This file has not run on GitHub yet: a green run is verified only after the first push.
+# It runs on GitHub on every push (since October 2026).
 #
 # Dependabot keeps the action versions below up to date (.github/dependabot.yml), so
-# they are pinned to major version tags only.
+# they are pinned to major version tags only. Each is a major version that runs on
+# Node.js 24 (its action.yml says "using: node24"): checkout v7, setup-node v7,
+# upload-artifact v7, download-artifact v8, and setup-php v2.
 
 name: CI
 
@@ -40,7 +45,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up PHP 8.4
         uses: shivammathur/setup-php@v2
@@ -51,7 +56,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -128,6 +133,38 @@ jobs:
       - name: Build templates
         run: php scripts/check-templates.php
 
+      # The license texts of what the desktop program holds are gathered once per pinned FrankenPHP version
+      # (plan decision R10): the version the workflows pin must have its folder, whole.
+      - name: Third-party notices for the pinned FrankenPHP (packages/platform/desktop/notices)
+        run: php scripts/bill-of-materials.php check-notices
+
+      # Follow Omarchy reads the theme files Omarchy keeps (plan scope 5). The pinned release's theme files
+      # are fetched (the colors.toml and alacritty.toml of each theme; nothing of it runs) and the app's
+      # reader is run on every theme. To move the pin, set both values to a release and its commit.
+      - name: Omarchy's themes (the pinned release, read by Follow Omarchy)
+        env:
+          OMARCHY_VERSION: 'v4.0.6'
+          OMARCHY_COMMIT: '237f1b4071a0bff2296c6d740ba2b9fd695ebfa0'
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/omarchy"
+          git init --quiet "$repo"
+          git -C "$repo" remote add origin https://github.com/omacom/omarchy.git
+          git -C "$repo" fetch --quiet --depth 1 --filter=blob:none origin "refs/tags/$OMARCHY_VERSION"
+          commit="$(git -C "$repo" rev-parse 'FETCH_HEAD^{commit}')"
+          if [ "$commit" != "$OMARCHY_COMMIT" ]; then
+            echo "Omarchy $OMARCHY_VERSION is commit $commit, not the pinned $OMARCHY_COMMIT." >&2
+            exit 1
+          fi
+          git -C "$repo" ls-tree -d --name-only "$commit" themes/ | while read -r theme; do
+            mkdir -p "$repo/$theme"
+          done
+          git -C "$repo" ls-tree -r --name-only "$commit" themes/ | grep -E '^themes/[^/]+/(colors|alacritty)\.toml$' | while read -r file; do
+            git -C "$repo" show "$commit:$file" > "$repo/$file"
+          done
+          php scripts/check-omarchy-themes.php "$repo/themes" | tee "$RUNNER_TEMP/omarchy-themes.txt"
+          echo "Omarchy $OMARCHY_VERSION: $(tail -n 1 "$RUNNER_TEMP/omarchy-themes.txt")" >> "$GITHUB_STEP_SUMMARY"
+
       # The private list of forbidden names lives outside the repository, so it is not
       # available in CI. This run checks file names and secret patterns only. Run the
       # full scan, with the private list, on your own computer before every push
@@ -192,7 +229,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
@@ -258,7 +295,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up PHP 8.4
         uses: shivammathur/setup-php@v2
@@ -269,7 +306,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -299,7 +336,7 @@ jobs:
 
       - name: Keep the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-report
           path: ${{ runner.temp }}/browser-report

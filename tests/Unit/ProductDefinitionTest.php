@@ -63,6 +63,53 @@ class ProductDefinitionTest extends TestCase
         $this->assertSame(['data' => 'records', 'organization' => 'household', 'organization_help' => '', 'prerelease' => '', 'summary_accent' => ''], $product->words, 'The optional words are empty when left out.');
         $this->assertSame(['imports_scratch' => 'Work in progress, rebuilt on the next import.'], $product->excludedTables);
         $this->assertSame([], $product->trialSetup, 'A product with no steps of its own gives the trial nothing to answer.');
+        $this->assertSame(['', [], []], [$product->menuGenericName, $product->menuCategories, $product->menuKeywords], 'No menu words: the menu entry leaves those lines out.');
+    }
+
+    public function test_the_menu_entrys_words_come_from_desktop_menu(): void
+    {
+        $books = ProductDefinition::load(base_path('product.json'));
+
+        $this->assertSame('Bookkeeping', $books->menuGenericName);
+        $this->assertSame(['Office', 'Finance'], $books->menuCategories);
+        $this->assertSame(['bookkeeping', 'invoices', 'accounting'], $books->menuKeywords);
+
+        $data = self::valid();
+        $data['desktop']['menu'] = ['generic_name' => 'Personal finance', 'categories' => ['Office', 'X-Anvil'], 'keywords' => ['budget', 'money in and out']];
+        $keep = ProductDefinition::fromArray($data);
+
+        $this->assertSame('Personal finance', $keep->menuGenericName);
+        $this->assertSame(['Office', 'X-Anvil'], $keep->menuCategories);
+        $this->assertSame(['budget', 'money in and out'], $keep->menuKeywords);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function wrongMenus(): array
+    {
+        return [
+            'not a section' => ['Bookkeeping', 'desktop.menu must hold'],
+            'a generic name with a semicolon' => [['generic_name' => 'Books; ledgers'], 'desktop.menu.generic_name'],
+            'a generic name on two lines' => [['generic_name' => "Books\nLedgers"], 'desktop.menu.generic_name'],
+            'categories as text' => [['categories' => 'Office;Finance;'], 'desktop.menu.categories must be a list'],
+            'a category with a space' => [['categories' => ['Office', 'Personal Finance']], 'desktop.menu.categories must be menu category names'],
+            'a keyword with a semicolon' => [['keywords' => ['budget;money']], 'desktop.menu.keywords must each be'],
+            'a keyword with a backslash' => [['keywords' => ['budget\\n']], 'desktop.menu.keywords must each be'],
+            'an empty keyword' => [['keywords' => [' ']], 'desktop.menu.keywords must each be'],
+        ];
+    }
+
+    #[DataProvider('wrongMenus')]
+    public function test_menu_words_a_desktop_entry_cannot_hold_are_refused(mixed $menu, string $message): void
+    {
+        $data = self::valid();
+        $data['desktop']['menu'] = $menu;
+
+        try {
+            ProductDefinition::fromArray($data);
+            $this->fail('A wrong desktop.menu was accepted.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString($message, $exception->getMessage());
+        }
     }
 
     /** @return array<string, array{callable(array<string, mixed>): array<string, mixed>, string}> */

@@ -4,8 +4,9 @@
 # manually started workflow .github/workflows/desktop-trial.yml calls them in
 # order; they can also be run by hand. See packages/platform/desktop/README.md.
 #
-# Status: planned; not built or tested on GitHub. It publishes nothing, creates
-# no release and holds no secret.
+# Status: built; the desktop trial workflow runs it on GitHub (its folder, embedded
+# and windows jobs passed, October 2026). It publishes nothing, creates no release
+# and holds no secret.
 #
 # Usage:    bash packages/platform/desktop/trial/run-trial.sh <step> [argument]
 #
@@ -594,6 +595,20 @@ step_first_run() {
     echo "PASS: the first-run steps worked, and a repeat changed nothing."
 }
 
+# Caddy's two warnings that the 0.4 trial logs showed at every start ("not formatted", and HTTP/2 and
+# HTTP/3 skipped without TLS), as a summary row. Not judged: they are cosmetic, and the file is fixed for
+# both (tabs, and "protocols h1").
+caddy_warnings() {
+    local found=()
+    grep -q 'not formatted' "$1" && found+=("not formatted")
+    grep -q 'skipped because it requires TLS' "$1" && found+=("HTTP/2 or HTTP/3 skipped")
+    if [ "${#found[@]}" -eq 0 ]; then
+        row "Caddy's warnings" "none (formatted; HTTP/1.1 only)"
+    else
+        row "Caddy's warnings (not judged)" "$(IFS=,; echo "${found[*]}"); see validate.txt"
+    fi
+}
+
 # Checks the rendered Caddyfile with "validate" before the server is started with it. A setting that
 # FrankenPHP does not know (the PHP upload limits in the global block, for one) stops the server from
 # starting; here it is found, and named, first.
@@ -607,6 +622,7 @@ step_validate() {
         if ( inst_env 1; "$(inst_launcher 1)" --validate ) > "$out" 2>&1; then
             row "Caddyfile" "accepted by \"validate\" (it holds the PHP upload limits)"
             echo "PASS: the Caddyfile is accepted by \"validate\"."
+            caddy_warnings "$out"
             return 0
         fi
     else
@@ -621,6 +637,7 @@ step_validate() {
         ) > "$out" 2>&1; then
             row "Caddyfile" "accepted by \"validate\" (it holds the PHP upload limits)"
             echo "PASS: the Caddyfile is accepted by \"validate\"."
+            caddy_warnings "$out"
             return 0
         fi
     fi

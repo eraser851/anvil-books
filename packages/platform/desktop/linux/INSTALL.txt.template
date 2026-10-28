@@ -19,8 +19,9 @@ In this folder, in a terminal:
     ./install.sh
 
 It copies the program folder to ~/.local/opt/{{APP_ID}}, adds the user service
-(~/.config/systemd/user/{{APP_ID}}.service) and the menu entry
-(~/.local/share/applications/{{APP_ID}}.desktop). It asks whether the app should
+(~/.config/systemd/user/{{APP_ID}}.service), the menu entry
+(~/.local/share/applications/{{APP_ID}}.desktop) and its icon (in
+~/.local/share/icons/hicolor). It asks whether the app should
 start when you sign in; the answer is no unless you type y (or give
 --start-at-sign-in). Then open {{APP_NAME}} from your applications menu. The
 first time, it opens the setup pages with the setup code already entered.
@@ -59,8 +60,8 @@ Removing it
 
     ~/.local/opt/{{APP_ID}}-uninstall.sh
 
-It stops the app and removes the program, the service and the menu entry. Your
-data folder is kept. Add --delete-data to delete it as well.
+It stops the app and removes the program, the service, the menu entry and its
+icon. Your data folder is kept. Add --delete-data to delete it as well.
 
 License
 -------

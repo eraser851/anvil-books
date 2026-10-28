@@ -3,8 +3,8 @@
 # build-image.sh - builds the container image for Docker Compose, and renders the
 # Compose file for it.
 #
-# Status: built (0.4 groundwork); run only by CI (the Docker job of the desktop
-# trial, and the release workflow), which has not run yet. It publishes nothing: the
+# Status: built; run only by CI (the Docker job of the desktop trial, and the release
+# workflow, which built the image on GitHub in October 2026). It publishes nothing: the
 # image stays on the machine that built it, and DOCKER_SAVE=1 writes it to a file.
 #
 # Usage:    bash build/docker/build-image.sh <version> <out-dir>

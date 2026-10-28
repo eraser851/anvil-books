@@ -38,7 +38,7 @@ Anvil Books must work on SQLite, MySQL 8 and MariaDB 11.8. The rule for every ch
 - **The tests must pass on all three databases.** A change is not ready for review until they do.
 - SQLite is the default and runs in memory. Choose another database with the `ANVIL_TEST_DB` environment variable (`sqlite`, `mysql` or `mariadb`), and point the usual `DB_` settings at a test database.
 - Never run the tests against a database that holds real data. Use an empty database made for testing.
-- Continuous integration (checks that run on every push and pull request) is set up in `.github/workflows/ci.yml` to run all three, on PHP 8.3 and 8.4. It has not run on GitHub yet. Run the same checks yourself first with `scripts/ci-local.ps1` (Windows) or `scripts/ci-local.sh` (Linux): see `scripts/README.md`.
+- Continuous integration (checks that run on every push and pull request) is set up in `.github/workflows/ci.yml` to run all three, on PHP 8.3 and 8.4, and it runs on GitHub on every push. Run the same checks yourself first with `scripts/ci-local.ps1` (Windows) or `scripts/ci-local.sh` (Linux): see `scripts/README.md`.
 
 If you cannot run MySQL or MariaDB, say so in your pull request, and a maintainer will run those two for you.
 

@@ -1,8 +1,9 @@
 ; {{APP_NAME}} - Inno Setup script template.
 ;
-; Status: built (0.4 groundwork), unsigned. package/installer.sh renders it and
-; compiles it with Inno Setup 6.3 or newer; the Windows installer trial and the
-; release workflow do that on GitHub's Windows runner, and neither has run yet.
+; Status: built, unsigned. package/installer.sh renders it and compiles it with Inno
+; Setup 6.3 or newer; the Windows installer trial (installed, updated and uninstalled,
+; October 2026) and the release workflow (the first 0.4 preview) did that on GitHub's
+; Windows runner.
 ;
 ; Replace every double-brace placeholder (the list is in packages/platform/desktop/README.md)
 ; before giving this file to the Inno Setup compiler. Inno Setup reads a double
@@ -14,7 +15,10 @@
 ;   php.ini, the Caddyfile, the launcher and the app folder; see "The Windows folder"
 ;   in packages/platform/desktop/README.md), exactly as the portable ZIP holds it,
 ;   in %LOCALAPPDATA%\Programs\{{APP_NAME}};
-; - a Start-menu shortcut that runs the launcher, and a desktop shortcut if asked;
+; - a Start-menu shortcut that runs the launcher, and a desktop shortcut if asked,
+;   both with the app's own icon ({{APP_ID}}.ico, which package/package.sh puts in
+;   the program folder; the installer, the uninstaller and the Installed apps entry
+;   use it too);
 ; - only if the person ticks the box, a scheduled task that starts the app at
 ;   sign-in (off by default);
 ; - an entry in Installed apps, whose uninstaller is kept beside the program
@@ -64,10 +68,12 @@ OutputBaseFilename={{APP_ID}}-{{VERSION}}-windows-x86_64-setup
 ; The license is shown, not "accepted": the GNU AGPL does not ask anyone to accept
 ; it in order to run the program.
 InfoBeforeFile={{LICENSE_FILE}}
-; There is no icon of the app's own yet; the installer uses Inno Setup's.
-;SetupIconFile={{ICON_FILE}}
+; The app's own icon, from the program folder: for the installer and the uninstaller
+; themselves, and for the Installed apps entry. An update swaps the program folder
+; whole, and the new one holds the icon at the same path.
+SetupIconFile={{ICON_FILE}}
 UninstallDisplayName={{APP_NAME}}
-UninstallDisplayIcon={app}\{{BINARY_NAME}}.exe
+UninstallDisplayIcon={app}\{{APP_ID}}.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -105,9 +111,9 @@ Source: "{{STAGING_DIR}}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdi
 
 [Icons]
 ; The shortcut runs the launcher, not the program itself. The launcher starts the
-; program if needed, waits for it, then opens the app window.
-Name: "{autoprograms}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{BINARY_NAME}}.exe"; Comment: "{{APP_SUMMARY}}"
-Name: "{autodesktop}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{BINARY_NAME}}.exe"; Comment: "{{APP_SUMMARY}}"; Tasks: desktopicon
+; program if needed, waits for it, then opens the app window. Its icon is the app's.
+Name: "{autoprograms}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{APP_ID}}.ico"; Comment: "{{APP_SUMMARY}}"
+Name: "{autodesktop}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{APP_ID}}.ico"; Comment: "{{APP_SUMMARY}}"; Tasks: desktopicon
 
 [Run]
 ; The sign-in task. The launcher creates it, for the signed-in person only, at their
@@ -246,6 +252,20 @@ begin
       end;
     end;
   end;
-  if (CurUninstallStep = usPostUninstall) and DeleteData and DirExists(DataFolder()) then
-    DelTree(DataFolder(), True, True, True);
+  { Inno Setup does not log what DelTree does, so the uninstall log says it here. }
+  if CurUninstallStep = usPostUninstall then
+  begin
+    if not DeleteData then
+      Log('Data folder kept (not asked to delete it): ' + DataFolder())
+    else if not DirExists(DataFolder()) then
+      Log('Data folder: asked to delete it, and there was none at ' + DataFolder())
+    else
+    begin
+      DelTree(DataFolder(), True, True, True);
+      if DirExists(DataFolder()) then
+        Log('Data folder: asked to delete it, and it could not be deleted completely: ' + DataFolder())
+      else
+        Log('Data folder deleted, as asked: ' + DataFolder());
+    end;
+  end;
 end;

@@ -80,7 +80,9 @@ function layout() {
       shown = el.textContent.replace(/\s+/g, ' ').trim();
       need = el.scrollWidth > el.clientWidth + 1 ? room + 2 : 0;
     } else {
-      shown = type === 'password' ? '' : (el.value || el.placeholder || '');
+      // A text field's own words are its placeholder. What someone typed, or a bank's
+      // text, may run past the end of the field and scroll inside it, as in any field.
+      shown = type === 'password' || el.value ? '' : (el.placeholder || '');
       need = width(shown, s) + 1;
     }
     if (shown && need > room + 0.5) cut.push(`${desc(el)} "${shown.slice(0, 40)}" needs ${Math.ceil(need)} px, has ${Math.floor(room)} px`);

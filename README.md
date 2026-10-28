@@ -40,9 +40,9 @@ You cannot download Anvil Books today: nothing has been released. These are the 
 
 | Path | What it will be | Status |
 |---|---|---|
-| Desktop app | An app you click to start: a per-user installer or a portable ZIP on Windows; a tarball that installs for one person (with a menu entry and a background service), an AUR package or a portable ZIP on Linux. macOS later. Your data stays in a folder on your own computer. | Built as previews, not released. The portable ZIP has run on GitHub and by hand; the installer, the tarball and the AUR package have CI trials that have not run yet |
+| Desktop app | An app you click to start: a per-user installer or a portable ZIP on Windows; a tarball that installs for one person (with a menu entry and a background service), an AUR package or a portable ZIP on Linux. macOS later. Your data stays in a folder on your own computer. | Built as previews, not released. The portable ZIP has run on GitHub and by hand; the installer, the tarball and the AUR package have passed their CI trials on GitHub (October 2026) |
 | Web-host ZIP | A ZIP file for ordinary web hosting. You upload it, then finish setup in your browser with a setup wizard. | Planned |
-| Docker Compose | An optional file for people who already run containers, with the data in a volume and the port on this computer only. It will never be required. | Built, not released; its CI trial has not run yet |
+| Docker Compose | An optional file for people who already run containers, with the data in a volume and the port on this computer only. It will never be required. | Built, not released; the release workflow has built its image on GitHub |
 
 Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests run on all three; so far that has been checked on a developer machine, not yet on GitHub.
 

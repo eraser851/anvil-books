@@ -1,6 +1,6 @@
 # Upgrading
 
-Status: built for the desktop app (not yet run on a real desktop build); planned for web hosting
+Status: built for the desktop app (run on real desktop builds by the desktop trial on GitHub, not yet on a person's own desktop); planned for web hosting
 
 This page is the overview of moving to a newer version of Anvil Books without losing data. Checking for updates is always something you start yourself: the app never contacts anyone on its own.
 

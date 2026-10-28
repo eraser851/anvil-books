@@ -1,6 +1,6 @@
 # Install on Windows
 
-Status: built (0.4 groundwork), not released. **There is no download yet.** The installer and the portable ZIP are built by the release workflow, which publishes nothing. The portable ZIP has run in the desktop trial on GitHub and in the maintainer's hands-on check (Books 0.3). **The installer has been tried only by a CI job that has not run yet** (below), and it is **not code-signed**.
+Status: built (0.4 groundwork), not released. **There is no download yet.** The installer and the portable ZIP are built by the release workflow, which publishes nothing. The portable ZIP has run in the desktop trial on GitHub and in the maintainer's hands-on check (Books 0.3). **The installer has been tried only by a CI job** (below; it passed on GitHub on October 28, 2026), and it is **not code-signed**.
 
 The desktop app is a folder that you start with a click. It runs on your own computer, listens only to that computer (so nobody else on your network can reach it), and keeps your data in your own profile, in `%LOCALAPPDATA%\anvil-books`. The folder holds the program that serves the app (the official FrankenPHP release), the PHP files it needs, a `php.ini`, a small launcher script and an `app` folder with Anvil Books itself. Windows does not get a single file, because the Windows build of that program comes with PHP's own library files. Neither way needs administrator rights.
 
@@ -59,7 +59,7 @@ Unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt
 
 **The maintainer's hands-on check (Books 0.3):** the portable ZIP on a clean Windows computer, from `start.cmd` to setup, backups, an update and a restore ([the check](desktop-hands-on-check.md)).
 
-**Built and not run yet (0.4): the `installer` job** of the desktop trial workflow, on GitHub's Windows runner: the installer run silently; the program folder in `%LOCALAPPDATA%\Programs` exactly the package's; the uninstaller beside it and the Installed apps entry; the Start-menu shortcut; no desktop shortcut and no sign-in task unless asked; the app started with the shortcut's command, set up, given a backup key and a backup; the app's own update with the portable ZIP; a newer installer over the running app; the sign-in task turned on and off; the silent uninstall keeping the data whole; installing again over that data; and `/DELETEDATA`.
+**On GitHub (0.4, passed on October 28, 2026, 42 checks): the `installer` job** of the desktop trial workflow, on GitHub's Windows runner: the installer run silently; the program folder in `%LOCALAPPDATA%\Programs` exactly the package's; the uninstaller beside it and the Installed apps entry; the Start-menu shortcut; no desktop shortcut and no sign-in task unless asked; the app started with the shortcut's command, set up, given a backup key and a backup; the app's own update with the portable ZIP; a newer installer over the running app; the sign-in task turned on and off; the silent uninstall keeping the data whole; installing again over that data; and `/DELETEDATA`. Added in 0.5, not run on GitHub yet: the app's own icon on the installer, the shortcuts and the Installed apps entry, and the uninstall log saying whether the data folder was kept or deleted.
 
 ## What has not been tried
 

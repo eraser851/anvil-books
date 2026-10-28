@@ -4,9 +4,9 @@
 # PKGBUILD and <id>.install, rendered from linux/PKGBUILD.template and
 # linux/app.install.template, with the tarball's SHA-256 in it.
 #
-# Status: built (0.4 groundwork). The recipe is built with makepkg in an Arch Linux
-# container by the release workflow and the AUR trial (.github/workflows/release.yml,
-# desktop-trial.yml); neither has run yet. NOTHING IS UPLOADED TO THE AUR: the AUR is
+# Status: built. The recipe is built with makepkg in an Arch Linux container by the
+# release workflow and the AUR trial (.github/workflows/release.yml, desktop-trial.yml),
+# both run in October 2026. NOTHING IS UPLOADED TO THE AUR: the AUR is
 # public, and uploading waits for the public repository (plan decision P5).
 #
 # Usage:    bash packages/platform/desktop/package/aur.sh <tarball> <out-dir>
@@ -66,6 +66,8 @@ license="$(php -r 'echo implode(" OR ", (array) (json_decode(file_get_contents($
 [ -n "$license" ] || die "composer.json names no license."
 sum="$(sha256sum "$tarball" | awk '{ print $1 }')"
 url="${PACKAGE_RELEASE_URL:-$name}"
+# The architecture in the address is written as $CARCH, which makepkg sets (namcap asks for it).
+source_url="${url//x86_64/\$CARCH}"
 project="${PACKAGE_PROJECT_URL:-}"
 maintainer="${PACKAGE_MAINTAINER:-$product_name maintainers}"
 browser_package=chromium
@@ -89,7 +91,7 @@ render() {
         -e "s|{{LICENSE_ID}}|$(sed_text "$license")|g" \
         -e "s|{{MAINTAINER}}|$(sed_text "$maintainer")|g" \
         -e "s|{{BROWSER_PACKAGE}}|$browser_package|g" \
-        -e "s|{{RELEASE_URL_X86_64}}|$(sed_text "$url")|g" \
+        -e "s|{{RELEASE_URL_X86_64}}|$(sed_text "$source_url")|g" \
         -e "s|{{SHA256_X86_64}}|$sum|g" \
         "$1" > "$2"
     if grep -q '{{' "$2"; then

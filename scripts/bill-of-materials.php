@@ -10,15 +10,19 @@ declare(strict_types=1);
  * Usage:
  *   php scripts/bill-of-materials.php sbom    --version VERSION [options]
  *   php scripts/bill-of-materials.php notices --version VERSION [options]
+ *   php scripts/bill-of-materials.php check-notices [--root DIR]
  *
  * Options:
- *   --version VERSION          the release's version (required)
- *   --frankenphp TAG           the FrankenPHP release the packages hold (such as v1.13.1)
+ *   --version VERSION          the release's version (required for sbom and notices)
+ *   --frankenphp TAG           the FrankenPHP release the packages hold (such as v1.13.1);
+ *                              its license texts must be in the notices folder (below)
  *   --asset NAME=SHA256        one FrankenPHP release asset the build used, with its
  *                              SHA-256 (repeat it for each)
  *   --docker-base IMAGE        the image the container image is built on, with its digest
  *                              (name:tag@sha256:...)
- *   --frankenphp-license FILE  FrankenPHP's license text, for the notices
+ *   --notices DIR              the folder of FrankenPHP's license texts (default:
+ *                              packages/platform/desktop/notices/frankenphp-TAG)
+ *   --frankenphp-license FILE  FrankenPHP's own license text, in place of the folder's
  *   --timestamp TIME           the time written into the bill of materials (ISO 8601,
  *                              UTC); default SOURCE_DATE_EPOCH when it is set, else now
  *   --root DIR                 the checkout to read (default: the one this file is in)
@@ -33,11 +37,20 @@ declare(strict_types=1);
  *     devOptional (the ones the front-end build can take in; development tools never
  *     ship);
  *   - FrankenPHP (the program in the desktop packages), with the assets' checksums, and
- *     the base image of the container image, when they are given.
+ *     what is built into it (PHP, Caddy, Go, and the Linux program's libraries and PHP
+ *     extensions), from the license texts gathered once per pinned FrankenPHP version
+ *     (plan decision R10; packages/platform/desktop/notices/), when it is given;
+ *   - the base image of the container image, when it is given.
  * The notices hold the same third-party packages with their license names, and the
- * license texts the installed packages carry (vendor/, node_modules/), and FrankenPHP's.
+ * license texts the installed packages carry (vendor/, node_modules/), FrankenPHP's, and
+ * those of everything built into it.
  *
- * Exit codes: 0 written, 1 a lock file or product.json is missing or wrong, 2 usage.
+ * check-notices is the CI check of that folder: the FrankenPHP version the workflows pin
+ * (PINNED_VERSION, the same in release.yml, desktop-trial.yml and desktop-package.yml)
+ * has its folder, and every text its sources.json lists is there with its SHA-256.
+ *
+ * Exit codes: 0 written (or checked), 1 a lock file, product.json or the notices folder
+ * is missing or wrong, 2 usage.
  */
 
 exit(main(array_slice($argv, 1)));
@@ -47,8 +60,12 @@ function main(array $args): int
     $command = array_shift($args);
     $options = parseOptions($args);
 
+    if ($command === 'check-notices' && $options !== null) {
+        return checkNotices(rtrim($options['root'] ?? dirname(__DIR__), '/\\'));
+    }
+
     if (! in_array($command, ['sbom', 'notices'], true) || $options === null || ($options['version'] ?? '') === '') {
-        fwrite(STDERR, "Usage: php scripts/bill-of-materials.php sbom|notices --version VERSION [options] (see the comment at the top of this file)\n");
+        fwrite(STDERR, "Usage: php scripts/bill-of-materials.php sbom|notices --version VERSION [options], or check-notices (see the comment at the top of this file)\n");
 
         return 2;
     }
@@ -85,7 +102,7 @@ function main(array $args): int
 function parseOptions(array $args): ?array
 {
     $options = ['asset' => []];
-    $single = ['version', 'frankenphp', 'docker-base', 'frankenphp-license', 'timestamp', 'root', 'out'];
+    $single = ['version', 'frankenphp', 'docker-base', 'notices', 'frankenphp-license', 'timestamp', 'root', 'out'];
 
     for ($i = 0; $i < count($args); $i++) {
         $argument = (string) $args[$i];
@@ -261,6 +278,37 @@ function inventory(string $root, array $options): array
                 'asset' => $asset,
             ];
         }
+
+        // What is built into it, from the license texts gathered for this version (plan decision R10).
+        $notices = noticesFolder($root, $options);
+
+        foreach (readNotices($notices) as $part) {
+            if ($part['name'] === 'frankenphp') {
+                continue;
+            }
+
+            $github = preg_match('~^https://github\.com/([^/\s]+)/([^/\s]+)$~', $part['repository'], $match) === 1;
+
+            $components[] = [
+                'ecosystem' => 'frankenphp-part',
+                'name' => $part['name'],
+                'group' => '',
+                'short' => $part['name'],
+                'version' => $part['version'],
+                'purl' => $github
+                    ? 'pkg:github/'.strtolower($match[1]).'/'.strtolower($match[2]).'@'.rawurlencode($part['ref'])
+                    : 'pkg:generic/'.rawurlencode($part['name']).'@'.rawurlencode($part['version']),
+                'licenses' => [$part['license']],
+                'description' => $part['project'].', built into FrankenPHP '.$tag.' ('.$part['kind'].').',
+                'hashes' => [],
+                'reference' => $part['repository'],
+                'reference_type' => 'vcs',
+                'first_party' => false,
+                'folder' => '',
+                'text_file' => $notices.'/'.$part['file'],
+                'inside' => 'frankenphp '.$tag,
+            ];
+        }
     }
 
     if (isset($options['docker-base'])) {
@@ -407,6 +455,10 @@ function sbom(array $inventory, array $options): string
             $properties[] = ['name' => 'anvil:asset', 'value' => $component['asset']];
         }
 
+        if (($component['inside'] ?? '') !== '') {
+            $properties[] = ['name' => 'anvil:inside', 'value' => $component['inside']];
+        }
+
         $entry['properties'] = $properties;
         $components[] = $entry;
     }
@@ -434,7 +486,7 @@ function sbom(array $inventory, array $options): string
                 'licenses' => [['expression' => licenseExpression($product['licenses'])]],
             ],
             'properties' => [
-                ['name' => 'anvil:source', 'value' => 'composer.lock packages (no development packages); package-lock.json packages not marked dev, optional or devOptional; the FrankenPHP release and the container base image the build used'],
+                ['name' => 'anvil:source', 'value' => 'composer.lock packages (no development packages); package-lock.json packages not marked dev, optional or devOptional; the FrankenPHP release and the container base image the build used, and what is built into FrankenPHP (packages/platform/desktop/notices)'],
                 ['name' => 'anvil:composer.lock:sha256', 'value' => $inventory['sources']['composer.lock']],
                 ['name' => 'anvil:package-lock.json:sha256', 'value' => $inventory['sources']['package-lock.json']],
             ],
@@ -484,16 +536,22 @@ function notices(array $inventory, array $options, string $root): string
     ];
 
     foreach ($third as $component) {
-        $lines[] = sprintf('%-48s %-16s %s', $component['name'], $component['version'], licenseExpression($component['licenses']));
+        $lines[] = rtrim(sprintf('%-48s %-16s %s%s', $component['name'], $component['version'], licenseExpression($component['licenses']), isset($component['inside']) ? '  (built into FrankenPHP)' : ''));
     }
 
     $lines[] = '';
     $lines[] = 'FrankenPHP';
     $lines[] = '----------';
     $lines[] = '';
-    $lines[] = wordwrap('The desktop packages hold FrankenPHP'.(isset($options['frankenphp']) ? ' '.$options['frankenphp'] : '').' (MIT License, below), the official release program. FrankenPHP contains PHP, Caddy and the libraries they are built with, each under its own license; their texts are not collected here yet. The Windows package keeps the license files FrankenPHP\'s release folder carries in its "licenses" folder. The container image is built on FrankenPHP\'s official image, whose Debian packages keep their own copyright files in /usr/share/doc.', 78);
+    $parts = array_values(array_filter($third, static fn (array $component): bool => $component['ecosystem'] === 'frankenphp-part'));
+    $lines[] = wordwrap('The desktop packages hold FrankenPHP'.(isset($options['frankenphp']) ? ' '.$options['frankenphp'] : '').' (MIT License, below), the official release program. FrankenPHP contains PHP, Caddy, Go\'s runtime and, in the Linux program, the libraries and PHP extensions it is built with, each under its own license: '.count($parts).' of them are listed above with "built into FrankenPHP", and their texts follow the packages\' texts below, as each project\'s own repository has them at the version the release was built with (packages/platform/desktop/notices in the source says where each came from). The Windows package also keeps the license files FrankenPHP\'s release folder carries, in its "licenses" folder. The container image is built on FrankenPHP\'s official image, whose Debian packages keep their own copyright files in /usr/share/doc.', 78);
     $lines[] = '';
     $frankenphp = isset($options['frankenphp-license']) ? @file_get_contents((string) $options['frankenphp-license']) : false;
+
+    if (! is_string($frankenphp) && isset($options['frankenphp'])) {
+        $frankenphp = @file_get_contents(noticesFolder($root, $options).'/texts/frankenphp.txt');
+    }
+
     $lines[] = is_string($frankenphp) && trim($frankenphp) !== ''
         ? rtrim(str_replace("\r\n", "\n", $frankenphp))
         : '(FrankenPHP\'s license text was not given to this build: see https://github.com/php/frankenphp/blob/main/LICENSE)';
@@ -507,8 +565,15 @@ function notices(array $inventory, array $options, string $root): string
         }
 
         $lines[] = '';
-        $lines[] = '=== '.$component['name'].' '.$component['version'].' ('.licenseExpression($component['licenses']).') ===';
+        $lines[] = '=== '.$component['name'].' '.$component['version'].' ('.licenseExpression($component['licenses']).')'.(isset($component['inside']) ? ', built into '.$component['inside'] : '').' ===';
         $lines[] = '';
+
+        if (isset($component['text_file'])) {
+            $lines[] = rtrim(str_replace("\r\n", "\n", (string) file_get_contents($component['text_file'])));
+
+            continue;
+        }
+
         $text = licenseText($root, $component['folder']);
         $lines[] = $text === null
             ? '(The installed package carries no license file. Its license is '.licenseExpression($component['licenses']).($component['reference'] !== '' ? '; source: '.$component['reference'] : '').'.)'
@@ -516,4 +581,130 @@ function notices(array $inventory, array $options, string $root): string
     }
 
     return implode("\n", $lines)."\n";
+}
+
+/** The folder of license texts for the FrankenPHP release given with --frankenphp (or --notices). */
+function noticesFolder(string $root, array $options): string
+{
+    if (isset($options['notices'])) {
+        return rtrim((string) $options['notices'], '/\\');
+    }
+
+    $tag = (string) ($options['frankenphp'] ?? '');
+
+    if (preg_match('/^v\d+\.\d+\.\d+$/', $tag) !== 1) {
+        throw new RuntimeException('--frankenphp must be a release tag such as v1.13.1.');
+    }
+
+    return $root.'/packages/platform/desktop/notices/frankenphp-'.$tag;
+}
+
+/**
+ * The components a notices folder lists (its sources.json), each checked: the fields
+ * that are needed are there, and its text is in the folder with the SHA-256 recorded.
+ *
+ * @return list<array<string, mixed>>
+ *
+ * @throws RuntimeException the folder or a text is missing or wrong
+ */
+function readNotices(string $folder): array
+{
+    if (! is_file($folder.'/sources.json')) {
+        throw new RuntimeException('There are no license texts for this FrankenPHP version: '.$folder.'/sources.json is missing. Gather them first (packages/platform/desktop/notices/README.md).');
+    }
+
+    $document = readJson($folder.'/sources.json');
+    $components = $document['components'] ?? null;
+
+    if (! is_array($components) || $components === [] || ! array_is_list($components)) {
+        throw new RuntimeException($folder.'/sources.json lists no components.');
+    }
+
+    $names = [];
+
+    foreach ($components as $index => $component) {
+        foreach (['name', 'kind', 'project', 'version', 'license', 'file', 'repository', 'ref', 'sha256'] as $field) {
+            if (! is_array($component) || ! is_string($component[$field] ?? null) || trim($component[$field]) === '') {
+                throw new RuntimeException($folder.'/sources.json: component '.($index + 1).' has no "'.$field.'".');
+            }
+        }
+
+        if (preg_match('~^texts/[a-z0-9][a-z0-9._-]*\.txt$~', $component['file']) !== 1) {
+            throw new RuntimeException($folder.'/sources.json: '.$component['name'].'\'s file must be texts/<name>.txt.');
+        }
+
+        $path = $folder.'/'.$component['file'];
+
+        if (! is_file($path) || filesize($path) === 0) {
+            throw new RuntimeException($folder.'/'.$component['file'].' ('.$component['name'].'\'s license text) is missing or empty.');
+        }
+
+        if (! hash_equals(strtolower($component['sha256']), hash_file('sha256', $path))) {
+            throw new RuntimeException($folder.'/'.$component['file'].' is not the text sources.json records (its SHA-256 differs).');
+        }
+
+        $names[] = $component['name'];
+    }
+
+    if (count($names) !== count(array_unique($names))) {
+        throw new RuntimeException($folder.'/sources.json names a component twice.');
+    }
+
+    foreach (['frankenphp', 'php', 'caddy'] as $needed) {
+        if (! in_array($needed, $names, true)) {
+            throw new RuntimeException($folder.'/sources.json has no '.$needed.'.');
+        }
+    }
+
+    return $components;
+}
+
+/**
+ * The CI check (plan decision R10): the FrankenPHP version the workflows pin has its
+ * folder of license texts, whole.
+ */
+function checkNotices(string $root): int
+{
+    $pins = [];
+
+    foreach (['release.yml', 'desktop-trial.yml', 'desktop-package.yml'] as $workflow) {
+        $text = @file_get_contents($root.'/.github/workflows/'.$workflow);
+
+        if (! is_string($text) || preg_match("/^\s*PINNED_VERSION:\s*'(v\d+\.\d+\.\d+)'/m", $text, $match) !== 1) {
+            echo "FAIL: .github/workflows/{$workflow} pins no FrankenPHP version (PINNED_VERSION).\n";
+
+            return 1;
+        }
+
+        $pins[$workflow] = $match[1];
+    }
+
+    if (count(array_unique($pins)) !== 1) {
+        echo 'FAIL: the workflows pin different FrankenPHP versions: '.implode(', ', array_map(static fn (string $file, string $pin): string => $file.' '.$pin, array_keys($pins), $pins)).".\n";
+
+        return 1;
+    }
+
+    $tag = reset($pins);
+
+    try {
+        $folder = noticesFolder($root, ['frankenphp' => $tag]);
+        $components = readNotices($folder);
+    } catch (RuntimeException $exception) {
+        echo 'FAIL: '.$exception->getMessage()."\n";
+
+        return 1;
+    }
+
+    $frankenphp = array_values(array_filter($components, static fn (array $component): bool => $component['name'] === 'frankenphp'))[0];
+
+    if ($frankenphp['ref'] !== $tag) {
+        echo "FAIL: {$folder}/sources.json is for FrankenPHP {$frankenphp['ref']}, not the pinned {$tag}.\n";
+
+        return 1;
+    }
+
+    echo 'PASS: FrankenPHP '.$tag.' (pinned in '.count($pins).' workflows) has its license texts: '.count($components).' components in packages/platform/desktop/notices/frankenphp-'.$tag.", each with the text sources.json records.\n";
+
+    return 0;
 }

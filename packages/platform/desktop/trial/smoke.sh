@@ -4,8 +4,9 @@
 # used by the desktop toolchain
 # trial (see packages/platform/desktop/README.md and .github/workflows/desktop-trial.yml).
 #
-# Status: planned; not built or tested on a desktop build or on GitHub. It has been
-# run only against a local development server (php artisan serve).
+# Status: built; the desktop trial and the install trials run it on GitHub against
+# the desktop builds (October 2026), and it runs against a local development server
+# (php artisan serve) too.
 #
 # Usage:    bash packages/platform/desktop/trial/smoke.sh <base-url> <data-dir>
 #   base-url  where the app answers, such as the loopback address and its port,

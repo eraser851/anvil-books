@@ -1,8 +1,8 @@
 # stage-app.sh - the copy of the app that every desktop build ships. A library:
 # trial/run-trial.sh and package/package.sh source it and call stage_app.
 #
-# Status: planned; the trial's copy of these steps passed in the Linux trial of
-# October 20, 2026 (before they moved here); the package build is new.
+# Status: built; every desktop build on GitHub stages its app with it (the trial, the
+# Desktop packages workflow, the install trials and the release workflow).
 #
 #   stage_app REPO STAGE VERSION
 #

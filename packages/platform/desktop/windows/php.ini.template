@@ -1,6 +1,6 @@
 ; {{APP_NAME}} - php.ini template for the Windows folder app.
 ;
-; Status: planned; not built or tested. Replace every double-brace placeholder
+; Status: built; the Windows trials and the installer trial run with it. Replace every double-brace placeholder
 ; first (list: packages/platform/desktop/README.md). The rendered file is called php.ini and
 ; sits next to the program. The launcher points PHPRC at that folder so that both
 ; the server and php.exe read it.

@@ -9,17 +9,19 @@
 # With PACKAGE_TARBALL=1 the Linux build also writes the tarball (below), which the
 # release workflow (.github/workflows/release.yml) and the install trials use.
 #
-# Status: the portable packages are built by the Desktop packages workflow on GitHub
-# (October 25, 2026); the tarball is built and tried only by the 0.4 workflows, which
-# have not run yet. It publishes nothing, creates no release, and signs only with the
-# key file it is given (in CI, a throwaway key made for the run).
+# Status: built. The portable packages are built by the Desktop packages workflow on
+# GitHub (October 25, 2026); the tarball by the release workflow and the tarball and
+# AUR trials (all run, October 2026). It publishes nothing, creates no release, and
+# signs only with the key file it is given (in CI, a throwaway key made for the run).
 #
 # Usage:    bash packages/platform/desktop/package/package.sh <windows|linux> <version> <program> <out-dir>
 #
 #   windows   <program> is the unpacked FrankenPHP release folder for Windows (the
 #             folder that holds frankenphp.exe, php.exe, PHP's DLLs and ext\). The
 #             package holds that folder's files, and beside them php.ini, the
-#             Caddyfile, launcher.ps1, start.cmd, README.txt, LICENSE and app\.
+#             Caddyfile, launcher.ps1, start.cmd, README.txt, LICENSE, app\ and
+#             the app's icon <id>.ico (from product.json's icons folder) for the
+#             installer and its shortcuts.
 #   linux     <program> is the FrankenPHP program for Linux (the official release
 #             file, not the single program with the app embedded). The package
 #             holds it as "frankenphp", and beside it the Caddyfile, the runner
@@ -34,8 +36,10 @@
 # The tarball holds one folder, <id>-<version>-linux-x86_64, with the program folder
 # <id>/ exactly as the ZIP unpacks it (the updater's own unpacking, so the modes are
 # the manifest's), and beside it install.sh, uninstall.sh, install-omarchy.sh, the
-# user service <id>.service and INSTALL.txt, rendered from linux/*.template. The update
-# package stays the ZIP: an install made from the tarball is updated with it.
+# user service <id>.service and INSTALL.txt, rendered from linux/*.template, and the
+# icons in icons/hicolor (<size>x<size>/apps/<id>.png at the theme's sizes, and
+# scalable/apps/<id>.svg), which install.sh and the AUR package put in place. The
+# update package stays the ZIP: an install made from the tarball is updated with it.
 #
 # The names in the package come from the checkout's product.json (see
 # docs/shared-platform.md): its name, its id (anvil-books), its summary, the
@@ -156,6 +160,9 @@ render() {
         -e "s|{{BINARY_NAME}}|frankenphp|g" \
         -e "s|{{TASK_NAME}}|$(sed_text "$product_name") (start at sign-in)|g" \
         -e "s|{{BROWSER_COMMAND}}|chromium|g" \
+        -e "s|{{MENU_GENERIC_NAME}}|$(sed_text "$product_menu_generic_name")|g" \
+        -e "s|{{MENU_CATEGORIES}}|$(sed_text "$product_menu_categories")|g" \
+        -e "s|{{MENU_KEYWORDS}}|$(sed_text "$product_menu_keywords")|g" \
         -e "s|{{VERSION}}|$version|g" \
         -e "s|{{PORT}}|$port|g" \
         "$1" > "$2"
@@ -163,6 +170,17 @@ render() {
         die "placeholders are left in $2"
     fi
 }
+
+# The menu entry: a line whose words product.json leaves out (desktop.menu) is left out.
+render_menu_entry() {
+    render "$1" "$2"
+    sed -i -e '/^GenericName=$/d' -e '/^Categories=$/d' -e '/^Keywords=$/d' "$2"
+}
+
+# The sizes of the hicolor icon theme that the product's PNGs come in (the theme's index lists them;
+# 180 and 1024 are not among its sizes), and the folder of the product's icons, if it has one.
+hicolor_sizes='16 24 32 48 64 128 192 256 512'
+icons="${product_icon_folder:+$repo/$product_icon_folder}"
 
 # Windows text files get Windows line endings, so Notepad and cmd.exe read them as meant.
 crlf() {
@@ -210,12 +228,16 @@ if [ "$platform" = windows ]; then
     for name in php.ini Caddyfile launcher.ps1 start.cmd README.txt; do
         crlf "$folder/$name"
     done
+    # The app's icon, for the installer, its shortcuts and its Installed apps entry (installer.iss).
+    if [ -n "$icons" ]; then
+        cp "$icons/$app_id.ico" "$folder/$app_id.ico" || die "the product's icon $product_icon_folder/$app_id.ico is missing."
+    fi
 else
     cp "$program" "$folder/frankenphp"
     render "$desktop/Caddyfile.template" "$folder/Caddyfile"
     render "$desktop/linux/run.sh.template" "$folder/$app_id-run"
     render "$desktop/linux/launch.sh.template" "$folder/$app_id-launch"
-    render "$desktop/linux/app.desktop.template" "$folder/$app_id.desktop"
+    render_menu_entry "$desktop/linux/app.desktop.template" "$folder/$app_id.desktop"
     render "$desktop/linux/README.txt.template" "$folder/README.txt"
     chmod 755 "$folder/frankenphp" "$folder/$app_id-run" "$folder/$app_id-launch"
     executables=(frankenphp "$app_id-run" "$app_id-launch")
@@ -241,6 +263,18 @@ if [ "$tarball" = 1 ]; then
     render "$desktop/linux/INSTALL.txt.template" "$tree/INSTALL.txt"
     chmod 755 "$tree/install.sh" "$tree/uninstall.sh" "$tree/install-omarchy.sh"
     chmod 644 "$tree/$app_id.service" "$tree/INSTALL.txt"
+    # The icons, laid out as the hicolor icon theme keeps them and named by the app id, so the menu entry's
+    # Icon=<id> finds them once install.sh (or the AUR package) has put them in place.
+    if [ -n "$icons" ]; then
+        for size in $hicolor_sizes; do
+            mkdir -p "$tree/icons/hicolor/${size}x$size/apps"
+            cp "$icons/$app_id-$size.png" "$tree/icons/hicolor/${size}x$size/apps/$app_id.png" ||
+                die "the product's icon $product_icon_folder/$app_id-$size.png is missing."
+        done
+        mkdir -p "$tree/icons/hicolor/scalable/apps"
+        cp "$icons/$app_id.svg" "$tree/icons/hicolor/scalable/apps/$app_id.svg" || die "the product's icon $product_icon_folder/$app_id.svg is missing."
+        find "$tree/icons" -type f -exec chmod 644 {} +
+    fi
     find "$tree" -type d -exec chmod 755 {} +
     # The same folder gives the same tarball: names in order, one date, no owner names, no gzip time stamp.
     rm -f "$out/$name.tar.gz"

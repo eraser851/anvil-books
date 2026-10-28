@@ -10,8 +10,8 @@
 #      even with its provenance verified, so a person reviews the change and moves the
 #      pin.
 #
-# Status: built (0.4 groundwork), for the 0.4 workflows (the install trials in
-# desktop-trial.yml and release.yml), which have not run yet. The older jobs of
+# Status: built, for the 0.4 workflows (the install trials in desktop-trial.yml and
+# release.yml), which have run on GitHub (October 2026). The older jobs of
 # desktop-trial.yml and desktop-package.yml do the same steps inline.
 #
 # Usage:    bash packages/platform/desktop/package/fetch-frankenphp.sh <linux|windows> <tag> <dest-dir>

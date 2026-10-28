@@ -2,7 +2,8 @@
 #
 # {{APP_NAME}} launcher for Linux (Omarchy included).
 #
-# Status: planned; not built or tested. Template: replace every double-brace
+# Status: built; the tarball trial runs it as the menu entry does (with a stand-in
+# browser), not yet from a real desktop's menu. Template: replace every double-brace
 # placeholder first (list: packages/platform/desktop/README.md).
 #
 # What it does, in order:

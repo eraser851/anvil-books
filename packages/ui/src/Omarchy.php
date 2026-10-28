@@ -9,16 +9,23 @@ namespace Anvil\Ui;
  * Offered only on a Linux desktop install (the tarball, the AUR package or the
  * portable folder: the desktop app sets ANVIL_INSTALL_DIR) when the app's user has
  * an Omarchy theme, and nowhere else. Omarchy keeps the current theme as the
- * folder current/theme in ~/.config/omarchy (ANVIL_OMARCHY_DIR names another
- * folder, for tests and unusual setups).
+ * folder current/theme: in ~/.local/state/omarchy since Omarchy 4, and in
+ * ~/.config/omarchy before it; the first that has one is used (ANVIL_OMARCHY_DIR
+ * names another folder instead, for tests and unusual setups).
  *
  * Six colors are read from the theme folder, in the first of these files that has
  * all six (the reader accepts only what it knows; anything else reads as nothing):
  *
- *  - colors.toml: top-level "background", "foreground", and the terminal colors
- *    "color1" (red), "color2" (green), "color3" (yellow) and "color4" (blue);
+ *  - colors.toml: top-level "background" and "foreground", and the four colors by
+ *    name, "red", "green", "yellow" and "blue" (Omarchy 4), or as the terminal
+ *    colors "color1" (red), "color2" (green), "color3" (yellow) and "color4" (blue)
+ *    (Omarchy 3);
  *  - alacritty.toml: [colors.primary] background and foreground, and
  *    [colors.normal] red, green, yellow and blue.
+ *
+ * The files Omarchy ships are checked against its current release at build time:
+ * scripts/check-omarchy-themes.php runs this reader on every theme of the release
+ * that CI pins (.github/workflows/ci.yml).
  *
  * They seed ThemeDeriver::fromSeeds(), the Custom theme's rule, so the result
  * always passes every contrast check. When nothing can be read, the caller uses
@@ -52,18 +59,30 @@ final class Omarchy
         return PHP_OS_FAMILY === 'Linux' && is_string($installDir) && $installDir !== '';
     }
 
-    /** Omarchy's folder: ANVIL_OMARCHY_DIR, else ~/.config/omarchy. Null when there is no home folder. */
-    public static function folder(): ?string
+    /**
+     * The folders that may hold Omarchy's current/theme, in the order they are tried:
+     * ANVIL_OMARCHY_DIR alone when it is set; else ~/.local/state/omarchy (Omarchy 4)
+     * and ~/.config/omarchy (Omarchy 3). None when there is no home folder.
+     *
+     * @return list<string>
+     */
+    public static function folders(): array
     {
         $folder = config('anvil.omarchy.folder');
 
         if (is_string($folder) && $folder !== '') {
-            return rtrim($folder, '/\\');
+            return [rtrim($folder, '/\\')];
         }
 
         $home = getenv('HOME');
 
-        return is_string($home) && $home !== '' ? rtrim($home, '/').'/.config/omarchy' : null;
+        if (! is_string($home) || $home === '') {
+            return [];
+        }
+
+        $home = rtrim($home, '/');
+
+        return [$home.'/.local/state/omarchy', $home.'/.config/omarchy'];
     }
 
     /** Whether "Follow Omarchy" is offered: a Linux desktop install with a current Omarchy theme. */
@@ -72,18 +91,18 @@ final class Omarchy
         return self::desktop() && self::themeFolder() !== null;
     }
 
-    /** The current theme's folder (current/theme, usually a link to the theme), or null. */
+    /** The current theme's folder (current/theme, a copy or a link of the theme) in the first of folders() that has one, or null. */
     public static function themeFolder(): ?string
     {
-        $folder = self::folder();
+        foreach (self::folders() as $folder) {
+            $theme = $folder.DIRECTORY_SEPARATOR.'current'.DIRECTORY_SEPARATOR.'theme';
 
-        if ($folder === null) {
-            return null;
+            if (is_dir($theme)) {
+                return $theme;
+            }
         }
 
-        $theme = $folder.DIRECTORY_SEPARATOR.'current'.DIRECTORY_SEPARATOR.'theme';
-
-        return is_dir($theme) ? $theme : null;
+        return null;
     }
 
     /**
@@ -123,14 +142,15 @@ final class Omarchy
         $toml = self::read($folder.DIRECTORY_SEPARATOR.'colors.toml');
 
         if ($toml !== null) {
-            $values = self::tomlValues($toml);
+            $values = self::tomlValues($toml)[''] ?? [];
+            // Omarchy 4 names the colors; Omarchy 3 wrote them as the terminal's numbered colors.
             $colors = self::pick([
-                'background' => $values['']['background'] ?? null,
-                'foreground' => $values['']['foreground'] ?? null,
-                'blue' => $values['']['color4'] ?? null,
-                'green' => $values['']['color2'] ?? null,
-                'yellow' => $values['']['color3'] ?? null,
-                'red' => $values['']['color1'] ?? null,
+                'background' => $values['background'] ?? null,
+                'foreground' => $values['foreground'] ?? null,
+                'blue' => $values['blue'] ?? $values['color4'] ?? null,
+                'green' => $values['green'] ?? $values['color2'] ?? null,
+                'yellow' => $values['yellow'] ?? $values['color3'] ?? null,
+                'red' => $values['red'] ?? $values['color1'] ?? null,
             ]);
 
             if ($colors !== null) {

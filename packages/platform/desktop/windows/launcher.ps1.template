@@ -3,7 +3,7 @@
     Starts {{APP_NAME}} on this computer and opens it in its own window.
 
 .DESCRIPTION
-    Status: planned; not built or tested. This is a template. Replace every
+    Status: built; the Windows trial and the installer trial run it on GitHub. This is a template. Replace every
     double-brace placeholder before use (the list is in packages/platform/desktop/README.md).
     It is written for Windows PowerShell 5.1 and needs no administrator rights.
 

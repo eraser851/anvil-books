@@ -1,7 +1,6 @@
 # The portable packages of the desktop app, for Windows x86_64 and Linux x86_64.
 #
-# Status: planned; not run on GitHub yet. The same build ran on a Windows PC with a
-# stand-in for FrankenPHP (see the outline's "Books 0.3: updater and portable ZIP").
+# Status: built; it ran on GitHub on October 25, 2026 (both portable packages built).
 #
 # It runs only when someone starts it by hand from the Actions tab
 # (workflow_dispatch). It publishes nothing, creates no release and no tag, uses no
@@ -80,7 +79,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -94,7 +93,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -267,7 +266,7 @@ jobs:
           cat dist/SHA256SUMS
 
       - name: Upload the packages (7 days)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: anvil-books-${{ inputs.version }}-portable
           path: |

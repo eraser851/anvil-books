@@ -7,7 +7,7 @@
 # uninstalled silently with the data kept, installed again over that data, and
 # uninstalled with /DELETEDATA.
 #
-# Status: built (0.4 groundwork); not run on GitHub yet. The manually started
+# Status: built; run on GitHub (October 2026). The manually started
 # workflow .github/workflows/desktop-trial.yml runs it (the "installer" job, on
 # GitHub's Windows runner, under Git Bash). It publishes nothing, and signs only with
 # a throwaway key made for the run.
@@ -27,9 +27,10 @@
 #
 # The run, in order (each check prints PASS: or FAIL:):
 #   1. A's installer, silently: the program folder in %LOCALAPPDATA%\Programs, exactly
-#      the ZIP's; the uninstaller beside it; the entry in Installed apps; the
-#      Start-menu shortcut runs the launcher; no desktop shortcut and no sign-in task
-#      unless asked; no data folder yet;
+#      the ZIP's, with the app's icon <id>.ico; the uninstaller beside it; the entry in
+#      Installed apps, with that icon; the Start-menu shortcut runs the launcher and
+#      has that icon; no desktop shortcut and no sign-in task unless asked; no data
+#      folder yet;
 #   2. the shortcut's command starts the app; it answers on 127.0.0.1 only, with its
 #      scheduler; setup and sign-in pass the smoke test; a backup key and a backup;
 #   3. the update to B with the portable ZIP (launcher.ps1 -Update): B is in place, A is
@@ -41,9 +42,9 @@
 #   5. the sign-in task: on with /TASKS=signin, off again with /MERGETASKS=!signin;
 #   6. the uninstaller, silently: the app is stopped; the program folder, its copies,
 #      the uninstaller, the shortcut, the Installed apps entry and the sign-in task
-#      are gone; the data folder is kept whole;
+#      are gone; the data folder is kept whole, and its log says so;
 #   7. C installed again over the kept data: the owner signs in;
-#   8. the uninstaller with /DELETEDATA: the data folder is gone too.
+#   8. the uninstaller with /DELETEDATA: the data folder is gone too, and its log says so.
 #
 # Environment: TRIAL_DIR (default: $RUNNER_TEMP/anvil-installer-trial),
 # TRIAL_ALLOW_DEV=1 (build with development packages).
@@ -168,7 +169,7 @@ entry_gone() {
     [ -z "$(entry DisplayName)" ]
 }
 
-# The Start-menu (or desktop) shortcut's target and arguments, one per line, or nothing.
+# The Start-menu (or desktop) shortcut's target, arguments and icon ("path,index"), one per line, or nothing.
 shortcut() {
     T_FOLDER="$1" T_NAME="$product_name" ps '
         $path = Join-Path ([Environment]::GetFolderPath($env:T_FOLDER)) ($env:T_NAME + ".lnk")
@@ -176,7 +177,23 @@ shortcut() {
             $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
             $link.TargetPath
             $link.Arguments
+            $link.IconLocation
         }' 2> /dev/null | tr -d '\r'
+}
+
+# The app's icon, <id>.ico in the program folder (package.sh puts it there from the product's icons).
+app_icon() {
+    w "$inst/$app_id.ico"
+}
+
+shortcut_has_app_icon() {
+    same_path "$(printf '%s\n' "$link" | sed -n 3p)" "$(app_icon),0"
+}
+
+# What the uninstaller's own log says about the data folder (the [Code] section writes it; Inno Setup does
+# not log DelTree). The log may be written as UTF-16, so its zero bytes are dropped before the search.
+uninstall_log_says() {
+    tr -d '\000' < "$1" | grep -qF "$2"
 }
 
 task_exists() {
@@ -293,6 +310,11 @@ step_run() {
     it_check "its uninstall command is the uninstaller beside the program folder" uninstall_command_beside
     link="$(shortcut Programs)"
     it_check "the Start-menu shortcut runs the launcher through Windows PowerShell, hidden" shortcut_runs_launcher
+    if [ -n "$product_icon_folder" ]; then
+        it_check "the program folder holds the app's icon, $app_id.ico" test -s "$inst/$app_id.ico"
+        it_check "the Start-menu shortcut's icon is the program folder's $app_id.ico" shortcut_has_app_icon
+        it_check "the Installed apps entry's icon is the program folder's $app_id.ico" same_path "$(entry DisplayIcon)" "$(app_icon)"
+    fi
     it_check "there is no desktop shortcut (not asked for)" test -z "$(shortcut DesktopDirectory)"
     it_check "there is no sign-in task (not asked for)" no_task
     it_check "the installer made no data folder" test ! -e "$data"
@@ -383,6 +405,7 @@ step_run() {
     it_check "there is no sign-in task" no_task
     it_check "the data folder is kept: the database, install.json and the backups" data_kept
     it_check "the keys are unchanged" keys_unchanged
+    it_check "the uninstall log says the data folder was kept" uninstall_log_says "$work/logs/uninstall.log" 'Data folder kept (not asked to delete it)'
 
     # 7. C again, over the kept data.
     if run_setup "$setup_c" "$work/logs/setup-c-again.log" && start_like_shortcut && it_wait_up "$base" 120 > /dev/null; then
@@ -401,6 +424,7 @@ step_run() {
     fi
     it_check "the program folder and the Installed apps entry are gone" program_and_entry_gone
     it_check "the data folder is gone too" test ! -e "$data"
+    it_check "the uninstall log says the data folder was deleted, as asked" uninstall_log_says "$work/logs/uninstall-delete.log" 'Data folder deleted, as asked'
 
     it_on_finish ''
     it_secret_free "$work"/logs/*.log "$work"/logs/app/*

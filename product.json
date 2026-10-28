@@ -9,6 +9,11 @@
     "desktop": {
         "data_folder": "anvil-books",
         "port": 48080,
+        "menu": {
+            "generic_name": "Bookkeeping",
+            "categories": ["Office", "Finance"],
+            "keywords": ["bookkeeping", "invoices", "accounting"]
+        },
         "trial_setup": {
             "chart": {
                 "chart": "template"

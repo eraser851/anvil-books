@@ -7,8 +7,8 @@
 # keybinding helper, against a stand-in for Omarchy's folders, and the AUR recipe
 # for the AUR trial (aur-trial.sh), which runs in an Arch Linux container.
 #
-# Status: built (0.4 groundwork); not run on GitHub yet. The manually started
-# workflow .github/workflows/desktop-trial.yml runs it (the "tarball" job). It
+# Status: built; run on GitHub (October 2026). The manually started workflow
+# .github/workflows/desktop-trial.yml runs it (the "tarball" job). It
 # publishes nothing, and signs only with a throwaway key made for the run.
 #
 # Usage:    bash packages/platform/desktop/trial/tarball-trial.sh <step>
@@ -27,10 +27,12 @@
 #
 # The run, in order (each check prints PASS: or FAIL:):
 #   1. A's tarball unpacks into one folder, with the scripts runnable, and its
-#      program folder is exactly the ZIP's (the signed list, the same manifest);
+#      program folder is exactly the ZIP's (the signed list, the same manifest); its
+#      icons are in icons/hicolor, named by the app id;
 #   2. install.sh, run without a terminal: the program folder in ~/.local/opt, the
-#      user service with the folder's real path, the menu entry, the uninstaller;
-#      "start when I sign in" is off and nothing is running;
+#      user service with the folder's real path, the menu entry (with product.json's
+#      menu words, and Icon=<id>), the icons in ~/.local/share/icons/hicolor, the
+#      uninstaller; "start when I sign in" is off and nothing is running;
 #   3. the menu entry's command, with a stand-in browser: it starts the service, waits
 #      for the app and opens setup with the setup code already entered; the server
 #      runs as the service, listens on 127.0.0.1 only, and its scheduler runs in the
@@ -43,8 +45,8 @@
 #      when I sign in" on and off again;
 #   7. install-omarchy.sh: refuses keys already bound, adds one marked keybinding (once,
 #      however often it runs), and removes it again;
-#   8. the uninstaller, without --delete-data: the service, the menu entry, the
-#      keybinding, the program and its copies are gone, the app is stopped, and the
+#   8. the uninstaller, without --delete-data: the service, the menu entry, its icons,
+#      the keybinding, the program and its copies are gone, the app is stopped, and the
 #      data folder is kept whole;
 #   9. B installed again over the kept data: the app opens straight to the sign-in,
 #      and the owner signs in;
@@ -173,6 +175,36 @@ process_gone() {
     ! kill -0 "$1" 2> /dev/null
 }
 
+# Every icon in an unpacked tarball's icons/hicolor is in the user's icon theme, as the tarball holds it.
+icons_installed() {
+    local tree="$1" icon
+    it_icons_in "$XDG_DATA_HOME/icons/hicolor" "$app_id" || return 1
+    while IFS= read -r icon; do
+        cmp -s "$tree/icons/hicolor/$icon" "$XDG_DATA_HOME/icons/hicolor/$icon" || {
+            echo "not installed as the tarball holds it: $icon" >&2
+            return 1
+        }
+    done < <(cd "$tree/icons/hicolor" && find . -type f | sed 's|^\./||')
+}
+
+# The menu entry's GenericName, Categories and Keywords are product.json's desktop.menu (a line left out
+# when its words are).
+menu_words() {
+    local key value
+    for key in GenericName Categories Keywords; do
+        case "$key" in
+            GenericName) value="$product_menu_generic_name" ;;
+            Categories) value="$product_menu_categories" ;;
+            Keywords) value="$product_menu_keywords" ;;
+        esac
+        if [ -n "$value" ]; then
+            grep -qxF "$key=$value" "$1" || return 1
+        else
+            ! grep -q "^$key=" "$1" || return 1
+        fi
+    done
+}
+
 # Runs the menu entry's command as the desktop would (its Exec line, a quoted path), with a stand-in
 # browser that records what it was asked to open.
 open_from_menu() {
@@ -281,6 +313,10 @@ step_run() {
     local tree_a="$unpacked_a/$top"
     it_check "its install.sh, uninstall.sh and install-omarchy.sh are runnable, beside the service and INSTALL.txt" \
         test -x "$tree_a/install.sh" -a -x "$tree_a/uninstall.sh" -a -x "$tree_a/install-omarchy.sh" -a -f "$tree_a/$service" -a -f "$tree_a/INSTALL.txt"
+    if [ -n "$product_icon_folder" ]; then
+        it_check "its icons are in icons/hicolor, named $app_id: a PNG at each of the theme's sizes, and the SVG" \
+            it_icons_in "$tree_a/icons/hicolor" "$app_id"
+    fi
     if php "$desktop/package/make-package.php" verify-folder "$tree_a/$app_id" "$public_key" > "$work/logs/verify-tarball.log" 2>&1 &&
         unzip -p "$packages/$app_id-$version_a-linux-x86_64.zip" "$app_id/anvil-update.json" | cmp -s - "$tree_a/$app_id/anvil-update.json"; then
         it_pass "its program folder is exactly the ZIP's: every file as the signed list says, runnable where it should be"
@@ -313,6 +349,12 @@ step_run() {
         grep -qxF "Exec=\"$opt/$app_id-launch\"" "$menu"
     if command -v desktop-file-validate > /dev/null 2>&1; then
         it_check "desktop-file-validate accepts the menu entry" desktop-file-validate "$menu"
+    fi
+    it_check "the menu entry's generic name, categories and keywords are product.json's (desktop.menu)" menu_words "$menu"
+    if [ -n "$product_icon_folder" ]; then
+        it_check "the menu entry's icon is Icon=$app_id" grep -qx "Icon=$app_id" "$menu"
+        it_check "install.sh put the icons in ~/.local/share/icons/hicolor, named $app_id, as the tarball holds them" \
+            icons_installed "$tree_a"
     fi
     it_check "the uninstaller is kept as ~/.local/opt/$app_id-uninstall.sh" test -x "$uninstaller"
     it_check "\"start when I sign in\" is off, and nothing is running" nothing_started
@@ -461,6 +503,9 @@ step_run() {
     it_check "the menu entry, the program folder, its .previous and the uninstaller are gone" \
         test ! -e "$menu" -a ! -e "$opt" -a ! -e "$opt.previous" -a ! -e "$uninstaller"
     it_check "the Omarchy keybinding is gone, and the rest of the file kept" bindings_unchanged
+    if [ -n "$product_icon_folder" ]; then
+        it_check "the icons are gone from ~/.local/share/icons/hicolor" it_no_icons_in "$XDG_DATA_HOME/icons/hicolor" "$app_id"
+    fi
     it_check "nothing listens on the port any more" port_free
     if [ -n "${scheduler:-}" ]; then
         it_check "the scheduler has stopped" process_gone "$scheduler"
@@ -493,6 +538,9 @@ step_run() {
         it_fail "uninstall.sh --delete-data runs"
     fi
     it_check "the program, the service and the menu entry are gone" test ! -e "$opt" -a ! -e "$unit" -a ! -e "$menu"
+    if [ -n "$product_icon_folder" ]; then
+        it_check "the icons are gone too" it_no_icons_in "$XDG_DATA_HOME/icons/hicolor" "$app_id"
+    fi
     it_check "the data folder and the settings folder are gone" test ! -e "$data" -a ! -e "$XDG_CONFIG_HOME/$product_data_folder"
     it_check "nothing listens on the port" port_free
 

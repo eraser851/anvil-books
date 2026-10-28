@@ -1,6 +1,6 @@
 # Docker Compose files
 
-Status: built (0.4 groundwork); built and tried only in CI, which has not run yet. No image is published.
+Status: built; built and tried only in CI. The release workflow built the image on GitHub (October 27, 2026, `0.4.0-preview.1`, on FrankenPHP's official image by its digest); the Compose trial's results are not recorded here yet. No image is published.
 
 Docker is an optional way to run Anvil Books for people who already run containers. It is never required and it is not the recommended path: the desktop app and the web-host ZIP come first. Everything here takes its names from `product.json` (see [the shared platform](../../docs/shared-platform.md)), so another application on the platform can use the same files.
 
@@ -40,6 +40,6 @@ The entry point does the desktop runner's first-run steps, for a container: the 
 
 ## What only CI has tried
 
-The `docker` job builds the image on GitHub's Ubuntu runner and runs `compose-trial.sh` twice, with SQLite and with the MariaDB service switched on as above: the health check turns healthy, `/up` answers on the host, the port is on 127.0.0.1 only, the app runs as an ordinary user with no capabilities, the data and a private key are in the volume, `setup-code` prints the code, setup and sign-in pass the smoke test through the published port, `artisan` makes a backup key and a backup, the data is kept across `down` and `up`, and `down -v` removes the volume. It has not run yet. Nothing here has been tried on a person's own Docker.
+The `docker` job builds the image on GitHub's Ubuntu runner and runs `compose-trial.sh` twice, with SQLite and with the MariaDB service switched on as above: the health check turns healthy, `/up` answers on the host, the port is on 127.0.0.1 only, the app runs as an ordinary user with no capabilities, the data and a private key are in the volume, `setup-code` prints the code, setup and sign-in pass the smoke test through the published port, `artisan` makes a backup key and a backup, the data is kept across `down` and `up`, and `down -v` removes the volume. Its results are not recorded here yet. Nothing here has been tried on a person's own Docker.
 
 See also: [the Docker install page](../../docs/install/docker.md), [the desktop build](../../packages/platform/desktop/README.md).

@@ -12,8 +12,10 @@ use Tests\TestCase;
 
 /**
  * Follow Omarchy (plan R7, BM9, BM10), tried on stand-in Omarchy folders shaped
- * like the current release's: ~/.config/omarchy/current/theme holding the theme's
- * files. Offered only on a Linux desktop install where a theme is found.
+ * like the releases': current/theme holding the theme's files, in
+ * ~/.local/state/omarchy (Omarchy 4) or ~/.config/omarchy (Omarchy 3). Offered only
+ * on a Linux desktop install where a theme is found. The release's own theme files
+ * are checked in CI (scripts/check-omarchy-themes.php).
  */
 class FollowOmarchyTest extends TestCase
 {
@@ -80,6 +82,52 @@ class FollowOmarchyTest extends TestCase
         $this->writeColorsToml(self::DUSK);
 
         $this->assertSame(self::DUSK, Omarchy::colorsIn($this->folder.'/current/theme'));
+    }
+
+    public function test_the_six_colors_are_read_from_omarchy_4s_colors_toml_which_names_them(): void
+    {
+        // Shaped like Omarchy 4's themes/<name>/colors.toml: the colors by name, and no numbered terminal colors.
+        File::put($this->folder.'/current/theme/colors.toml', implode("\n", [
+            'mode = "dark"',
+            '',
+            'accent = "'.self::DUSK['blue'].'"',
+            'selection = "#45475a"',
+            '',
+            'background = "'.self::DUSK['background'].'"',
+            'dark_background = "#161622"',
+            'foreground = "'.self::DUSK['foreground'].'"',
+            '',
+            'red = "'.self::DUSK['red'].'"',
+            'yellow = "'.self::DUSK['yellow'].'"',
+            'green = "'.self::DUSK['green'].'"',
+            'blue = "'.self::DUSK['blue'].'"',
+            'bright_red = "#ff0000"',
+            'bright_blue = "#0000ff"',
+        ])."\n");
+
+        $this->assertSame(self::DUSK, Omarchy::colorsIn($this->folder.'/current/theme'));
+    }
+
+    public function test_the_current_theme_is_found_where_omarchy_4_keeps_it_and_else_where_omarchy_3_did(): void
+    {
+        $home = sys_get_temp_dir().DIRECTORY_SEPARATOR.'anvil-omarchy-home-'.bin2hex(random_bytes(4));
+        $before = getenv('HOME');
+        config(['anvil.omarchy.folder' => null]);
+        putenv('HOME='.$home);
+
+        try {
+            $this->assertSame([$home.'/.local/state/omarchy', $home.'/.config/omarchy'], Omarchy::folders());
+            $this->assertNull(Omarchy::themeFolder(), 'no Omarchy at all');
+
+            File::ensureDirectoryExists($home.'/.config/omarchy/current/theme');
+            $this->assertSame($home.'/.config/omarchy'.DIRECTORY_SEPARATOR.'current'.DIRECTORY_SEPARATOR.'theme', Omarchy::themeFolder(), 'Omarchy 3');
+
+            File::ensureDirectoryExists($home.'/.local/state/omarchy/current/theme');
+            $this->assertSame($home.'/.local/state/omarchy'.DIRECTORY_SEPARATOR.'current'.DIRECTORY_SEPARATOR.'theme', Omarchy::themeFolder(), 'Omarchy 4 first');
+        } finally {
+            putenv($before === false ? 'HOME' : 'HOME='.$before);
+            File::deleteDirectory($home);
+        }
     }
 
     public function test_the_six_colors_are_read_from_alacritty_toml_when_there_is_no_colors_toml(): void

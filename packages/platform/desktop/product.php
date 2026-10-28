@@ -19,6 +19,11 @@ declare(strict_types=1);
  *            product_data_noun    what a person keeps in the app (books)
  *            product_setup_steps  the product's own setup steps the trial answers, in order
  *            product_setup_<step> each one's answers, as form fields (chart=template)
+ *            product_icon_folder  the icons folder, relative to the application
+ *                                 (resources/icons), or empty when it has none
+ *            product_menu_generic_name, product_menu_categories, product_menu_keywords
+ *                                 the menu entry's words (Bookkeeping; Office;Finance;;
+ *                                 bookkeeping;invoices;accounting;), each empty when left out
  * Exit:    0 printed, 1 the file is missing or wrong (the reason on standard
  *          error), 2 usage.
  *
@@ -51,6 +56,11 @@ $variables = [
     'product_port' => (string) $product->port,
     'product_data_noun' => $product->words['data'],
     'product_setup_steps' => implode(' ', array_keys($product->trialSetup)),
+    'product_icon_folder' => $product->iconFolder ?? '',
+    'product_menu_generic_name' => $product->menuGenericName,
+    // Lists in a desktop entry end with a semicolon.
+    'product_menu_categories' => implode('', array_map(static fn (string $word): string => $word.';', $product->menuCategories)),
+    'product_menu_keywords' => implode('', array_map(static fn (string $word): string => $word.';', $product->menuKeywords)),
 ];
 
 foreach ($product->trialSetup as $step => $fields) {

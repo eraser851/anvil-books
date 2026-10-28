@@ -1,8 +1,10 @@
 # The desktop trial, on Linux and on Windows.
 #
 # Status: the folder, embedded and windows jobs passed on GitHub (October 20 to 24,
-# 2026, the update trial included). The four install trials (0.4, at the end of this
-# list) have not run yet: a green run is verified only after someone starts it.
+# 2026, the update trial included), and the install trials (0.4, at the end of this
+# list) have run too: the trial passed on commit 380773c (October 28, 2026; the
+# installer job 42 of 42). The checks 0.5 adds (the icons, the menu words, the
+# uninstall log) have not run on GitHub yet.
 #
 # It runs only when someone starts it by hand from the Actions tab
 # (workflow_dispatch). It publishes nothing, creates no release, uses no secret and
@@ -63,7 +65,7 @@
 # the static builder image is not pinned to the version input. The version each
 # program reports is in the summary.
 #
-# The install trials (0.4 groundwork; none has run yet), each with packages built in the
+# The install trials (0.4), each with packages built in the
 # job with a throwaway key, and the product's real names, so they try what a person
 # gets. They install for the runner's own user, which is why their scripts refuse to
 # run outside CI:
@@ -162,7 +164,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -176,7 +178,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -275,7 +277,7 @@ jobs:
 
       - name: Upload the logs (3 days)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: folder-logs
           path: ${{ runner.temp }}/anvil-trial/logs
@@ -290,7 +292,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -303,7 +305,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -403,7 +405,7 @@ jobs:
 
       - name: Upload the logs (3 days)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: embedded-logs
           path: ${{ runner.temp }}/anvil-trial/logs
@@ -421,7 +423,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -435,7 +437,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -546,7 +548,7 @@ jobs:
 
       - name: Upload the logs (3 days)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-logs
           path: ${{ runner.temp }}/anvil-trial/logs
@@ -563,7 +565,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -576,7 +578,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -606,7 +608,7 @@ jobs:
         run: bash packages/platform/desktop/trial/tarball-trial.sh build "$LINUX_PROGRAM"
 
       - name: Keep the AUR recipe for the AUR job (1 day)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aur-trial-recipe
           path: ${{ runner.temp }}/anvil-tarball-trial/aur
@@ -619,7 +621,7 @@ jobs:
 
       - name: Upload the logs (3 days)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tarball-logs
           path: ${{ runner.temp }}/anvil-tarball-trial/logs
@@ -641,7 +643,7 @@ jobs:
         run: pacman -Syu --noconfirm --needed sudo curl
 
       - name: Get the AUR recipe
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: aur-trial-recipe
           path: /tmp/aur-recipe
@@ -652,7 +654,7 @@ jobs:
 
       - name: Upload the logs (3 days)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aur-logs
           path: /tmp/aur-recipe/trial/logs
@@ -669,7 +671,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -682,7 +684,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -707,7 +709,14 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup $($env:INNO_SETUP_VERSION) could not be installed." }
           }
           if (-not (Test-Path -LiteralPath $iscc)) { throw "ISCC.exe is not at $iscc." }
-          $version = (Get-Item -LiteralPath $iscc).VersionInfo.ProductVersion
+          # The installed version, from Inno Setup's own entry in Installed apps: ISCC.exe's file version
+          # reads 0.0.0.0 on the runner (its setup log said 6.7.1). If the entry cannot be read, say so.
+          $version = Get-ChildItem -Path 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+            Where-Object { $_.PSChildName -like 'Inno Setup*_is1' } |
+            ForEach-Object { [string](Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).DisplayVersion } |
+            Where-Object { $_ -match '^\d+(\.\d+)+' } |
+            Select-Object -First 1
+          if (-not $version) { $version = '(version unknown: no Inno Setup entry in Installed apps)' }
           "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "Inno Setup $version" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
@@ -730,7 +739,7 @@ jobs:
 
       - name: Upload the logs (3 days)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: installer-logs
           path: ${{ runner.temp }}/anvil-installer-trial/logs
@@ -746,7 +755,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -759,7 +768,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -792,7 +801,7 @@ jobs:
 
       - name: Upload the logs (3 days)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: docker-logs
           path: ${{ runner.temp }}/anvil-compose-trial/*/logs

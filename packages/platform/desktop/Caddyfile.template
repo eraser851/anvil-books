@@ -1,7 +1,10 @@
 # {{APP_NAME}} - Caddyfile template for the FrankenPHP server.
 #
-# Status: planned; not built or tested. Replace every double-brace placeholder
+# Status: built; the desktop trial and the 0.4 install trials start every server
+# with it, after "validate" has checked it. Replace every double-brace placeholder
 # first (list: packages/platform/desktop/README.md). The rendered file is called Caddyfile.
+# It is indented with tabs, as Caddy's formatter writes it: Caddy warns at every
+# start about a file that is not formatted.
 #
 # Where it is used:
 # - Windows folder app, and a Linux app folder: the launcher copies the rendered
@@ -31,6 +34,10 @@
 #   Caddy folder (on Windows, the Caddy folder inside the roaming application data).
 # - default_bind, and bind in the site: listen on 127.0.0.1 only. A site address
 #   alone does not do this: without a bind, Caddy listens on every address.
+# - servers, protocols h1: the site is plain HTTP on the loopback address, which
+#   serves HTTP/1.1 only. HTTP/2 and HTTP/3 need TLS here, so without this line
+#   Caddy warns at every start that it skipped them. (A standard Caddy global
+#   option; "validate" checks it with the rest.)
 # - log: Caddy's own log (start-up messages, errors, and PHP errors that PHP sends
 #   to its error log) goes to a file in the data folder, kept small by rolling.
 #   There is no access log, so the pages a person visits are not recorded.
@@ -46,31 +53,35 @@
 #   know a setting in this block, so the desktop trial checks this file with
 #   "validate" before it is used (see packages/platform/desktop/README.md).
 {
-    admin off
-    auto_https off
-    skip_install_trust
-    persist_config off
-    storage file_system "{$ANVIL_DATA_DIR}/caddy"
-    default_bind 127.0.0.1
+	admin off
+	auto_https off
+	skip_install_trust
+	persist_config off
+	storage file_system "{$ANVIL_DATA_DIR}/caddy"
+	default_bind 127.0.0.1
 
-    frankenphp {
-        php_ini upload_max_filesize 1024M
-        php_ini post_max_size 1030M
-    }
+	servers {
+		protocols h1
+	}
 
-    log {
-        output file "{$ANVIL_DATA_DIR}/logs/server.log" {
-            roll_size 5mb
-            roll_keep 3
-        }
-        level INFO
-    }
+	frankenphp {
+		php_ini upload_max_filesize 1024M
+		php_ini post_max_size 1030M
+	}
+
+	log {
+		output file "{$ANVIL_DATA_DIR}/logs/server.log" {
+			roll_size 5mb
+			roll_keep 3
+		}
+		level INFO
+	}
 }
 
 # Open the app at 127.0.0.1, not localhost: a site address that is an IP address
 # only answers requests that use that address.
 http://127.0.0.1:{$ANVIL_PORT:{{PORT}}} {
-    bind 127.0.0.1
-    root * "{$ANVIL_APP_DIR:.}/public"
-    php_server
+	bind 127.0.0.1
+	root * "{$ANVIL_APP_DIR:.}/public"
+	php_server
 }

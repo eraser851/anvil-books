@@ -1,8 +1,9 @@
 # The release build: every package of a version, its checksums, its software bill of
 # materials and its third-party notices, in one workflow artifact. It PUBLISHES NOTHING.
 #
-# Status: built (0.4 groundwork); not run on GitHub yet. A green run is verified only
-# after someone starts it.
+# Status: built. It ran on GitHub on October 27, 2026 (0.4.0-preview.1, on main at
+# fc19f22): every job passed and nothing was published. A signing with a real release
+# key (scripts/sign-release.php) has not been done: no such key exists yet.
 #
 # It runs only when someone starts it by hand from the Actions tab (workflow_dispatch).
 # It creates no release and no tag, uploads to no package registry and not to the AUR,
@@ -87,7 +88,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -100,7 +101,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -201,26 +202,26 @@ jobs:
           echo "DOCKER_BASE=$(cat "$RUNNER_TEMP/docker/docker-base-image.txt")" >> "$GITHUB_ENV"
           echo "Container image built on $(cat "$RUNNER_TEMP/docker/docker-base-image.txt")." >> "$GITHUB_STEP_SUMMARY"
 
-      # FrankenPHP's license text, at the release's tag, for the notices.
+      # FrankenPHP's license text, and those of everything built into it, come from the folder gathered for
+      # this FrankenPHP version (packages/platform/desktop/notices; plan decision R10). A version without a
+      # folder stops here: its notices would be incomplete.
       - name: Write the bill of materials and the third-party notices
         env:
           VERSION: ${{ inputs.version }}
           ID: ${{ steps.product.outputs.id }}
           TAG: ${{ inputs.frankenphp_version }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "repos/php/frankenphp/contents/LICENSE?ref=$TAG" --jq .content | base64 --decode > "$RUNNER_TEMP/frankenphp-LICENSE"
           php scripts/bill-of-materials.php sbom --version "$VERSION" --frankenphp "$TAG" \
             --asset "frankenphp-linux-x86_64=$LINUX_SHA256" --asset "frankenphp-windows-x86_64.zip=$WINDOWS_SHA256" \
             --docker-base "$DOCKER_BASE" --out "dist/$ID-$VERSION-sbom.cdx.json"
           php scripts/bill-of-materials.php notices --version "$VERSION" --frankenphp "$TAG" \
-            --frankenphp-license "$RUNNER_TEMP/frankenphp-LICENSE" --out "dist/$ID-$VERSION-THIRD-PARTY-NOTICES.txt"
+            --out "dist/$ID-$VERSION-THIRD-PARTY-NOTICES.txt"
           php -r 'exit(json_decode(file_get_contents($argv[1]), true)["bomFormat"] === "CycloneDX" ? 0 : 1);' "dist/$ID-$VERSION-sbom.cdx.json"
           rm -f dist/SHA256SUMS
 
       - name: Keep the Windows package for the installer job (1 day)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-package
           path: |
@@ -230,7 +231,7 @@ jobs:
           if-no-files-found: error
 
       - name: Keep the AUR recipe for the AUR job (1 day)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aur-recipe
           path: ${{ runner.temp }}/aur-recipe
@@ -238,7 +239,7 @@ jobs:
           if-no-files-found: error
 
       - name: Keep the build for the last job (1 day)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-output
           path: dist
@@ -253,7 +254,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -270,7 +271,7 @@ jobs:
         run: composer install --no-dev --optimize-autoloader --no-interaction
 
       - name: Get the Windows package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-package
           path: dist
@@ -285,7 +286,14 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup $($env:INNO_SETUP_VERSION) could not be installed." }
           }
           if (-not (Test-Path -LiteralPath $iscc)) { throw "ISCC.exe is not at $iscc." }
-          $version = (Get-Item -LiteralPath $iscc).VersionInfo.ProductVersion
+          # The installed version, from Inno Setup's own entry in Installed apps: ISCC.exe's file version
+          # reads 0.0.0.0 on the runner (its setup log said 6.7.1). If the entry cannot be read, say so.
+          $version = Get-ChildItem -Path 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+            Where-Object { $_.PSChildName -like 'Inno Setup*_is1' } |
+            ForEach-Object { [string](Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).DisplayVersion } |
+            Where-Object { $_ -match '^\d+(\.\d+)+' } |
+            Select-Object -First 1
+          if (-not $version) { $version = '(version unknown: no Inno Setup entry in Installed apps)' }
           "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "Inno Setup $version" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
@@ -296,7 +304,7 @@ jobs:
         run: bash packages/platform/desktop/package/installer.sh "dist/$ID-$VERSION-windows-x86_64.zip" dist/ci-public-key.txt installer
 
       - name: Keep the installer for the last job (1 day)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-installer
           path: installer/*-setup.exe
@@ -315,7 +323,7 @@ jobs:
         run: pacman -Syu --noconfirm --needed sudo
 
       - name: Get the AUR recipe
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: aur-recipe
           path: /tmp/aur-recipe
@@ -345,7 +353,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the package for the last job (1 day)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aur-package
           path: /tmp/aur-out
@@ -360,7 +368,7 @@ jobs:
 
     steps:
       - name: Get every part
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: parts
 
@@ -388,7 +396,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the release (7 days)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.build.outputs.id }}-${{ inputs.version }}-release
           path: release

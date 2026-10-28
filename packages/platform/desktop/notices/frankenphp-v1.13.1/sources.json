@@ -1,0 +1,1368 @@
+{
+  "frankenphp": "v1.13.1",
+  "gathered": "2026-10-28",
+  "static_php_cli": {
+    "repository": "https://github.com/crazywhalecc/static-php-cli",
+    "commit": "956fa13e7c390e3127cc0343215c00491f13a835",
+    "why": "FrankenPHP v1.13.1's static build (build-static.sh) clones static-php-cli's main branch at build time; this was main on October 16, 2026, and its config/ext.json, lib.json and source.json give the libraries and bundled extensions below."
+  },
+  "not_covered": [
+    "The Go modules the program is built with besides Caddy (FrankenPHP's caddy/go.mod pins them; \"go version -m\" on the program lists them).",
+    "The Windows release folder's own libraries (PHP's Windows build and its DLLs): the Windows package keeps the license files that folder carries, in licenses\\.",
+    "The submodules static-php-cli builds with libjxl (highway, libjpeg-turbo, sjpeg, skcms) and the libxlsxwriter that php-ext-xlswriter bundles."
+  ],
+  "components": [
+    {
+      "name": "frankenphp",
+      "kind": "program",
+      "project": "FrankenPHP",
+      "version": "1.13.1",
+      "license": "MIT",
+      "file": "texts/frankenphp.txt",
+      "repository": "https://github.com/php/frankenphp",
+      "ref": "v1.13.1",
+      "commit": "99d4e119ca2e5a90a69d8dbee5d5c9a8016416c5",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/php/frankenphp/v1.13.1/LICENSE"
+      ],
+      "sha256": "96e04afcae74c52f02e43e693c97b5ba0c64694ba44c1c642d7f242cfe21d18c",
+      "version_basis": "The pinned release (PINNED_VERSION in the workflows).",
+      "note": ""
+    },
+    {
+      "name": "php",
+      "kind": "component",
+      "project": "PHP",
+      "version": "8.5.12",
+      "license": "PHP-3.01",
+      "file": "texts/php.txt",
+      "repository": "https://github.com/php/php-src",
+      "ref": "php-8.5.12",
+      "commit": "136e049ac10b032c83018e65b63b6df858943750",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/php/php-src/php-8.5.12/LICENSE"
+      ],
+      "sha256": "b42e4df5e50e6ecda1047d503d6d91d71032d09ed1027ba1ef29eed26f890c5a",
+      "version_basis": "The PHP the Linux program of FrankenPHP v1.13.1 reports (the desktop trial's folder job, October 28, 2026).",
+      "note": "The Windows release folder carries its own PHP license file, which the Windows package keeps in licenses\\."
+    },
+    {
+      "name": "caddy",
+      "kind": "component",
+      "project": "Caddy",
+      "version": "2.11.7",
+      "license": "Apache-2.0",
+      "file": "texts/caddy.txt",
+      "repository": "https://github.com/caddyserver/caddy",
+      "ref": "v2.11.7",
+      "commit": "72dd0fb067f6d7826c7f79907670ba4a713bfe37",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/caddyserver/caddy/v2.11.7/LICENSE"
+      ],
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "version_basis": "Pinned in FrankenPHP v1.13.1's caddy/go.mod (and reported by the program).",
+      "note": "Caddy has no NOTICE file at this tag."
+    },
+    {
+      "name": "go",
+      "kind": "component",
+      "project": "Go (its runtime and standard library, linked into the program)",
+      "version": "1.27.2",
+      "license": "BSD-3-Clause",
+      "file": "texts/go.txt",
+      "repository": "https://go.googlesource.com/go",
+      "ref": "go1.27.2",
+      "commit": "022c8636110ebac86a9b88724cda168ed713c21f",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/golang/go/go1.27.2/LICENSE"
+      ],
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "version_basis": "FrankenPHP v1.13.1 builds with the golang:1.27 image (docker-bake.hcl, GO_VERSION 1.27); 1.27.2 (October 8) was the newest 1.27 release on October 16, 2026.",
+      "note": "Fetched from its official GitHub mirror, github.com/golang/go."
+    },
+    {
+      "name": "musl",
+      "kind": "component",
+      "project": "musl libc (linked into the Linux program)",
+      "version": "1.2.6",
+      "license": "MIT",
+      "file": "texts/musl.txt",
+      "repository": "https://git.musl-libc.org/cgit/musl",
+      "ref": "v1.2.6",
+      "commit": "9fa28ece75d8a2191de7c5bb53bed224c5947417",
+      "paths": [
+        "COPYRIGHT"
+      ],
+      "urls": [
+        "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v1.2.6"
+      ],
+      "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b",
+      "version_basis": "The Linux program is a static musl build made in FrankenPHP's Alpine-based static builder; 1.2.6 is musl's newest release.",
+      "note": "The musl version in the builder image is not recorded by the program; the text is musl's own COPYRIGHT at its newest release (March 2026)."
+    },
+    {
+      "name": "zlib",
+      "kind": "library",
+      "project": "zlib",
+      "version": "1.3.2",
+      "license": "Zlib",
+      "file": "texts/zlib.txt",
+      "repository": "https://github.com/madler/zlib",
+      "ref": "v1.3.2",
+      "commit": "da607da739fa6047df13e66a2af6b8bec7c2a498",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/madler/zlib/v1.3.2/LICENSE"
+      ],
+      "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.3.2, 2026-02-17).",
+      "note": ""
+    },
+    {
+      "name": "openssl",
+      "kind": "library",
+      "project": "OpenSSL",
+      "version": "3.6.5",
+      "license": "Apache-2.0",
+      "file": "texts/openssl.txt",
+      "repository": "https://github.com/openssl/openssl",
+      "ref": "openssl-3.6.5",
+      "commit": "c8bd5a57108599ac650bbae77fcabe3109dab2e8",
+      "paths": [
+        "LICENSE.txt"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/openssl/openssl/openssl-3.6.5/LICENSE.txt"
+      ],
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (the openssl-3.x pattern excludes 4.x; 3.6.5, 2026-09-29).",
+      "note": ""
+    },
+    {
+      "name": "librabbitmq",
+      "kind": "library",
+      "project": "rabbitmq-c (librabbitmq)",
+      "version": "0.18.1",
+      "license": "MIT",
+      "file": "texts/librabbitmq.txt",
+      "repository": "https://github.com/alanxz/rabbitmq-c",
+      "ref": "v0.18.1",
+      "commit": "dc22a7fa21522788310ec7f3f49bc3f028150b22",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/alanxz/rabbitmq-c/v0.18.1/LICENSE"
+      ],
+      "sha256": "3111fdaa26e86dd844d7c6cbb2723d0ed31702a840978ef116c86963c2429b0f",
+      "version_basis": "GitHub \"latest\" release (static-php-cli ghtar) as of 2026-10-16 (v0.18.1, 2026-10-12).",
+      "note": ""
+    },
+    {
+      "name": "brotli",
+      "kind": "library",
+      "project": "Brotli",
+      "version": "1.2.0",
+      "license": "MIT",
+      "file": "texts/brotli.txt",
+      "repository": "https://github.com/google/brotli",
+      "ref": "v1.2.0",
+      "commit": "028fb5a23661f123017c060daa546b55cf4bde29",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/google/brotli/v1.2.0/LICENSE"
+      ],
+      "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+      "version_basis": "Newest stable tag matching static-php-cli's pattern v1\\.\\d.* on 2026-10-16 (v1.2.0; v1.2.1 is dated 2026-10-21).",
+      "note": ""
+    },
+    {
+      "name": "bzip2",
+      "kind": "library",
+      "project": "bzip2",
+      "version": "1.0.8",
+      "license": "bzip2-1.0.6",
+      "file": "texts/bzip2.txt",
+      "repository": "https://sourceware.org/git/bzip2.git",
+      "ref": "bzip2-1.0.8",
+      "commit": "6a8690fc8d26c815e798c588f796eabe9d684cf0",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://sourceware.org/git/?p=bzip2.git;a=blob_plain;f=LICENSE;hb=bzip2-1.0.8"
+      ],
+      "sha256": "c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3",
+      "version_basis": "Fixed in static-php-cli's config (bzip2-1.0.8.tar.gz).",
+      "note": "SPDX id bzip2-1.0.6 is the identifier for this licence text (the text itself names 1.0.8)."
+    },
+    {
+      "name": "curl",
+      "kind": "library",
+      "project": "curl (libcurl)",
+      "version": "8.23.0",
+      "license": "curl",
+      "file": "texts/curl.txt",
+      "repository": "https://github.com/curl/curl",
+      "ref": "curl-8_23_0",
+      "commit": "3163ec065643ba20709f190111f42c3e1fe95273",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/curl/curl/curl-8_23_0/COPYING"
+      ],
+      "sha256": "82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (8.23.0, 2026-10-14).",
+      "note": ""
+    },
+    {
+      "name": "libiconv",
+      "kind": "library",
+      "project": "GNU libiconv",
+      "version": "1.19",
+      "license": "LGPL-2.1-or-later",
+      "file": "texts/libiconv.txt",
+      "repository": "https://git.savannah.gnu.org/git/libiconv.git",
+      "ref": "v1.19",
+      "commit": "a8850dc314a906b7bbe49a7c60424c7b10f57236",
+      "paths": [
+        "COPYING.LIB"
+      ],
+      "urls": [
+        "https://git.savannah.gnu.org/git/libiconv.git"
+      ],
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+      "version_basis": "Newest libiconv-*.tar.gz on ftp.gnu.org/gnu/libiconv/ on 2026-10-16 (1.19, 2026-03-07).",
+      "note": "Read with git from savannah (its cgit web view redirects to a host that did not resolve); \"or later\" is from the source headers (lib/iconv.c)."
+    },
+    {
+      "name": "libxml2",
+      "kind": "library",
+      "project": "libxml2",
+      "version": "2.15.4",
+      "license": "MIT",
+      "file": "texts/libxml2.txt",
+      "repository": "https://gitlab.gnome.org/GNOME/libxml2",
+      "ref": "v2.15.4",
+      "commit": "96498992efa48d52b0e8b83058bd88dbdaf153c1",
+      "paths": [
+        "Copyright"
+      ],
+      "urls": [
+        "https://gitlab.gnome.org/GNOME/libxml2/-/raw/v2.15.4/Copyright"
+      ],
+      "sha256": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626",
+      "version_basis": "Newest tag matching static-php-cli's pattern v2\\.\\d+\\.\\d+$ on 2026-10-16 (v2.15.4, tagged 2026-09-04).",
+      "note": "static-php-cli downloads from the GitHub mirror GNOME/libxml2; same tag and commit as gitlab.gnome.org."
+    },
+    {
+      "name": "libpng",
+      "kind": "library",
+      "project": "libpng",
+      "version": "1.6.59",
+      "license": "libpng-2.0 AND Libpng",
+      "file": "texts/libpng.txt",
+      "repository": "https://github.com/pnggroup/libpng",
+      "ref": "v1.6.59",
+      "commit": "cd952f49f95bb27154ae77dbb103032d95f6e580",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/pnggroup/libpng/v1.6.59/LICENSE"
+      ],
+      "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526",
+      "version_basis": "Newest tag matching static-php-cli's pattern v1\\.6\\.\\d+ on 2026-10-16 (v1.6.59, tagged 2026-09-29).",
+      "note": ""
+    },
+    {
+      "name": "gmp",
+      "kind": "library",
+      "project": "GNU MP (GMP)",
+      "version": "6.3.0",
+      "license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+      "file": "texts/gmp.txt",
+      "repository": "https://gmplib.org/repo/gmp-6.3/",
+      "ref": "gmp-6.3.0 (release tarball)",
+      "commit": "",
+      "paths": [
+        "COPYING.LESSERv3",
+        "COPYINGv3",
+        "COPYINGv2"
+      ],
+      "urls": [
+        "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz"
+      ],
+      "sha256": "434c613cc01f07bcbdd000e29749cd3388011dc3f319760da090e4ccce84c445",
+      "version_basis": "Newest gmp-*.tar.xz on ftp.gnu.org/gnu/gmp/ on 2026-10-16 (6.3.0, 2023-07-30).",
+      "note": "gmplib.org's Mercurial repository (gmp-6.3) has no gmp-6.3.0 tag, so the files were read from the release tarball (sha256 a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898); COPYINGv3 was added because the LGPLv3 incorporates the GPLv3; the dual-licence statement is in the tarball's README."
+    },
+    {
+      "name": "gettext",
+      "kind": "library",
+      "project": "GNU gettext (libintl)",
+      "version": "1.0",
+      "license": "LGPL-2.1-or-later",
+      "file": "texts/gettext.txt",
+      "repository": "https://git.savannah.gnu.org/git/gettext.git",
+      "ref": "v1.0",
+      "commit": "53bcae93fbd26e0e816f0e8e6dd3524ebdc67618",
+      "paths": [
+        "gettext-runtime/intl/COPYING.LIB"
+      ],
+      "urls": [
+        "https://git.savannah.gnu.org/git/gettext.git"
+      ],
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+      "version_basis": "Newest gettext-*.tar.xz on ftp.gnu.org/pub/gnu/gettext/ on 2026-10-16 (1.0, 2026-01-28).",
+      "note": "Read with git from savannah (its cgit web view redirects to a host that did not resolve); \"or later\" is from the intl source headers (gettext-runtime/intl/libgnuintl.in.h)."
+    },
+    {
+      "name": "libjpeg",
+      "kind": "library",
+      "project": "libjpeg-turbo",
+      "version": "3.2.0",
+      "license": "IJG AND BSD-3-Clause AND Zlib",
+      "file": "texts/libjpeg.txt",
+      "repository": "https://github.com/libjpeg-turbo/libjpeg-turbo",
+      "ref": "3.2.0",
+      "commit": "c85e6b905bf237038faa936dab160ebfc5da0344",
+      "paths": [
+        "LICENSE.md",
+        "README.ijg"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/3.2.0/LICENSE.md",
+        "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/3.2.0/README.ijg"
+      ],
+      "sha256": "915334e23aa832f911533aa4e56cbb9cb7f23f46cebb06c394aa0c7e950b28a8",
+      "version_basis": "GitHub \"latest\" release (static-php-cli ghtar) as of 2026-10-16 (3.2.0, 2026-06-30; 3.2.1 came out 2026-10-27).",
+      "note": "LICENSE.md refers to README.ijg for the IJG licence, so both files are included."
+    },
+    {
+      "name": "libwebp",
+      "kind": "library",
+      "project": "libwebp",
+      "version": "1.6.0",
+      "license": "BSD-3-Clause",
+      "file": "texts/libwebp.txt",
+      "repository": "https://github.com/webmproject/libwebp",
+      "ref": "v1.6.0",
+      "commit": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/webmproject/libwebp/v1.6.0/COPYING"
+      ],
+      "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+      "version_basis": "Newest tag matching static-php-cli's pattern v1\\.\\d+\\.\\d+$ on 2026-10-16 (v1.6.0, tagged 2025-07-09).",
+      "note": "The repository also has a separate PATENTS file (Google patent grant), not included."
+    },
+    {
+      "name": "libjxl",
+      "kind": "library",
+      "project": "libjxl (JPEG XL reference implementation)",
+      "version": "main@ef67fde2ec16",
+      "license": "BSD-3-Clause",
+      "file": "texts/libjxl.txt",
+      "repository": "https://github.com/libjxl/libjxl",
+      "ref": "main@2026-10-16",
+      "commit": "ef67fde2ec16d52e644c5a0969230b9a85e3eb31",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/libjxl/libjxl/ef67fde2ec16d52e644c5a0969230b9a85e3eb31/LICENSE"
+      ],
+      "sha256": "8405932022a556380c2d8c272eff154a923feb197233f348ce5f7334fb0a5ede",
+      "version_basis": "static-php-cli tracks the main branch; newest main commit on or before 2026-10-16T21:00Z (committed 2026-10-06).",
+      "note": "static-php-cli also checks out the submodules third_party/highway, libjpeg-turbo, sjpeg and skcms; their licences are not covered here. The repository has a separate PATENTS file, not included."
+    },
+    {
+      "name": "freetype",
+      "kind": "library",
+      "project": "FreeType",
+      "version": "2.15.0",
+      "license": "FTL OR GPL-2.0-or-later",
+      "file": "texts/freetype.txt",
+      "repository": "https://gitlab.freedesktop.org/freetype/freetype",
+      "ref": "VER-2-15-0",
+      "commit": "37515cf56ba3349656049edbed89ffc6f6466f2d",
+      "paths": [
+        "LICENSE.TXT",
+        "docs/FTL.TXT",
+        "docs/GPLv2.TXT"
+      ],
+      "urls": [
+        "https://gitlab.freedesktop.org/freetype/freetype/-/raw/VER-2-15-0/LICENSE.TXT",
+        "https://gitlab.freedesktop.org/freetype/freetype/-/raw/VER-2-15-0/docs/FTL.TXT",
+        "https://gitlab.freedesktop.org/freetype/freetype/-/raw/VER-2-15-0/docs/GPLv2.TXT"
+      ],
+      "sha256": "05813045fa05febe95e8be72c89301c705c53c54a390402a5b7eb8fb1849a024",
+      "version_basis": "Newest tag matching static-php-cli's pattern VER-2-\\d+-\\d+ on 2026-10-16 (VER-2-15-0, tagged 2026-10-11).",
+      "note": "LICENSE.TXT points to docs/FTL.TXT and docs/GPLv2.TXT (both included); it also mentions BDF/PCF, gzip (zlib) and HarfBuzz-derived files whose notices are in those source files, not included. static-php-cli downloads from the GitHub mirror freetype/freetype (same commit)."
+    },
+    {
+      "name": "libtiff",
+      "kind": "library",
+      "project": "LibTIFF",
+      "version": "4.7.2",
+      "license": "libtiff AND BSD-4.3TAHOE",
+      "file": "texts/libtiff.txt",
+      "repository": "https://gitlab.com/libtiff/libtiff",
+      "ref": "v4.7.2",
+      "commit": "d01a94be176f5f6a87f7ee1c0b32e65416aa2b4d",
+      "paths": [
+        "LICENSE.md"
+      ],
+      "urls": [
+        "https://gitlab.com/libtiff/libtiff/-/raw/v4.7.2/LICENSE.md"
+      ],
+      "sha256": "0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade",
+      "version_basis": "Newest stable tiff-*.tar.xz on download.osgeo.org/libtiff/ on 2026-10-16 (4.7.2, 2026-07-03).",
+      "note": "The Berkeley notice for tif_lzw.c is mapped to SPDX BSD-4.3TAHOE (closest match; worth confirming)."
+    },
+    {
+      "name": "libde265",
+      "kind": "library",
+      "project": "libde265",
+      "version": "1.1.3",
+      "license": "LGPL-3.0-or-later",
+      "file": "texts/libde265.txt",
+      "repository": "https://github.com/strukturag/libde265",
+      "ref": "v1.1.3",
+      "commit": "ba62bf4cfb3242f3bf0a45617ff09e35236e4d82",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/strukturag/libde265/v1.1.3/COPYING"
+      ],
+      "sha256": "02cc1585a20677992e0ba578fa692635dc193735f2691dc81de924b51c4e8020",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.1.3, 2026-09-14).",
+      "note": "COPYING holds the LGPLv3 and GPLv3 texts; \"or later\" is from the source headers (libde265/de265.h); the sample applications (MIT) are not part of the library."
+    },
+    {
+      "name": "libaom",
+      "kind": "library",
+      "project": "AOM AV1 codec library (libaom)",
+      "version": "main@a01bb1dddef8",
+      "license": "BSD-2-Clause",
+      "file": "texts/libaom.txt",
+      "repository": "https://aomedia.googlesource.com/aom",
+      "ref": "main@2026-10-16",
+      "commit": "a01bb1dddef8acf39a330dfc21b313518ad47576",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://aomedia.googlesource.com/aom"
+      ],
+      "sha256": "4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2",
+      "version_basis": "static-php-cli tracks the main branch; newest main commit on or before 2026-10-16T21:00Z (committed 2026-10-16T05:08Z).",
+      "note": "Read with git (blob-less clone) from aomedia.googlesource.com. The repository has a separate PATENTS file (Alliance for Open Media Patent License 1.0), not included."
+    },
+    {
+      "name": "libheif",
+      "kind": "library",
+      "project": "libheif",
+      "version": "1.23.6",
+      "license": "LGPL-3.0-or-later",
+      "file": "texts/libheif.txt",
+      "repository": "https://github.com/strukturag/libheif",
+      "ref": "v1.23.6",
+      "commit": "f81f28ac014b1c28dee483ac45b72c6b05bc421a",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/strukturag/libheif/v1.23.6/COPYING"
+      ],
+      "sha256": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.23.6, 2026-10-05; v1.23.7 came out 2026-10-26).",
+      "note": "COPYING holds the LGPLv3 and GPLv3 texts; \"or later\" is from the source headers (libheif/api/libheif/heif.h); sample applications and wrappers (MIT) are not part of the library."
+    },
+    {
+      "name": "imagemagick",
+      "kind": "library",
+      "project": "ImageMagick",
+      "version": "7.1.2-34",
+      "license": "ImageMagick",
+      "file": "texts/imagemagick.txt",
+      "repository": "https://github.com/ImageMagick/ImageMagick",
+      "ref": "7.1.2-34",
+      "commit": "a0c4bf729a26a5c2feb28b0365b47a8db736078a",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/ImageMagick/ImageMagick/7.1.2-34/LICENSE"
+      ],
+      "sha256": "131447ad0099069beaa32acf1700716eea294a5bdf936d8211d7026b1849e5d4",
+      "version_basis": "GitHub \"latest\" release (static-php-cli ghtar) as of 2026-10-16 (7.1.2-34, 2026-10-14).",
+      "note": ""
+    },
+    {
+      "name": "icu",
+      "kind": "library",
+      "project": "ICU (International Components for Unicode, ICU4C)",
+      "version": "77.1",
+      "license": "Unicode-3.0",
+      "file": "texts/icu.txt",
+      "repository": "https://github.com/unicode-org/icu",
+      "ref": "release-77-1",
+      "commit": "457157a92aa053e632cc7fcfd0e12f8a943b2d11",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/unicode-org/icu/release-77-1/LICENSE"
+      ],
+      "sha256": "451167c55c0fa447cc2d5632714f5e3c567fe4f1e1badefab2c1333852198aca",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern icu4c.+-src\\.tgz on 2026-10-16 (77.1, 2025-03-13).",
+      "note": "ICU 78.x releases name their source asset icu4c-78.x-sources.tgz, which the pattern does not match, so static-php-cli falls back to 77.1. icu4c/LICENSE is a symlink to this root LICENSE. The file also has third-party notices (ICU licence for 1.8.1-57.1, word-break dictionaries, tz data, double-conversion BSD-3-Clause, nlohmann/json MIT, build scripts) not reflected in the SPDX field."
+    },
+    {
+      "name": "libsodium",
+      "kind": "library",
+      "project": "libsodium",
+      "version": "1.0.22",
+      "license": "ISC",
+      "file": "texts/libsodium.txt",
+      "repository": "https://github.com/jedisct1/libsodium",
+      "ref": "1.0.22-RELEASE",
+      "commit": "77e1ce5d6dee871c49ef211222ba18ef0c486bda",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/jedisct1/libsodium/1.0.22-RELEASE/LICENSE"
+      ],
+      "sha256": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (the pattern skips 1.0.21; 1.0.22, 2026-04-09).",
+      "note": ""
+    },
+    {
+      "name": "ldap",
+      "kind": "library",
+      "project": "OpenLDAP (libldap)",
+      "version": "2.6.15",
+      "license": "OLDAP-2.8",
+      "file": "texts/ldap.txt",
+      "repository": "https://git.openldap.org/openldap/openldap",
+      "ref": "OPENLDAP_REL_ENG_2_6_15",
+      "commit": "a81b431bfc28f994a7ff8ea37f1e1c087436a56d",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://git.openldap.org/openldap/openldap/-/raw/OPENLDAP_REL_ENG_2_6_15/LICENSE"
+      ],
+      "sha256": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569",
+      "version_basis": "Newest openldap-2.6.*.tgz in the OpenLDAP release directory on 2026-10-16 (2.6.15, 2026-09-08; 2.6.16 came out 2026-10-22).",
+      "note": "The repository also has a COPYRIGHT file with further copyright notices (it refers to LICENSE), not included."
+    },
+    {
+      "name": "liblz4",
+      "kind": "library",
+      "project": "LZ4",
+      "version": "1.10.0",
+      "license": "BSD-2-Clause",
+      "file": "texts/liblz4.txt",
+      "repository": "https://github.com/lz4/lz4",
+      "ref": "v1.10.0",
+      "commit": "ebb370ca83af193212df4dcbadcc5d87bc0de2f0",
+      "paths": [
+        "LICENSE",
+        "lib/LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/lz4/lz4/v1.10.0/LICENSE",
+        "https://raw.githubusercontent.com/lz4/lz4/v1.10.0/lib/LICENSE"
+      ],
+      "sha256": "4fa28cde0f34b6d6f435dfabcf722af4b19cca3461387cdcda7b60a55e0ee26a",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.10.0, 2024-07-22).",
+      "note": "The root LICENSE points to lib/LICENSE (BSD-2-Clause, the library), so both are included; other files (CLI, tests) are GPL-2.0-or-later and not part of liblz4."
+    },
+    {
+      "name": "onig",
+      "kind": "library",
+      "project": "Oniguruma",
+      "version": "6.9.10",
+      "license": "BSD-2-Clause",
+      "file": "texts/onig.txt",
+      "repository": "https://github.com/kkos/oniguruma",
+      "ref": "v6.9.10",
+      "commit": "4ef89209a239c1aea328cf13c05a2807e5c146d1",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/kkos/oniguruma/v6.9.10/COPYING"
+      ],
+      "sha256": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v6.9.10, 2025-01-01).",
+      "note": ""
+    },
+    {
+      "name": "libmemcached",
+      "kind": "library",
+      "project": "libmemcached (awesomized)",
+      "version": "1.1.4",
+      "license": "BSD-3-Clause",
+      "file": "texts/libmemcached.txt",
+      "repository": "https://github.com/awesomized/libmemcached",
+      "ref": "1.1.4",
+      "commit": "92d18858b417309f6bdee6bce464a4f3d6a375fd",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/awesomized/libmemcached/1.1.4/LICENSE"
+      ],
+      "sha256": "65013ec8b416f28ae838ed3f23ea3ae47e5dbc70fe8492f39338e389a7970fd9",
+      "version_basis": "Newest tag matching static-php-cli's pattern 1.\\d.\\d on 2026-10-16 (1.1.4, 2023-03-06).",
+      "note": ""
+    },
+    {
+      "name": "fastlz",
+      "kind": "library",
+      "project": "FastLZ",
+      "version": "master@b1342dabcf52",
+      "license": "MIT",
+      "file": "texts/fastlz.txt",
+      "repository": "https://github.com/ariya/FastLZ",
+      "ref": "master@2026-10-16",
+      "commit": "b1342dabcf5257ab303743c9332fe75e9147a011",
+      "paths": [
+        "LICENSE.MIT"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/ariya/FastLZ/b1342dabcf5257ab303743c9332fe75e9147a011/LICENSE.MIT"
+      ],
+      "sha256": "ac79d763e61494f8b0302d9b0f367c74a7e9d2d7b94270ec1f8dcfb0074da8d9",
+      "version_basis": "static-php-cli tracks the master branch; newest master commit on or before 2026-10-16T21:00Z (committed 2024-08-02).",
+      "note": ""
+    },
+    {
+      "name": "libargon2",
+      "kind": "library",
+      "project": "Argon2 reference implementation (static-php fork of phc-winner-argon2)",
+      "version": "master@861b3bc72645",
+      "license": "CC0-1.0 OR Apache-2.0",
+      "file": "texts/libargon2.txt",
+      "repository": "https://github.com/static-php/phc-winner-argon2",
+      "ref": "master@2026-10-16",
+      "commit": "861b3bc72645b341cced7d2d3143bde9131aad25",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/static-php/phc-winner-argon2/861b3bc72645b341cced7d2d3143bde9131aad25/LICENSE"
+      ],
+      "sha256": "ac36638bcfcedb75441a5daeeaf4ef75b565911712583c272830e9fa7fddb590",
+      "version_basis": "static-php-cli tracks the master branch; newest master commit on or before 2026-10-16T21:00Z (committed 2024-03-16).",
+      "note": "static-php's fork of P-H-C/phc-winner-argon2, as named in static-php-cli's config."
+    },
+    {
+      "name": "ncurses",
+      "kind": "library",
+      "project": "ncurses",
+      "version": "6.6",
+      "license": "X11-distribute-modifications-variant",
+      "file": "texts/ncurses.txt",
+      "repository": "https://github.com/ThomasDickey/ncurses-snapshots",
+      "ref": "v6_6",
+      "commit": "0096bd402c4a9c8f39bd7ed266e1b8920327e4d8",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/ThomasDickey/ncurses-snapshots/v6_6/COPYING"
+      ],
+      "sha256": "708999f95527e1ffa670c6fce288c6c600cb477dd04afcc1171422b3dd4ee226",
+      "version_basis": "Newest ncurses-*.tar.gz on ftp.gnu.org/pub/gnu/ncurses/ on 2026-10-16 (6.6, 2025-12-30).",
+      "note": "ncurses has no public VCS other than the maintainer's (Thomas E. Dickey) snapshot repository used here; COPYING is byte-identical to the one in ftp.gnu.org's ncurses-6.6.tar.gz."
+    },
+    {
+      "name": "libedit",
+      "kind": "library",
+      "project": "libedit (portable Editline)",
+      "version": "20260512-3.1",
+      "license": "BSD-3-Clause",
+      "file": "texts/libedit.txt",
+      "repository": "https://thrysoee.dk/editline/",
+      "ref": "libedit-20260512-3.1 (release tarball)",
+      "commit": "",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://thrysoee.dk/editline/libedit-20260512-3.1.tar.gz"
+      ],
+      "sha256": "9da6c9c74987a36c84302982799d17d2f748ba1c1c0c471425716173c1d07649",
+      "version_basis": "Newest libedit-*.tar.gz on thrysoee.dk/editline/ on 2026-10-16 (20260512-3.1; the page lists only the current release).",
+      "note": "The portable libedit has no public repository (upstream is NetBSD src/lib/libedit), so COPYING was read from the release tarball (sha256 432d5e7ea8b0116dd39f2eca7bc11d0eed77faa6b77ea526ace89907c23ea4a0)."
+    },
+    {
+      "name": "postgresql",
+      "kind": "library",
+      "project": "PostgreSQL (libpq)",
+      "version": "18.6",
+      "license": "PostgreSQL",
+      "file": "texts/postgresql.txt",
+      "repository": "https://git.postgresql.org/gitweb/?p=postgresql.git",
+      "ref": "REL_18_6",
+      "commit": "724edf9bde9d356724ad384a2e196edc3c9f80f7",
+      "paths": [
+        "COPYRIGHT"
+      ],
+      "urls": [
+        "https://git.postgresql.org/git/postgresql.git"
+      ],
+      "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd",
+      "version_basis": "Newest tag matching static-php-cli's pattern REL_18_\\d+ on 2026-10-16 (REL_18_6, 2026-08-11).",
+      "note": "Read with git from git.postgresql.org (its gitweb returned HTTP 429); static-php-cli downloads from the GitHub mirror postgres/postgres (same commit)."
+    },
+    {
+      "name": "sqlite",
+      "kind": "library",
+      "project": "SQLite",
+      "version": "3.45.2",
+      "license": "blessing",
+      "file": "texts/sqlite.txt",
+      "repository": "https://github.com/sqlite/sqlite",
+      "ref": "version-3.45.2",
+      "commit": "becd92a508adb4701029af87ff947a099ea54337",
+      "paths": [
+        "LICENSE.md"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/sqlite/sqlite/version-3.45.2/LICENSE.md"
+      ],
+      "sha256": "9c6479123f32a1ed50d9a0af203dfe8972e65035b0cdeef436b5f8d0924517fe",
+      "version_basis": "Fixed in static-php-cli's config (sqlite-autoconf-3450200).",
+      "note": ""
+    },
+    {
+      "name": "libssh2",
+      "kind": "library",
+      "project": "libssh2",
+      "version": "1.11.1",
+      "license": "BSD-3-Clause",
+      "file": "texts/libssh2.txt",
+      "repository": "https://github.com/libssh2/libssh2",
+      "ref": "libssh2-1.11.1",
+      "commit": "a312b43325e3383c865a87bb1d26cb52e3292641",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/libssh2/libssh2/libssh2-1.11.1/COPYING"
+      ],
+      "sha256": "f7f9633cf9ff2f1333f3d7ce46973a8716a4d2a2815ad56f30d437d5fea7bafe",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (1.11.1, 2024-10-16).",
+      "note": ""
+    },
+    {
+      "name": "tidy",
+      "kind": "library",
+      "project": "HTML Tidy (tidy-html5)",
+      "version": "5.8.0",
+      "license": "HTMLTIDY",
+      "file": "texts/tidy.txt",
+      "repository": "https://github.com/htacg/tidy-html5",
+      "ref": "5.8.0",
+      "commit": "1ca37471b48a3498f985509828cb3cf85ea129f8",
+      "paths": [
+        "README/LICENSE.md"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/htacg/tidy-html5/5.8.0/README/LICENSE.md"
+      ],
+      "sha256": "e7d0be075bc6f0426e382ae715b0f9d45b16e8bf01e216ee29d14184c3ce4643",
+      "version_basis": "GitHub \"latest\" release (static-php-cli ghtar) as of 2026-10-16 (5.8.0; the 5.9.x-next releases are pre-releases).",
+      "note": ""
+    },
+    {
+      "name": "libzip",
+      "kind": "library",
+      "project": "libzip",
+      "version": "1.12.1",
+      "license": "BSD-3-Clause",
+      "file": "texts/libzip.txt",
+      "repository": "https://github.com/nih-at/libzip",
+      "ref": "v1.12.1",
+      "commit": "8e037534ccd62f444abbe4ce265443ee74bbfeb3",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/nih-at/libzip/v1.12.1/LICENSE"
+      ],
+      "sha256": "84a3444c82344fe8e6e13e5745a3e74dc13abd714d307aa0eb41ae26e51f9ae7",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.12.1, 2026-10-14).",
+      "note": ""
+    },
+    {
+      "name": "libxslt",
+      "kind": "library",
+      "project": "libxslt (with libexslt)",
+      "version": "1.1.45",
+      "license": "X11",
+      "file": "texts/libxslt.txt",
+      "repository": "https://gitlab.gnome.org/GNOME/libxslt",
+      "ref": "v1.1.45",
+      "commit": "35323d6a15f6e63c9919ddbc0abe64c90a0dd88a",
+      "paths": [
+        "Copyright"
+      ],
+      "urls": [
+        "https://gitlab.gnome.org/GNOME/libxslt/-/raw/v1.1.45/Copyright"
+      ],
+      "sha256": "7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819",
+      "version_basis": "Newest libxslt-*.tar.xz on download.gnome.org/sources/libxslt/1.1/ on 2026-10-16 (1.1.45, 2025-11-30).",
+      "note": "MIT-style terms with a no-advertising clause, mapped to SPDX X11; some sources label libxslt simply MIT."
+    },
+    {
+      "name": "xz",
+      "kind": "library",
+      "project": "XZ Utils (liblzma)",
+      "version": "5.8.4",
+      "license": "0BSD",
+      "file": "texts/xz.txt",
+      "repository": "https://github.com/tukaani-project/xz",
+      "ref": "v5.8.4",
+      "commit": "d3e650e63c110e830fd5391e7f8b45df0b91d3da",
+      "paths": [
+        "COPYING",
+        "COPYING.0BSD"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/tukaani-project/xz/v5.8.4/COPYING",
+        "https://raw.githubusercontent.com/tukaani-project/xz/v5.8.4/COPYING.0BSD"
+      ],
+      "sha256": "e088917c8eaa837ea8f039ea726a0e293dfc1427bb8b23a2cc69278948c45774",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v5.8.4, 2026-09-09).",
+      "note": "COPYING says liblzma is 0BSD and lists COPYING.0BSD (included); the GPL/LGPL texts it also lists cover scripts, the getopt fallback and build files that are not part of liblzma, and were not included."
+    },
+    {
+      "name": "libyaml",
+      "kind": "library",
+      "project": "LibYAML",
+      "version": "0.2.5",
+      "license": "MIT",
+      "file": "texts/libyaml.txt",
+      "repository": "https://github.com/yaml/libyaml",
+      "ref": "0.2.5",
+      "commit": "2c891fc7a770e8ba2fec34fc6b545c672beb37e6",
+      "paths": [
+        "License"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/yaml/libyaml/0.2.5/License"
+      ],
+      "sha256": "c40112449f254b9753045925248313e9270efa36d226b22d82d4cc6c43c57f29",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (0.2.5; 0.2.6-rc.1 is a pre-release).",
+      "note": ""
+    },
+    {
+      "name": "zstd",
+      "kind": "library",
+      "project": "Zstandard (zstd)",
+      "version": "1.5.7",
+      "license": "BSD-3-Clause",
+      "file": "texts/zstd.txt",
+      "repository": "https://github.com/facebook/zstd",
+      "ref": "v1.5.7",
+      "commit": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/facebook/zstd/v1.5.7/LICENSE"
+      ],
+      "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.5.7, 2025-02-19; v1.5.7-kernel has no assets).",
+      "note": "zstd is dual-licensed BSD-3-Clause OR GPL-2.0-only (GPL text in COPYING); only LICENSE (BSD), as named in the config, is included."
+    },
+    {
+      "name": "libavif",
+      "kind": "library",
+      "project": "libavif",
+      "version": "1.4.2",
+      "license": "BSD-2-Clause",
+      "file": "texts/libavif.txt",
+      "repository": "https://github.com/AOMediaCodec/libavif",
+      "ref": "v1.4.2",
+      "commit": "c5240fc79fe5c2407e10afd35f5505ef6333ea49",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/AOMediaCodec/libavif/v1.4.2/LICENSE"
+      ],
+      "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9",
+      "version_basis": "GitHub \"latest\" release (static-php-cli ghtar) as of 2026-10-16 (v1.4.2, 2026-05-26).",
+      "note": "LICENSE also carries texts for bundled third-party files (src/obu.c BSD-2-Clause, third_party/iccjpeg IJG, contrib/gdk-pixbuf BSD-2-Clause, android_jni/gradlew Apache-2.0, third_party/libyuv BSD-3-Clause); the SPDX field is libavif's own licence."
+    },
+    {
+      "name": "nghttp2",
+      "kind": "library",
+      "project": "nghttp2",
+      "version": "1.70.0",
+      "license": "MIT",
+      "file": "texts/nghttp2.txt",
+      "repository": "https://github.com/nghttp2/nghttp2",
+      "ref": "v1.70.0",
+      "commit": "85e300c79fb6dbcfa9c1013215c8710c1c2cd3d2",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/nghttp2/nghttp2/v1.70.0/COPYING"
+      ],
+      "sha256": "6b94f3abc1aabd0c72a7c7d92a77f79dda7c8a0cb3df839a97890b4116a2de2a",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.70.0, 2026-07-29).",
+      "note": ""
+    },
+    {
+      "name": "nghttp3",
+      "kind": "library",
+      "project": "nghttp3",
+      "version": "1.18.0",
+      "license": "MIT",
+      "file": "texts/nghttp3.txt",
+      "repository": "https://github.com/ngtcp2/nghttp3",
+      "ref": "v1.18.0",
+      "commit": "dbfc24286138cb0b6490160e7ca87fe1ce6722a0",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/ngtcp2/nghttp3/v1.18.0/COPYING"
+      ],
+      "sha256": "58cc3fc8c6d6cb2485ab35eb5918e849b5bf1e56522974e106d7a39a88d61dcd",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.18.0, 2026-07-26).",
+      "note": ""
+    },
+    {
+      "name": "ngtcp2",
+      "kind": "library",
+      "project": "ngtcp2",
+      "version": "1.25.0",
+      "license": "MIT",
+      "file": "texts/ngtcp2.txt",
+      "repository": "https://github.com/ngtcp2/ngtcp2",
+      "ref": "v1.25.0",
+      "commit": "f9e9ff01ad2c8116bc09de4f644b0028a61486a6",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/ngtcp2/ngtcp2/v1.25.0/COPYING"
+      ],
+      "sha256": "542dd526d2ea23565f0571cc68df6f05ed11248a90ff0f32de19d8ba589db513",
+      "version_basis": "Newest stable GitHub release with an asset matching static-php-cli's pattern, published on or before 2026-10-16 (v1.25.0, 2026-07-26).",
+      "note": ""
+    },
+    {
+      "name": "watcher",
+      "kind": "library",
+      "project": "watcher (e-dant)",
+      "version": "0.14.5",
+      "license": "MIT",
+      "file": "texts/watcher.txt",
+      "repository": "https://github.com/e-dant/watcher",
+      "ref": "0.14.5",
+      "commit": "06f84a1314be18f5e697ebbf28c0fab2d17c9c39",
+      "paths": [
+        "license"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/e-dant/watcher/0.14.5/license"
+      ],
+      "sha256": "886ea6db16060f5396d35effdb1f646cb26e2d3ed8a76f1994f76e7f2ead3384",
+      "version_basis": "GitHub \"latest\" release (static-php-cli ghtar) as of 2026-10-16 (0.14.5, 2026-02-23).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-amqp",
+      "kind": "php-extension",
+      "project": "php-amqp",
+      "version": "2.2.0",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-amqp.txt",
+      "repository": "https://github.com/php-amqp/php-amqp",
+      "ref": "v2.2.0",
+      "commit": "f2df48496693f8aa2942fad3606838149deb82ea",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/php-amqp/php-amqp/v2.2.0/LICENSE"
+      ],
+      "sha256": "ecd004e9ae3fcf54896b562d5e8008e36041f2620076effd58e5f4187299cee8",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (2.2.0, 2026-01-02).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-apcu",
+      "kind": "php-extension",
+      "project": "APCu",
+      "version": "5.1.28",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-apcu.txt",
+      "repository": "https://github.com/krakjoe/apcu",
+      "ref": "v5.1.28",
+      "commit": "819fce90c469a5666b1706036cd66120af419f1f",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/krakjoe/apcu/v5.1.28/LICENSE"
+      ],
+      "sha256": "ecc8b74820c32fb82ddee80446205408585d75d1632ac959fb3cdf8eaf3877b5",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (5.1.28, 2025-12-07).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-ast",
+      "kind": "php-extension",
+      "project": "php-ast",
+      "version": "1.1.3",
+      "license": "BSD-3-Clause",
+      "file": "texts/php-ext-ast.txt",
+      "repository": "https://github.com/nikic/php-ast",
+      "ref": "v1.1.3",
+      "commit": "c2faa5d071454ba3c2d0170611e92846ca606bba",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/nikic/php-ast/v1.1.3/LICENSE"
+      ],
+      "sha256": "8ff0005eb557a250d5acb213b3affb2ab8757ecbeac00238a42ad6077f385c52",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (1.1.3, 2025-08-10).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-brotli",
+      "kind": "php-extension",
+      "project": "php-ext-brotli",
+      "version": "master@621736b766be",
+      "license": "MIT",
+      "file": "texts/php-ext-brotli.txt",
+      "repository": "https://github.com/kjdev/php-ext-brotli",
+      "ref": "master@2026-10-16",
+      "commit": "621736b766beee4a186dd3a35bf5b678afe7c032",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/kjdev/php-ext-brotli/621736b766beee4a186dd3a35bf5b678afe7c032/LICENSE"
+      ],
+      "sha256": "3c2d4c3ef6262b5293e83d526bef6834e207b70c3f46f366acf3fdc26d07e2a6",
+      "version_basis": "static-php-cli tracks the master branch; newest master commit on or before 2026-10-16T21:00Z (committed 2026-10-08).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-deepclone",
+      "kind": "php-extension",
+      "project": "php-ext-deepclone (Symfony)",
+      "version": "0.8.9",
+      "license": "MIT",
+      "file": "texts/php-ext-deepclone.txt",
+      "repository": "https://github.com/symfony/php-ext-deepclone",
+      "ref": "v0.8.9",
+      "commit": "a385089226e00acc33826451694057c80b9620f8",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/symfony/php-ext-deepclone/v0.8.9/LICENSE"
+      ],
+      "sha256": "d242c8a59f8ea5a4bfb9b7ca6fd29644a5920be914b899a042ea43c7fa26635a",
+      "version_basis": "Newest tag on 2026-10-16 (static-php-cli ghtagtar, no pattern): v0.8.9, tagged 2026-10-14.",
+      "note": ""
+    },
+    {
+      "name": "php-ext-igbinary",
+      "kind": "php-extension",
+      "project": "igbinary",
+      "version": "3.2.17RC1",
+      "license": "BSD-3-Clause",
+      "file": "texts/php-ext-igbinary.txt",
+      "repository": "https://github.com/igbinary/igbinary",
+      "ref": "3.2.17RC1",
+      "commit": "edda7101adf583df047d028a154abf3bf04ced61",
+      "paths": [
+        "COPYING"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/igbinary/igbinary/3.2.17RC1/COPYING"
+      ],
+      "sha256": "fea1fcee44deac260242b535e9da96c339d7568a35d59f5aa2b752a578b6110a",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16: PECL lists 3.2.17RC1 (2025-11-27) with state stable and pecl.php.net/get/igbinary serves it.",
+      "note": "Despite the RC1 suffix PECL marks 3.2.17RC1 stable and serves it as the latest; the newest release without an RC suffix is 3.2.16."
+    },
+    {
+      "name": "php-ext-imagick",
+      "kind": "php-extension",
+      "project": "imagick",
+      "version": "3.8.1",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-imagick.txt",
+      "repository": "https://github.com/Imagick/imagick",
+      "ref": "3.8.1",
+      "commit": "70087bab33eab913e99ac77d64d04d1a2fd0b7b0",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/Imagick/imagick/3.8.1/LICENSE"
+      ],
+      "sha256": "b6e00df9cb3b91977c0d64a7c4db48cb6f5041f6eeda6583c236775f70a35b78",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (3.8.1, 2025-11-26).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-lz4",
+      "kind": "php-extension",
+      "project": "php-ext-lz4",
+      "version": "0.8.0",
+      "license": "MIT",
+      "file": "texts/php-ext-lz4.txt",
+      "repository": "https://github.com/kjdev/php-ext-lz4",
+      "ref": "0.8.0",
+      "commit": "7406b442fa02f71baa39f207bd79d90765e11331",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/kjdev/php-ext-lz4/0.8.0/LICENSE"
+      ],
+      "sha256": "ad0eeec70ed44eba28eb5513f3512dbea9dedd3d4380b1b8c1299b1193539b7b",
+      "version_basis": "Newest tag on 2026-10-16 (static-php-cli ghtagtar, no pattern): 0.8.0.",
+      "note": "0.8.0 is a lightweight tag on a commit dated 2026-10-16 00:52 UTC, the build day (FrankenPHP v1.13.1 was published 21:55 UTC); the push time is not recorded, and if it came after the build started the build used 0.7.1 (also MIT)."
+    },
+    {
+      "name": "php-ext-memcached",
+      "kind": "php-extension",
+      "project": "php-memcached",
+      "version": "3.4.0",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-memcached.txt",
+      "repository": "https://github.com/php-memcached-dev/php-memcached",
+      "ref": "v3.4.0",
+      "commit": "ce37962769fc7b25f9905c4b23fa53df92447a32",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/php-memcached-dev/php-memcached/v3.4.0/LICENSE"
+      ],
+      "sha256": "24e8e3a9529204ead9422fa17cf3ddd75d292a8763b87fdb20591964f2e6ebe0",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (3.4.0, 2025-10-13).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-parallel",
+      "kind": "php-extension",
+      "project": "parallel",
+      "version": "1.2.15",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-parallel.txt",
+      "repository": "https://github.com/krakjoe/parallel",
+      "ref": "v1.2.15",
+      "commit": "f62fab1225f687de60d789002c9b49467d3e04de",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/krakjoe/parallel/v1.2.15/LICENSE"
+      ],
+      "sha256": "0967ad6cf4b7fe81d38709d7aaef3fecb3bd685be7eebb37b864aa34c991baa7",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (1.2.15, 2026-06-21).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-protobuf",
+      "kind": "php-extension",
+      "project": "Protocol Buffers PHP extension",
+      "version": "5.34.1",
+      "license": "BSD-3-Clause",
+      "file": "texts/php-ext-protobuf.txt",
+      "repository": "https://github.com/protocolbuffers/protobuf",
+      "ref": "v34.1",
+      "commit": "4b0c3aacf0657fbf38253b38918d3358dd4319ec",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/protocolbuffers/protobuf/v34.1/LICENSE"
+      ],
+      "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+      "version_basis": "Fixed in static-php-cli's config (PECL protobuf-5.34.1 = protobuf v34.1).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-redis",
+      "kind": "php-extension",
+      "project": "PhpRedis",
+      "version": "6.3.0",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-redis.txt",
+      "repository": "https://github.com/phpredis/phpredis",
+      "ref": "6.3.0",
+      "commit": "df4fab2de7fc327c54c94a13af2b9542e4fbd720",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/phpredis/phpredis/6.3.0/LICENSE"
+      ],
+      "sha256": "24e8e3a9529204ead9422fa17cf3ddd75d292a8763b87fdb20591964f2e6ebe0",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (6.3.0, 2025-11-06).",
+      "note": "The config names LICENSE and COPYING; COPYING does not exist at tag 6.3.0 (HTTP 404), so only LICENSE is included."
+    },
+    {
+      "name": "php-ext-ssh2",
+      "kind": "php-extension",
+      "project": "ssh2 (PECL)",
+      "version": "1.5.0",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-ssh2.txt",
+      "repository": "https://github.com/php/pecl-networking-ssh2",
+      "ref": "1.5.0",
+      "commit": "d96bcc586a76b02937beef94dea0f3676fb52257",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/php/pecl-networking-ssh2/1.5.0/LICENSE"
+      ],
+      "sha256": "ac7c56f1e416ce6e60abcf26269395128bc9e5a2e4f3293e5dcc124aac606508",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (1.5.0, 2026-04-04).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-xlswriter",
+      "kind": "php-extension",
+      "project": "xlswriter",
+      "version": "3.0.0",
+      "license": "BSD-2-Clause",
+      "file": "texts/php-ext-xlswriter.txt",
+      "repository": "https://github.com/viest/php-ext-xlswriter",
+      "ref": "v3.0.0",
+      "commit": "c1d3ee19580e9ce73466038d381549bdf5f432c5",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/viest/php-ext-xlswriter/v3.0.0/LICENSE"
+      ],
+      "sha256": "659219bd306eac11e58e16d53046ddf5862d00969a5d5974b23c5ed31e069295",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (3.0.0, 2026-07-05).",
+      "note": "The extension source bundles libxlsxwriter (library/libxlsxwriter), which has its own licence file; not included here."
+    },
+    {
+      "name": "php-ext-xz",
+      "kind": "php-extension",
+      "project": "php-ext-xz",
+      "version": "main@89c32bd6294f",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-xz.txt",
+      "repository": "https://github.com/codemasher/php-ext-xz",
+      "ref": "main@2026-10-16",
+      "commit": "89c32bd6294f9b40b7afcad48124f3384b834931",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/codemasher/php-ext-xz/89c32bd6294f9b40b7afcad48124f3384b834931/LICENSE"
+      ],
+      "sha256": "0967ad6cf4b7fe81d38709d7aaef3fecb3bd685be7eebb37b864aa34c991baa7",
+      "version_basis": "static-php-cli tracks the main branch; newest main commit on or before 2026-10-16T21:00Z (committed 2026-07-17).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-yaml",
+      "kind": "php-extension",
+      "project": "PECL yaml",
+      "version": "php7@a7a3b8680b8f",
+      "license": "MIT",
+      "file": "texts/php-ext-yaml.txt",
+      "repository": "https://github.com/php/pecl-file_formats-yaml",
+      "ref": "php7@2026-10-16",
+      "commit": "a7a3b8680b8fbf0895fd63371a0ffc1305b1a5b8",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/php/pecl-file_formats-yaml/a7a3b8680b8fbf0895fd63371a0ffc1305b1a5b8/LICENSE"
+      ],
+      "sha256": "68d9700294396c72089bfc7bf38a5b3654a53ae415f3bd37768848c14e86f338",
+      "version_basis": "static-php-cli tracks the php7 branch; newest php7 commit on or before 2026-10-16T21:00Z (committed 2026-09-15).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-zip",
+      "kind": "php-extension",
+      "project": "PECL zip",
+      "version": "1.22.8",
+      "license": "PHP-3.01",
+      "file": "texts/php-ext-zip.txt",
+      "repository": "https://github.com/pierrejoye/php_zip",
+      "ref": "1.22.8",
+      "commit": "a7081f727cbebd27bea6523691a69d82bc3b59cd",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/pierrejoye/php_zip/1.22.8/LICENSE"
+      ],
+      "sha256": "d8d3ec04702c55302a070a040ed7a91980d1468777e7882390b23945baae5f7b",
+      "version_basis": "Newest stable PECL release on or before 2026-10-16 (1.22.8, 2026-03-06).",
+      "note": ""
+    },
+    {
+      "name": "php-ext-zstd",
+      "kind": "php-extension",
+      "project": "php-ext-zstd",
+      "version": "0.18.0",
+      "license": "MIT",
+      "file": "texts/php-ext-zstd.txt",
+      "repository": "https://github.com/kjdev/php-ext-zstd",
+      "ref": "0.18.0",
+      "commit": "c2593a4ce2457b23e7fa7f81ddf0dd9bbdd89b47",
+      "paths": [
+        "LICENSE"
+      ],
+      "urls": [
+        "https://raw.githubusercontent.com/kjdev/php-ext-zstd/0.18.0/LICENSE"
+      ],
+      "sha256": "427775beeb8b71ebe7265eda570aa64f5cfb879af6dba1a6773053d0e5e6589f",
+      "version_basis": "Newest tag on 2026-10-16 (static-php-cli ghtagtar, no pattern): 0.18.0, tagged 2026-08-13.",
+      "note": ""
+    }
+  ]
+}

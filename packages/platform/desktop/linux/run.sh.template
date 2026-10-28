@@ -3,8 +3,9 @@
 # {{APP_NAME}} runner for Linux (Omarchy included): the first-run steps, then the
 # server. The systemd user service runs this file as {{APP_ID}}-run.
 #
-# Status: planned; not built or tested. Template: replace every double-brace
-# placeholder first (list: packages/platform/desktop/README.md).
+# Status: built; the desktop trial's Linux jobs and the tarball and AUR trials run it
+# on GitHub. Template: replace every double-brace placeholder first (list:
+# packages/platform/desktop/README.md).
 #
 # In order, it:
 #   1. Works out the port and the data folder.

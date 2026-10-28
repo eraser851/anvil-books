@@ -1,6 +1,6 @@
 # Updates
 
-Status: built for the desktop app; not yet run on a real FrankenPHP or on GitHub (see [what has been checked](#what-has-been-checked)). There are no public releases yet, so there is nothing to update to.
+Status: built for the desktop app, and run on real FrankenPHP on GitHub by the desktop trial, on Windows and Linux, including a failed update rolled back (see [what has been checked](#what-has-been-checked)). Not yet run on a person's own desktop. There are no public releases yet, so there is nothing to update to.
 
 This page explains how the desktop app of Anvil Books moves to a newer version without losing your books: installing an update, what happens while it runs, what it refuses, what happens when the new version does not work, and the package format and its signature. Web hosting gets an in-app update later (see [web installs](#web-installs)); [upgrading](upgrade.md) has the overview.
 
@@ -134,4 +134,5 @@ Not yet. The checks of the package, the backup first and the record are in the a
 - The PHP side is covered by the test suite: the version order, the signature and the trusted keys, the manifest and every path rule, the package (every refusal, the unpacking, the modes), preparing (every refusal leaves the program folder and the data folder exactly as they were), the backup before an update, the record, discarding, the page and the commands.
 - The launchers' update modes and the packages were run on a Windows PC with stand-ins (a stand-in for FrankenPHP that runs PHP's built-in server, and the development PHP as the release's `php.exe`), through the same trial step the workflow runs. See the outline for what passed.
 - **On GitHub (October 23, 2026), the desktop trial's update step on real FrankenPHP:** the Windows job passed all of it (the WMI start of the helper from the server, the update through Settings > Updates, the backup before it, and the failed update rolled back with the books restored). The Linux folder job installed the update, and then systemd stopped the new server as the helper's unit ended; fixed with `KillMode=process` on that unit, not yet run again.
-- **Not run yet:** the Linux update after that fix, and the failed update rolled back on Linux; `systemd-run` under a real user service; a clean machine.
+- **On GitHub (October 27 and 28, 2026), after that fix:** the tarball trial's update installs under the real systemd user service, and the Linux folder job's forced failure is rolled back with the books restored.
+- **Not run yet:** a clean machine, and a person's own desktop.

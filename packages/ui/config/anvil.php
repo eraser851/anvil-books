@@ -39,7 +39,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | "folder": Omarchy's folder (the one that holds current/theme). Empty means
-    | ~/.config/omarchy of the user the app runs as.
+    | the user's own: ~/.local/state/omarchy (Omarchy 4), else ~/.config/omarchy
+    | (Omarchy 3), of the user the app runs as.
     |
     | "desktop": whether this install may follow Omarchy. Null works it out:
     | a Linux desktop install (the desktop app sets ANVIL_INSTALL_DIR). Only

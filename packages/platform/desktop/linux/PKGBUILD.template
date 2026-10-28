@@ -3,9 +3,9 @@
 # {{APP_NAME}}: the Arch User Repository (AUR) package recipe, for the prebuilt
 # Linux tarball.
 #
-# Status: built (0.4 groundwork): package/aur.sh renders it, and makepkg builds it in
-# an Arch Linux container in CI (the release workflow and the AUR trial), which have
-# not run yet. It is NOT uploaded to the AUR: that waits for the public repository.
+# Status: built: package/aur.sh renders it, and makepkg builds it in an Arch Linux
+# container in CI (the release workflow and the AUR trial, both run in October 2026).
+# It is NOT uploaded to the AUR: that waits for the public repository.
 # Replace every double-brace placeholder first (list: packages/platform/desktop/README.md).
 #
 # What it installs, through pacman:
@@ -15,6 +15,9 @@
 #                                                beside itself, so it is not linked)
 #   /usr/lib/systemd/user/{{APP_ID}}.service     the user service, run by /opt/{{APP_ID}}
 #   /usr/share/applications/{{APP_ID}}.desktop   the menu entry
+#   /usr/share/icons/hicolor/<size>/apps/{{APP_ID}}.png, .../scalable/apps/{{APP_ID}}.svg
+#                                                its icon (pacman's own hooks refresh the
+#                                                icon cache where the cache's tool is installed)
 #   /usr/share/{{APP_ID}}/install-omarchy.sh     the Omarchy keybinding helper
 #   /usr/share/licenses/{{APP_ID}}-bin/LICENSE
 # It never enables the service and never touches anyone's home folder: each person
@@ -31,6 +34,8 @@ pkgver={{PKGVER}}
 pkgrel=1
 pkgdesc='{{APP_SUMMARY}}'
 arch=('x86_64')
+# The project's home page. The repository is private, and product.json has no address
+# for it, so it is empty until the repository is public (PACKAGE_PROJECT_URL, aur.sh).
 url='{{PROJECT_URL}}'
 license=('{{LICENSE_ID}}')
 # The program is FrankenPHP's static build, with PHP inside; the scripts need bash
@@ -44,11 +49,12 @@ conflicts=('{{APP_ID}}')
 options=('!strip' '!debug')
 install={{APP_ID}}.install
 
+# The architecture is written as $CARCH, which makepkg sets (x86_64 here), as namcap asks.
 source_x86_64=("{{RELEASE_URL_X86_64}}")
 sha256sums_x86_64=('{{SHA256_X86_64}}')
 
 package() {
-    local folder="$srcdir/{{APP_ID}}-$_relver-linux-x86_64"
+    local folder="$srcdir/{{APP_ID}}-$_relver-linux-$CARCH"
 
     install -d "$pkgdir/opt"
     cp -a "$folder/{{APP_ID}}" "$pkgdir/opt/{{APP_ID}}"
@@ -62,6 +68,13 @@ package() {
     sed 's|^ExecStart=.*|ExecStart=/opt/{{APP_ID}}/{{APP_ID}}-run|' "$folder/{{APP_ID}}.service" > "$srcdir/{{APP_ID}}.service"
     install -Dm644 "$srcdir/{{APP_ID}}.service" "$pkgdir/usr/lib/systemd/user/{{APP_ID}}.service"
     install -Dm644 "$folder/{{APP_ID}}/{{APP_ID}}.desktop" "$pkgdir/usr/share/applications/{{APP_ID}}.desktop"
+    # The icons, as the tarball keeps them for the hicolor icon theme, named by the app id.
+    if [ -d "$folder/icons/hicolor" ]; then
+        local icon
+        while IFS= read -r icon; do
+            install -Dm644 "$folder/icons/hicolor/$icon" "$pkgdir/usr/share/icons/hicolor/$icon"
+        done < <(cd "$folder/icons/hicolor" && find . -type f \( -name '{{APP_ID}}.png' -o -name '{{APP_ID}}.svg' \) | sed 's|^\./||' | LC_ALL=C sort)
+    fi
     install -Dm755 "$folder/install-omarchy.sh" "$pkgdir/usr/share/{{APP_ID}}/install-omarchy.sh"
     install -Dm644 "$folder/{{APP_ID}}/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -10,30 +10,36 @@
 #   publishes that port on the host's loopback address only, which is where the limit
 #   to "this computer" is applied;
 # - Caddy's log goes to the container's output (docker compose logs).
-# Everything else is the same: no admin endpoint, no automatic HTTPS, Caddy's files in
-# the data folder, the raised upload limits for restoring a backup on the setup pages,
-# no access log. Caddy fills in the data folder, the app folder and the port from the
-# environment, which the image and the entry point set.
+# Everything else is the same: no admin endpoint, no automatic HTTPS, HTTP/1.1 only
+# (plain HTTP has no HTTP/2 or HTTP/3 here, and Caddy warns at every start unless it is
+# told), Caddy's files in the data folder, the raised upload limits for restoring a
+# backup on the setup pages, no access log, and tabs for indenting, as Caddy's
+# formatter writes them. Caddy fills in the data folder, the app folder and the port
+# from the environment, which the image and the entry point set.
 {
-    admin off
-    auto_https off
-    skip_install_trust
-    persist_config off
-    storage file_system "{$ANVIL_DATA_DIR}/caddy"
+	admin off
+	auto_https off
+	skip_install_trust
+	persist_config off
+	storage file_system "{$ANVIL_DATA_DIR}/caddy"
 
-    frankenphp {
-        php_ini upload_max_filesize 1024M
-        php_ini post_max_size 1030M
-    }
+	servers {
+		protocols h1
+	}
 
-    log {
-        output stderr
-        level INFO
-    }
+	frankenphp {
+		php_ini upload_max_filesize 1024M
+		php_ini post_max_size 1030M
+	}
+
+	log {
+		output stderr
+		level INFO
+	}
 }
 
 # Plain HTTP on the container's port, for every host name (automatic HTTPS is off).
 :{$ANVIL_PORT:{{CONTAINER_PORT}}} {
-    root * "{$ANVIL_APP_DIR}/public"
-    php_server
+	root * "{$ANVIL_APP_DIR}/public"
+	php_server
 }

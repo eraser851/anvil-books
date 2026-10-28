@@ -1,8 +1,8 @@
 # {{APP_NAME}} - container image template, for Docker Compose. Optional; never required.
 #
-# Status: built (0.4 groundwork); the image is built and tried only in CI (the Docker
-# job of the desktop trial, and the release workflow), which have not run yet. No
-# image is published. Replace every double-brace placeholder first (list:
+# Status: built; the image is built and tried only in CI (the Docker job of the
+# desktop trial, and the release workflow, which built it on GitHub in October 2026).
+# No image is published. Replace every double-brace placeholder first (list:
 # packages/platform/desktop/README.md): build/docker/build-image.sh renders it as
 # Dockerfile beside the staged app and builds it.
 #

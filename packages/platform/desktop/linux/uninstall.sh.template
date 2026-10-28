@@ -3,7 +3,7 @@
 # {{APP_NAME}} for Linux: remove what install.sh installed for your user account.
 # Your data is kept unless you ask for it to be deleted (--delete-data).
 #
-# Status: built (0.4 groundwork); run by the Linux tarball trial on GitHub, not yet
+# Status: built; run by the Linux tarball trial on GitHub (October 2026), not yet
 # on a person's desktop. Template: replace every double-brace placeholder first
 # (list: packages/platform/desktop/README.md). It becomes uninstall.sh in the
 # tarball, and install.sh keeps a copy as ~/.local/opt/{{APP_ID}}-uninstall.sh.
@@ -14,7 +14,8 @@
 #      program folder) and its scheduler;
 #   2. removes the user service (~/.config/systemd/user/{{APP_ID}}.service, and its
 #      "start when I sign in"), the menu entry
-#      (~/.local/share/applications/{{APP_ID}}.desktop), the keybinding
+#      (~/.local/share/applications/{{APP_ID}}.desktop), its icons
+#      (~/.local/share/icons/hicolor/*/apps/{{APP_ID}}.png and .svg), the keybinding
 #      install-omarchy.sh added if there is one, the program folder
 #      (~/.local/opt/{{APP_ID}}) with the copies an update keeps beside it
 #      (.previous, .failed, .next), and this uninstaller's copy;
@@ -75,6 +76,7 @@ config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 unit_file="$config_home/systemd/user/$service"
 menu_entry="$data_home/applications/$app_id.desktop"
+icons_dir="$data_home/icons/hicolor"
 bindings="$config_home/hypr/bindings.conf"
 data="$data_home/{{APP_DIR_NAME}}"
 settings_dir="$config_home/{{APP_DIR_NAME}}"
@@ -101,6 +103,15 @@ anything=no
 for path in "$program_dir" "$program_dir.previous" "$program_dir.failed" "$program_dir.next" "$unit_file" "$menu_entry" "$uninstaller"; do
     [ ! -e "$path" ] || anything=yes
 done
+
+# The icons install.sh put in the icon theme: only files named by the app id.
+our_icons() {
+    local icon
+    for icon in "$icons_dir"/*/apps/"$app_id".png "$icons_dir"/*/apps/"$app_id".svg; do
+        [ ! -f "$icon" ] || printf '%s\n' "$icon"
+    done
+}
+[ -z "$(our_icons)" ] || anything=yes
 if [ -f "$bindings" ] && grep -qF "# >>> $app_id keybinding" "$bindings"; then
     anything=yes
 fi
@@ -171,6 +182,16 @@ if [ -e "$menu_entry" ]; then
     rm -f "$menu_entry"
     if command -v update-desktop-database > /dev/null 2>&1; then
         update-desktop-database "$data_home/applications" > /dev/null 2>&1 || true
+    fi
+fi
+if [ -n "$(our_icons)" ]; then
+    our_icons | while IFS= read -r icon; do
+        rm -f "$icon"
+    done
+    # As install.sh does: a changed folder, and an icon cache refreshed only where there is one.
+    touch "$icons_dir" 2> /dev/null || true
+    if [ -f "$icons_dir/icon-theme.cache" ] && command -v gtk-update-icon-cache > /dev/null 2>&1; then
+        gtk-update-icon-cache --quiet --force --ignore-theme-index "$icons_dir" > /dev/null 2>&1 || true
     fi
 fi
 if [ -f "$bindings" ] && grep -qF "# >>> $app_id keybinding" "$bindings"; then

@@ -7,7 +7,9 @@
 #
 # Sets product_key, product_name, product_id, product_summary, product_data_folder,
 # product_port, product_data_noun, product_setup_steps and one product_setup_<step>
-# for each of those steps, by running product.php (beside this file) with the php
+# for each of those steps, product_icon_folder, and the menu entry's words
+# (product_menu_generic_name, product_menu_categories, product_menu_keywords; see
+# product.php), by running product.php (beside this file) with the php
 # on PATH. Under Git Bash on Windows the paths are given to PHP in Windows form.
 # Returns non-zero, with the reason on standard error, if php is missing or the
 # product.json is missing or wrong.
