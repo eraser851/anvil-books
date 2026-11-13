@@ -6,7 +6,7 @@ Anvil Books is not affiliated with any other product or company named Anvil.
 
 > **Pre-release. Nothing is installable yet.**
 >
-> This repository holds the starting structure of the project and its documentation. There is no download and no release. The desktop packages (a portable ZIP for Windows and Linux, a Windows installer, a Linux tarball and an AUR package) and a Docker image can be built by the project's own workflows as previews, and nothing has been published. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; settings for how the app looks (themes and fonts, your business name, logo and accent color); and export and import, which together move an install's data to another install of the same version; and encrypted backups, which can be made by hand or every day, checked, and restored. There is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
+> This repository holds the starting structure of the project and its documentation. There is no download and no release. The first public release will offer two formats: the Windows installer and the Linux tarball. Those two, and the formats that are not yet released (a portable ZIP for Windows and Linux, an AUR package and a Docker image), can be built by the project's own workflows as previews, and nothing has been published. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; settings for how the app looks (themes and fonts, your business name, logo and accent color); and export and import, which together move an install's data to another install of the same version; and encrypted backups, which can be made by hand or every day, checked, and restored. There is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
 >
 > Version numbers will start at 0.1.0, and everything before 1.0 is pre-release: it may change without notice.
 
@@ -40,11 +40,11 @@ You cannot download Anvil Books today: nothing has been released. These are the 
 
 | Path | What it will be | Status |
 |---|---|---|
-| Desktop app | An app you click to start: a per-user installer or a portable ZIP on Windows; a tarball that installs for one person (with a menu entry and a background service), an AUR package or a portable ZIP on Linux. macOS later. Your data stays in a folder on your own computer. | Built as previews, not released. The portable ZIP has run on GitHub and by hand; the installer, the tarball and the AUR package have passed their CI trials on GitHub (October 2026) |
+| Desktop app | An app you click to start: a per-user installer on Windows; a tarball that installs for one person (with a menu entry and a background service) on Linux. macOS later. Your data stays in a folder on your own computer. | Built as previews, not released. The installer and the tarball have passed their CI trials on GitHub (October 2026). Not yet released, and not in a release: the portable ZIP (it has run on GitHub and by hand) and the AUR package (it has passed its CI trial) |
 | Web-host ZIP | A ZIP file for ordinary web hosting. You upload it, then finish setup in your browser with a setup wizard. | Planned |
-| Docker Compose | An optional file for people who already run containers, with the data in a volume and the port on this computer only. It will never be required. | Built, not released; the release workflow has built its image on GitHub |
+| Docker Compose | An optional file for people who already run containers, with the data in a volume and the port on this computer only. It will never be required. | Built, not yet released, and not in a release; its image was built on GitHub by the release workflow (October 2026) |
 
-Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests run on all three; so far that has been checked on a developer machine, not yet on GitHub.
+Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests run on all three, on a developer machine and in CI on GitHub.
 
 ## Documentation
 

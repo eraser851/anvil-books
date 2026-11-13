@@ -2,8 +2,8 @@
 #
 # Status: the folder, embedded and windows jobs passed on GitHub (October 20 to 24,
 # 2026, the update trial included), and the install trials (0.4, at the end of this
-# list) have run too: the trial passed on commit 380773c (October 28, 2026; the
-# installer job 42 of 42). The checks 0.5 adds (the icons, the menu words, the
+# list) have run too: the trial passed on October 28, 2026 (the installer job 42
+# of 42). The checks 0.5 adds (the icons, the menu words, the
 # uninstall log) have not run on GitHub yet.
 #
 # It runs only when someone starts it by hand from the Actions tab

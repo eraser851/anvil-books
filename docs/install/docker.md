@@ -1,6 +1,6 @@
 # Install with Docker Compose
 
-Status: built (0.4 groundwork), not released. **There is no download yet**, and no image on any registry. The image and the Compose file are built by the release workflow and tried in CI, and **neither has run on GitHub yet**; nothing here has been tried on a person's own Docker.
+Status: built, **not yet released**. **There is no download**, and no image on any registry; a release does not hold the image or the Compose file. They are built and tried by the desktop trial's `docker` job (the release workflow also built the image on GitHub on October 27, 2026, before Docker left the release), and **neither has run on GitHub yet**; nothing here has been tried on a person's own Docker.
 
 Docker Compose is an optional way to run Anvil Books for people who already run containers (a container is a packaged program that runs in isolation). Docker is never required, and it is not the recommended path: the desktop app and the web-host ZIP come first.
 

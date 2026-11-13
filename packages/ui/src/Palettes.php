@@ -42,8 +42,8 @@ final class Palettes
         ],
         'fern' => [
             'label' => 'Fern',
-            'description' => 'Forest green on warm cream paper, with serif headings. Quiet and editorial.',
-            'accent' => '#2b6644', 'sidebar' => '#1d3a2b', 'tone' => 'warm', 'heading' => 'source-serif-4', 'corners' => 'soft',
+            'description' => 'Forest green on warm cream paper with a spruce accent, and serif headings. Quiet and editorial.',
+            'accent' => '#196468', 'sidebar' => '#1d3a2b', 'tone' => 'warm', 'heading' => 'source-serif-4', 'corners' => 'soft',
         ],
         'clay' => [
             'label' => 'Clay',

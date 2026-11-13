@@ -259,13 +259,14 @@ if (-not (Invoke-Step 'palette contrast (anvil:contrast)' {
     Invoke-Cmd 'php' @('artisan', 'anvil:contrast')
 })) { Stop-Run }
 
-# ---- 11. Markdown links, build templates, notices, workflow actions and the clock
-if (-not (Invoke-Step 'Markdown links, build templates, notices, workflow actions and the clock' {
+# ---- 11. Markdown links, build templates, notices, workflow actions, the clock and the docs
+if (-not (Invoke-Step 'Markdown links, build templates, notices, workflow actions, the clock and the docs' {
     Invoke-Cmd 'php' @('scripts/check-links.php')
     Invoke-Cmd 'php' @('scripts/check-templates.php')
     Invoke-Cmd 'php' @('scripts/bill-of-materials.php', 'check-notices')
     Invoke-Cmd 'php' @('scripts/check-actions.php', '--report')
     Invoke-Cmd 'php' @('scripts/check-clock.php')
+    Invoke-Cmd 'php' @('scripts/check-docs.php')
 })) { Stop-Run }
 
 # ---- 12. forbidden-content scan -----------------------------------------------

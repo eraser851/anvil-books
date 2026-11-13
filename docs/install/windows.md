@@ -1,6 +1,6 @@
 # Install on Windows
 
-Status: built (0.4 groundwork), not released. **There is no download yet.** The installer and the portable ZIP are built by the release workflow, which publishes nothing. The portable ZIP has run in the desktop trial on GitHub and in the maintainer's hands-on check (Books 0.3). **The installer has been tried only by a CI job** (below; it passed on GitHub on October 28, 2026), and it is **not code-signed**.
+Status: built, not released. **There is no download yet.** The installer is one of the two formats the first public release offers; the release workflow builds it, and publishes nothing. The portable ZIP is **not yet released** as a way to install: a release holds the same ZIP as the update package only. The portable ZIP has run in the desktop trial on GitHub and in the maintainer's hands-on check (Books 0.3). **The installer has been tried only by a CI job** (below; it passed on GitHub on October 28, 2026), and it is **not code-signed**.
 
 The desktop app is a folder that you start with a click. It runs on your own computer, listens only to that computer (so nobody else on your network can reach it), and keeps your data in your own profile, in `%LOCALAPPDATA%\anvil-books`. The folder holds the program that serves the app (the official FrankenPHP release), the PHP files it needs, a `php.ini`, a small launcher script and an `app` folder with Anvil Books itself. Windows does not get a single file, because the Windows build of that program comes with PHP's own library files. Neither way needs administrator rights.
 
@@ -9,7 +9,7 @@ The desktop app is a folder that you start with a click. It runs on your own com
 | Way | What it is |
 |---|---|
 | **The installer** | `anvil-books-<version>-windows-x86_64-setup.exe`: installs the folder for you alone, with a Start-menu shortcut and an entry in Installed apps, and uninstalls it again keeping your data. |
-| **The portable ZIP** | `anvil-books-<version>-windows-x86_64.zip`: unpack it anywhere in your profile and double-click `start.cmd`. It is also the update package for both ways. |
+| **The portable ZIP** (not yet released) | `anvil-books-<version>-windows-x86_64.zip`: unpack it anywhere in your profile and double-click `start.cmd`. The same file is the update package for both ways, and a release holds it for that. |
 
 Both hold the same folder and use the same data folder, so you can change from one to the other and keep your data.
 
@@ -41,7 +41,7 @@ Silent uninstall: `"%LOCALAPPDATA%\Programs\Anvil Books.uninstall\unins000.exe" 
 
 ## The portable ZIP
 
-Unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt` says how to start, stop (`.\launcher.ps1 -Stop`) and update it. It needs no installation and leaves nothing behind but the data folder. Built since 0.3; none has been published.
+**Not yet released** as a way to install: a release holds this ZIP as the update package, and the install pages offer the installer. Unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt` says how to start, stop (`.\launcher.ps1 -Stop`) and update it. It needs no installation and leaves nothing behind but the data folder. Built since 0.3; none has been published.
 
 ## Running it
 

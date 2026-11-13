@@ -1,6 +1,6 @@
 # Docker Compose files
 
-Status: built; built and tried only in CI. The release workflow built the image on GitHub (October 27, 2026, `0.4.0-preview.1`, on FrankenPHP's official image by its digest); the Compose trial's results are not recorded here yet. No image is published.
+Status: built, **not yet released**; built and tried only in CI, by the desktop trial's `docker` job. A release does not hold the image (the release offers the Windows installer and the Linux tarball). The release workflow built the image on GitHub once (October 27, 2026, `0.4.0-preview.1`, on FrankenPHP's official image by its digest), before Docker left the release; the Compose trial's results are not recorded here yet. No image is published.
 
 Docker is an optional way to run Anvil Books for people who already run containers. It is never required and it is not the recommended path: the desktop app and the web-host ZIP come first. Everything here takes its names from `product.json` (see [the shared platform](../../docs/shared-platform.md)), so another application on the platform can use the same files.
 

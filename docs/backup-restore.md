@@ -470,7 +470,7 @@ Moving between SQLite, MySQL and MariaDB is meant to work, because the schema fi
 
 ## What has and has not been checked
 
-Checked, by the test suite, which passed on SQLite, MySQL 8.0 and MariaDB 11.8 on a developer machine (not yet on GitHub):
+Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, on a developer machine and in CI on GitHub:
 
 - **Backup and restore:** a full round trip (an install with data, settings, an accent color and a logo, backed up, the database and the data folder wiped, restored, then every row of every table compared as text and the data files compared byte for byte), with a key file and with a passphrase, with the key given in the environment, in a file, and typed when asked; accounts from the backup signing in afterwards; tables that exist only in the tests, text that looks like numbers, bytes that are not text, and more rows than one page.
 - **Refusals that change nothing** (checked row by row and file by file): another key file; a wrong passphrase, and one with a small slip; the wrong kind of key; no key; a damaged key file; a changed byte in every part of the header, including changes that leave the header valid and changes with the header's checksum made to match; a changed byte in the sealed data; a file cut short or with bytes added; blocks swapped, repeated or dropped, and a stream cut exactly at a block boundary; something that is not a backup; another product; another version; a header and an archive that disagree; an archive damaged before it was sealed; a database whose layout differs; a database that already holds a row; a settings file that cannot be read.

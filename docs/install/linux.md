@@ -1,6 +1,6 @@
 # Install on Linux
 
-Status: built (0.4 groundwork), not released. **There is no download yet.** The portable ZIP, the tarball with its installer, the AUR package and the Omarchy helper are all built by the release workflow, which publishes nothing. The portable folder has run in the desktop trial on GitHub (Books 0.3). **The tarball's install, its user service and the AUR package have been tried only by CI jobs** (below; they passed on GitHub in October 2026), and nothing on this page has been tried on a person's own Linux desktop.
+Status: built, not released. **There is no download yet.** The tarball with its installer is one of the two formats the first public release offers; the release workflow builds it, and publishes nothing. The AUR package, the portable ZIP (as a way to install) and the Omarchy helper are **not yet released**: they are built and tried by the desktop trial, and a release does not hold them (it holds the Linux ZIP as the update package only). The portable folder has run in the desktop trial on GitHub (Books 0.3). **The tarball's install, its user service and the AUR package have been tried only by CI jobs** (below; they passed on GitHub in October 2026), and nothing on this page has been tried on a person's own Linux desktop.
 
 The desktop app runs on your own computer, listens only to that computer (127.0.0.1), and keeps your data in your home folder, in `~/.local/share/anvil-books`. The program is the official FrankenPHP release program (PHP and its web server in one file) with the app in a folder beside it. It needs no administrator rights for anything but the AUR package, which pacman installs.
 
@@ -9,8 +9,8 @@ The desktop app runs on your own computer, listens only to that computer (127.0.
 | Way | For | What it is |
 |---|---|---|
 | **The tarball** | most Linux desktops with systemd | `anvil-books-<version>-linux-x86_64.tar.gz`: `install.sh` installs it for you alone, with a menu entry and a background service, and `uninstall.sh` removes it again, keeping your data. |
-| **The AUR package** | Arch Linux and Omarchy | `anvil-books-bin`, built from the same tarball with `makepkg`. Not on the AUR yet: that waits for the public repository. |
-| **The portable ZIP** | trying it without installing | `anvil-books-<version>-linux-x86_64.zip`: unpack it anywhere and run it in a terminal. It is also the update package for every way. |
+| **The AUR package** (not yet released) | Arch Linux and Omarchy | `anvil-books-bin`, built from the same tarball with `makepkg`. Not on the AUR, and not in a release. |
+| **The portable ZIP** (not yet released) | trying it without installing | `anvil-books-<version>-linux-x86_64.zip`: unpack it anywhere and run it in a terminal. The same file is the update package for every way, and a release holds it for that. |
 
 Check a download against the `SHA256SUMS` file beside it first: `sha256sum --check --ignore-missing SHA256SUMS`.
 
@@ -49,7 +49,7 @@ It stops the app, and removes the service, the menu entry and its icon, the prog
 
 ## The AUR package (Arch Linux, Omarchy)
 
-The package is `anvil-books-bin`. It is not on the AUR yet. With a release's recipe (`anvil-books-<version>-aur-recipe.tar.gz`) and its tarball in one folder:
+**Not yet released.** The package is `anvil-books-bin`. It is not on the AUR, and a release does not hold it; the desktop trial builds and tries it. With a release's recipe (`anvil-books-<version>-aur-recipe.tar.gz`) and its tarball in one folder:
 
 ```bash
 tar -xzf anvil-books-<version>-aur-recipe.tar.gz
@@ -62,7 +62,7 @@ Updates come from a newer package. The app's own Settings › Updates does not r
 
 ## Omarchy
 
-Omarchy is an Arch Linux based desktop. Both ways above put Anvil Books in Omarchy's app launcher, through the menu entry. After either, `install-omarchy.sh` (in the tarball's folder, or `/usr/share/anvil-books/install-omarchy.sh` from the AUR package) can add a **keybinding** that opens the app: one line in `~/.config/hypr/bindings.conf`, between two marker comments. The keys are `SUPER ALT, A` unless you give `--keys "MODS, KEY"`, and keys another binding already uses are refused. `install-omarchy.sh --uninstall` removes it (and so does the uninstaller). Following Omarchy's theme, so the app takes your Omarchy colors, is planned for a later version. The helper has been tried only against stand-ins for Omarchy's folders, in CI, not on Omarchy itself.
+Omarchy is an Arch Linux based desktop. Both ways above put Anvil Books in Omarchy's app launcher, through the menu entry. After either, `install-omarchy.sh` (in the tarball's folder, or `/usr/share/anvil-books/install-omarchy.sh` from the AUR package) can add a **keybinding** that opens the app: one line in `~/.config/hypr/bindings.conf`, between two marker comments. The keys are `SUPER ALT, A` unless you give `--keys "MODS, KEY"`, and keys another binding already uses are refused. `install-omarchy.sh --uninstall` removes it (and so does the uninstaller). The helper is **not yet released**: it is in the tarball's folder, but the release does not offer it. Following Omarchy's theme, so the app takes your Omarchy colors, is built into the app (Settings › Appearance offers it on a Linux desktop install that has an Omarchy theme). The helper has been tried only against stand-ins for Omarchy's folders, in CI, not on Omarchy itself.
 
 ## The user service
 
@@ -73,11 +73,11 @@ Omarchy is an Arch Linux based desktop. Both ways above put Anvil Books in Omarc
 
 ## The portable ZIP
 
-Unpack it with `unzip` anywhere in your home folder and run `./anvil-books-run` in the `anvil-books` folder: it runs in the foreground (Ctrl+C stops it) and serves the app on 127.0.0.1. Its `README.txt` says how to start and update it. The same ZIP is the update package for every way above. Built since 0.3; none has been published.
+**Not yet released** as a way to install: a release holds this ZIP as the update package, and the install pages offer the tarball. Unpack it with `unzip` anywhere in your home folder and run `./anvil-books-run` in the `anvil-books` folder: it runs in the foreground (Ctrl+C stops it) and serves the app on 127.0.0.1. Its `README.txt` says how to start and update it. The same ZIP is the update package for every way above. Built since 0.3; none has been published.
 
 ## What has been tried
 
-**On GitHub, the desktop trial (Books 0.3):** the official FrankenPHP v1.13.1 program with the app beside it, on GitHub's Ubuntu runner (x86_64). It passed on October 20, 2026 (the first-run steps and their repeat, the extensions, the server on 127.0.0.1 only with no admin port, the smoke test of setup and sign-in), on October 23 with the backup and restore drill and the scheduled backup, and on October 24 (commit 572e50e) with the update trial: an update through Settings › Updates, and a failed update rolled back with the books restored ([details](../../packages/platform/desktop/README.md#open-verification-items)). A single program with the app embedded in it passed too, but is not packaged.
+**On GitHub, the desktop trial (Books 0.3):** the official FrankenPHP v1.13.1 program with the app beside it, on GitHub's Ubuntu runner (x86_64). It passed on October 20, 2026 (the first-run steps and their repeat, the extensions, the server on 127.0.0.1 only with no admin port, the smoke test of setup and sign-in), on October 23 with the backup and restore drill and the scheduled backup, and on October 24 with the update trial: an update through Settings › Updates, and a failed update rolled back with the books restored ([details](../../packages/platform/desktop/README.md#open-verification-items)). A single program with the app embedded in it passed too, but is not packaged.
 
 **On GitHub (0.4, passed in October 2026), in the desktop trial workflow:**
 - the **`tarball` job**: the tarball installed by `install.sh` for the runner's user, with systemd's user service manager; the menu entry's command starting the service and opening setup with the code entered (with a stand-in browser); setup; an update to a newer version through Settings › Updates under the service; the start at sign-in turned on and off; the Omarchy keybinding added and removed; the uninstaller keeping the data; installing again over that data; and `--delete-data`;

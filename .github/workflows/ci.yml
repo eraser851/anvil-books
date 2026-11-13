@@ -1,36 +1,58 @@
 # Continuous integration for Anvil Books.
 #
-# It runs on every push and every pull request, and runs the same checks as
-# scripts/ci-local.ps1 and scripts/ci-local.sh, split into two jobs:
+# It runs the same checks as scripts/ci-local.ps1 and scripts/ci-local.sh, in these jobs:
 #   checks  PHP 8.4: composer validate, PHP syntax, code style, compiled views, the tests
 #           on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end
-#           build, the palette contrast check, the Markdown link check, the build-template
-#           check, the third-party notices of the pinned FrankenPHP, Omarchy's themes
-#           (its pinned release's theme files, read by Follow Omarchy; this step needs the
-#           network and is not in scripts/ci-local), the forbidden-content scan and the
+#           build, the palette contrast check, the Markdown link check, the docs check, the
+#           build-template check, the third-party notices of the pinned FrankenPHP, Omarchy's
+#           themes (its pinned release's theme files, read by Follow Omarchy; this step needs
+#           the network and is not in scripts/ci-local), the forbidden-content scan and the
 #           dependency audits.
-#   tests   the test suite on PHP 8.3 and 8.4, each against SQLite, MySQL 8.0 and
-#           MariaDB 11.8 (the two database servers run as service containers).
-#   browser the standing browser test (tests/browser/accessibility.cjs, plan R8, R9,
-#           BM17) on the built app with SQLite: a fixed sample on pull requests, every
-#           theme, mode and width on main. It is not in scripts/ci-local.
+#   tests   the other test legs: PHP 8.3 on SQLite, MySQL 8.0 and MariaDB 11.8, and PHP 8.4
+#           on MySQL and MariaDB (the two database servers run as service containers). PHP 8.4
+#           on SQLite is the checks job's own test step.
+#   browser the standing browser test (tests/browser/accessibility.cjs) on the built app with
+#           SQLite: a fixed sample on pull requests, every theme, mode and width otherwise.
+#           It is not in scripts/ci-local.
+#   signoff pull requests only: every commit has a Signed-off-by line (CONTRIBUTING.md).
 #
-# It runs on GitHub on every push (since October 2026).
+# When each part runs, to spend as few Actions minutes as the checks allow:
+#   a push to main             the checks job only (its tests run on SQLite with PHP 8.4).
+#                              A push to any other branch runs nothing: open a pull request.
+#   a pull request             everything, once: the pull_request event only, so a branch
+#                              with a pull request is not also run for its push.
+#   by hand (Run workflow)     everything.
+#   nightly                    everything, but only when main has a commit from the last 24
+#                              hours (the changes job); otherwise nothing else runs.
+#   a release build            everything: .github/workflows/release.yml calls this workflow
+#                              (workflow_call) and builds nothing unless it passes.
 #
-# Dependabot keeps the action versions below up to date (.github/dependabot.yml), so
-# they are pinned to major version tags only. Each is a major version that runs on
-# Node.js 24 (its action.yml says "using: node24"): checkout v7, setup-node v7,
-# upload-artifact v7, download-artifact v8, and setup-php v2.
+# Expected minutes (docs/release-process.md has the reckoning): a push to main used to start
+# 8 jobs, up to 185 minutes by their time limits; it now starts 1, up to 20.
+#
+# Dependabot keeps the action versions below up to date (.github/dependabot.yml): one
+# grouped pull request a month for each kind of dependency. The actions are named by major
+# version tags; scripts/check-actions.php lists the third-party ones that still need a full
+# commit hash. Each is a major version that runs on Node.js 24 (its action.yml says "using:
+# node24"): checkout v7, setup-node v7, upload-artifact v7, download-artifact v8, and
+# setup-php v2.
 
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+  schedule:
+    - cron: '17 6 * * *'
 
-# A new push to the same branch or pull request cancels the run it supersedes.
+# A newer run of the same kind for the same branch or pull request cancels the one it supersedes.
+# A called workflow sees its caller's name in github.workflow, so a release build's CI has a group
+# of its own, apart from the release workflow's group and from CI run by hand.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 # The jobs only read the repository. Nothing here can write to it or publish anything.
@@ -38,8 +60,39 @@ permissions:
   contents: read
 
 jobs:
+  # Nightly only: has main changed in the last 24 hours? The newest commit's date says so.
+  changes:
+    name: Did main change today (nightly only)
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.newest.outputs.changed }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The newest commit's date
+        id: newest
+        run: |
+          set -euo pipefail
+          newest="$(git log -1 --format=%ct)"
+          since="$(( $(date +%s) - 86400 ))"
+          if [ "$newest" -ge "$since" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "main changed in the last 24 hours: the nightly run goes ahead." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "main has not changed in the last 24 hours: nothing else runs tonight." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   checks:
     name: Checks (PHP 8.4)
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.changes.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -130,6 +183,11 @@ jobs:
       - name: Markdown links
         run: php scripts/check-links.php
 
+      # Stale statements and build-diary words in the docs, a hard-coded source address outside
+      # product.json, and the contact address (a NOTE while it is still the placeholder).
+      - name: Docs
+        run: php scripts/check-docs.php
+
       - name: Build templates
         run: php scripts/check-templates.php
 
@@ -144,12 +202,12 @@ jobs:
       - name: No direct clock calls outside the shared clock
         run: php scripts/check-clock.php
 
-      # The license texts of what the desktop program holds are gathered once per pinned FrankenPHP version
-      # (plan decision R10): the version the workflows pin must have its folder, whole.
+      # The license texts of what the desktop program holds are gathered once per pinned FrankenPHP version:
+      # the version the workflows pin must have its folder, whole.
       - name: Third-party notices for the pinned FrankenPHP (packages/platform/desktop/notices)
         run: php scripts/bill-of-materials.php check-notices
 
-      # Follow Omarchy reads the theme files Omarchy keeps (plan scope 5). The pinned release's theme files
+      # Follow Omarchy reads the theme files Omarchy keeps. The pinned release's theme files
       # are fetched (the colors.toml and alacritty.toml of each theme; nothing of it runs) and the app's
       # reader is run on every theme. To move the pin, set both values to a release and its commit.
       - name: Omarchy's themes (the pinned release, read by Follow Omarchy)
@@ -188,8 +246,11 @@ jobs:
           composer audit --no-interaction
           npm audit --audit-level=high
 
+  # Not on a push: on a pull request, by hand, nightly when main changed, and before a release.
   tests:
     name: Tests (PHP ${{ matrix.php }}, ${{ matrix.database }})
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'push' && (github.event_name != 'schedule' || needs.changes.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -198,6 +259,10 @@ jobs:
       matrix:
         php: ['8.3', '8.4']
         database: [sqlite, mysql, mariadb]
+        # The checks job runs the tests on SQLite with PHP 8.4 already.
+        exclude:
+          - php: '8.4'
+            database: sqlite
 
     # Both database servers start for every leg, and each leg uses only its own.
     # The passwords below are CI-only, for throwaway containers that disappear when the
@@ -291,16 +356,18 @@ jobs:
           DB_PASSWORD: ci-only-password
         run: php artisan test
 
-  # The standing browser test (plan R8, R9; BM17), on the built app with SQLite: on pull
-  # requests and branches a fixed sample (Harbor, Glacier, High contrast and Custom; light
-  # and dark; 320 and 1280 px), on main every theme (Terminal and Hearth in dark only), mode and
-  # width. Every page is checked with axe-core's WCAG A and AA rules, the focus walk, the
+  # The standing browser test, on the built app with SQLite: on pull requests a fixed sample
+  # (Harbor, Glacier, High contrast and Custom; light and dark; 320 and 1280 px); by hand,
+  # nightly and before a release every theme (Terminal and Hearth in dark only), mode and
+  # width. Not on a push. Every page is checked with axe-core's WCAG A and AA rules, the focus walk, the
   # layout checks and the checks axe cannot make (errors tied to their fields, linked
   # error summaries, the skip link and landmarks, 24 px targets, forced colors). The
   # runner's own Google Chrome is used (Playwright's "chrome" channel), so no browser is
   # downloaded. The report is kept as an artifact for 14 days.
   browser:
     name: Browser test (accessibility)
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'push' && (github.event_name != 'schedule' || needs.changes.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -342,15 +409,16 @@ jobs:
           ANVIL_PHP: php
         run: npm run test:behaviours
 
-      # A push to main: the whole matrix. Pull requests and other branches: the sample.
+      # A pull request: the sample. By hand, nightly and before a release: the whole matrix.
       - name: Browser test
         env:
           ANVIL_PHP: php
+          EVENT: ${{ github.event_name }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            npm run test:browser -- --out="$RUNNER_TEMP/browser-report"
-          else
+          if [ "$EVENT" = "pull_request" ]; then
             npm run test:browser -- --sample --out="$RUNNER_TEMP/browser-report"
+          else
+            npm run test:browser -- --out="$RUNNER_TEMP/browser-report"
           fi
 
       - name: Keep the report
@@ -360,3 +428,25 @@ jobs:
           name: browser-report
           path: ${{ runner.temp }}/browser-report
           retention-days: 14
+
+  # The Developer Certificate of Origin: CONTRIBUTING.md asks for a Signed-off-by line in every
+  # commit. Each commit the pull request adds is read; merge commits are left out.
+  signoff:
+    name: Every commit is signed off (DCO)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out the repository, with its history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The runner's own PHP is enough: the script needs nothing but PHP itself and git.
+      - name: Signed-off-by in every commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: php scripts/check-signoff.php "$BASE_SHA" "$HEAD_SHA"

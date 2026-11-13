@@ -34,6 +34,9 @@
         "url": "https://github.com/eraser851/anvil-books",
         "version_url": "https://github.com/eraser851/anvil-books/tree/v{version}"
     },
+    "contact": {
+        "email": "CONTACT-ADDRESS-NOT-SET"
+    },
     "icons": {
         "folder": "resources/icons",
         "tile": "#0b2a4f"

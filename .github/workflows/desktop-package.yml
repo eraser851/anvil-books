@@ -1,5 +1,8 @@
 # The portable packages of the desktop app, for Windows x86_64 and Linux x86_64.
 #
+# The portable ZIP is not yet released as a way to install: a release (release.yml)
+# holds the same ZIPs as update packages only. This workflow builds them for trying.
+#
 # Status: built; it ran on GitHub on October 25, 2026 (both portable packages built).
 #
 # It runs only when someone starts it by hand from the Actions tab

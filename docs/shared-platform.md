@@ -1,6 +1,6 @@
 # The shared platform
 
-Status: built in this repository (Anvil Keep 0.1 plan, Part A). Anvil Books runs on it. Anvil Keep does not use it yet: it is to take a pinned copy of `packages/` once its sync script exists (plan decision K1).
+Status: built in this repository. Anvil Books runs on it. Anvil Keep runs on a pinned, checksummed copy of `packages/`, taken by its sync script and checked in its CI.
 
 Anvil Books and Anvil Keep are two applications on one platform. The platform is what a person meets in both: the setup wizard, signing in, Settings › Appearance, Branding, Export, Backups and Updates, encrypted backups, export and import, the updater, the desktop scheduler, the health check, the secure headers, the look (themes, fonts, the shell) and the desktop builds for Windows and Linux. It lives in three Composer path packages inside this repository, and it takes every name it shows from the product that uses it. This page says where the line between the platform and an application runs, so that a change lands once.
 
@@ -97,6 +97,6 @@ Books' suite is the proof of the shared code: every change to `packages/` passes
 
 What another application (Anvil Keep) copies, and what it writes itself:
 
-- **Copied as they are** (and locked by checksums, plan decision K1): `packages/core`, `packages/platform` (with `desktop/`) and `packages/ui`.
+- **Copied as they are** (and locked by checksums): `packages/core`, `packages/platform` (with `desktop/`) and `packages/ui`.
 - **Written for the application,** following Books' files of the same name: `product.json`; `config/anvil.php` (the product's keys, `views.navigation` and `install.steps`); `bootstrap/providers.php` and `bootstrap/app.php` (steps 2 and 3 above); `resources/css/app.css`, `resources/js/app.js` and `vite.config.js` (step 5); its home route and view, its navigation view and its error pages; and, for the desktop, its own copies of the workflows `desktop-trial.yml`, `desktop-package.yml` and `release.yml`.
 - **Copied as they are, outside `packages/`:** `build/docker/` and `scripts/bill-of-materials.php` and `scripts/sign-release.php`, which take every name from `product.json` and `composer.json`.

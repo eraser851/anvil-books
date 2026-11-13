@@ -1,5 +1,6 @@
 blank_issues_enabled: false
-contact_links:
-  - name: Report a security problem (private)
-    url: https://github.com/eraser851/anvil-books/security/advisories/new
-    about: Please do not open a public issue for a security problem. Use GitHub's private vulnerability reporting instead. See SECURITY.md for what to include.
+# No contact link is written here: the repository's address belongs in product.json only
+# (scripts/check-docs.php checks it). A security problem is reported through GitHub's
+# private vulnerability reporting, which SECURITY.md describes; GitHub shows a link to the
+# security policy on the "New issue" page by itself.
+contact_links: []

@@ -38,7 +38,7 @@ Anvil Books must work on SQLite, MySQL 8 and MariaDB 11.8. The rule for every ch
 - **The tests must pass on all three databases.** A change is not ready for review until they do.
 - SQLite is the default and runs in memory. Choose another database with the `ANVIL_TEST_DB` environment variable (`sqlite`, `mysql` or `mariadb`), and point the usual `DB_` settings at a test database.
 - Never run the tests against a database that holds real data. Use an empty database made for testing.
-- Continuous integration (checks that run on every push and pull request) is set up in `.github/workflows/ci.yml` to run all three, on PHP 8.3 and 8.4, and it runs on GitHub on every push. Run the same checks yourself first with `scripts/ci-local.ps1` (Windows) or `scripts/ci-local.sh` (Linux): see `scripts/README.md`.
+- Continuous integration (checks that run on GitHub, set up in `.github/workflows/ci.yml`) runs all three, on PHP 8.3 and 8.4, once for each pull request. A push to `main` runs the checks and the tests on SQLite only; the other databases run on pull requests, nightly when `main` changed, by hand, and before every release. Run the same checks yourself first with `scripts/ci-local.ps1` (Windows) or `scripts/ci-local.sh` (Linux): see `scripts/README.md`.
 
 If you cannot run MySQL or MariaDB, say so in your pull request, and a maintainer will run those two for you.
 
@@ -57,6 +57,7 @@ A migration is a script that changes the layout of the database.
 - Update the pages in [docs](docs/README.md) and the "Unreleased" section of [CHANGELOG.md](CHANGELOG.md) in the same pull request as the change.
 - Write in plain English for people who are not programmers. Use short sentences, and explain any technical term the first time it appears.
 - Be honest about status. Do not describe something as built, installable, tested or released until it is. Mark plans as "planned". Do not promise dates.
+- Write for a reader who was not there: say what is true now, not how it came about (no commit hashes, and no codes of decisions in the project's plans). The history belongs in the changelog. `php scripts/check-docs.php` catches the usual stale phrases and those codes, in CI too.
 - Do not mention private names: no real businesses, clients, people, hosts or database names. Use made-up examples.
 
 ## Sign off your commits (DCO)
@@ -71,7 +72,7 @@ git commit -s -m "Describe the change"
 
 That adds a line such as `Signed-off-by: Your Name <you@example.com>`, using the name and email set in your Git settings. Use your real name.
 
-If you forgot, fix the last commit with `git commit --amend -s --no-edit`. To fix several commits, use `git rebase --signoff` against the branch you started from. A pull request with unsigned commits will not be merged.
+If you forgot, fix the last commit with `git commit --amend -s --no-edit`. To fix several commits, use `git rebase --signoff` against the branch you started from. A pull request with unsigned commits will not be merged: CI checks every commit of a pull request for the line (`php scripts/check-signoff.php`; run it yourself with `php scripts/check-signoff.php origin/main HEAD`).
 
 By contributing, you agree that your work is licensed under AGPL-3.0-or-later, the same as the project (see [LICENSE](LICENSE)).
 

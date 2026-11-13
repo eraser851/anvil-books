@@ -295,7 +295,7 @@ Every check prints a line that starts with `PASS:` or `FAIL:`, and a step that h
 
 `scripts/bill-of-materials.php` and `scripts/sign-release.php` belong to the release process ([docs/release-process.md](../docs/release-process.md)). Neither needs a dependency of its own.
 
-- **`php scripts/bill-of-materials.php sbom --version VERSION [...]`** writes the software bill of materials, CycloneDX 1.6 JSON: the application, every PHP package in `composer.lock`'s `packages` (what a build without development packages ships; the platform's own `packages/*` marked first-party), every npm package in `package-lock.json` that is not marked dev, optional or devOptional, and, when given, the FrankenPHP release with its assets' checksums (`--frankenphp TAG --asset NAME=SHA256`) and the container's base image (`--docker-base IMAGE@DIGEST`). The same lock files and options give the same file (`--timestamp` or `SOURCE_DATE_EPOCH` fixes the time). **`notices`** writes the third-party notices from the same list, with the license texts the installed packages carry (`vendor/`, `node_modules/`) and FrankenPHP's. With `--frankenphp TAG`, both also take in what is built into that FrankenPHP (PHP, Caddy, Go's runtime and the Linux program's libraries and PHP extensions) from the license texts gathered for that version in `packages/platform/desktop/notices/frankenphp-TAG` (plan decision R10; see [its README](../packages/platform/desktop/notices/README.md)): the bill of materials lists each, and the notices hold each text. A version without that folder is refused, so a release's notices are never incomplete without saying so. **`check-notices`** is CI's check of that folder: the FrankenPHP version the workflows pin (`PINNED_VERSION`, the same in `release.yml`, `desktop-trial.yml` and `desktop-package.yml`) has its folder, and every text its `sources.json` lists is there with the SHA-256 it records. `--out FILE` writes to a file. Exit codes: 0 written (or checked), 1 a file is missing or wrong, 2 usage.
+- **`php scripts/bill-of-materials.php sbom --version VERSION [...]`** writes the software bill of materials, CycloneDX 1.6 JSON: the application, every PHP package in `composer.lock`'s `packages` (what a build without development packages ships; the platform's own `packages/*` marked first-party), every npm package in `package-lock.json` that is not marked dev, optional or devOptional, and, when given, the FrankenPHP release with its assets' checksums (`--frankenphp TAG --asset NAME=SHA256`) and the container's base image (`--docker-base IMAGE@DIGEST`). The same lock files and options give the same file (`--timestamp` or `SOURCE_DATE_EPOCH` fixes the time). **`notices`** writes the third-party notices from the same list, with the license texts the installed packages carry (`vendor/`, `node_modules/`) and FrankenPHP's. With `--frankenphp TAG`, both also take in what is built into that FrankenPHP (PHP, Caddy, Go's runtime and the Linux program's libraries and PHP extensions) from the license texts gathered for that version in `packages/platform/desktop/notices/frankenphp-TAG` (see [its README](../packages/platform/desktop/notices/README.md)): the bill of materials lists each, and the notices hold each text. A version without that folder is refused, so a release's notices are never incomplete without saying so. **`check-notices`** is CI's check of that folder: the FrankenPHP version the workflows pin (`PINNED_VERSION`, the same in `release.yml`, `desktop-trial.yml` and `desktop-package.yml`) has its folder, and every text its `sources.json` lists is there with the SHA-256 it records. `--out FILE` writes to a file. Exit codes: 0 written (or checked), 1 a file is missing or wrong, 2 usage.
 - **`php scripts/sign-release.php sign FOLDER SECRET_KEY_FILE [--also-trust PUBLIC_KEY_FILE]`** signs a downloaded release with the release key, offline: it checks every file against `SHA256SUMS`, opens each update package as the updater does (signed by the run's throwaway key in `ci-public-key.txt`, `--ci-key` for another file), prints every key in the package's own list of trusted keys (lines that start with `KEY:`), and refuses the package unless that list is exactly the expected keys: the key being used, and each key named with `--also-trust PUBLIC_KEY_FILE` (the backup key). A list that lacks one of them, holds any other key, or has a line that is not a key is refused; then it writes each package again signed with the release key, rewrites `SHA256SUMS` and signs it (`SHA256SUMS.sig`), and writes `release-public-key.txt`. Nothing changes until every check has passed. **`verify FOLDER PUBLIC_KEY_FILE`** checks the signature, every checksum and every package. Exit codes: 0 done, 1 refused (the reason is printed after `REFUSED:`), 2 usage. It has only been run with throwaway keys (its tests); no real key exists.
 
 ## Local CI scripts
@@ -328,7 +328,7 @@ It stops at the first step that fails.
 | 8 | schema fingerprint (fresh SQLite migrate, --check) | `php artisan migrate --force` on a new temporary SQLite file, then `php artisan anvil:schema:fingerprint --check` |
 | 9 | front-end build (npm run build) | `npm run build` |
 | 10 | palette contrast (anvil:contrast) | `php artisan anvil:contrast`: every theme's contrast pairs, and each accent kept apart from its theme's danger, warning and success colors |
-| 11 | Markdown links, build templates, notices, workflow actions and the clock | `php scripts/check-links.php`, `php scripts/check-templates.php`, `php scripts/bill-of-materials.php check-notices`, `php scripts/check-actions.php --report` (report only for now: see [the workflow actions check](#the-workflow-actions-check)) and `php scripts/check-clock.php` ([the clock check](#the-clock-check)) |
+| 11 | Markdown links, build templates, notices, workflow actions, the clock and the docs | `php scripts/check-links.php`, `php scripts/check-templates.php`, `php scripts/bill-of-materials.php check-notices`, `php scripts/check-actions.php --report` (report only for now: see [the workflow actions check](#the-workflow-actions-check)), `php scripts/check-clock.php` ([the clock check](#the-clock-check)) and `php scripts/check-docs.php` ([the docs check](#the-docs-check)) |
 | 12 | forbidden-content scan | the scan described above, with `-RequireDenylist` (`--require-denylist` in bash) only if the denylist file exists; otherwise it runs without that flag and prints a `NOTE:` line |
 | 13 | dependency audits (composer audit, npm audit) | `composer audit` and `npm audit --audit-level=high` |
 
@@ -374,19 +374,30 @@ A failing step prints `FAIL:` with its name, then the last 60 lines of that step
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml` runs the same checks as the local CI scripts, on GitHub, for every push and every pull request. It has three jobs.
+`.github/workflows/ci.yml` runs the same checks as the local CI scripts, on GitHub. Actions minutes are counted per job, so it is shaped to spend few of them:
 
-- **`checks`** runs on PHP 8.4. It is steps 1 to 5 and 8 to 13 of the table above: composer validate, PHP syntax, code style, compiled views, the tests on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end build, the palette contrast check, the Markdown link check, the build-template check, the workflow actions check (report only for now), the clock check and the notices check (five separate steps there), the check of Omarchy's themes (below; CI only, because it fetches Omarchy's pinned release), the forbidden-content scan, and the composer and npm audits.
-- **`tests`** runs the test suite on PHP 8.3 and on PHP 8.4, each against SQLite, MySQL 8.0 and MariaDB 11.8: six runs. MySQL and MariaDB run as service containers that exist only for the job, with passwords that are marked in the file as CI-only. Their database is named `anvil_books_test`. The runs set `ANVIL_TEST_DB`, the `DB_*` variables and `ANVIL_TEST_DB_ALLOW_WIPE=1`, the same values the local scripts copy from the `ANVIL_CI_*` variables.
-- **`browser`** builds the front end and runs the two browser tests in `tests/browser` with the runner's own Chrome: the behaviours test (`npm run test:behaviours`: what the page script and the stylesheet do, such as the phone menu, the printed page and the Appearance form staying in step with the sidebar), then the accessibility test (`npm run test:browser`: a sample on pull requests and branches, every theme, mode and width on `main`). Neither is in the local CI scripts; run them yourself after `npm run build`, with `ANVIL_PHP` naming PHP if it is not on your PATH.
+| When | What runs |
+|---|---|
+| A push to `main` | `checks` only (it runs the tests on SQLite with PHP 8.4). A push to another branch runs nothing. |
+| A pull request | every job, once (the `pull_request` event only), with the browser test's sample and the sign-off check |
+| By hand (Run workflow) | every job, with the whole browser test |
+| Nightly | every job, with the whole browser test, only when `main` has a commit from the last 24 hours (the small `changes` job finds out) |
+| Before a release | every job, with the whole browser test: `release.yml` calls `ci.yml` and builds nothing unless it passes |
+
+A newer run of the same kind for the same branch or pull request cancels the one still running. The minutes this saves are worked out in [the release process](../docs/release-process.md#what-ci-runs-and-what-it-costs).
+
+- **`checks`** runs on PHP 8.4. It is steps 1 to 5 and 8 to 13 of the table above: composer validate, PHP syntax, code style, compiled views, the tests on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end build, the palette contrast check, the Markdown link check, the docs check, the build-template check, the workflow actions check (report only for now), the clock check and the notices check (separate steps there), the check of Omarchy's themes (below; CI only, because it fetches Omarchy's pinned release), the forbidden-content scan, and the composer and npm audits.
+- **`tests`** runs the other five test legs: PHP 8.3 against SQLite, MySQL 8.0 and MariaDB 11.8, and PHP 8.4 against MySQL and MariaDB (PHP 8.4 on SQLite is the `checks` job's). MySQL and MariaDB run as service containers that exist only for the job, with passwords that are marked in the file as CI-only. Their database is named `anvil_books_test`. The runs set `ANVIL_TEST_DB`, the `DB_*` variables and `ANVIL_TEST_DB_ALLOW_WIPE=1`, the same values the local scripts copy from the `ANVIL_CI_*` variables.
+- **`browser`** builds the front end and runs the two browser tests in `tests/browser` with the runner's own Chrome: the behaviours test (`npm run test:behaviours`: what the page script and the stylesheet do, such as the phone menu, the printed page and the Appearance form staying in step with the sidebar), then the accessibility test (`npm run test:browser`: a sample on pull requests, every theme, mode and width otherwise). Neither is in the local CI scripts; run them yourself after `npm run build`, with `ANVIL_PHP` naming PHP if it is not on your PATH.
+- **`signoff`**, on pull requests only, runs [the sign-off check](#the-sign-off-check) on the commits the pull request adds.
 
 Other files belong with it, and are all started by hand only:
 
 - `.github/workflows/desktop-trial.yml` is the desktop trial. The Linux `folder` job downloads the official FrankenPHP release program (checking its digests and provenance); the Linux `embedded` job builds a second program with the app embedded; the `windows` job downloads the official Windows release and runs the Windows launcher. Each runs the first-run steps, the Caddyfile check, the smoke test, the backup and restore drill and (folder and windows) the update trial; these passed on GitHub in October 2026. The 0.4 install trials are four more jobs: `tarball`, `aur`, `installer` and `docker` (above); the trial passed with them on GitHub on October 28, 2026. Inputs switch jobs off (`run_embedded`, `run_windows`, `run_tarball`, `run_installer`, `run_docker`). It uploads only log files, kept for 3 days.
 - `.github/workflows/desktop-package.yml` builds the portable packages with a throwaway key, as a 7-day artifact.
-- `.github/workflows/release.yml` builds a whole release (every package, `SHA256SUMS`, the bill of materials and the notices) as one 7-day artifact, and publishes nothing; see [docs/release-process.md](../docs/release-process.md). It ran on GitHub on October 27, 2026 (`0.4.0-preview.1`, build only, every job green).
+- `.github/workflows/release.yml` runs the whole CI first, then builds a release (the Windows installer, the Linux tarball, the two update packages, `SHA256SUMS`, the bill of materials and the notices) as one 7-day artifact, and publishes nothing; see [docs/release-process.md](../docs/release-process.md). It ran on GitHub on October 27, 2026 (`0.4.0-preview.1`, build only, every job green), when it still built every format; it has not been run in its present shape.
 
-`.github/dependabot.yml` asks for monthly update pull requests for Composer, npm and the GitHub Actions the workflows use. None of the workflows holds a secret, a token of its own or a signing credential, and all of them can only read the repository (the desktop trial passes the job's automatic read-only token to read the data of a public release).
+`.github/dependabot.yml` asks for one grouped update pull request a month for each of Composer, npm and the GitHub Actions the workflows use, at most one open at a time for each; Dependabot's security updates, a repository setting, stay on and are not grouped. None of the workflows holds a secret, a token of its own or a signing credential, and all of them can only read the repository (the desktop trial passes the job's automatic read-only token to read the data of a public release).
 
 ### The private denylist is not in CI
 
@@ -394,4 +405,56 @@ The denylist lives outside the repository and is never committed, so GitHub cann
 
 ### What a green run means
 
-Every workflow here has run on GitHub (October 2026): CI on every push, the desktop trial with its install trials, the Desktop packages workflow and the release workflow. A green result from the local scripts still shows only that the commands work on one computer: the service containers, the PHP 8.3 runs, the browser job, the Omarchy themes step (which fetches its pinned release) and the action versions are checked on GitHub only. The actions are each at a major version that runs on Node.js 24 (checkout v7, setup-node v7, upload-artifact v7, download-artifact v8, setup-php v2).
+Every workflow here has run on GitHub (October and November 2026): CI, the desktop trial with its install trials, the Desktop packages workflow and the release workflow. CI's present triggers (a push to `main`, pull requests, nightly, by hand and from the release workflow), its sign-off job and the release workflow's present shape have not been run on GitHub. A green result from the local scripts still shows only that the commands work on one computer: the service containers, the PHP 8.3 runs, the browser job, the Omarchy themes step (which fetches its pinned release) and the action versions are checked on GitHub only. The actions are each at a major version that runs on Node.js 24 (checkout v7, setup-node v7, upload-artifact v7, download-artifact v8, setup-php v2).
+
+## The docs check
+
+`check-docs.php` checks that the docs say what is true today, for a reader who was not there while the project was built. Run it after you change any Markdown file or workflow. CI and the local CI scripts run it.
+
+From the repository root:
+
+```
+php scripts/check-docs.php
+php scripts/check-docs.php --public-release
+```
+
+It reads the Markdown files and the files under `.github/` for:
+
+- **stale statements**: phrases that were true once and are not any more. The list is `STALE_PHRASES` at the top of the script:
+
+  ```
+  not yet on GitHub
+  Pre-release 0.1
+  not run yet
+  has not run
+  planned; not built or tested
+  ```
+
+  Say instead what is true now: what has been tried, and where, or what is still to try.
+- **build-diary words**: the codes of decisions in the project's plans, and commits named by their hash. These fail:
+
+  ```
+  plan decision, plan decisions, plan scope
+  plan R8             the word "plan" and a code (one or two capital letters and a number)
+  (P5), (P1 to P10)   such codes alone in brackets
+  commit 380773c      the word "commit" and a hash
+  ```
+
+  Say what is true now. The history of how it was built belongs in `CHANGELOG.md`, which is not checked.
+
+It reads every text file (not `vendor/`, `node_modules/`, `storage/`, `tests/`, the lock files or the third-party license texts) for:
+
+- **the source address**: `github.com/OWNER`, as `product.json`'s `source.url` names it, may be written in `product.json` only. Pages and classes read it from there (Settings › About does).
+- **the contact address**: `product.json`'s `contact.email` is the project's contact address, which `CODE_OF_CONDUCT.md` gives and `SECURITY.md` points to. Until the first public release it is a placeholder, written the same way in those three files. Without `--public-release` the placeholder is a `NOTE:` line and passes. With `--public-release` the check fails while `contact.email` is missing, is not an email address or is still the placeholder, while the placeholder is left in any file, or while `CODE_OF_CONDUCT.md` does not give the address. The release workflow runs it that way for a public release. To set the address: put it in `contact.email`, and in place of the placeholder in `CODE_OF_CONDUCT.md` and `SECURITY.md`.
+
+Fenced code blocks in Markdown are skipped for the first two checks. Output: one line per problem (`file:line: ...`), `NOTE:` lines, then `PASS: ...` or `FAIL: ...`. Exit codes: 0 no problem, 1 at least one, 2 a setup or usage error.
+
+## The sign-off check
+
+`check-signoff.php` checks that every commit of a pull request has a `Signed-off-by:` line, which [CONTRIBUTING.md](../CONTRIBUTING.md#sign-off-your-commits-dco) asks for (the Developer Certificate of Origin). CI runs it on pull requests, with the pull request's base and head commits. To run it yourself before you open one:
+
+```
+php scripts/check-signoff.php origin/main HEAD
+```
+
+It reads each commit after the first one up to and including the second (`git log BASE..HEAD`), leaving out merge commits. A commit passes when one of its lines starts with `Signed-off-by:` and holds a name and an address in angle brackets, as `git commit -s` writes it. The line is not compared with the commit's author. For each commit that fails it prints its hash and subject, then how to add the line (`git commit --amend -s --no-edit` for the last commit, `git rebase --signoff <the branch you started from>` for several) and `FAIL: ...`. Exit codes: 0 every commit signed off (or none to check), 1 at least one is not, 2 a setup or usage error (not two commits, or a name git does not know).

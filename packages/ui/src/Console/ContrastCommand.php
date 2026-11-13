@@ -38,8 +38,6 @@ class ContrastCommand extends Command
      * @var array<string, string>
      */
     public const ACCENT_ALLOWED = [
-        'fern light success' => 'Fern is a green theme, so its accent is a green as its success color is; never reviewed, and not one of the four themes of the theme sheet. To decide.',
-        'fern dark success' => 'Fern is a green theme, so its accent is a green as its success color is; never reviewed, and not one of the four themes of the theme sheet. To decide.',
         'volt dark success' => 'Volt keeps its electric lime in dark mode: it is the theme\'s whole character, and the theme sheet left it as it is (question PM15).',
     ];
 

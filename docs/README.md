@@ -6,10 +6,10 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 
 ## Installing
 
-- [Windows](install/windows.md): the desktop app for Windows (the per-user installer and the portable ZIP, built as previews), and what the trials have shown.
-- [Linux](install/linux.md): the desktop app for Linux (the tarball with its user service and menu entry, the AUR package and the portable ZIP, built as previews), Omarchy, and what the trials have shown.
+- [Windows](install/windows.md): the desktop app for Windows (the per-user installer, built as a preview; the portable ZIP, not yet released), and what the trials have shown.
+- [Linux](install/linux.md): the desktop app for Linux (the tarball with its user service and menu entry, built as a preview; the AUR package, the portable ZIP and the Omarchy helper, not yet released), and what the trials have shown.
 - [Shared hosting](install/shared-hosting.md): the planned web-host ZIP and setup wizard.
-- [Docker](install/docker.md): the optional Docker Compose setup (built, not released).
+- [Docker](install/docker.md): the optional Docker Compose setup (built, not yet released).
 - [macOS](install/macos.md): planned for later, after Windows and Linux.
 
 ## Running it

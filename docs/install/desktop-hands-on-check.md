@@ -171,7 +171,7 @@ Stop it, then delete `~/anvil-books`, `~/anvil-books.previous`, `~/.local/share/
 
 ## The 0.4 install paths by hand (optional)
 
-Books 0.4's groundwork adds the Linux tarball (with its menu entry and user service), the AUR package and the Windows installer. CI tries each of them on its runners; what only a person can check is the same list as above: a real desktop, the window, the menu, SmartScreen, and how it reads. **Both sections are optional** (plan decision P10): do them when you have the computer at hand. About 30 minutes each.
+The Linux tarball (with its menu entry and user service), the AUR package and the Windows installer each have a trial in CI, on GitHub's runners; what only a person can check is the same list as above: a real desktop, the window, the menu, SmartScreen, and how it reads. **Both sections are optional**: do them when you have the computer at hand. About 30 minutes each.
 
 ### Get the release build (GitHub, in the browser)
 
@@ -183,7 +183,7 @@ The update between two versions is not part of these sections: CI tries it under
 
 ## Linux: the tarball (0.4)
 
-Any Linux desktop with systemd, where Anvil Books has not run under your account (no `~/.local/share/anvil-books`).
+Any Linux desktop with systemd, where Anvil Books has never been started under your account (no `~/.local/share/anvil-books`).
 
 ### T1. Install
 
@@ -262,7 +262,7 @@ From the unpacked tarball: `./uninstall.sh --delete-data` (it asks again; this d
 
 ## Windows: the installer (0.4)
 
-A Windows computer where Anvil Books has not run under your account (no `%LOCALAPPDATA%\anvil-books`), or a second user account, or Windows Sandbox.
+A Windows computer where Anvil Books has never been started under your account (no `%LOCALAPPDATA%\anvil-books`), or a second user account, or Windows Sandbox.
 
 ### I1. Install
 

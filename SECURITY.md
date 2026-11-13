@@ -18,7 +18,7 @@ Use GitHub's private vulnerability reporting:
 2. Choose the **Security** tab.
 3. Choose **Report a vulnerability**, and fill in the form.
 
-Only the maintainers can see what you send. If you do not see a "Report a vulnerability" button, private reporting is not switched on yet. In that case, open a plain issue that says only "I need a private way to report a security problem", with no details, and a maintainer will arrange one.
+Only the maintainers can see what you send. If you do not see a "Report a vulnerability" button, private reporting is not switched on yet. In that case, write to the project's contact address (`CONTACT-ADDRESS-NOT-SET` until the first public release; it is kept in `contact.email` in [product.json](product.json)) and say only "I need a private way to report a security problem", with no details, and a maintainer will arrange one. Do not put the details in a public issue.
 
 Helpful details to include:
 

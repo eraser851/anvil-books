@@ -125,8 +125,8 @@ class AccentApartTest extends TestCase
             $this->assertGreaterThan(40, strlen($reason), 'an exception needs its reason');
         }
 
-        // The four themes of the theme sheet are not on it, in the modes that were changed.
-        foreach (['lagoon light', 'lagoon dark', 'saffron light', 'saffron dark', 'clay light', 'clay dark', 'volt light'] as $changed) {
+        // The four themes of the theme sheet and Fern are not on it, in the modes that were changed.
+        foreach (['lagoon light', 'lagoon dark', 'saffron light', 'saffron dark', 'clay light', 'clay dark', 'volt light', 'fern light', 'fern dark'] as $changed) {
             foreach (Contrast::STATUS_COLORS as $status) {
                 $this->assertArrayNotHasKey("{$changed} {$status}", $allowed);
             }
@@ -166,6 +166,8 @@ class AccentApartTest extends TestCase
             'Clay light, terracotta beside its red' => ['clay', 'light', ['accent' => '#a8402a', 'accent-soft' => '#f8e3d9'], 'Clay light: the accent (#a8402a) is 19 degrees of hue from danger'],
             'Clay dark' => ['clay', 'dark', ['accent' => '#f08a68', 'accent-ink' => '#2a120a', 'accent-soft' => '#3a2219'], 'Clay dark: the accent (#f08a68) is 28 degrees of hue from danger'],
             'Volt light, green beside its green' => ['volt', 'light', ['accent' => '#3d6a00', 'accent-ink' => '#f7ffe6'], 'Volt light: the accent (#3d6a00) is 18 degrees of hue from success'],
+            'Fern light, forest green beside its green' => ['fern', 'light', ['accent' => '#2b6644', 'accent-soft' => '#e6efe3'], 'Fern light: the accent (#2b6644) is 1 degrees of hue from success (#1f7a4d)'],
+            'Fern dark' => ['fern', 'dark', ['accent' => '#8fd19e', 'accent-ink' => '#0f1a12', 'accent-soft' => '#1f3122'], 'Fern dark: the accent (#8fd19e) is 5 degrees of hue from success'],
         ];
     }
 

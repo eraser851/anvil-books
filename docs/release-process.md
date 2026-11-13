@@ -1,6 +1,8 @@
 # Release process
 
-Status: written for the first public release. The release workflow has run on GitHub (October 27, 2026: `0.4.0-preview.1`, build only, every job green); it builds everything and **publishes nothing**; no release has been made, the repository is private, and **no real signing key exists**. Version numbers start at 0.1.0, follow Semantic Versioning, and everything before 1.0 is pre-release; while the 0.4 groundwork lands the versions are `0.4.0-preview.N` (plan decision P9), and 0.4.0 itself needs the signed installer and a public release.
+Status: written for the first public release. The release workflow has run on GitHub (October 27, 2026: `0.4.0-preview.1`, build only, every job green, when it still built every format); it **publishes nothing**; no release has been made, the repository is private, and **no real signing key exists**. Version numbers start at 0.1.0, follow Semantic Versioning, and everything before 1.0 is pre-release; previews are numbered `MAJOR.MINOR.PATCH-preview.N`, such as `0.5.0-preview.1`.
+
+**What a release offers: two formats.** The Windows installer and the Linux tarball, with the update packages those two installs take. The other formats the project can build (the portable ZIP as an install, the AUR package, the Docker image, the single embedded Linux program and the Omarchy integration) stay in the tree and in the desktop trial, and are **not yet released**: the release workflow does not build them and the install pages do not offer them.
 
 This page says how a version of Anvil Books is built, checked, signed offline and uploaded. The building and the checking can be done today; the signing and the upload wait for the first public release.
 
@@ -8,10 +10,11 @@ This page says how a version of Anvil Books is built, checked, signed offline an
 
 A release is made only when its checklist is complete:
 
-1. the tests pass on SQLite, MySQL 8 and MariaDB 11.8, and the style, forbidden-content, link and template checks pass. `php scripts/check-actions.php` (without `--report`) passes too: every third-party action the workflows use is named by a full commit hash, so a moved tag cannot change what the build runs. **Not yet true:** `shivammathur/setup-php` is still named by tag in 12 places, and CI only lists them (see [the workflow actions check](../scripts/README.md#the-workflow-actions-check));
-2. the desktop trial passes on GitHub, every job: the folder, embedded and Windows jobs of 0.3, and the install trials of 0.4 (the `tarball`, `aur`, `installer` and `docker` jobs);
-3. the release workflow builds the version (below), and its artifact checks out;
-4. the maintainer approves, and signs (below). Nothing is published without a tag the maintainer creates by hand.
+1. the whole CI passes: the tests on SQLite, MySQL 8 and MariaDB 11.8 on PHP 8.3 and 8.4, the whole browser test, and the style, forbidden-content, link, docs and template checks. The release workflow runs it first and builds nothing unless it passes (see [what CI runs](#what-ci-runs-and-what-it-costs)). `php scripts/check-actions.php` (without `--report`) passes too: every third-party action the workflows use is named by a full commit hash, so a moved tag cannot change what the build runs. **Not yet true:** `shivammathur/setup-php` is still named by tag in 12 places, and CI only lists them (see [the workflow actions check](../scripts/README.md#the-workflow-actions-check));
+2. the desktop trial passes on GitHub, every job: the folder, embedded and Windows jobs, and the install trials (the `tarball`, `aur`, `installer` and `docker` jobs; the formats that are not yet released are still tried, so they keep working);
+3. for a public release, the project contact address is set: `contact.email` in `product.json` and the address in `CODE_OF_CONDUCT.md`, in place of the placeholder that stands there until then. `php scripts/check-docs.php --public-release` checks it, and the release workflow runs it for a public release (see below);
+4. the release workflow builds the version (below), and its artifact checks out;
+5. the maintainer approves, and signs (below). Nothing is published without a tag the maintainer creates by hand.
 
 ## What a release holds
 
@@ -19,25 +22,23 @@ One run of `.github/workflows/release.yml` builds every file a release holds, an
 
 | File | What it is |
 |---|---|
-| `anvil-books-<version>-windows-x86_64.zip` | The Windows portable package. It is also the update package: Settings › Updates installs exactly this file (see [updates](updates.md#the-package)). |
-| `anvil-books-<version>-linux-x86_64.zip` | The Linux portable package, and the Linux update package. |
-| `anvil-books-<version>-linux-x86_64.tar.gz` | The Linux tarball: the same program folder, with `install.sh` and `uninstall.sh` (see [Install on Linux](install/linux.md)). |
 | `anvil-books-<version>-windows-x86_64-setup.exe` | The Windows installer: Inno Setup, per user, with no administrator rights. **Not code-signed** until the open-source signing program is set up, which needs the public repository (see [Install on Windows](install/windows.md)). |
-| `anvil-books-bin-<pkgver>-1-x86_64.pkg.tar.zst` | The AUR package, built with `makepkg` in an Arch Linux container. |
-| `anvil-books-<version>-aur-recipe.tar.gz` | Its recipe: `PKGBUILD`, `anvil-books.install` and `.SRCINFO`. **It is not uploaded to the AUR**; that waits for the public repository (P5). |
-| `anvil-books-<version>-docker-image.tar.gz` | The container image (`docker load -i` reads it), built on FrankenPHP's official image (see [Install with Docker Compose](install/docker.md)). |
-| `anvil-books-<version>-compose.yml` | The Compose file for it. |
-| `anvil-books-<version>-sbom.cdx.json` | The software bill of materials: CycloneDX 1.6 JSON, from the Composer and npm lock files, the FrankenPHP release (with its assets' checksums) and the container's base image (with its digest). Made by `scripts/bill-of-materials.php`, which needs no dependency (P6). |
-| `anvil-books-<version>-THIRD-PARTY-NOTICES.txt` | The third-party notices: every shipped package with its license, the license texts the installed packages carry, FrankenPHP's own license, and the license texts of everything built into FrankenPHP (PHP, Caddy, Go's runtime, and the Linux program's libraries and PHP extensions), gathered once per pinned FrankenPHP version in `packages/platform/desktop/notices` (CI checks that the pinned version has its folder). |
+| `anvil-books-<version>-linux-x86_64.tar.gz` | The Linux tarball: the program folder, with `install.sh` and `uninstall.sh` (see [Install on Linux](install/linux.md)). |
+| `anvil-books-<version>-windows-x86_64.zip` | The Windows update package: Settings › Updates installs exactly this file on an install made by the installer (see [updates](updates.md#the-package)). It can also be unpacked and run as a portable folder, but a release does not offer it as a way to install. |
+| `anvil-books-<version>-linux-x86_64.zip` | The Linux update package, for an install made from the tarball. |
+| `anvil-books-<version>-sbom.cdx.json` | The software bill of materials: CycloneDX 1.6 JSON, from the Composer and npm lock files and the FrankenPHP release (with its assets' checksums). Made by `scripts/bill-of-materials.php`, which needs no dependency. |
+| `anvil-books-<version>-THIRD-PARTY-NOTICES.txt` | The third-party notices: every shipped package with its license (the PHP packages, and the npm packages, which include the fonts), the license texts the installed packages carry, FrankenPHP's own license, and the license texts of everything built into FrankenPHP (PHP, Caddy, Go's runtime, and the Linux program's libraries and PHP extensions), gathered once per pinned FrankenPHP version in `packages/platform/desktop/notices` (CI checks that the pinned version has its folder). |
 | `SHA256SUMS` | The SHA-256 of every file above. |
 | `ci-public-key.txt` | The public half of the run's throwaway signing key, for the signing step only. **Not for publishing.** |
 
-The workflow runs only when someone starts it by hand (Actions → **Release (build only, publishes nothing)** → Run workflow). It can only read the repository, uses no secret, creates no release or tag, and uploads to no registry and not to the AUR. Its inputs:
+The formats that are not yet released are built elsewhere, for trying only: the portable ZIPs by the Desktop packages workflow (`.github/workflows/desktop-package.yml`), and the AUR package, the Docker image and the embedded program by the desktop trial. None of them is part of a release.
+
+The workflow runs only when someone starts it by hand (Actions → **Release (build only, publishes nothing)** → Run workflow). It first runs the whole CI (`ci.yml`, called by the release workflow), and builds nothing unless it passes. It can only read the repository, uses no secret, creates no release or tag, and uploads to no registry. Its inputs:
 
 - **version**, such as `0.4.0-preview.1`;
 - **frankenphp_version**, `v1.13.1` today: the program is fetched and checked as the desktop workflows fetch it (the digest GitHub publishes, the pinned digest, and the provenance FrankenPHP's own release workflows sign);
-- **docker_base_image**, `dunglas/frankenphp:1.13.1-php8.5` today; pin it to a digest (`...@sha256:...`) once a run has recorded one;
-- **trusted_public_keys**: the public keys the update packages trust (below). Left empty, the packages trust the run's throwaway key only, as the Desktop packages workflow's do: fine for trying a build, never for a release.
+- **trusted_public_keys**: the public keys the update packages trust (below). Left empty, the packages trust the run's throwaway key only, as the Desktop packages workflow's do: fine for trying a build, never for a release;
+- **public_release**: tick it for a public release. The build then stops unless the project contact address is set (`php scripts/check-docs.php --public-release`). A version without a label, such as `1.0.0`, is always treated as public; a preview is not, unless this is ticked.
 
 ## Building a release
 
@@ -77,21 +78,45 @@ Then check the result as anyone could:
 php scripts/sign-release.php verify <the release folder> release-public-key.txt
 ```
 
-The copies of the program folder inside the tarball, the installer, the AUR package and the image keep the signature the run made. Nothing checks that copy (the updater checks only the package it is given), and `SHA256SUMS.sig` covers those files. The installer is not code-signed: that is the separate open-source signing program, applied for once the repository is public.
+The copies of the program folder inside the tarball and the installer keep the signature the run made. Nothing checks that copy (the updater checks only the package it is given), and `SHA256SUMS.sig` covers those files. The installer is not code-signed: that is the separate open-source signing program, applied for once the repository is public.
 
 ## Uploading it (at the first public release)
 
 Not done yet, and not automated. Once the repository is public:
 
 1. The maintainer creates the tag (`v<version>`) by hand and a GitHub Release for it.
-2. They upload, by hand, every file of the signed folder except `ci-public-key.txt`: the packages, the installer, the AUR package and its recipe, the image and the Compose file, the bill of materials, the notices, `SHA256SUMS`, `SHA256SUMS.sig` and `release-public-key.txt`. The public key is also published in the repository and the docs, so it does not rest on the release page alone.
-3. The AUR recipe is rendered again with the tarball's download address (`PACKAGE_RELEASE_URL=<address> bash packages/platform/desktop/package/aur.sh <the tarball> <folder>`), checked with `makepkg`, and pushed to the AUR by the maintainer (P5).
-4. The changelog's "Unreleased" section becomes the version's.
+2. They upload, by hand, every file of the signed folder except `ci-public-key.txt`: the installer, the tarball, the two update packages, the bill of materials, the notices, `SHA256SUMS`, `SHA256SUMS.sig` and `release-public-key.txt`. The public key is also published in the repository and the docs, so it does not rest on the release page alone.
+3. The changelog's "Unreleased" section becomes the version's.
+
+The AUR package is not uploaded: it is not yet released. When it is, its recipe is rendered with the tarball's download address (`PACKAGE_RELEASE_URL=<address> bash packages/platform/desktop/package/aur.sh <the tarball> <folder>`), checked with `makepkg`, and pushed to the AUR by the maintainer.
 
 ## What has been checked
 
 - The scripts on their own: the bill of materials and the signing (`tests/Feature/Release`, with throwaway keys made in a temporary folder), the packages built with a stand-in program on a Windows PC (the ZIPs, the tarball, the rendered installer script).
-- **On GitHub (October 27, 2026):** the release workflow built `0.4.0-preview.1` on `main` and published nothing: both portable packages and the tarball, the installer compiled by Inno Setup, the AUR package built by `makepkg`, the image built by Docker on FrankenPHP's official image by its digest, the bill of materials and the notices, with the update packages signed by a throwaway key made and deleted in the run. The desktop trial's install jobs installed, updated and removed the installer, the tarball and the AUR package (October 28).
-- **Not done yet:** a signing with a real key (none exists), and the first public release.
+- **On GitHub (October 27, 2026), when the release workflow still built every format:** it built `0.4.0-preview.1` on `main` and published nothing: both portable packages and the tarball, the installer compiled by Inno Setup, the AUR package built by `makepkg`, the image built by Docker on FrankenPHP's official image by its digest, the bill of materials and the notices, with the update packages signed by a throwaway key made and deleted in the run. The desktop trial's install jobs installed, updated and removed the installer, the tarball and the AUR package (October 28).
+- **Not done yet:** a signing with a real key (none exists), and the first public release. The release workflow in its present shape (the whole CI first, then the two formats and their update packages) has not been run on GitHub.
+
+## What CI runs, and what it costs
+
+GitHub counts Actions minutes for each job, rounded up to the whole minute. The workflow `.github/workflows/ci.yml` is shaped so that an ordinary push costs one job:
+
+| When | What runs |
+|---|---|
+| A push to `main` | The checks job only. It runs the tests on SQLite with PHP 8.4, and every check. A push to any other branch runs nothing. |
+| A pull request | Everything, once: the checks, the other five test legs (PHP 8.3 on SQLite, MySQL and MariaDB; PHP 8.4 on MySQL and MariaDB), the browser test's sample, and the sign-off check. Only the `pull_request` event runs it, so a branch with a pull request is not run twice. |
+| By hand (Actions › CI › Run workflow) | Everything, with the whole browser test. |
+| Nightly (06:17 UTC) | Everything, with the whole browser test, but only when `main` has a commit from the last 24 hours; otherwise one small job finds that out and nothing else runs. |
+| Before a release | Everything, with the whole browser test: the release workflow calls CI first. |
+
+A newer run of the same kind for the same branch or pull request cancels the one still running. Dependabot opens at most one pull request a month for each kind of dependency (PHP, JavaScript, GitHub Actions), with every update of that kind in it; security updates still come as soon as they are published.
+
+**Expected minutes per push to `main`**, worked out from the jobs' time limits in the workflow (a job is stopped at its limit, so a run costs at most that) and the one duration on record: the whole browser test took 32 minutes on November 13, 2026. The other jobs' real durations are not recorded here, so their figures are upper limits.
+
+| | Jobs | At most |
+|---|---|---|
+| Before: a push to `main` | checks (20), six test legs (6 × 20), the whole browser test (45; 32 on record) | 185 minutes |
+| Before: a push to a branch with a pull request | the same, twice: once for the push, once for the pull request (the browser test as its sample) | about 370 minutes |
+| Now: a push to `main` | checks (20) | 20 minutes |
+| Now: a pull request, by hand, nightly or before a release | checks (20), five test legs (5 × 20), the browser test (45), and on a pull request the sign-off check (5) | 165 to 170 minutes |
 
 See also: [CHANGELOG](../CHANGELOG.md), [updates](updates.md), [upgrading](upgrade.md), [SECURITY](../SECURITY.md), [the desktop build](../packages/platform/desktop/README.md#the-install-paths-04).

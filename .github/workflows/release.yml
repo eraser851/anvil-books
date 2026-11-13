@@ -1,28 +1,33 @@
-# The release build: every package of a version, its checksums, its software bill of
-# materials and its third-party notices, in one workflow artifact. It PUBLISHES NOTHING.
+# The release build: the two formats a release offers, the update packages they take, their
+# checksums, the software bill of materials and the third-party notices, in one workflow
+# artifact. It PUBLISHES NOTHING.
 #
-# Status: built. It ran on GitHub on October 27, 2026 (0.4.0-preview.1, on main at
-# fc19f22): every job passed and nothing was published. A signing with a real release
+# Status: built. It ran on GitHub on October 27, 2026 (0.4.0-preview.1), when it still built
+# every format: every job passed and nothing was published. A signing with a real release
 # key (scripts/sign-release.php) has not been done: no such key exists yet.
 #
 # It runs only when someone starts it by hand from the Actions tab (workflow_dispatch).
-# It creates no release and no tag, uploads to no package registry and not to the AUR,
-# uses no secret, and can only read the repository. What it makes is one workflow
-# artifact, <id>-<version>-release, deleted after 7 days:
+# First it runs the whole CI (.github/workflows/ci.yml: the checks, every test leg and the
+# whole browser test); nothing is built unless that passes. It creates no release and no
+# tag, uploads to no package registry, uses no secret, and can only read the repository.
+# What it makes is one workflow artifact, <id>-<version>-release, deleted after 7 days:
 #
-#   <id>-<version>-windows-x86_64.zip         the Windows portable package (also the update package)
-#   <id>-<version>-linux-x86_64.zip           the Linux portable package (also the update package)
-#   <id>-<version>-linux-x86_64.tar.gz        the Linux tarball, with install.sh and uninstall.sh
 #   <id>-<version>-windows-x86_64-setup.exe   the Windows installer (Inno Setup, per user; NOT code-signed)
-#   <id>-bin-<pkgver>-1-x86_64.pkg.tar.zst    the AUR package, built with makepkg in Arch Linux
-#   <id>-<version>-aur-recipe.tar.gz          its recipe: PKGBUILD, the .install file and .SRCINFO
-#   <id>-<version>-docker-image.tar.gz        the container image (docker load -i reads it)
-#   <id>-<version>-compose.yml                the Docker Compose file for it
+#   <id>-<version>-linux-x86_64.tar.gz        the Linux tarball, with install.sh and uninstall.sh
+#   <id>-<version>-windows-x86_64.zip         the Windows update package (Settings > Updates takes it)
+#   <id>-<version>-linux-x86_64.zip           the Linux update package
 #   <id>-<version>-sbom.cdx.json              the software bill of materials (CycloneDX 1.6 JSON)
 #   <id>-<version>-THIRD-PARTY-NOTICES.txt    the third-party notices
 #   SHA256SUMS                                the SHA-256 of every file above
 #   ci-public-key.txt                         the public half of this run's throwaway signing key
 #                                             (for scripts/sign-release.php; not for publishing)
+#
+# The two formats offered are the Windows installer and the Linux tarball. The update
+# packages are the same ZIP files that can also be unpacked and run as a portable folder;
+# a release offers them for updating the installer's and the tarball's installs, not as a
+# way to install. The other formats (the portable folder, the AUR package, the container
+# image, the single embedded Linux program and the Omarchy integration) stay in the tree
+# and in the desktop trial, and are not yet released, so this workflow does not build them.
 #
 # Signing: the update packages are signed with a THROWAWAY key made in this run, whose
 # secret half is deleted before the upload. They trust the keys given in
@@ -33,9 +38,7 @@
 #
 # FrankenPHP is fetched as the desktop workflows fetch it (the digest GitHub publishes,
 # the pinned digests, and the provenance its own release workflows sign), by
-# packages/platform/desktop/package/fetch-frankenphp.sh. The container image is built on
-# FrankenPHP's official image (docker_base_image); its digest goes into the bill of
-# materials.
+# packages/platform/desktop/package/fetch-frankenphp.sh.
 
 name: Release (build only, publishes nothing)
 
@@ -51,16 +54,21 @@ on:
         required: true
         default: 'v1.13.1'
         type: string
-      docker_base_image:
-        description: "FrankenPHP's official image the container image is built on (best with its @sha256: digest)"
-        required: true
-        default: 'dunglas/frankenphp:1.13.1-php8.5'
-        type: string
       trusted_public_keys:
         description: 'Optional: the public keys the update packages trust (anvil-update-public-key:1:... lines, separated by spaces). Empty: the run''s throwaway key.'
         required: false
         default: ''
         type: string
+      public_release:
+        description: 'A public release: stop unless the project contact address is set (scripts/check-docs.php --public-release). A version without a label (such as 1.0.0) is always treated as public.'
+        required: false
+        default: false
+        type: boolean
+
+# Starting the release build again for the same branch and version cancels the run it supersedes.
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: true
 
 # Every job only reads the repository. Nothing here can write to it or publish anything.
 permissions:
@@ -79,8 +87,15 @@ env:
   INNO_SETUP_VERSION: '6.4.3'
 
 jobs:
+  # The whole CI first: the checks, every test leg (SQLite, MySQL and MariaDB on PHP 8.3 and 8.4) and
+  # the whole browser test. Nothing below runs unless it passes.
+  ci:
+    name: CI (every test leg and the browser test)
+    uses: ./.github/workflows/ci.yml
+
   build:
-    name: Portable packages, tarball, AUR recipe, image, bill of materials and notices
+    name: Update packages, tarball, bill of materials and notices
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 75
     outputs:
@@ -119,6 +134,21 @@ jobs:
           id="$(php -r 'echo json_decode(file_get_contents("product.json"), true)["id"];')"
           echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "Release build of $id $VERSION. Nothing is published." >> "$GITHUB_STEP_SUMMARY"
+
+      # A public release needs the project contact address in place of the placeholder (product.json's
+      # contact.email, and CODE_OF_CONDUCT.md). A version without a label is always public.
+      - name: The contact address is set (a public release only)
+        env:
+          VERSION: ${{ inputs.version }}
+          PUBLIC_RELEASE: ${{ inputs.public_release }}
+        run: |
+          set -euo pipefail
+          if [ "$PUBLIC_RELEASE" = "true" ] || [[ "$VERSION" != *-* ]]; then
+            php scripts/check-docs.php --public-release
+          else
+            php scripts/check-docs.php
+            echo "A preview ($VERSION): the contact address is not checked." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # No "php artisan config:cache": a cached configuration records absolute paths.
       - name: Install PHP dependencies (no development packages)
@@ -180,30 +210,8 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
 
-      # The recipe names the tarball as a file beside it, so makepkg builds it here without a download. The recipe
-      # for the AUR itself is rendered again with the release's address (PACKAGE_RELEASE_URL) when there is one.
-      - name: Write the AUR recipe
-        env:
-          VERSION: ${{ inputs.version }}
-          ID: ${{ steps.product.outputs.id }}
-        run: bash packages/platform/desktop/package/aur.sh "dist/$ID-$VERSION-linux-x86_64.tar.gz" "$RUNNER_TEMP/aur-recipe"
-
-      - name: Build the container image, and the Compose file
-        env:
-          VERSION: ${{ inputs.version }}
-          ID: ${{ steps.product.outputs.id }}
-          DOCKER_BASE_IMAGE: ${{ inputs.docker_base_image }}
-          DOCKER_SAVE: '1'
-        run: |
-          set -euo pipefail
-          bash build/docker/build-image.sh "$VERSION" "$RUNNER_TEMP/docker"
-          mv "$RUNNER_TEMP/docker/$ID-$VERSION-docker-image.tar.gz" dist/
-          mv "$RUNNER_TEMP/docker/compose.yml" "dist/$ID-$VERSION-compose.yml"
-          echo "DOCKER_BASE=$(cat "$RUNNER_TEMP/docker/docker-base-image.txt")" >> "$GITHUB_ENV"
-          echo "Container image built on $(cat "$RUNNER_TEMP/docker/docker-base-image.txt")." >> "$GITHUB_STEP_SUMMARY"
-
       # FrankenPHP's license text, and those of everything built into it, come from the folder gathered for
-      # this FrankenPHP version (packages/platform/desktop/notices; plan decision R10). A version without a
+      # this FrankenPHP version (packages/platform/desktop/notices). A version without a
       # folder stops here: its notices would be incomplete.
       - name: Write the bill of materials and the third-party notices
         env:
@@ -214,7 +222,7 @@ jobs:
           set -euo pipefail
           php scripts/bill-of-materials.php sbom --version "$VERSION" --frankenphp "$TAG" \
             --asset "frankenphp-linux-x86_64=$LINUX_SHA256" --asset "frankenphp-windows-x86_64.zip=$WINDOWS_SHA256" \
-            --docker-base "$DOCKER_BASE" --out "dist/$ID-$VERSION-sbom.cdx.json"
+            --out "dist/$ID-$VERSION-sbom.cdx.json"
           php scripts/bill-of-materials.php notices --version "$VERSION" --frankenphp "$TAG" \
             --out "dist/$ID-$VERSION-THIRD-PARTY-NOTICES.txt"
           php -r 'exit(json_decode(file_get_contents($argv[1]), true)["bomFormat"] === "CycloneDX" ? 0 : 1);' "dist/$ID-$VERSION-sbom.cdx.json"
@@ -227,14 +235,6 @@ jobs:
           path: |
             dist/*-windows-x86_64.zip
             dist/ci-public-key.txt
-          retention-days: 1
-          if-no-files-found: error
-
-      - name: Keep the AUR recipe for the AUR job (1 day)
-        uses: actions/upload-artifact@v7
-        with:
-          name: aur-recipe
-          path: ${{ runner.temp }}/aur-recipe
           retention-days: 1
           if-no-files-found: error
 
@@ -311,58 +311,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  aur:
-    name: AUR package (makepkg in Arch Linux; not uploaded)
-    needs: build
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
-    timeout-minutes: 30
-
-    steps:
-      - name: Bring the container up to date
-        run: pacman -Syu --noconfirm --needed sudo
-
-      - name: Get the AUR recipe
-        uses: actions/download-artifact@v8
-        with:
-          name: aur-recipe
-          path: /tmp/aur-recipe
-
-      # makepkg refuses to run as root, so an ordinary user builds the package. Nothing is uploaded to the AUR.
-      - name: Build the package with makepkg
-        env:
-          VERSION: ${{ inputs.version }}
-          ID: ${{ needs.build.outputs.id }}
-        run: |
-          set -euo pipefail
-          useradd --create-home builder
-          printf 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman\n' > /etc/sudoers.d/builder
-          chmod 440 /etc/sudoers.d/builder
-          chown -R builder: /tmp/aur-recipe
-          cd /tmp/aur-recipe
-          runuser -u builder -- makepkg --syncdeps --noconfirm --cleanbuild
-          runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
-          mkdir -p /tmp/aur-out
-          cp "$ID"-bin-*.pkg.tar.zst /tmp/aur-out/
-          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@1767225600 \
-            -czf "/tmp/aur-out/$ID-$VERSION-aur-recipe.tar.gz" PKGBUILD "$ID.install" .SRCINFO
-          pacman -Qip /tmp/aur-out/*.pkg.tar.zst
-          {
-            echo ""
-            echo "AUR package built with makepkg (not uploaded): $(basename /tmp/aur-out/*.pkg.tar.zst)"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Keep the package for the last job (1 day)
-        uses: actions/upload-artifact@v7
-        with:
-          name: aur-package
-          path: /tmp/aur-out
-          retention-days: 1
-          if-no-files-found: error
-
   collect:
     name: Checksums, and the release artifact (7 days; nothing is published)
-    needs: [build, installer, aur]
+    needs: [ci, build, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -379,7 +330,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          cp parts/build-output/* parts/windows-installer/* parts/aur-package/* release/
+          cp parts/build-output/* parts/windows-installer/* release/
           cd release
           # Every file but the throwaway key's public half, which is for sign-release.php only.
           find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name ci-public-key.txt -printf '%f\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
@@ -392,7 +343,7 @@ jobs:
               echo "| $name | $(wc -c < "$name" | tr -d ' ') bytes | \`$sum\` |"
             done < SHA256SUMS
             echo ""
-            echo "Nothing was published: no release, no tag, no registry, no AUR upload. The artifact is deleted after 7 days."
+            echo "Nothing was published: no release, no tag, no registry. The artifact is deleted after 7 days."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the release (7 days)

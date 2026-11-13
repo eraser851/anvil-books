@@ -39,6 +39,9 @@ use RuntimeException;
  *                  version_url: the address of one version's source, with {version}
  *                  where the version goes (may be left out). Settings > About links
  *                  to it, so no page or class names the address or whose it is.
+ *     contact      (optional) email: the project's contact address, which CODE_OF_CONDUCT.md
+ *                  gives; a placeholder until the first public release. The app does not
+ *                  read it; scripts/check-docs.php --public-release checks it is set.
  *     icons        (optional) folder: where the product's icons are, relative to the
  *                  application (resources/icons); tile: the icon's tile color, as #rrggbb.
  *                  The folder must hold every file of ICON_FILES (with <id> the product

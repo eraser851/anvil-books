@@ -2,7 +2,7 @@
 
 The desktop packages hold FrankenPHP's official release program, and that program holds PHP, Caddy, Go's runtime and, in the Linux program, a set of C libraries and PHP extensions, each under its own license. Their texts go into every release's third-party notices (`scripts/bill-of-materials.php notices`), and the components into its bill of materials (`sbom`).
 
-The texts are gathered **once per pinned FrankenPHP version** (plan decision R10), into a folder named after the release tag:
+The texts are gathered **once per pinned FrankenPHP version**, into a folder named after the release tag:
 
 | Folder | FrankenPHP | Gathered |
 |---|---|---|

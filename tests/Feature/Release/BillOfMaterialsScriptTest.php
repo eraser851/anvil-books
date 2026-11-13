@@ -244,6 +244,39 @@ class BillOfMaterialsScriptTest extends TestCase
         $this->assertStringContainsString('FAIL: the workflows pin different FrankenPHP versions', $differ->output());
     }
 
+    /**
+     * The repository's own lock files: every package package.json says the app ships
+     * (its "dependencies", which are the bundled fonts) is in the bill of materials as
+     * an npm component with its license, and no development package is.
+     */
+    public function test_the_repositorys_own_bill_of_materials_lists_the_npm_packages_and_the_fonts(): void
+    {
+        $result = Process::path(base_path())->timeout(60)->run([PHP_BINARY, 'scripts/bill-of-materials.php', 'sbom', '--version', '0.0.0-test',
+            '--timestamp', '2026-11-13T12:00:00Z']);
+        $this->assertSame(0, $result->exitCode(), $result->errorOutput());
+
+        $bom = json_decode($result->output(), true, 64, JSON_THROW_ON_ERROR);
+        $package = json_decode((string) file_get_contents(base_path('package.json')), true, 32, JSON_THROW_ON_ERROR);
+        $byName = [];
+
+        foreach ($bom['components'] as $component) {
+            if (str_starts_with($component['purl'] ?? '', 'pkg:npm/')) {
+                $byName[(isset($component['group']) && $component['group'] !== '' ? $component['group'].'/' : '').$component['name']] = $component;
+            }
+        }
+
+        $this->assertNotEmpty($package['dependencies']);
+
+        foreach (array_keys($package['dependencies']) as $name) {
+            $this->assertArrayHasKey($name, $byName, "{$name} is missing from the bill of materials.");
+            $this->assertNotEmpty($byName[$name]['licenses'] ?? [], "{$name} has no license in the bill of materials.");
+        }
+
+        foreach (array_keys($package['devDependencies']) as $name) {
+            $this->assertArrayNotHasKey($name, $byName, "{$name} is a development package and is not shipped.");
+        }
+    }
+
     public function test_the_repositorys_own_pin_has_its_folder(): void
     {
         $result = Process::path(base_path())->timeout(60)->run([PHP_BINARY, 'scripts/bill-of-materials.php', 'check-notices']);
