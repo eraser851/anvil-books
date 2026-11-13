@@ -73,10 +73,15 @@ class SqliteSafetyTest extends TestCase
 
     public function test_the_database_the_environment_names_gets_them_when_the_application_starts(): void
     {
-        // The tests' own database is in memory: it waits, and has no log to keep.
         $this->assertSame(5000, config('database.connections.sqlite.busy_timeout'));
-        $this->assertNull(config('database.connections.sqlite.journal_mode'));
-        $this->assertSame(5000, (int) $this->pragma('sqlite', 'busy_timeout'));
+
+        // On the SQLite leg the tests' own database is in memory: it waits, and has no log to
+        // keep. On the MySQL and MariaDB legs the "sqlite" connection is not the tests' database
+        // and names a file, so its journal mode is whatever that file's place allows.
+        if (config('database.default') === 'sqlite' && config('database.connections.sqlite.database') === ':memory:') {
+            $this->assertNull(config('database.connections.sqlite.journal_mode'));
+            $this->assertSame(5000, (int) $this->pragma('sqlite', 'busy_timeout'));
+        }
 
         // The same connection on a file, as the desktop app has it.
         config(['database.connections.sqlite.database' => $this->file()]);
