@@ -4,18 +4,27 @@
 # placeholder first (list: packages/platform/desktop/README.md). The rendered file is
 # called Caddyfile and sits in /opt/{{APP_ID}} in the image.
 #
-# It is the desktop Caddyfile (packages/platform/desktop/Caddyfile.template) with two
-# differences, because a container is reached through the port Docker publishes:
+# It is the desktop Caddyfile (packages/platform/desktop/Caddyfile.template) with four
+# differences, because a container is reached through the port Docker publishes, and
+# may be put where other computers can reach it:
 # - the server listens on every address INSIDE the container, on its port; Compose
 #   publishes that port on the host's loopback address only, which is where the limit
 #   to "this computer" is applied;
-# - Caddy's log goes to the container's output (docker compose logs).
+# - Caddy's log goes to the container's output (docker compose logs);
+# - it answers only for this computer's own names (127.0.0.1 and localhost) and the
+#   host names in ANVIL_HOST (separated by spaces). A request for any other name gets
+#   "421" and never reaches the app;
+# - a request may be 10 MB at most, except at the three addresses that take a large
+#   file (a backup or an export on the setup pages, an update package), where the
+#   raised upload limits below apply. So nobody who is not signed in can make the
+#   server take in a gigabyte. The list is the app's own
+#   (Anvil\Platform\Http\Middleware\LimitRequestSize), and a test compares the two.
 # Everything else is the same: no admin endpoint, no automatic HTTPS, HTTP/1.1 only
 # (plain HTTP has no HTTP/2 or HTTP/3 here, and Caddy warns at every start unless it is
-# told), Caddy's files in the data folder, the raised upload limits for restoring a
-# backup on the setup pages, no access log, and tabs for indenting, as Caddy's
-# formatter writes them. Caddy fills in the data folder, the app folder and the port
-# from the environment, which the image and the entry point set.
+# told), Caddy's files in the data folder, no access log, and tabs for indenting, as
+# Caddy's formatter writes them. Caddy fills in the data folder, the app folder, the
+# port and the host names from the environment, which the image and the entry point
+# set (the entry point refuses an ANVIL_HOST that holds anything but names).
 {
 	admin off
 	auto_https off
@@ -38,8 +47,27 @@
 	}
 }
 
-# Plain HTTP on the container's port, for every host name (automatic HTTPS is off).
+# Plain HTTP on the container's port (automatic HTTPS is off).
 :{$ANVIL_PORT:{{CONTAINER_PORT}}} {
-	root * "{$ANVIL_APP_DIR}/public"
-	php_server
+	# Only the names this app is served under. The health check asks for 127.0.0.1.
+	@other_name not host 127.0.0.1 localhost {$ANVIL_HOST}
+	handle @other_name {
+		respond "This app is not served under this name. The names it answers to are set in ANVIL_HOST." 421
+	}
+
+	handle {
+		# The three addresses that take a large file, and 10 MB everywhere else.
+		@large_upload path /install/restore /install/import /settings/updates
+		request_body @large_upload {
+			max_size 1030MB
+		}
+
+		@ordinary not path /install/restore /install/import /settings/updates
+		request_body @ordinary {
+			max_size 10MB
+		}
+
+		root * "{$ANVIL_APP_DIR}/public"
+		php_server
+	}
 }

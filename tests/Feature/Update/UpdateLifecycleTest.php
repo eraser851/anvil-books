@@ -13,6 +13,7 @@ use Anvil\Platform\Update\UpdateHelper;
 use Anvil\Platform\Update\UpdateService;
 use Anvil\Platform\Update\UpdateState;
 use Carbon\CarbonImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesBackups;
 use Tests\Support\MakesUpdates;
@@ -280,6 +281,102 @@ class UpdateLifecycleTest extends TestCase
         }
 
         $this->assertDirectoryExists($this->stagingFolder());
+    }
+
+    // A record that names other folders -------------------------------------------------------
+
+    /** A folder beside the program folder that has nothing to do with the update, with a file in it. */
+    private function someoneElsesFolder(): string
+    {
+        $folder = $this->updateWork().DIRECTORY_SEPARATOR.'Family photos';
+        mkdir($folder.DIRECTORY_SEPARATOR.'app', 0700, true);
+        file_put_contents($folder.DIRECTORY_SEPARATOR.'keep.txt', 'not part of any update');
+
+        // It even says it is the new version, as a made-up record's folder could.
+        file_put_contents($folder.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'RELEASE.json', '{"version":"0.3.1"}');
+
+        return $folder;
+    }
+
+    public function test_discarding_refuses_a_record_whose_unpacked_folder_is_not_the_program_folders_own(): void
+    {
+        $this->prepared();
+        $other = $this->someoneElsesFolder();
+        $before = $this->treeOf($other);
+        app(UpdateState::class)->update(['staging_dir' => $other]);
+
+        try {
+            $this->service()->discard();
+            $this->fail('A record that names another folder was used.');
+        } catch (UpdateException $exception) {
+            $this->assertStringContainsString('names a folder that is not this program folder', $exception->getMessage());
+        }
+
+        // The folder the record named is untouched, and so is the real unpacked version.
+        $this->assertSame($before, $this->treeOf($other));
+        $this->assertDirectoryExists($this->stagingFolder());
+        $this->assertSame('prepared', app(UpdateState::class)->read()['state']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function folderFields(): array
+    {
+        return ['the unpacked new version' => ['staging_dir'], 'the old program folder' => ['previous_dir']];
+    }
+
+    #[DataProvider('folderFields')]
+    public function test_a_record_that_names_another_folder_is_not_ready_and_starts_no_helper(string $field): void
+    {
+        $this->prepared();
+        $other = $this->someoneElsesFolder();
+        $before = $this->treeOf($other);
+        app(UpdateState::class)->update([$field => $other]);
+
+        foreach (['ready', 'backup', 'startHelper'] as $step) {
+            try {
+                $this->service()->{$step}();
+                $this->fail($step.'() used a record that names another folder.');
+            } catch (UpdateException $exception) {
+                $this->assertStringContainsString('names a folder that is not this program folder', $exception->getMessage(), $step);
+            }
+        }
+
+        $this->assertCount(0, $this->helperCalls);
+        $this->assertSame($before, $this->treeOf($other));
+    }
+
+    public function test_a_record_with_no_folders_in_it_is_refused_too(): void
+    {
+        $this->prepared();
+        app(UpdateState::class)->update(['staging_dir' => null, 'previous_dir' => null]);
+
+        $this->expectException(UpdateException::class);
+        $this->expectExceptionMessage('names a folder that is not this program folder');
+
+        $this->service()->ready();
+    }
+
+    public function test_the_same_folders_written_another_way_are_accepted(): void
+    {
+        $record = $this->prepared();
+
+        // A trailing separator, as a path typed by hand may have.
+        app(UpdateState::class)->update(['staging_dir' => $record['staging_dir'].DIRECTORY_SEPARATOR]);
+
+        $this->assertSame('prepared', $this->service()->ready()['state']);
+    }
+
+    public function test_after_a_refused_record_the_update_can_be_prepared_again(): void
+    {
+        $this->prepared();
+        $other = $this->someoneElsesFolder();
+        app(UpdateState::class)->update(['staging_dir' => $other]);
+
+        $record = $this->prepared();
+
+        $this->assertSame(realpath($this->stagingFolder()), realpath((string) $record['staging_dir']));
+        $this->assertSame($record, $this->service()->ready());
+        $this->assertFileExists($other.DIRECTORY_SEPARATOR.'keep.txt');
     }
 
     // startHelper() ----------------------------------------------------------------------------

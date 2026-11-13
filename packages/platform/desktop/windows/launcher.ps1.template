@@ -22,7 +22,7 @@
               health page to answer.
       5. Opens the app in Microsoft Edge app mode, or in the default browser if
          Edge cannot be found. Until setup has finished, it opens the setup
-         wizard with the setup code already entered (see below).
+         wizard already unlocked (see below).
 
     The first-run steps are: create the storage folders and the log folder in the
     data folder; create the SQLite file if it is missing; create the application
@@ -42,10 +42,13 @@
     logs\server.log (Caddy writes it; see the Caddyfile).
 
     The setup wizard asks for the setup code, so that only someone who can
-    read this person's data folder can set the app up. The launcher reads the
-    code from setup-code.txt and opens /install/unlock?code=<code>, which
-    enters it and moves on to the first step. Once setup has finished there is
-    no code, and the launcher opens the app's home page.
+    read this person's data folder can set the app up. The launcher copies the
+    code from setup-code.txt into the one-time file setup-open.txt beside it
+    (readable by this person only) and opens /install. The setup pages read
+    that file once, for a request from this computer, delete it, and move on
+    to the first step. The code is never in the address the window opens and
+    never on a command line. Once setup has finished there is no code, and the
+    launcher opens the app's home page.
 
     Once the server answers, it starts the scheduler beside it ("php.exe artisan
     anvil:scheduler --port=<port>", detached and hidden like the server). A
@@ -560,8 +563,37 @@ function Initialize-SetupCode {
     Write-LauncherLog -Message 'First run: setup has not finished; a setup code is ready.'
 }
 
+# Lets the window about to be opened into setup without anyone typing the setup
+# code: copies setup-code.txt to the one-time file setup-open.txt beside it,
+# readable by this person only where Windows allows. The setup pages read that
+# file once, for a request from this computer, and delete it. So the code is never
+# in the address the window opens (the browser would keep it in its history) and
+# never on a command line. If the copy cannot be made, the setup pages simply ask
+# for the code. Nothing here is logged but the fact.
+function Set-SetupOpenFile {
+    param([string]$DataDirectory)
+    $codeFile = Join-Path $DataDirectory 'setup-code.txt'
+    $openFile = Join-Path $DataDirectory 'setup-open.txt'
+    if (-not (Test-Path -LiteralPath $codeFile)) {
+        return
+    }
+    try {
+        if (Test-Path -LiteralPath $openFile) {
+            Remove-Item -LiteralPath $openFile -Force
+        }
+        # Create the empty file and restrict it first, then copy the code into it.
+        New-Item -ItemType File -Path $openFile | Out-Null
+        [void](Set-PrivateFileAcl -Path $openFile)
+        [System.IO.File]::WriteAllBytes($openFile, [System.IO.File]::ReadAllBytes($codeFile))
+    } catch {
+        Remove-Item -LiteralPath $openFile -Force -ErrorAction SilentlyContinue
+        Write-LauncherLog -Message 'First run: the setup pages will ask for the setup code (the one-time file could not be written).'
+    }
+}
+
 # The address the window opens. Until setup has finished, the setup wizard
-# with the code from setup-code.txt; after that, the home page.
+# (opened by the one-time file above, never by a code in the address); after
+# that, the home page.
 function Get-OpenUrl {
     param(
         [string]$BaseUrl,
@@ -570,15 +602,8 @@ function Get-OpenUrl {
     if (Test-Path -LiteralPath (Join-Path $DataDirectory 'install.json')) {
         return $BaseUrl
     }
-    $codeFile = Join-Path $DataDirectory 'setup-code.txt'
-    if (-not (Test-Path -LiteralPath $codeFile)) {
-        return ($BaseUrl + '/install')
-    }
-    $code = ([System.IO.File]::ReadAllText($codeFile)).Trim()
-    if ($code -notmatch '^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$') {
-        return ($BaseUrl + '/install')
-    }
-    return ($BaseUrl + '/install/unlock?code=' + [System.Uri]::EscapeDataString($code))
+    Set-SetupOpenFile -DataDirectory $DataDirectory
+    return ($BaseUrl + '/install')
 }
 
 # Everything that has to be true before the server starts. Each step can be
@@ -988,6 +1013,40 @@ function Test-SamePath {
     return [string]::Equals($left, $right, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
+# Where an update's folders are: the unpacked new version ("<this folder>.next")
+# and the old program folder ("<this folder>.previous"). They are worked out here,
+# from the folder this launcher runs from, and never read from update.json: that is
+# a file in the data folder, and a path read from a file must not decide which
+# folder is moved or deleted. The paths the record holds are only compared with
+# these, and a record that names any other folder (or none) is refused before
+# anything is touched.
+function Get-UpdateFolders {
+    param([string]$InstallDirectory, $Record)
+    $folders = [pscustomobject]@{
+        Staging  = ($InstallDirectory + '.next')
+        Previous = ($InstallDirectory + '.previous')
+        Failed   = ($InstallDirectory + '.failed')
+    }
+    foreach ($pair in @(@('staging_dir', $folders.Staging), @('previous_dir', $folders.Previous))) {
+        $named = ''
+        if ($null -ne $Record -and $null -ne $Record.($pair[0])) {
+            $named = ([string]$Record.($pair[0])).Trim()
+        }
+        $same = $false
+        if ($named -ne '') {
+            try {
+                $same = Test-SamePath -A $named -B $pair[1]
+            } catch {
+                $same = $false
+            }
+        }
+        if (-not $same) {
+            throw 'The record of the prepared update names a folder that is not this program folder''s own, so nothing was changed. Prepare the update again.'
+        }
+    }
+    return $folders
+}
+
 # Renames a folder, trying again for a few seconds: a virus scanner or the search
 # indexer may hold a file in it for a moment. A folder that some program has open as
 # its working folder (a command prompt started in it) cannot be renamed at all, and
@@ -1109,9 +1168,11 @@ function Invoke-UpdateApply {
     if (-not (Test-SamePath -A ([string]$record.install_dir) -B $Paths.Install)) {
         throw 'The prepared update is for another program folder, so nothing was changed.'
     }
-    $staging = [string]$record.staging_dir
-    $previous = [string]$record.previous_dir
-    $failed = $Paths.Install + '.failed'
+    # The folders come from this program folder, not from the record (see Get-UpdateFolders).
+    $folders = Get-UpdateFolders -InstallDirectory $Paths.Install -Record $record
+    $staging = $folders.Staging
+    $previous = $folders.Previous
+    $failed = $folders.Failed
     $from = [string]$record.from
     $to = [string]$record.to
     $staged = Get-AppVersion -AppDirectory (Join-Path $staging 'app')

@@ -202,7 +202,7 @@ final class UpdateService
             throw new UpdateException('The prepared update was made for another version of this install. Discard it and prepare it again.');
         }
 
-        $staging = (string) $record['staging_dir'];
+        $staging = $this->foldersOf($record)['staging'];
         $release = $staging.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'RELEASE.json';
 
         if (! is_dir($staging) || self::versionIn($release) !== $record['to']) {
@@ -277,6 +277,40 @@ final class UpdateService
     }
 
     /**
+     * Where a recorded update's folders are: the unpacked new version and the old
+     * program folder. They are worked out here from the program folder the record
+     * is for ("<folder>.next" and "<folder>.previous"), which is the only place
+     * prepare() ever puts them. The record's own "staging_dir" and "previous_dir"
+     * are only compared with them: update.json is a file in the data folder, and a
+     * path read from a file must never decide which folder is used, moved or
+     * deleted. A record that names any other folder (or none) is refused.
+     *
+     * @param  array<string, string|null>  $record
+     * @return array{staging: string, previous: string}
+     *
+     * @throws UpdateException
+     */
+    private function foldersOf(array $record): array
+    {
+        $install = rtrim(trim((string) $record['install_dir']), '/\\');
+
+        $folders = [
+            'staging' => $install.UpdateFormat::STAGING_SUFFIX,
+            'previous' => $install.UpdateFormat::PREVIOUS_SUFFIX,
+        ];
+
+        foreach (['staging' => 'staging_dir', 'previous' => 'previous_dir'] as $which => $field) {
+            $named = trim((string) $record[$field]);
+
+            if ($install === '' || $named === '' || ! self::samePath($named, $folders[$which])) {
+                throw new UpdateException('The record of the prepared update names a folder that is not this program folder\'s own, so it was not used and nothing was changed. Prepare the update again.');
+            }
+        }
+
+        return $folders;
+    }
+
+    /**
      * Throw a prepared update away: the unpacked new version is removed. Only a
      * prepared update can be, never one being put in place.
      *
@@ -294,7 +328,8 @@ final class UpdateService
             throw new UpdateException('The update is being put in place right now, so it cannot be discarded.');
         }
 
-        $staging = (string) $record['staging_dir'];
+        // The folder to remove is worked out from the program folder, never taken from the record.
+        $staging = $this->foldersOf($record)['staging'];
 
         if (is_dir($staging) && ! Folders::removeTree($staging)) {
             throw new UpdateException('The unpacked new version could not be removed ('.$staging.'). Remove that folder by hand.');

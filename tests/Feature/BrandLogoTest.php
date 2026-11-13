@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Anvil\Platform\Branding;
 use Anvil\Platform\InstallState;
 use DOMXPath;
+use Tests\Concerns\ActsAsTheOwner;
 use Tests\Support\AssertsStrictMarkup;
 use Tests\Support\MakesImages;
 use Tests\TestCase;
@@ -15,6 +16,7 @@ use Tests\TestCase;
  */
 class BrandLogoTest extends TestCase
 {
+    use ActsAsTheOwner;
     use AssertsStrictMarkup;
     use MakesImages;
 

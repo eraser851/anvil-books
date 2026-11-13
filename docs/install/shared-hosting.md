@@ -44,7 +44,8 @@ It asks for nothing else.
 Finishing, in this order:
 
 - gets the database ready: creates the SQLite file if you chose one, then creates the application's tables (it runs the migrations, so no command line is needed);
-- then, as one unit that is undone if any part fails: creates the owner as the first row of the `users` table, with the password stored only as a hash; writes `settings.json` in the data folder; and writes `install.json`, which is what makes the site count as installed;
+- then creates the owner as the first row of the `users` table, with the password stored only as a hash, and writes `settings.json` in the data folder;
+- last, once the owner is safely in the database, writes `install.json`, which is what makes the site count as installed. If any of this fails, what was written is removed again (the owner, `settings.json`, `install.json`), setup stays open, and you can finish it again;
 - deletes the setup code, forgets the wizard's answers, and sends you to the sign-in page.
 
 From then on the application uses the database you chose. Sign in with the email address and password you gave. The home page says that setup and signing in work and that the bookkeeping arrives in later versions.

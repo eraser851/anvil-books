@@ -17,7 +17,9 @@
 # Compose project, volume and port, and needs sudo to read the volume's files.
 #
 # The checks (each prints PASS: or FAIL:): the app's health check turns healthy; /up
-# answers on the host's port; the port is published on 127.0.0.1 only; the app runs as
+# answers on the host's port; the port is published on 127.0.0.1 only; a request for a
+# host name that is not listed is refused (421) while 127.0.0.1 and localhost are
+# answered; a sign-in form of 11 MB is refused as too big (413); the app runs as
 # an ordinary user with no capabilities; its data is in the named volume, with the
 # application key private (and, with MariaDB, no SQLite file); the "setup-code" command
 # prints the code setup asks for; setup and sign-in pass the smoke test through the
@@ -125,6 +127,37 @@ sqlite_as_expected() {
     fi
 }
 
+# The status the app gives a request that asks for it by this host name.
+status_for_name() {
+    curl --silent --max-time 10 --output /dev/null --write-out '%{http_code}' --header "Host: $1" "$base/up" 2> /dev/null || true
+}
+
+wrong_name_refused() {
+    [ "$(status_for_name wrong.example.test)" = 421 ] && [ "$(status_for_name "wrong.example.test:$product_port")" = 421 ]
+}
+
+own_names_answered() {
+    [ "$(status_for_name "127.0.0.1:$product_port")" = 200 ] && [ "$(status_for_name localhost)" = 200 ]
+}
+
+# A sign-in form of 11 MB, from someone who is not signed in: refused as too big (413),
+# and not let through to the sign-in page (which would answer 419 or a redirect).
+oversized_sign_in_refused() {
+    local body="$work/oversized-body" status
+    head -c $((11 * 1024 * 1024)) /dev/zero | tr '\0' 'a' > "$body"
+    status="$(curl --silent --max-time 60 --output /dev/null --write-out '%{http_code}' \
+        --header 'Content-Type: application/x-www-form-urlencoded' --header 'Expect:' --data-binary "@$body" "$base/login" 2> /dev/null || true)"
+    rm -f "$body"
+    [ "$status" = 413 ]
+}
+
+# The same form at an ordinary size is not refused for its size.
+ordinary_sign_in_not_refused_for_size() {
+    local status
+    status="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' --data 'email=nobody%40example.test&password=wrong' "$base/login" 2> /dev/null || true)"
+    [ -n "$status" ] && [ "$status" != 413 ] && [ "$status" != 000 ]
+}
+
 setup_code_matches() {
     local printed file
     printed="$(compose exec -T app "$product_id" setup-code 2> /dev/null | tr -d '\r\n ')"
@@ -162,6 +195,11 @@ if [ "$database" = mariadb ]; then
 fi
 it_check "/up answers on the host's port" curl --silent --fail --max-time 5 --output /dev/null "$base/up"
 it_check "the port is published on 127.0.0.1 only" published_on_loopback_only
+it_check "a request for a host name that is not listed (ANVIL_HOST) is refused with 421" wrong_name_refused
+it_check "127.0.0.1 and localhost are answered" own_names_answered
+it_check "a sign-in form of 11 MB is refused with 413" oversized_sign_in_refused
+it_check "a sign-in form of an ordinary size is not refused for its size" ordinary_sign_in_not_refused_for_size
+it_check "/up still answers after the oversized request" curl --silent --fail --max-time 5 --output /dev/null "$base/up"
 it_check "the app runs as an ordinary user, with no capabilities" runs_unprivileged
 data="$(volume_dir)"
 it_check "its data is in the named volume $volume" test -n "$data"

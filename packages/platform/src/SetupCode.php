@@ -2,6 +2,8 @@
 
 namespace Anvil\Platform;
 
+use Anvil\Platform\Install\SetupOpenFile;
+
 /**
  * The setup code: proof that the person running first-run setup controls this
  * installation, and is not just whoever reached the site first.
@@ -10,8 +12,8 @@ namespace Anvil\Platform;
  * time it is needed (the first visit to the setup wizard, the desktop app's
  * first start, or the command `php artisan anvil:setup-code`) and deleted when
  * setup finishes. Only someone who can read the data folder or run commands on
- * the server can see it. The desktop app reads it and opens setup already
- * unlocked.
+ * the server can see it. The desktop app opens setup already unlocked, without
+ * the code in an address or on a command line (see Install\SetupOpenFile).
  *
  * A code is sixteen characters in four groups, such as `7KQ2-M9XD-4TBW-HC3F`,
  * from an alphabet without I, L, O and U, so it is easy to read and to type:
@@ -108,7 +110,10 @@ final class SetupCode
         return $code === null ? null : hash('sha256', 'anvil-setup-code|'.self::normalize($code));
     }
 
-    /** Delete the code file. Setup calls this when it finishes. */
+    /**
+     * Delete the code file, and the one-time copy a desktop launcher may have
+     * left beside it (see Install\SetupOpenFile). Setup calls this when it finishes.
+     */
     public function forget(): void
     {
         $path = $this->path();
@@ -116,6 +121,8 @@ final class SetupCode
         if (is_file($path)) {
             @unlink($path);
         }
+
+        SetupOpenFile::remove();
     }
 
     /** The code as typed, without spaces or dashes, in capitals, with O, I and L read as digits. */

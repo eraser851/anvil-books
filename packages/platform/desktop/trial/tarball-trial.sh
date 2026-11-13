@@ -34,9 +34,12 @@
 #      menu words, and Icon=<id>), the icons in ~/.local/share/icons/hicolor, the
 #      uninstaller; "start when I sign in" is off and nothing is running;
 #   3. the menu entry's command, with a stand-in browser: it starts the service, waits
-#      for the app and opens setup with the setup code already entered; the server
-#      runs as the service, listens on 127.0.0.1 only, and its scheduler runs in the
-#      service's control group;
+#      for the app and opens /install; the setup code is not in the address, not in
+#      what the browser was started with and on no process's command line; the
+#      launcher's one-time file (setup-open.txt, mode 600) lets the first browser on
+#      this computer into setup and is used up, and the next one is asked for the
+#      code; the server runs as the service, listens on 127.0.0.1 only, and its
+#      scheduler runs in the service's control group;
 #   4. setup through smoke.sh, then the menu entry opens the home page;
 #   5. a backup key and a backup, and the update to B through Settings > Updates,
 #      under the service: the helper runs as a systemd unit of its own, the service
@@ -222,6 +225,29 @@ opened() {
     head -n 1 "$work/browser-args" 2> /dev/null || true
 }
 
+# The setup code does not appear in a file. The code is read by grep from its own file
+# (-f), so it is not on grep's command line either.
+code_not_in() {
+    [ -s "$data/setup-code.txt" ] && [ -f "$1" ] && ! grep -qF -f "$data/setup-code.txt" "$1"
+}
+
+one_time_file_is_private() {
+    [ -f "$data/setup-open.txt" ] && [ ! -L "$data/setup-open.txt" ] && [ "$(stat -c %a "$data/setup-open.txt")" = 600 ]
+}
+
+# A browser with no cookies asks for /install: where it is sent, as "<status> <address>".
+install_answer() {
+    curl --silent --max-time 10 --output /dev/null --write-out '%{http_code} %{redirect_url}' "$base/install" 2> /dev/null || true
+}
+
+opens_setup_once() {
+    [ "$(install_answer)" = "302 $base/install/database" ] && [ ! -e "$data/setup-open.txt" ]
+}
+
+asks_for_the_code() {
+    [ "$(install_answer)" = "200 " ]
+}
+
 scheduler_pid() {
     sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$data/scheduler.json" 2> /dev/null | head -n 1 || true
 }
@@ -378,10 +404,21 @@ step_run() {
     main_pid="$(systemctl --user show -p MainPID --value "$service")"
     it_check "the service's main process is the program folder's frankenphp" \
         test "$(readlink -f "/proc/$main_pid/exe" 2> /dev/null)" = "$(readlink -f "$opt/frankenphp")"
-    if [ -s "$data/setup-code.txt" ] && [ "$(opened)" = "--app=$base/install/unlock?code=$(head -n 1 "$data/setup-code.txt" | tr -d '\r\n ')" ]; then
+    # The setup code is in no address and on no command line: the launcher left a one-time
+    # file instead, which the setup pages read once for a request from this computer.
+    # (The code is only ever handed to grep and cmp as a file, never as an argument.)
+    it_check "the window opened is /install, with nothing after it" test "$(opened)" = "--app=$base/install"
+    it_check "the setup code is not in what the browser was started with" code_not_in "$work/browser-args"
+    ps -eo args > "$work/logs/processes.txt" 2> /dev/null || true
+    it_check "the setup code is on no command line of any running process" code_not_in "$work/logs/processes.txt"
+    rm -f "$work/logs/processes.txt"
+    it_check "the launcher left the one-time file setup-open.txt, readable by its owner only" one_time_file_is_private
+    if cmp -s "$data/setup-code.txt" "$data/setup-open.txt"; then
         code_ok=yes
     fi
-    it_check "the window opened is setup, with the setup code from the data folder already entered" test "$code_ok" = yes
+    it_check "the one-time file holds the setup code" test "$code_ok" = yes
+    it_check "a first browser on this computer is let into setup, and the one-time file is used up" opens_setup_once
+    it_check "the next browser is asked for the setup code" asks_for_the_code
     local scheduler
     if scheduler="$(wait_scheduler)"; then
         it_check "the scheduler runs, in the service's control group" grep -qF "$service" "/proc/$scheduler/cgroup"

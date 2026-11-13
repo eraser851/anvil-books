@@ -52,6 +52,11 @@ class ImportCommand extends Command
             $this->components->twoColumnDetail($table, (string) $rows);
         }
 
+        // Anything that was left out (a logo this server could not check).
+        foreach ($summary->notes as $note) {
+            $this->components->warn($note);
+        }
+
         $this->newLine();
         $this->line('Sign in with an account from the install the export came from.');
 

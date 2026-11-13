@@ -6,6 +6,7 @@ use Anvil\Platform\InstallState;
 use Anvil\Platform\SettingsStore;
 use Anvil\Platform\SetupCode;
 use Anvil\Platform\StorageException;
+use Anvil\Platform\Transfer\FileChanges;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -17,19 +18,23 @@ use Throwable;
  *  1. gets the database ready (see SetupDatabase): the one the environment
  *     names, or the one chosen in the wizard; it is created if it is a SQLite
  *     file, and the migrations run;
- *  2. then, as one unit:
+ *  2. in one database transaction:
  *       - creates the owner in its `users` table (the password is already hashed),
  *         with the application's user model (auth.providers.users.model);
  *       - writes `settings.json` in the data folder: the chosen database (unless
  *         the environment names one), then what each of the product's setup steps
  *         saves (see SetupSteps; in Books, the business name and address and the
  *         chart-of-accounts choice);
- *       - writes the `install.json` marker, which makes the site count as installed;
- *  3. deletes the setup code.
+ *  3. last, once the owner is committed, writes the `install.json` marker, which
+ *     makes the site count as installed;
+ *  4. deletes the setup code.
  *
- * If step 2 fails, the owner is not kept and no marker is written, so setup can
- * simply be tried again: the migrations that already ran are skipped the next
- * time. No chart of accounts is built yet.
+ * The marker is written last on purpose: a site that counts as installed always
+ * has its owner. If step 2 or 3 fails, everything the step wrote is removed
+ * again: the owner (rolled back, or deleted if it was already committed),
+ * `settings.json` (put back as it was, or deleted if there was none) and the
+ * marker. Setup is still open and can simply be finished again: the migrations
+ * that already ran are skipped the next time. No chart of accounts is built yet.
  */
 final class FinishInstall
 {
@@ -69,20 +74,60 @@ final class FinishInstall
             ...array_map(static fn (array $step): mixed => $step[0]->settingsValue($step[1]), $answers),
         ];
 
-        DB::connection($connection)->transaction(function () use ($connection, $owner, $settings): void {
-            $users = (string) config('auth.providers.users.model');
+        $users = (string) config('auth.providers.users.model');
+        $changes = new FileChanges;
+        $ownerKey = null;
+        $committed = false;
 
-            $users::on($connection)->create([
-                'name' => $owner['name'],
-                'email' => Str::lower($owner['email']),
-                'password' => $owner['password_hash'],
-            ]);
+        try {
+            DB::connection($connection)->transaction(function () use ($connection, $users, $owner, $settings, $changes, &$ownerKey): void {
+                $ownerKey = $users::on($connection)->create([
+                    'name' => $owner['name'],
+                    'email' => Str::lower($owner['email']),
+                    'password' => $owner['password_hash'],
+                ])->getKey();
 
-            $this->settings->write($settings);
+                $changes->remember($this->settings->path());
+                $this->settings->write($settings);
+            });
+
+            $committed = true;
+
+            // Last, with the owner committed: from here on the site counts as installed.
+            $changes->remember($this->state->path());
             $this->state->markInstalled();
-        });
+        } catch (Throwable $exception) {
+            $changes->rollBack();
+
+            if ($committed && $ownerKey !== null) {
+                $this->removeOwner($connection, $users, $ownerKey);
+            }
+
+            if ($exception instanceof InstallException || $exception instanceof StorageException) {
+                throw $exception;
+            }
+
+            // The text of a database error can name the host and the user, so it is logged and not shown.
+            report($exception);
+
+            throw new InstallException('The owner account could not be saved, so setup did not finish and nothing was kept. Try finishing setup again.');
+        }
 
         $this->code->forget();
+    }
+
+    /**
+     * Take back an owner that was committed before a later part of the step
+     * failed, so finishing again starts from an empty `users` table. Never throws:
+     * it is the clean-up after a failure, and the failure itself is what is reported.
+     */
+    private function removeOwner(string $connection, string $users, mixed $key): void
+    {
+        try {
+            $users::on($connection)->whereKey($key)->delete();
+        } catch (Throwable) {
+            // The next try says the database already has an account, which is the truth.
+        }
     }
 
     /** The database must have the `users` table now, and no owner yet. */

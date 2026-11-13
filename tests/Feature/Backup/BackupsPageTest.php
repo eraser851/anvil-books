@@ -131,11 +131,11 @@ class BackupsPageTest extends TestCase
 
     public function test_only_the_owner_sees_the_link_in_the_sidebar(): void
     {
-        $this->assertStringContainsString('href="'.route('backups.show').'"', $this->get('/settings/export')->getContent());
+        $this->assertStringContainsString('href="'.route('backups.show').'"', $this->get('/settings/appearance')->getContent());
 
         $this->actingAs($this->other);
 
-        $this->assertStringNotContainsString(route('backups.show'), $this->get('/settings/export')->assertOk()->getContent());
+        $this->assertStringNotContainsString(route('backups.show'), $this->get('/settings/appearance')->assertOk()->getContent());
     }
 
     public function test_the_page_is_in_the_sidebar_and_marked_as_the_current_page(): void

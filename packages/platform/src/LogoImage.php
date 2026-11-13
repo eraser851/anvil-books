@@ -83,6 +83,31 @@ final class LogoImage
             throw new InvalidLogoException('The file is empty or could not be read. Choose the picture again.');
         }
 
+        return self::reencodeBytes($contents);
+    }
+
+    /**
+     * The PNG to store for a picture that is already in memory: the bytes of an
+     * uploaded file (see reencode()), or the logo an export or a backup carries
+     * (see Anvil\Platform\Transfer\Importer). Every logo that is stored comes
+     * out of this method, wherever it came from.
+     *
+     * @throws InvalidLogoException the bytes cannot be used as a logo
+     */
+    public static function reencodeBytes(string $contents): string
+    {
+        if (! self::isAvailable()) {
+            throw new InvalidLogoException('Logos cannot be processed on this server, because PHP has no image support (the gd extension).');
+        }
+
+        if ($contents === '') {
+            throw new InvalidLogoException('The file is empty or could not be read. Choose the picture again.');
+        }
+
+        if (strlen($contents) > self::MAX_BYTES) {
+            throw new InvalidLogoException('The logo is larger than 1 MB. Choose a smaller picture.');
+        }
+
         // The type comes from the file's own header, not from its name or the
         // type the browser sent along with it.
         $header = @getimagesizefromstring($contents);

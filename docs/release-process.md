@@ -8,7 +8,7 @@ This page says how a version of Anvil Books is built, checked, signed offline an
 
 A release is made only when its checklist is complete:
 
-1. the tests pass on SQLite, MySQL 8 and MariaDB 11.8, and the style, forbidden-content, link and template checks pass;
+1. the tests pass on SQLite, MySQL 8 and MariaDB 11.8, and the style, forbidden-content, link and template checks pass. `php scripts/check-actions.php` (without `--report`) passes too: every third-party action the workflows use is named by a full commit hash, so a moved tag cannot change what the build runs. **Not yet true:** `shivammathur/setup-php` is still named by tag in 12 places, and CI only lists them (see [the workflow actions check](../scripts/README.md#the-workflow-actions-check));
 2. the desktop trial passes on GitHub, every job: the folder, embedded and Windows jobs of 0.3, and the install trials of 0.4 (the `tarball`, `aur`, `installer` and `docker` jobs);
 3. the release workflow builds the version (below), and its artifact checks out;
 4. the maintainer approves, and signs (below). Nothing is published without a tag the maintainer creates by hand.
@@ -59,13 +59,15 @@ Keep the secret file in a password manager or on a hardware token, and the publi
 To sign a downloaded release, from a checkout of the same version (after `composer install`):
 
 ```bash
-php scripts/sign-release.php sign <the release folder> <path to release-signing.key>
+php scripts/sign-release.php sign <the release folder> <path to release-signing.key> --also-trust <path to the backup key's public file>
 ```
+
+`--also-trust` names the public key file of one more key the packages are meant to trust: the backup key. Give it once for each such key, and leave it out if there is none.
 
 It changes nothing until every check has passed:
 
 1. every file `SHA256SUMS` lists is there and matches it;
-2. each update package opens the way the updater opens it, signed by the run's throwaway key (`ci-public-key.txt`), and its own trusted keys hold the key you are signing with; a package built without your key in **trusted_public_keys** is refused, because an install of it could never take the next release;
+2. each update package opens the way the updater opens it, signed by the run's throwaway key (`ci-public-key.txt`), and its own list of trusted keys is printed, every key in it, on a line that starts with `KEY:`. The list must be exactly the keys you expect: the key you are signing with, and each key you named with `--also-trust`. A package built without your key in **trusted_public_keys** is refused, because an install of it could never take the next release. A package whose list holds any other key is refused too: the list was written by the build, on a computer that is not yours, and whoever holds an extra key could sign an update that every install of this release would accept. Read the printed keys yourself as well, and compare them with the ones you keep;
 3. each package is written again, with the same files and the same manifest, signed with your key, and opened again trusting only that key;
 4. `SHA256SUMS` is written again with the new checksums and signed: `SHA256SUMS.sig` (an Ed25519 signature, in the same key format as the update packages'), and `release-public-key.txt` gets your key's public half.
 

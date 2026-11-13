@@ -4,7 +4,7 @@ Status: built. [Settings > Branding](#settings--branding) (business name and add
 
 ## Settings > Branding
 
-Open it from "Branding" in the sidebar, next to Appearance. You need to be signed in. It has three parts, each with its own form and its own save button, so a mistake in one never holds back another. Nothing here leaves your computer or your server: there are no remote images and nothing is fetched from another site.
+Open it from "Branding" in the sidebar, next to Appearance. You need to be signed in as the owner: what is set here is what everyone sees, so anyone else does not see the page in the sidebar and gets a 403. It has three parts, each with its own form and its own save button, so a mistake in one never holds back another. Nothing here leaves your computer or your server: there are no remote images and nothing is fetched from another site.
 
 ### Business name and address
 

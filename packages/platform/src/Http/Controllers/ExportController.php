@@ -10,7 +10,8 @@ use Illuminate\Http\RedirectResponse;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Settings > Export: download everything in this install as one ZIP file that
+ * Settings > Export, for the owner only (the "manage-export" gate, applied in
+ * the routes): download everything in this install as one ZIP file that
  * another install of the same version can import (see Anvil\Platform\Transfer\Exporter and
  * docs/backup-restore.md).
  *

@@ -8,6 +8,7 @@ use Anvil\Platform\SettingsStore;
 use Anvil\Ui\ThemeDeriver;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\ActsAsTheOwner;
 use Tests\Support\AssertsStrictMarkup;
 use Tests\Support\MakesImages;
 use Tests\TestCase;
@@ -17,6 +18,7 @@ use Tests\TestCase;
  */
 class BrandingPageTest extends TestCase
 {
+    use ActsAsTheOwner;
     use AssertsStrictMarkup;
     use MakesImages;
 

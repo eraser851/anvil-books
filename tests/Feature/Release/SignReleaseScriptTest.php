@@ -152,6 +152,81 @@ class SignReleaseScriptTest extends TestCase
         $this->assertSame($before, $this->releaseFiles());
     }
 
+    public function test_it_prints_every_key_a_package_trusts(): void
+    {
+        $this->makeRelease();
+
+        $result = $this->script(['sign', $this->release, $this->secretFile]);
+
+        $this->assertSame(0, $result->exitCode(), $result->output().$result->errorOutput());
+        $id = array_key_first($this->trustedOnly($this->releaseKey['public']));
+        $this->assertSame(2, substr_count($result->output(), 'KEY: '.$id.' '.$this->releaseKey['public'].' (release)'), 'the list of each package is printed');
+        $this->assertStringContainsString('anvil-books-0.4.0-preview.1-linux-x86_64.zip trusts 1 key:', $result->output());
+    }
+
+    public function test_it_refuses_a_package_that_trusts_a_key_nobody_named_and_changes_nothing(): void
+    {
+        // The release key is there, and so is one more: a key slipped into the build.
+        $extra = UpdateSignature::generate()['public'];
+        $this->makeRelease(trusted: $this->releaseKey['public']." release\n".$extra." slipped-in\n");
+        $before = $this->releaseFiles();
+
+        $result = $this->script(['sign', $this->release, $this->secretFile]);
+
+        $this->assertSame(1, $result->exitCode(), $result->output().$result->errorOutput());
+
+        $extraId = array_key_first($this->trustedOnly($extra));
+        $releaseId = array_key_first($this->trustedOnly($this->releaseKey['public']));
+
+        // Both keys are shown, the unexpected one is named, and nothing was signed.
+        $this->assertStringContainsString('KEY: '.$releaseId.' ', $result->output());
+        $this->assertStringContainsString('KEY: '.$extraId.' '.$extra.' (slipped-in)', $result->output());
+        $this->assertStringContainsString('REFUSED:', $result->errorOutput());
+        $this->assertStringContainsString('trusts a key that was not expected ('.$extraId.')', $result->errorOutput());
+        $this->assertSame($before, $this->releaseFiles());
+        $this->assertFileDoesNotExist($this->release.'/SHA256SUMS.sig');
+    }
+
+    public function test_a_second_key_is_accepted_only_when_it_is_named_with_also_trust(): void
+    {
+        $backup = UpdateSignature::generate()['public'];
+        $backupFile = $this->updateWork().DIRECTORY_SEPARATOR.'backup-public.txt';
+        file_put_contents($backupFile, $backup." backup key\n");
+        $this->makeRelease(trusted: $this->releaseKey['public']." release\n".$backup." backup\n");
+
+        $result = $this->script(['sign', $this->release, $this->secretFile, '--also-trust', $backupFile]);
+
+        $this->assertSame(0, $result->exitCode(), $result->output().$result->errorOutput());
+        $this->assertStringContainsString('trusts 2 keys:', $result->output());
+        $this->assertStringContainsString('exactly the expected keys', $result->output());
+    }
+
+    public function test_it_refuses_a_package_that_lacks_a_key_named_with_also_trust(): void
+    {
+        $backupFile = $this->updateWork().DIRECTORY_SEPARATOR.'backup-public.txt';
+        file_put_contents($backupFile, UpdateSignature::generate()['public']." backup key\n");
+        $this->makeRelease();
+        $before = $this->releaseFiles();
+
+        $result = $this->script(['sign', $this->release, $this->secretFile, '--also-trust', $backupFile]);
+
+        $this->assertSame(1, $result->exitCode(), $result->output().$result->errorOutput());
+        $this->assertStringContainsString('does not trust a key that was expected', $result->errorOutput());
+        $this->assertSame($before, $this->releaseFiles());
+    }
+
+    public function test_a_trusted_list_with_a_line_that_is_not_a_key_is_refused(): void
+    {
+        $this->makeRelease(trusted: $this->releaseKey['public']." release\nnot-a-key\n");
+        $before = $this->releaseFiles();
+
+        $result = $this->script(['sign', $this->release, $this->secretFile]);
+
+        $this->assertSame(1, $result->exitCode(), $result->output().$result->errorOutput());
+        $this->assertStringContainsString('a line that is not a key', $result->errorOutput());
+        $this->assertSame($before, $this->releaseFiles());
+    }
+
     public function test_it_refuses_a_release_whose_files_do_not_match_their_checksums(): void
     {
         $this->makeRelease();

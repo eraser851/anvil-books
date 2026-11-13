@@ -34,10 +34,10 @@ Route::middleware('web')->group(function (): void {
     Route::prefix('install')->name('install.')->middleware('throttle:install')->controller(InstallController::class)->group(function (): void {
         Route::get('/', 'welcome')->name('welcome');
 
-        Route::middleware('throttle:install-code')->group(function (): void {
-            Route::get('/unlock', 'unlockFromLink')->name('unlock.link');
-            Route::post('/unlock', 'unlock')->name('unlock');
-        });
+        // The setup code is only ever posted from the form. No address takes it: an address
+        // stays in the browser's history. (The desktop app opens setup with a one-time file
+        // instead; see Anvil\Platform\Install\SetupOpenFile.)
+        Route::post('/unlock', 'unlock')->name('unlock')->middleware('throttle:install-code');
 
         Route::middleware('install.step:database')->group(function (): void {
             Route::get('/database', 'database')->name('database');
@@ -83,17 +83,23 @@ Route::middleware('web')->group(function (): void {
     Route::post('/logout', [SignInController::class, 'destroy'])->name('logout')->middleware('auth');
 
     Route::middleware('auth')->group(function (): void {
-        // Branding: the business name and address, the logo and the accent color.
-        // Each part has its own form, so a mistake in one does not hold back another.
-        Route::get('/settings/branding', [BrandingController::class, 'edit'])->name('branding.edit');
-        Route::post('/settings/branding/business', [BrandingController::class, 'updateBusiness'])->name('branding.business.update');
-        Route::post('/settings/branding/logo', [BrandingController::class, 'storeLogo'])->name('branding.logo.update');
-        Route::delete('/settings/branding/logo', [BrandingController::class, 'destroyLogo'])->name('branding.logo.destroy');
-        Route::post('/settings/branding/accent', [BrandingController::class, 'updateAccent'])->name('branding.accent.update');
+        // Branding: the business name and address, the logo and the accent color, for the
+        // owner only, because everyone sees them. Anyone else gets a 403. Each part has
+        // its own form, so a mistake in one does not hold back another.
+        Route::middleware('can:manage-branding')->group(function (): void {
+            Route::get('/settings/branding', [BrandingController::class, 'edit'])->name('branding.edit');
+            Route::post('/settings/branding/business', [BrandingController::class, 'updateBusiness'])->name('branding.business.update');
+            Route::post('/settings/branding/logo', [BrandingController::class, 'storeLogo'])->name('branding.logo.update');
+            Route::delete('/settings/branding/logo', [BrandingController::class, 'destroyLogo'])->name('branding.logo.destroy');
+            Route::post('/settings/branding/accent', [BrandingController::class, 'updateAccent'])->name('branding.accent.update');
+        });
 
-        // Export: everything in this install as one ZIP file. The download is limited to a few a minute.
-        Route::get('/settings/export', [ExportController::class, 'show'])->name('export.show');
-        Route::post('/settings/export', [ExportController::class, 'download'])->name('export.download')->middleware('throttle:export');
+        // Export: everything in this install as one ZIP file, for the owner only: it holds
+        // every account's password hash. The download is limited to a few a minute.
+        Route::middleware('can:manage-export')->group(function (): void {
+            Route::get('/settings/export', [ExportController::class, 'show'])->name('export.show');
+            Route::post('/settings/export', [ExportController::class, 'download'])->name('export.download')->middleware('throttle:export');
+        });
 
         // Backups: encrypted, kept in the backups folder, for the owner only. Anyone
         // else gets a 403. The rate limits are for each signed-in person, so someone

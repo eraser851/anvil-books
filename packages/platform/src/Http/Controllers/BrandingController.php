@@ -22,8 +22,9 @@ use Illuminate\Http\Response;
 use InvalidArgumentException;
 
 /**
- * Settings > Branding: the business name and address, the logo, and the
- * accent color. See Anvil\Platform\Branding for where each is kept.
+ * Settings > Branding, for the owner only (the "manage-branding" gate, applied
+ * in the routes): the business name and address, the logo, and the accent
+ * color. See Anvil\Platform\Branding for where each is kept.
  *
  * Each of the three has its own form and its own save, so a mistake in one
  * never holds back another. The logo itself is served by logo(), which needs

@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use Anvil\Platform\Branding;
+use Anvil\Platform\LogoImage;
 use Anvil\Platform\SettingsStore;
 use Anvil\Platform\Transfer\Exporter;
 use FilesystemIterator;
@@ -46,10 +47,18 @@ trait MovesAnInstall
 
     private ?string $scratchFolder = null;
 
-    /** A small valid PNG (one transparent pixel), made without the gd extension. */
+    /**
+     * A small valid PNG (one transparent pixel), as Branding keeps a logo: drawn
+     * by LogoImage, the way an uploaded logo is. An import draws the logo again,
+     * and drawing this one again gives the same bytes, so a round trip can be
+     * compared byte for byte. (Without the gd extension it is the picture as it
+     * is, and an import leaves the logo out.)
+     */
     protected function tinyPng(): string
     {
-        return (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', true);
+        $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', true);
+
+        return LogoImage::isAvailable() ? LogoImage::reencodeBytes($png) : $png;
     }
 
     /** Create the two tables that only this test knows about. */

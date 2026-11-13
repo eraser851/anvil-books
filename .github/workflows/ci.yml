@@ -133,6 +133,12 @@ jobs:
       - name: Build templates
         run: php scripts/check-templates.php
 
+      # Every third-party action (anything not under actions/) must be named by a full commit hash, in
+      # every workflow, so a moved tag cannot change what a release build runs. With --report the lines
+      # that still need a hash are listed and the step passes. Take --report away once they are pinned.
+      - name: Workflow actions are pinned (report only, until they are)
+        run: php scripts/check-actions.php --report
+
       # The license texts of what the desktop program holds are gathered once per pinned FrankenPHP version
       # (plan decision R10): the version the workflows pin must have its folder, whole.
       - name: Third-party notices for the pinned FrankenPHP (packages/platform/desktop/notices)

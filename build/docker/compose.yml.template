@@ -20,8 +20,18 @@
 #   volume too: copy them out with "docker compose cp").
 # - The port is published on 127.0.0.1 only, so only this computer can reach the app.
 #   Choose another port with ANVIL_HOST_PORT (in the environment, or in a file called
-#   .env beside this one). Letting other computers in means changing "127.0.0.1" below
-#   yourself and putting a reverse proxy with HTTPS in front; that is not documented.
+#   .env beside this one). Letting other computers in means putting a reverse proxy
+#   with HTTPS in front, yourself; no proxy is set up or tried here. Two settings are
+#   then needed (in the environment, or in .env), or the app refuses the requests:
+#     ANVIL_HOST             the host names the app is reached by, separated by
+#                            spaces, for example "books.example.test". It answers
+#                            only for these, and for 127.0.0.1 and localhost.
+#     ANVIL_TRUSTED_PROXIES  the address, or the range of addresses, that the proxy's
+#                            requests come from, as the container sees it. Only then
+#                            do the sign-in limits count each visitor separately.
+#   The install page in the documentation says more.
+# - A request may be 10 MB at most, except a backup, an export or an update package
+#   uploaded where the app asks for one.
 # - The app runs as an ordinary user, with no capabilities and no new privileges.
 # - The health check asks the app's /up page every 30 seconds.
 #
@@ -47,6 +57,10 @@ services:
             - "127.0.0.1:${ANVIL_HOST_PORT:-{{PORT}}}:{{CONTAINER_PORT}}"
         environment:
             APP_URL: "http://127.0.0.1:${ANVIL_HOST_PORT:-{{PORT}}}"
+            # Only when other computers reach the app (see the note above): the host names it
+            # answers to, and the reverse proxies in front of it. Empty means this computer only.
+            ANVIL_HOST: "${ANVIL_HOST:-}"
+            ANVIL_TRUSTED_PROXIES: "${ANVIL_TRUSTED_PROXIES:-}"
             #db DB_CONNECTION: "mariadb"
             #db DB_HOST: "db"
             #db DB_DATABASE: "{{APP_ID}}"

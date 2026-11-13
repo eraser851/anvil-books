@@ -13,21 +13,28 @@ declare(strict_types=1);
  * (its tests make them in a temporary folder).
  *
  * Usage:
- *   php scripts/sign-release.php sign FOLDER SECRET_KEY_FILE [--ci-key PUBLIC_FILE]
+ *   php scripts/sign-release.php sign FOLDER SECRET_KEY_FILE [--also-trust PUBLIC_FILE]... [--ci-key PUBLIC_FILE]
  *   php scripts/sign-release.php verify FOLDER PUBLIC_KEY_FILE
  *
  * FOLDER is the release workflow's artifact, unpacked: the packages, SHA256SUMS, the
  * bill of materials, the notices, and ci-public-key.txt (the public half of the
  * throwaway key CI signed the update packages with; --ci-key names another file).
+ * --also-trust names the public key file of one more key the packages are meant to
+ * trust (the backup key); give it once for each such key.
  *
  * sign, in order, changing nothing until every check has passed:
  *   1. every file SHA256SUMS lists is there and matches it;
  *   2. each update package (<id>-<version>-<platform>-x86_64.zip) opens the way the
- *      updater opens it, signed by the CI key (or already by this key), and its own
- *      list of trusted keys (app/resources/update/trusted-keys.txt) holds the key you
- *      are signing with, so an install of it accepts the next release signed the same
- *      way (the release workflow writes the release's public keys there, from its
- *      trusted_public_keys input);
+ *      updater opens it, signed by the CI key (or already by this key). Its own list
+ *      of trusted keys (app/resources/update/trusted-keys.txt) is printed, every key
+ *      of it, and must be EXACTLY the expected keys: the key you are signing with
+ *      and each key named with --also-trust. A list that lacks one of them is
+ *      refused, because an install of it could not take the next release. A list
+ *      with any other key is refused too, because whoever holds that key could sign
+ *      an update that every install of this release would accept. A line in the list
+ *      that is not a key is refused as well. (The release workflow writes the list
+ *      from its trusted_public_keys input, on a computer that is not yours: this is
+ *      where what it wrote is checked);
  *   3. each one is written again with the same files and the same manifest, signed
  *      with your key, and opened again as the updater would, trusting only your key;
  *   4. SHA256SUMS is written again with the new packages' checksums, and signed:
@@ -86,7 +93,7 @@ exit(main(array_slice($argv, 1)));
 
 function usage(): int
 {
-    fwrite(STDERR, "Usage: php scripts/sign-release.php sign FOLDER SECRET_KEY_FILE [--ci-key PUBLIC_FILE]\n       php scripts/sign-release.php verify FOLDER PUBLIC_KEY_FILE\n");
+    fwrite(STDERR, "Usage: php scripts/sign-release.php sign FOLDER SECRET_KEY_FILE [--also-trust PUBLIC_FILE]... [--ci-key PUBLIC_FILE]\n      php scripts/sign-release.php verify FOLDER PUBLIC_KEY_FILE\n");
 
     return 2;
 }
@@ -199,6 +206,69 @@ function openAndCheck(string $path, array $trusted): UpdatePackage
     return $opened;
 }
 
+/**
+ * Every key in a package's trusted-keys.txt, in the file's order: key id => the
+ * public key text and its label. Unlike TrustedKeys::parse(), a line that is not a
+ * key is an error here, so it is shown instead of reading as "no keys".
+ *
+ * @return array<string, array{text: string, label: string}>
+ */
+function listedKeys(string $name, string $text): array
+{
+    $keys = [];
+
+    foreach (preg_split('/\r\n|\r|\n/', $text) ?: [] as $line) {
+        $line = trim($line);
+
+        if ($line === '' || str_starts_with($line, '#')) {
+            continue;
+        }
+
+        $parts = explode(' ', $line, 2);
+        $key = UpdateSignature::decodePublic($parts[0]);
+
+        if ($key === null) {
+            throw new RuntimeException($name.'\'s list of trusted keys has a line that is not a key, so no install of it could take any update. Nothing was changed.');
+        }
+
+        $keys[UpdateSignature::keyId($key)] = ['text' => $parts[0], 'label' => trim($parts[1] ?? '')];
+    }
+
+    return $keys;
+}
+
+/**
+ * Prints every key a package trusts and refuses the package unless they are
+ * exactly the expected ones.
+ *
+ * @param  array<string, array{text: string, label: string}>  $own  the package's list
+ * @param  array<string, string>  $expected  key id => what the key is, in words
+ */
+function requireExactlyTheExpectedKeys(string $name, array $own, array $expected, string $signingKeyId): void
+{
+    echo $name, ' trusts ', count($own), count($own) === 1 ? ' key:' : ' keys:', "\n";
+
+    foreach ($own as $id => $key) {
+        echo '  KEY: ', $id, ' ', $key['text'], $key['label'] === '' ? '' : ' ('.$key['label'].')', ' - ', $expected[$id] ?? 'NOT EXPECTED', "\n";
+    }
+
+    if (! isset($own[$signingKeyId])) {
+        throw new RuntimeException(sprintf('%s trusts the keys %s, not the key you are signing with (%s), so an install of it could never take the next release signed with it. Build the release again with this key\'s public half (and the backup key\'s) in the release workflow\'s trusted_public_keys. Nothing was changed.', $name, $own === [] ? '(none)' : implode(', ', array_keys($own)), $signingKeyId));
+    }
+
+    $unexpected = array_keys(array_diff_key($own, $expected));
+
+    if ($unexpected !== []) {
+        throw new RuntimeException(sprintf('%s trusts a key that was not expected (%s). Whoever holds that key could sign an update that every install of this release would accept. If it is your backup key, name its public key file with --also-trust; if you do not know it, do not sign this build: find out how the key got into it. Nothing was changed.', $name, implode(', ', $unexpected)));
+    }
+
+    $missing = array_keys(array_diff_key($expected, $own));
+
+    if ($missing !== []) {
+        throw new RuntimeException(sprintf('%s does not trust a key that was expected (%s). Build the release again with that key\'s public half in the release workflow\'s trusted_public_keys, or leave it out of --also-trust. Nothing was changed.', $name, implode(', ', $missing)));
+    }
+}
+
 function signatureMessage(string $sums): string
 {
     return RELEASE_SIGNATURE_CONTEXT."\n".$sums;
@@ -207,11 +277,16 @@ function signatureMessage(string $sums): string
 function sign(array $args): int
 {
     $ciKey = null;
+    $alsoTrust = [];
     $rest = [];
 
     for ($i = 0; $i < count($args); $i++) {
         if ($args[$i] === '--ci-key' && isset($args[$i + 1])) {
             $ciKey = $args[++$i];
+        } elseif ($args[$i] === '--also-trust' && isset($args[$i + 1])) {
+            $alsoTrust[] = $args[++$i];
+        } elseif (str_starts_with($args[$i], '--')) {
+            return usage();
         } else {
             $rest[] = $args[$i];
         }
@@ -231,6 +306,14 @@ function sign(array $args): int
         [$ciId, $ciPublic] = readPublicKey($ciKey);
         $trusted = [$ciId => $ciPublic, $keyId => $public];
 
+        // The keys a package may trust: this one, and each one named with --also-trust. Nothing else.
+        $expected = [$keyId => 'the key you are signing with'];
+
+        foreach ($alsoTrust as $file) {
+            [$otherId] = readPublicKey($file);
+            $expected[$otherId] ??= 'named with --also-trust ('.basename($file).')';
+        }
+
         // 1 and 2: everything is checked before anything is changed.
         $sums = checkedSums($folder);
         $packages = array_values(array_filter(array_keys($sums), 'isUpdatePackage'));
@@ -243,16 +326,14 @@ function sign(array $args): int
             $opened = openAndCheck($folder.'/'.$name, $trusted);
 
             try {
-                $own = TrustedKeys::parse($opened->readListed('app/resources/update/trusted-keys.txt'));
+                $own = listedKeys($name, $opened->readListed('app/resources/update/trusted-keys.txt'));
             } finally {
                 $opened->close();
             }
 
-            if (! isset($own[$keyId])) {
-                throw new RuntimeException(sprintf('%s trusts the keys %s, not the key you are signing with (%s), so an install of it could never take the next release signed with it. Build the release again with this key\'s public half (and the backup key\'s) in the release workflow\'s trusted_public_keys. Nothing was changed.', $name, $own === [] ? '(none)' : implode(', ', array_keys($own)), $keyId));
-            }
+            requireExactlyTheExpectedKeys($name, $own, $expected, $keyId);
 
-            echo 'PASS: ', $name, ' is whole, signed by key ', $opened->keyId, ', and trusts key ', $keyId, ".\n";
+            echo 'PASS: ', $name, ' is whole, signed by key ', $opened->keyId, ', and trusts exactly the expected keys (', implode(', ', array_keys($expected)), ").\n";
         }
 
         // 3. The packages again, signed with this key.

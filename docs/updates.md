@@ -43,7 +43,7 @@ Preparing (the app does this while it runs, from the page or from `anvil:update`
 1. **Checks of your install.** It knows its own version (from `app/RELEASE.json`), setup has finished, a backup key is set and can be used, no other update is at work, and the program folder is the one this version runs from, came from a package (it holds `anvil-update.json`), is not inside the data folder or around it, and sits in a folder you may write to.
 2. **Checks of the package** (see [the package](#the-package)): the signature, every file, the platform and processor, the product, and that it is newer. Going back to an older version, or installing the same one again, is refused.
 3. **Unpacking** beside the program folder, as `<program folder>.next`, checking every byte against the signed list as it is written. A file that does not match stops the whole unpacking and removes what was unpacked.
-4. **A record**, `update/update.json` in the data folder, says the update is prepared.
+4. **A record**, `update/update.json` in the data folder, says the update is prepared. It also names the two folders, but nothing trusts that: the app and the update helper work both folders out for themselves from the program folder (`<program folder>.next` and `<program folder>.previous`), and a record that names any other folder is refused before anything is moved or deleted. Prepare the update again if that happens.
 
 Nothing in use has changed at this point. Then the launcher's update helper (Windows `launcher.ps1 -ApplyUpdate`, Linux `anvil-books-run --apply-update`) does the rest, because it has to happen with the app stopped:
 

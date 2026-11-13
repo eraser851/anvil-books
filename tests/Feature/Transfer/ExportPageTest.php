@@ -6,6 +6,7 @@ use Anvil\Platform\Transfer\ExportArchive;
 use Illuminate\Support\ViewErrorBag;
 use ReflectionProperty;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Tests\Concerns\ActsAsTheOwner;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\AssertsStrictMarkup;
 use Tests\Support\MovesAnInstall;
@@ -16,6 +17,7 @@ use Tests\TestCase;
  */
 class ExportPageTest extends TestCase
 {
+    use ActsAsTheOwner;
     use AssertsStrictMarkup;
     use MovesAnInstall;
     use RunsOnEngines;

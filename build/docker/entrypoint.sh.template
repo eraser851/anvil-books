@@ -29,6 +29,10 @@
 #      one recorded in migrated-version.txt; the version is recorded only after they
 #      succeed;
 #   6. the setup code, until setup has finished. It is never written to a log.
+# Before the migrations, two optional settings are checked, and a start with a bad one
+# stops: ANVIL_HOST (the host names the server answers to, besides 127.0.0.1 and
+# localhost) and ANVIL_TRUSTED_PROXIES (the reverse proxies in front of it). See
+# docs/install/docker.md.
 # Then "serve" starts the scheduler in the background (a container has no cron: it
 # runs Laravel's scheduler once a minute, for the daily backup and the hourly catch-up
 # check, and ends by itself when the server is gone), the check for a missed backup
@@ -136,6 +140,23 @@ else
         fail "$key_file does not hold a valid key. It was not replaced. Restore it from a backup, or move it away to start with a new key."
     export APP_KEY
 fi
+
+# The host names the server answers to, besides this computer's own (ANVIL_HOST), and
+# the reverse proxies that are believed about where a request came from
+# (ANVIL_TRUSTED_PROXIES). Both are optional. They are checked here because the
+# server's settings file takes the names as they are: only names, addresses and the
+# characters between them are let through.
+hosts="$(printf '%s' "${ANVIL_HOST:-}" | tr ',' ' ' | tr -s ' ')"
+hosts="${hosts# }"
+hosts="${hosts% }"
+case "$hosts" in
+    *[!A-Za-z0-9.\ -]*) fail "ANVIL_HOST may hold only host names (letters, digits, dots and dashes), separated by spaces or commas." ;;
+esac
+case "${ANVIL_TRUSTED_PROXIES:-}" in
+    *[!0-9A-Fa-f.:/,\ ]*) fail "ANVIL_TRUSTED_PROXIES may hold only network addresses and ranges of them (an address, a slash and a number), separated by spaces or commas." ;;
+esac
+export ANVIL_HOST="$hosts"
+export ANVIL_TRUSTED_PROXIES="${ANVIL_TRUSTED_PROXIES:-}"
 
 # The environment the server and artisan both get (the desktop runner's names).
 export ANVIL_DATA_DIR="$data"

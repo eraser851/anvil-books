@@ -266,6 +266,12 @@ make_password() {
 }
 
 wizard_walk() {
+    # A desktop launcher that just opened a window may have left its one-time file
+    # (setup-open.txt), which would let the first request from this computer into setup
+    # without the code. This walk enters the code itself, as a person would, so the file
+    # is put out of the way first.
+    rm -f "$data/setup-open.txt"
+
     open_page /install "welcome page" form || return 1
 
     # Opening the welcome page makes the setup code. It goes to the server

@@ -8,8 +8,12 @@
                 <ul>
                     <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>Home</a></li>
                     <li><a href="{{ route('appearance.edit') }}" @if (request()->routeIs('appearance.edit')) aria-current="page" @endif>Appearance</a></li>
-                    <li><a href="{{ route('branding.edit') }}" @if (request()->routeIs('branding.edit')) aria-current="page" @endif>Branding</a></li>
-                    <li><a href="{{ route('export.show') }}" @if (request()->routeIs('export.show')) aria-current="page" @endif>Export</a></li>
+                    @can('manage-branding')
+                        <li><a href="{{ route('branding.edit') }}" @if (request()->routeIs('branding.edit')) aria-current="page" @endif>Branding</a></li>
+                    @endcan
+                    @can('manage-export')
+                        <li><a href="{{ route('export.show') }}" @if (request()->routeIs('export.show')) aria-current="page" @endif>Export</a></li>
+                    @endcan
                     @can('manage-backups')
                         <li><a href="{{ route('backups.show') }}" @if (request()->routeIs('backups.show')) aria-current="page" @endif>Backups</a></li>
                     @endcan

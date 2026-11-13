@@ -10,6 +10,7 @@ use Anvil\Platform\Http\Requests\Install\DatabaseRequest;
 use Anvil\Platform\Http\Requests\Install\OwnerRequest;
 use Anvil\Platform\Install\FinishInstall;
 use Anvil\Platform\Install\InstallException;
+use Anvil\Platform\Install\SetupOpenFile;
 use Anvil\Platform\Install\SetupStep;
 use Anvil\Platform\Install\SetupSteps;
 use Anvil\Platform\Install\Wizard;
@@ -37,10 +38,20 @@ use Throwable;
  */
 class InstallController
 {
-    public function welcome(Request $request, SetupCode $code): View
+    public function welcome(Request $request, SetupCode $code, SetupOpenFile $openFile): View|RedirectResponse
     {
         $unlocked = Wizard::for($request)->isUnlocked($code);
         $saved = true;
+
+        // The desktop app's own window: its launcher left the one-time file, and the request
+        // comes from this computer (see SetupOpenFile). Setup opens without the code being typed,
+        // and without it ever being in an address.
+        if (! $unlocked && $openFile->opens($request, $code)) {
+            $request->session()->regenerate();
+            Wizard::for($request)->unlock($code);
+
+            return redirect()->route('install.database');
+        }
 
         if (! $unlocked) {
             // Make the code now if there is none, so there is a file to look in.
@@ -59,16 +70,10 @@ class InstallController
         ]);
     }
 
-    /** The setup code typed on the welcome page. */
+    /** The setup code typed on the welcome page: from the posted form only, never from the address. */
     public function unlock(Request $request, SetupCode $code): RedirectResponse
     {
-        return $this->tryCode($request, $code, $request->input('code'));
-    }
-
-    /** The setup code in a link, as the desktop app opens setup: /install/unlock?code=... */
-    public function unlockFromLink(Request $request, SetupCode $code): RedirectResponse
-    {
-        return $this->tryCode($request, $code, $request->query('code'));
+        return $this->tryCode($request, $code, $request->post('code'));
     }
 
     // Database ----------------------------------------------------------------

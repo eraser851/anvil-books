@@ -112,20 +112,17 @@ class SetupCodeGateTest extends TestCase
         $this->assertStringNotContainsString($code, json_encode(app('session.store')->all()));
     }
 
-    public function test_the_desktop_link_opens_setup_and_drops_the_code_from_the_address(): void
+    public function test_the_code_is_taken_from_the_form_only_never_from_an_address(): void
     {
+        // An address stays in the browser's history. (How the desktop app opens setup: DesktopSetupOpenTest.)
         $code = $this->code();
 
-        $this->get(route('install.unlock.link', ['code' => $code]))->assertRedirect(route('install.database'));
-        $this->get(route('install.database'))->assertOk();
-    }
+        $this->assertContains($this->get('/install/unlock?code='.$code)->getStatusCode(), [404, 405]);
+        $this->assertContains($this->get('/install/unlock')->getStatusCode(), [404, 405]);
+        $this->get(route('install.database'))->assertRedirect(route('install.welcome'));
 
-    public function test_a_wrong_desktop_link_goes_to_the_welcome_page(): void
-    {
-        $this->code();
-
-        $this->get(route('install.unlock.link', ['code' => 'nope']))->assertRedirect(route('install.welcome'));
-        $this->get(route('install.unlock.link'))->assertRedirect(route('install.welcome'));
+        // Nor from the address of the form's own post.
+        $this->post('/install/unlock?code='.$code)->assertRedirect(route('install.welcome'));
         $this->get(route('install.database'))->assertRedirect(route('install.welcome'));
     }
 
@@ -161,7 +158,6 @@ class SetupCodeGateTest extends TestCase
         }
 
         $this->post(route('install.unlock'), ['code' => $this->code()])->assertStatus(429);
-        $this->get(route('install.unlock.link', ['code' => $this->code()]))->assertStatus(429);
 
         // The welcome page itself still opens.
         $this->get(route('install.welcome'))->assertOk();
@@ -179,7 +175,6 @@ class SetupCodeGateTest extends TestCase
         $code = $this->code();
         $this->post(route('install.unlock'), ['code' => 'WRONG-CODE']);
         $this->post(route('install.unlock'), ['code' => $code]);
-        $this->get(route('install.unlock.link', ['code' => $code]));
 
         $logged = is_file($path) ? (string) file_get_contents($path) : '';
         $this->assertStringNotContainsString($code, $logged);

@@ -3,7 +3,9 @@
 namespace Anvil\Platform;
 
 use Anvil\Platform\Http\Middleware\InstallGuard;
+use Anvil\Platform\Http\Middleware\LimitRequestSize;
 use Anvil\Platform\Http\Middleware\SecureResponseHeaders;
+use Anvil\Platform\Http\Middleware\ServeNamedHosts;
 use Anvil\Ui\Appearance;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -27,8 +29,17 @@ final class Wiring
 {
     public static function middleware(Middleware $middleware): void
     {
+        // Each prepend() goes in front of the ones before it, so these three run in the
+        // order: the security headers, the host names, the size.
+        //
+        // A request of more than 10 MB is refused, except where a large file is expected.
+        $middleware->prepend(LimitRequestSize::class);
+
+        // A request for a host name this install is not served under is refused (ANVIL_HOST).
+        $middleware->prepend(ServeNamedHosts::class);
+
         // First in line, so every response carries the security headers: pages,
-        // error pages, the maintenance page and redirects.
+        // error pages, the maintenance page, redirects and the two refusals above.
         $middleware->prepend(SecureResponseHeaders::class);
 
         // First in the web group, before cookies and sessions: until first-run

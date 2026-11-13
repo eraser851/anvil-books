@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\Concerns\ActsAsTheOwner;
 use Tests\Support\AssertsStrictMarkup;
 use Tests\TestCase;
 
@@ -19,6 +20,7 @@ use Tests\TestCase;
  */
 class NoInlineCodeTest extends TestCase
 {
+    use ActsAsTheOwner;
     use AssertsStrictMarkup;
 
     /**

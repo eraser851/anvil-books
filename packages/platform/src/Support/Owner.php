@@ -13,8 +13,9 @@ use Throwable;
  * one with the lowest id in the users table, which is the account that setup
  * makes (and, in an install that came from an export or a backup, the first
  * account of the install it came from). Pages that only the owner may use ask
- * the "manage-backups" gate (see AnvilServiceProvider), so when roles arrive
- * the rule changes in one place.
+ * a gate ("manage-backups", "manage-updates", "manage-appearance",
+ * "manage-export" or "manage-branding"; see PlatformServiceProvider), so when
+ * roles arrive the rule changes in one place.
  */
 final class Owner
 {

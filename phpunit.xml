@@ -61,6 +61,9 @@
         <env name="ANVIL_BACKUP_PRUNE" value="true"/>
         <!-- Updates: not the desktop app, whatever the environment of the person running the tests says. -->
         <env name="ANVIL_INSTALL_DIR" value=""/>
+        <!-- Every host name is answered and no proxy is trusted, whatever the environment of the person running the tests says. -->
+        <env name="ANVIL_HOST" value=""/>
+        <env name="ANVIL_TRUSTED_PROXIES" value=""/>
         <env name="ANVIL_PORT" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

@@ -302,7 +302,7 @@ An export is a copy in plain files that you can open and read, and an import bri
 
 ## Making an export
 
-- **In the app.** Signed in, open Settings > Export and choose "Download an export". The file is made on the server and sent to your browser. It is limited to six downloads a minute for each signed-in person.
+- **In the app.** Signed in as the owner, open Settings > Export and choose "Download an export". The file is made on the server and sent to your browser. Only the owner may use this page (an export holds every account's password hash): anyone else who is signed in does not see it in the sidebar and gets a 403. It is limited to six downloads a minute.
 - **On the command line.** `php artisan anvil:export` writes a new file named like `anvil-books-export-20261020-125900.zip` (the time is UTC) into the `exports` folder of the [data folder](configuration.md#the-data-folder) and says where it is. `--output=path/to/file.zip` writes the file you name instead. It never replaces a file that already exists.
 - **Rules that always hold.** An export is never written inside `public/`, where the web server hands files out, whatever path you give. The file is private to its owner (mode 0600, on systems that support file modes). It is built under a temporary name and given its real name only when it is whole, so a failed export leaves nothing under its name. The leftovers of an export that died half-way (hidden files starting with `.anvil-export-`) are deleted by the next export once they are an hour old.
 - **What it needs.** Setup must have finished, and PHP needs its zip extension. A settings file that cannot be read stops the export, because leaving it out would make a copy that quietly lacks it.
@@ -444,7 +444,7 @@ Every refusal says what is wrong in plain words and **changes nothing**: no row,
 After every check has passed, in this order, as one unit that is undone if any part fails:
 
 1. It inserts the rows of every table in an order that satisfies the foreign keys, found from the database's own foreign keys, inside one database transaction. A table that points at itself (a parent account, say) is filled parent rows first. Tables that point at each other in a circle have no such order and are refused with a message that names them.
-2. It writes the data-folder files, each in one step: `settings.json` (with the database section of **this** install and the business and chart-of-accounts answers from the export), `branding.json` and the logo.
+2. It writes the data-folder files, each in one step: `settings.json` (with the database section of **this** install and the business and chart-of-accounts answers from the export), `branding.json` and the logo. The logo is not written as it arrives: it is checked and redrawn as a new PNG, exactly as an uploaded logo is, so a file that only looks like a picture is refused (and nothing is imported), and anything hidden in or after a real picture is gone. A logo the app itself stored comes through unchanged. On a server whose PHP has no gd extension the logo cannot be redrawn, so it is left out, everything else is brought in, and the import and restore commands say so.
 3. It marks the install as installed (`install.json`), unless it already is.
 4. When the transaction has committed, it deletes the setup code.
 

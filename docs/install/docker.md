@@ -48,8 +48,25 @@ MariaDB keeps your books in a volume of its own; the app's volume keeps the sett
 - **Logs:** `docker compose logs app`, and `logs/` in the volume.
 - **Updating:** a new version is a new image. Make a backup, load the new image, change the version in `compose.yml`'s `image:` line, and `docker compose up -d`: the first start runs the migrations. The app's own Settings › Updates does not apply to a container, and says so.
 
+## Letting other computers in
+
+Status: the settings below are built, and nothing else is. No reverse proxy is set up or tried, and the two checks marked below have not run on GitHub yet.
+
+As it comes, only the computer that runs Docker can reach the app: the port is published on `127.0.0.1`, and the app answers only when it is asked for as `127.0.0.1` or `localhost`. To let other computers in you put a reverse proxy in front (a web server that passes requests on to the app and adds HTTPS). That part is yours to set up. The app needs two settings, in the environment or in the `.env` file beside `compose.yml`:
+
+- **`ANVIL_HOST`**: the host names people will type to reach the app, separated by spaces, for example `ANVIL_HOST=books.example.test`. A name is letters, digits, dots and dashes; the container does not start with anything else in it. A request that asks for any other name is refused with "421" and never reaches the app. `127.0.0.1` and `localhost` always work, so the health check does not depend on this.
+- **`ANVIL_TRUSTED_PROXIES`**: the address the proxy's requests come from, as the container sees it, or a range of addresses, for example `ANVIL_TRUSTED_PROXIES=172.16.0.0/12` (the range Docker usually takes its networks from). Without it, every visitor seems to come from the proxy's address, so they all share one sign-in limit, and one person's wrong passwords can lock everyone out for a minute. With it, the app believes the proxy, and only the proxy, about each visitor's real address. There is no "trust everyone" value, because then anyone could claim any address and never be limited.
+
+Set `APP_URL` in `compose.yml` to the address people use (for example `https://books.example.test`), so links the app writes are right.
+
+**How big a request may be.** 10 MB, except in the three places where the app asks for a large file: a backup or an export on the setup pages, and an update package. Anything bigger anywhere else, the sign-in form included, is refused with "413".
+
+**The setup code.** Behind a proxy, enter it by hand (`docker compose exec app anvil-books setup-code`). Nothing opens setup for you.
+
 ## What has been tried
 
 Only in CI, in the `docker` job of the desktop trial workflow (its results are not recorded here yet; the release workflow has built the image on GitHub): the image built on GitHub's Ubuntu runner; the Compose file brought up with SQLite and, separately, with the MariaDB service switched on as above; the health check turning healthy; `/up` on the host's port; the port on 127.0.0.1 only; the app as an ordinary user with no capabilities; the data and a private key in the volume; the setup code; setup and sign-in through the published port; a backup key and a backup made by hand; the data kept across `down` and `up`; and `down -v` removing the volume. Not tried: a person's own Docker or Docker Desktop, Podman, arm64, and running it for days.
+
+Not tried yet: the host-name rule and the 10 MB rule in the container's server settings. The Docker job has two new checks for them (a request for a wrong host name gets 421; a sign-in form of 11 MB gets 413), which have not run on GitHub. The app's own half of both rules, and the trusted-proxies setting, pass the test suite. No reverse proxy has been tried at all.
 
 See also: [documentation index](../README.md), [databases](../databases.md), [backup and restore](../backup-restore.md), [the Docker files](../../build/docker/README.md).

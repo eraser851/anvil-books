@@ -53,7 +53,7 @@ class DarkOnlyPresetsTest extends TestCase
     }
 
     #[DataProvider('presets')]
-    public function test_saving_a_preset_keeps_the_persons_own_mode(string $key): void
+    public function test_saving_a_preset_keeps_the_persons_own_mode(string $key, string $label): void
     {
         $response = $this->post('/settings/appearance', ['theme' => 'system', 'palette' => $key, 'font_heading' => 'theme', 'font_body' => 'inter']);
 
@@ -76,7 +76,7 @@ class DarkOnlyPresetsTest extends TestCase
     }
 
     #[DataProvider('presets')]
-    public function test_a_product_may_never_start_in_one(string $key): void
+    public function test_a_product_may_never_start_in_one(string $key, string $label): void
     {
         $data = json_decode((string) file_get_contents(base_path('product.json')), true);
         $data['palette'] = $key;

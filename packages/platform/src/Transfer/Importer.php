@@ -5,6 +5,7 @@ namespace Anvil\Platform\Transfer;
 use Anvil\Core\SchemaFingerprint;
 use Anvil\Platform\Branding;
 use Anvil\Platform\InstallState;
+use Anvil\Platform\InvalidLogoException;
 use Anvil\Platform\LogoImage;
 use Anvil\Platform\SettingsStore;
 use Anvil\Platform\SetupCode;
@@ -30,6 +31,9 @@ use Throwable;
  *     export's ("export and import between the same version");
  *  2. a database that already holds rows in any table the export carries;
  *  3. settings, accent or logo files that this version would not have written.
+ *
+ * The logo is never stored as it arrives: it is drawn again as a new PNG, as
+ * an uploaded logo is (see checkedLogo()).
  *
  * Then, as one unit that is undone if any part fails:
  *
@@ -124,7 +128,8 @@ final class Importer
 
         $settings = $this->settingsToWrite($archive, $ownDatabase);
         $accent = $this->accentToWrite($archive);
-        $logo = $this->logoToWrite($archive);
+        $notes = [];
+        $logo = $this->logoToWrite($archive, $notes);
 
         // The changes: a database transaction and the files, undone together.
         $changes = new FileChanges;
@@ -171,7 +176,7 @@ final class Importer
             $this->code->forget();
         }
 
-        return new ImportSummary($tables, $files, $manifest->appVersion, $manifest->createdAt, $manifest->databaseDriver);
+        return new ImportSummary($tables, $files, $manifest->appVersion, $manifest->createdAt, $manifest->databaseDriver, $notes);
     }
 
     /**
@@ -330,12 +335,14 @@ final class Importer
     }
 
     /**
-     * The logo, or null when the export has none. It must be what Branding
-     * keeps: a PNG of at most 1024 pixels on its longest side.
+     * The logo to store, or null when the export has none or it is left out
+     * (see checkedLogo(), which says what is done to it and why).
+     *
+     * @param  list<string>  $notes  gets a sentence for the person when the logo is left out
      *
      * @throws TransferException
      */
-    private function logoToWrite(ExportArchive $archive): ?string
+    private function logoToWrite(ExportArchive $archive, array &$notes): ?string
     {
         $png = $archive->dataFile(ExportFormat::LOGO);
 
@@ -343,6 +350,38 @@ final class Importer
             return null;
         }
 
+        [$clean, $note] = self::checkedLogo($png, LogoImage::isAvailable());
+
+        if ($note !== null) {
+            $notes[] = $note;
+            Log::warning('An imported logo was left out.', ['event' => 'import.logo_left_out']);
+        }
+
+        return $clean;
+    }
+
+    /**
+     * The logo to store for the logo an export carries, and a note for the
+     * person when it is left out.
+     *
+     * The export's file is checked first (it must be what Branding keeps: a PNG
+     * of at most 1024 pixels on its longest side), then drawn again by
+     * LogoImage, exactly as an uploaded logo is, and the new picture is what is
+     * stored: the file's own bytes never are. So a file that only looks like a
+     * PNG is refused, and anything a real picture carried besides its pixels (a
+     * comment, or a script after the end of the picture) is gone.
+     *
+     * Where PHP cannot process pictures (no gd extension) the logo cannot be
+     * drawn again, so it is not kept at all: the result is null and a note. The
+     * rest of the import goes on, because a restore must not fail over a logo.
+     *
+     * @param  bool  $canProcess  whether this PHP can draw pictures (LogoImage::isAvailable(); a test passes false)
+     * @return array{0: string|null, 1: string|null} the PNG to store or null, and the note or null
+     *
+     * @throws TransferException the file is not a picture this version keeps
+     */
+    public static function checkedLogo(string $png, bool $canProcess): array
+    {
         $size = str_starts_with($png, "\x89PNG\r\n\x1a\n") ? @getimagesizefromstring($png) : false;
 
         if ($size === false
@@ -352,7 +391,15 @@ final class Importer
             throw new TransferException('The logo in this export is not a PNG picture of the size this version keeps, so the export is damaged. Nothing was imported.');
         }
 
-        return $png;
+        if (! $canProcess) {
+            return [null, 'The logo was not brought in, because this server cannot check pictures (PHP has no gd extension). Everything else was. Upload the logo again in Settings > Branding once the extension is on.'];
+        }
+
+        try {
+            return [LogoImage::reencodeBytes($png), null];
+        } catch (InvalidLogoException) {
+            throw new TransferException('The logo in this export could not be read as a picture, so the export is damaged. Nothing was imported.');
+        }
     }
 
     /**

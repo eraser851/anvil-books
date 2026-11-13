@@ -146,6 +146,50 @@ When everything is clean it prints `PASS: N template files checked (M lines); ..
 | 1 | One or more problems. |
 | 2 | Setup or usage error: unknown option, the folder cannot be found, no placeholder table in the README, or no template files found. |
 
+## The workflow actions check
+
+`check-actions.php` checks that the GitHub workflows name every third-party action by a full commit hash. Run it after you change a file in `.github/workflows`.
+
+A workflow names the actions it runs on `uses:` lines. A name that ends in a tag, such as `someone/thing@v2`, is whatever that tag points at on the day of the run: whoever controls the action can move the tag, and the next release build would run their new code before anything is signed. A commit hash cannot be moved.
+
+### What it checks
+
+It reads every `.yml` and `.yaml` file in `.github/workflows`, and every `action.yml` under `.github/actions`. For each `uses:` line:
+
+1. an action under `actions/` (GitHub's own) may be named by tag;
+2. an action in this repository (`./...`) is fine as it is;
+3. every other action, and every reusable workflow from another repository, must be named by a full 40-character commit hash, with its version in a comment on the same line, so a person can see what the hash is: `uses: someone/thing@0123456789abcdef0123456789abcdef01234567 # v2.1.0`;
+4. a container image (`docker://...`) must be named by its `sha256` digest.
+
+It reads one line at a time, so a `uses:` split over two lines is not seen. It never looks anything up: it cannot tell whether a hash is the right one, only that the line names a hash and not a tag. Find the hash on the action's own releases page, and check it there.
+
+### How to run it
+
+```
+php scripts/check-actions.php
+```
+
+Add `--report` to list the same lines but exit with 0, and `--root DIR` to check another folder's `.github`.
+
+**Today it runs with `--report`, in CI and in the local CI scripts**, because the workflows still name one third-party action (`shivammathur/setup-php`) by tag in 12 places. The step lists those lines and passes. Once each of them names a commit hash, take `--report` away in `.github/workflows/ci.yml`, `scripts/ci-local.sh` and `scripts/ci-local.ps1`, and the step fails on any unpinned action from then on.
+
+### What you see
+
+```
+.github/workflows/release.yml:96: third-party action is named by a tag or branch, not by a full commit hash "shivammathur/setup-php@v2"
+FAIL: 1 lines need a full commit hash (54 "uses:" lines in 4 workflow files, 12 of them third-party).
+```
+
+With `--report` the last line starts with `REPORT:`. When everything is pinned it prints `PASS: ...`.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Every third-party action is pinned, or `--report` was given. |
+| 1 | At least one is not. |
+| 2 | Setup or usage error: unknown option, the folder cannot be found, or no workflow files found. |
+
 ## The Omarchy theme check
 
 `check-omarchy-themes.php` checks that Follow Omarchy (the Linux desktop's theme that follows the Omarchy desktop's own) can read every theme an Omarchy release ships. Omarchy keeps the current theme as a copy of one of its theme folders, so the app's reader (`Anvil\Ui\Omarchy`) is run on each theme folder as it is: the six colors must be read (from `colors.toml`, or else `alacritty.toml`), and the theme worked out from them must pass every contrast check. A theme it cannot read fails, because a person who picks it would see the app fall back to the look for everyone.
@@ -199,7 +243,7 @@ Every check prints a line that starts with `PASS:` or `FAIL:`, and a step that h
 `scripts/bill-of-materials.php` and `scripts/sign-release.php` belong to the release process ([docs/release-process.md](../docs/release-process.md)). Neither needs a dependency of its own.
 
 - **`php scripts/bill-of-materials.php sbom --version VERSION [...]`** writes the software bill of materials, CycloneDX 1.6 JSON: the application, every PHP package in `composer.lock`'s `packages` (what a build without development packages ships; the platform's own `packages/*` marked first-party), every npm package in `package-lock.json` that is not marked dev, optional or devOptional, and, when given, the FrankenPHP release with its assets' checksums (`--frankenphp TAG --asset NAME=SHA256`) and the container's base image (`--docker-base IMAGE@DIGEST`). The same lock files and options give the same file (`--timestamp` or `SOURCE_DATE_EPOCH` fixes the time). **`notices`** writes the third-party notices from the same list, with the license texts the installed packages carry (`vendor/`, `node_modules/`) and FrankenPHP's. With `--frankenphp TAG`, both also take in what is built into that FrankenPHP (PHP, Caddy, Go's runtime and the Linux program's libraries and PHP extensions) from the license texts gathered for that version in `packages/platform/desktop/notices/frankenphp-TAG` (plan decision R10; see [its README](../packages/platform/desktop/notices/README.md)): the bill of materials lists each, and the notices hold each text. A version without that folder is refused, so a release's notices are never incomplete without saying so. **`check-notices`** is CI's check of that folder: the FrankenPHP version the workflows pin (`PINNED_VERSION`, the same in `release.yml`, `desktop-trial.yml` and `desktop-package.yml`) has its folder, and every text its `sources.json` lists is there with the SHA-256 it records. `--out FILE` writes to a file. Exit codes: 0 written (or checked), 1 a file is missing or wrong, 2 usage.
-- **`php scripts/sign-release.php sign FOLDER SECRET_KEY_FILE`** signs a downloaded release with the release key, offline: it checks every file against `SHA256SUMS`, opens each update package as the updater does (signed by the run's throwaway key in `ci-public-key.txt`, `--ci-key` for another file) and refuses one whose own trusted keys lack the key being used; then it writes each package again signed with the release key, rewrites `SHA256SUMS` and signs it (`SHA256SUMS.sig`), and writes `release-public-key.txt`. Nothing changes until every check has passed. **`verify FOLDER PUBLIC_KEY_FILE`** checks the signature, every checksum and every package. Exit codes: 0 done, 1 refused (the reason is printed after `REFUSED:`), 2 usage. It has only been run with throwaway keys (its tests); no real key exists.
+- **`php scripts/sign-release.php sign FOLDER SECRET_KEY_FILE [--also-trust PUBLIC_KEY_FILE]`** signs a downloaded release with the release key, offline: it checks every file against `SHA256SUMS`, opens each update package as the updater does (signed by the run's throwaway key in `ci-public-key.txt`, `--ci-key` for another file), prints every key in the package's own list of trusted keys (lines that start with `KEY:`), and refuses the package unless that list is exactly the expected keys: the key being used, and each key named with `--also-trust PUBLIC_KEY_FILE` (the backup key). A list that lacks one of them, holds any other key, or has a line that is not a key is refused; then it writes each package again signed with the release key, rewrites `SHA256SUMS` and signs it (`SHA256SUMS.sig`), and writes `release-public-key.txt`. Nothing changes until every check has passed. **`verify FOLDER PUBLIC_KEY_FILE`** checks the signature, every checksum and every package. Exit codes: 0 done, 1 refused (the reason is printed after `REFUSED:`), 2 usage. It has only been run with throwaway keys (its tests); no real key exists.
 
 ## Local CI scripts
 
@@ -231,7 +275,7 @@ It stops at the first step that fails.
 | 8 | schema fingerprint (fresh SQLite migrate, --check) | `php artisan migrate --force` on a new temporary SQLite file, then `php artisan anvil:schema:fingerprint --check` |
 | 9 | front-end build (npm run build) | `npm run build` |
 | 10 | palette contrast (anvil:contrast) | `php artisan anvil:contrast` |
-| 11 | Markdown links, build templates and notices | `php scripts/check-links.php`, `php scripts/check-templates.php` and `php scripts/bill-of-materials.php check-notices` |
+| 11 | Markdown links, build templates, notices and workflow actions | `php scripts/check-links.php`, `php scripts/check-templates.php`, `php scripts/bill-of-materials.php check-notices` and `php scripts/check-actions.php --report` (report only for now: see [the workflow actions check](#the-workflow-actions-check)) |
 | 12 | forbidden-content scan | the scan described above, with `-RequireDenylist` (`--require-denylist` in bash) only if the denylist file exists; otherwise it runs without that flag and prints a `NOTE:` line |
 | 13 | dependency audits (composer audit, npm audit) | `composer audit` and `npm audit --audit-level=high` |
 
@@ -279,7 +323,7 @@ A failing step prints `FAIL:` with its name, then the last 60 lines of that step
 
 `.github/workflows/ci.yml` runs the same checks as the local CI scripts, on GitHub, for every push and every pull request. It has two jobs.
 
-- **`checks`** runs on PHP 8.4. It is steps 1 to 5 and 8 to 13 of the table above: composer validate, PHP syntax, code style, compiled views, the tests on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end build, the palette contrast check, the Markdown link check, the build-template check and the notices check (three separate steps there), the check of Omarchy's themes (below; CI only, because it fetches Omarchy's pinned release), the forbidden-content scan, and the composer and npm audits.
+- **`checks`** runs on PHP 8.4. It is steps 1 to 5 and 8 to 13 of the table above: composer validate, PHP syntax, code style, compiled views, the tests on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end build, the palette contrast check, the Markdown link check, the build-template check, the workflow actions check (report only for now) and the notices check (four separate steps there), the check of Omarchy's themes (below; CI only, because it fetches Omarchy's pinned release), the forbidden-content scan, and the composer and npm audits.
 - **`tests`** runs the test suite on PHP 8.3 and on PHP 8.4, each against SQLite, MySQL 8.0 and MariaDB 11.8: six runs. MySQL and MariaDB run as service containers that exist only for the job, with passwords that are marked in the file as CI-only. Their database is named `anvil_books_test`. The runs set `ANVIL_TEST_DB`, the `DB_*` variables and `ANVIL_TEST_DB_ALLOW_WIPE=1`, the same values the local scripts copy from the `ANVIL_CI_*` variables.
 
 Other files belong with it, and are all started by hand only:
