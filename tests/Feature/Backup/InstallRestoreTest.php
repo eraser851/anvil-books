@@ -276,9 +276,10 @@ class InstallRestoreTest extends TestCase
 
         $settingsFile = $this->dataDirectory().DIRECTORY_SEPARATOR.'settings.json';
         $settings = json_decode((string) file_get_contents($settingsFile), true, 8, JSON_THROW_ON_ERROR);
-        $this->assertSame(['database', 'business', 'chart_of_accounts'], array_keys($settings));
+        $this->assertSame(['database', 'business', 'timezone', 'chart_of_accounts'], array_keys($settings));
         $this->assertSame(['driver' => 'sqlite', 'file' => 'books.sqlite'], $settings['database']);
         $this->assertSame('Harbor Studio', $settings['business']['name']);
+        $this->assertSame('America/Chicago', $settings['timezone'], 'a restore keeps the time zone the backup carries');
         $this->assertStringNotContainsString(self::SOURCE_DATABASE_PASSWORD, (string) file_get_contents($settingsFile));
 
         // Setup is finished: the marker is there, the code is gone, the wizard is forgotten, the logo and accent are back.

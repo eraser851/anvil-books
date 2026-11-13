@@ -17,13 +17,20 @@
                       (see Anvil\Platform\Support\BrandLogo);
       $brandIcon      the product's small icon, shown beside the name when there is no logo, or null;
       $sidebarStatus  one quiet line at the top of the sidebar footer, or null:
-                      text, and optionally link and href, and tone (warning or danger) for the link.
+                      text, and optionally link and href, and tone (warning or danger) for the link;
+      $printLine      one small line at the top of a printed page (whose page it is and when
+                      it was printed), or null. It is not shown on a screen.
+
+    Up to 1050 px the sidebar is a block above the page. There the footer (Theme, Mode,
+    Sign out) is not shown; the same controls are in one menu beside the name, "Theme and
+    account": a plain <details>, so it opens and closes without JavaScript, in place. The
+    page links stay in sight. The quiet line is inside the menu, unless it has a tone (a
+    backup that failed or is overdue): then it stays in sight, one line under the links.
+    Above 1050 px the menu is not shown and nothing changes. See shell.css.
 --}}
 
 @use('Anvil\Ui\Omarchy')
-@use('Anvil\Ui\OmarchyLook')
 @use('Anvil\Ui\Palettes')
-@use('Anvil\Ui\Http\Controllers\AppearanceController')
 
 @section('body')
     <a class="skip-link" href="#main">Skip to the page</a>
@@ -40,8 +47,6 @@
                 <span>{{ config('anvil.name') }}</span>
             </a>
 
-            @include(config('anvil.views.navigation'))
-
             @php
                 $omarchyOption = Omarchy::offered() ? ($appearance->omarchy ?? Omarchy::current()) : null;
                 $toggleLabel = 'Color mode: '.($appearance->lockedMode ?? $appearance->mode).'.';
@@ -49,34 +54,49 @@
                 if ($appearance->lockedMode !== null) {
                     $toggleLabel .= ' '.($appearance->palette === Palettes::OMARCHY ? 'Your Omarchy theme decides light or dark.' : Palettes::label($appearance->palette).' is dark only.');
                 }
+
+                // A line with a tone asks for something (a backup failed, or is overdue).
+                $statusLine = $sidebarStatus ?? null;
+                $statusNeedsAttention = $statusLine !== null && ($statusLine['tone'] ?? null) !== null;
             @endphp
 
+            {{-- The phone's menu (up to 1050 px; see the note at the top). A second copy of the footer's controls. --}}
+            <details class="phone-menu">
+                <summary>Theme and account</summary>
+                <div class="phone-menu-panel">
+                    @if ($statusLine !== null && ! $statusNeedsAttention)
+                        @include('anvil-ui::partials.sidebar-status', ['status' => $statusLine])
+                    @endif
+                    <div>
+                        <label for="palette-select-phone">Theme</label>
+                        @include('anvil-ui::partials.palette-select', ['id' => 'palette-select-phone', 'omarchyOption' => $omarchyOption])
+                    </div>
+                    <button type="button" class="phone-menu-mode" data-theme-toggle aria-label="{{ $toggleLabel }}" @disabled($appearance->lockedMode !== null)>
+                        Mode: <span data-theme-label>{{ ucfirst($appearance->lockedMode ?? $appearance->mode) }}</span>
+                    </button>
+                    @auth
+                        <form method="post" action="{{ route('logout') }}">
+                            @csrf
+                            <p class="signed-in">Signed in as {{ auth()->user()->name }}</p>
+                            <button type="submit">Sign out</button>
+                        </form>
+                    @endauth
+                </div>
+            </details>
+
+            @include(config('anvil.views.navigation'))
+
+            @if ($statusNeedsAttention)
+                @include('anvil-ui::partials.sidebar-status', ['status' => $statusLine, 'alert' => true])
+            @endif
+
             <div class="sidebar-footer">
-                @if (($sidebarStatus ?? null) !== null)
-                    <p class="sidebar-status">{{ $sidebarStatus['text'] }}@if (($sidebarStatus['link'] ?? null) !== null)@if ($sidebarStatus['text'] !== '') · @endif<a href="{{ $sidebarStatus['href'] }}" @if (($sidebarStatus['tone'] ?? null) !== null) class="is-{{ $sidebarStatus['tone'] }}" @endif>{{ $sidebarStatus['link'] }}</a>@endif</p>
+                @if ($statusLine !== null)
+                    @include('anvil-ui::partials.sidebar-status', ['status' => $statusLine])
                 @endif
 
                 <label for="palette-select">Theme</label>
-                <select id="palette-select" data-palette-select>
-                    @foreach (Palettes::shipped() as $key)
-                        <option value="{{ $key }}" @if (Palettes::isDarkOnly($key)) data-mode-locked="dark" @endif @selected($appearance->palette === $key)>{{ Palettes::label($key) }}</option>
-                    @endforeach
-                    @if ($appearance->hasSavedCustom())
-                        <option value="{{ Palettes::CUSTOM }}"
-                                data-href="{{ route('appearance.custom', ['v' => $appearance->customHash()]) }}"
-                                @selected($appearance->palette === Palettes::CUSTOM && $appearance->customSource === 'own')>{{ Palettes::label(Palettes::CUSTOM) }}</option>
-                    @elseif ($appearance->usesCustom())
-                        <option value="{{ Palettes::CUSTOM }}"
-                                data-href="{{ route('appearance.everyone', ['v' => $appearance->everyone->customHash()]) }}"
-                                selected>{{ Palettes::label(Palettes::CUSTOM) }}</option>
-                    @endif
-                    @if ($omarchyOption instanceof OmarchyLook)
-                        <option value="{{ Palettes::OMARCHY }}"
-                                data-href="{{ AppearanceController::omarchyHref($omarchyOption) }}"
-                                data-mode-locked="{{ $omarchyOption->mode() }}"
-                                @selected($appearance->palette === Palettes::OMARCHY)>{{ Palettes::label(Palettes::OMARCHY) }}</option>
-                    @endif
-                </select>
+                @include('anvil-ui::partials.palette-select', ['id' => 'palette-select', 'omarchyOption' => $omarchyOption])
                 <button type="button" data-theme-toggle aria-label="{{ $toggleLabel }}" @disabled($appearance->lockedMode !== null)>
                     Mode: <span data-theme-label>{{ ucfirst($appearance->lockedMode ?? $appearance->mode) }}</span>
                 </button>
@@ -105,6 +125,9 @@
             </header>
 
             <main id="main" class="page-content" tabindex="-1">
+                @if (($printLine ?? null) !== null)
+                    <p class="print-only print-line">{{ $printLine }}</p>
+                @endif
                 @yield('content')
             </main>
         </div>

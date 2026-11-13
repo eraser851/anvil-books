@@ -25,6 +25,7 @@ Each application describes itself once, in `product.json` at the root of its rep
 | `words.organization_help` | `As you want it to appear on your documents later.` | The hint under that name. Optional. |
 | `words.prerelease` | `The bookkeeping itself is not built yet.` | A sentence the setup page adds while the product is a pre-release. Optional. |
 | `words.summary_accent` | `own` | The word of `summary` the sign-in and setup panel sets in the sidebar's accent. Optional. |
+| `source.url`, `source.version_url` | the project's address, and the address of one version's source with `{version}` where the version goes | Optional. Settings › About links to the source code of the running version (the license gives everyone who uses the app the right to it), so no page and no class names the address. Both must be `https` addresses. |
 | `transfer.excluded_tables` | none | Tables of the product's own that an export and a backup leave out, each with the reason. Every other table travels; Laravel's runtime tables never do. |
 | `icons.folder`, `icons.tile` | `resources/icons`, `#0b2a4f` | Optional. The product's icons and its tile color: `/favicon.ico`, `/icons/<file>` and the web manifest (`/manifest.webmanifest`), the small icon in the sidebar, the mark and the tiled icon on the sign-in, setup and error pages. `ProductDefinition` checks that the folder holds every file of `ICON_FILES` (`<id>.svg`, `<id>-small.svg`, `<id>-mark.svg`, the PNGs from 16 to 1024 px, `<id>.ico` and `favicon.ico`) and that each PNG is the size its name says. A product without the block has no icons. |
 
@@ -36,7 +37,7 @@ The desktop build reads the same file (`packages/platform/desktop/product.php`, 
 
 | Package | Namespace and views | Holds |
 |---|---|---|
-| `packages/core` | `Anvil\Core` | The product definition and the version file, the schema fingerprint and the guard packs. Later: money, the ledger and the audit trail. |
+| `packages/core` | `Anvil\Core` | The product definition and the version file, the shared clock (below), the schema fingerprint and the guard packs. Later: money, the ledger and the audit trail. |
 | `packages/ui` | `Anvil\Ui`, views `anvil-ui::…` | The design system: the tokens, shell and component stylesheets (`resources/css`), the fonts, the eight palettes and the Custom theme, contrast checks, the theme scripts (`resources/js`), the page layouts (`anvil-ui::layouts.base`, `.app`, `.plain`), the `<x-anvil-ui::field>` component, Settings › Appearance, the Custom theme's stylesheet and `anvil:contrast`. |
 | `packages/platform` | `Anvil\Platform`, views `anvil-platform::…` | The setup wizard (with import and restore instead of an owner), signing in and out, Settings › Branding, Export, Backups and Updates, encrypted backups with key files, retention, the schedule and the catch-up, export and import, the updater, the desktop scheduler (`anvil:scheduler`), the health check at `/up`, the secure headers, the data folder and its settings, the other `anvil:` commands (setup code, schema fingerprint, guard packs), the branding script, and the desktop build (`desktop/`: the launcher, the runner, the portable packages and the desktop trial). |
 
@@ -46,17 +47,31 @@ The platform uses the design system and the core; the design system uses only th
 
 The `anvil:` command names, every address (`/install/…`, `/login`, `/logout`, `/settings/…`, `/up`, `/branding/logo`, `/appearance/custom.css`) and every route name are the platform's, and the same in every application.
 
+## The clock
+
+An install has one time zone (Settings › General, asked at setup; `timezone` in `settings.json`). What is stored does not follow it: a date is a plain date, a moment a UTC timestamp, and `config('app.timezone')` stays `UTC`. Three things do follow it, and `Anvil\Core\Clock` is the one place a product asks for them:
+
+| Ask | For |
+|---|---|
+| `Clock::today()`, `Clock::date()`, `Clock::isToday($date)` | which date is today (the date a new entry starts with, what is due today) |
+| `Clock::month()`, `Clock::monthStart()`, `Clock::monthEnd()`, `Clock::isThisMonth($date)` | which month this is (this month's budget, this month's report) |
+| `Clock::now()`, `Clock::local($stored)`, `Clock::shown($stored)` | this moment, and a stored moment, on the install's clock, for showing |
+| `Clock::utc()` | a timestamp that is stored. It never decides what today is. |
+| `Clock::zone()` | the time zone's name, or `UTC` when none is set |
+
+A direct `now()`, `today()`, `Carbon::now()`, `date()` and the like in `app/`, `routes/`, the views, the migrations or a package is refused by `php scripts/check-clock.php`, which CI runs: at 11 p.m. in Chicago those say it is already tomorrow. A line that only stamps a moment for storage can ask `Clock::utc()`, or be allowed with a `clock-ok:` comment and its reason (see [scripts](../scripts/README.md#the-clock-check)). The platform tells the clock where the time zone is (`Clock::zoneFrom()`, in `PlatformServiceProvider`), and its own pages use it: the sidebar's backup line, the Backups and Updates pages' times, the printed page's top line, and the daily backup's time when `ANVIL_BACKUP_TIMEZONE` names no other clock.
+
 ## How an application uses it
 
 1. `composer.json` requires `anvil/core`, `anvil/platform` and `anvil/ui` from the `packages/*` path repository.
 2. `bootstrap/providers.php` lists `Anvil\Ui\UiServiceProvider`, then `Anvil\Platform\PlatformServiceProvider`, after the application's own provider.
 3. `bootstrap/app.php` hands the middleware and the exception handling to the platform: `Anvil\Platform\Wiring::middleware($middleware)` and `Anvil\Platform\Wiring::exceptions($exceptions)`. That puts the secure headers first on every response, then the refusal of a host name the install is not served under (`ANVIL_HOST`) and of a request over 10 MB anywhere but the three upload addresses, the setup guard first in the `web` group, the sign-in redirects, the cookie and trimming exceptions, and the friendly answer to an upload that is too big. The provider also reads the trusted proxies (`ANVIL_TRUSTED_PROXIES`).
-   - **The owner's pages.** Branding, Export, Backups and Updates are for the owner only, each behind a gate of its own (`manage-branding`, `manage-export`, `manage-backups`, `manage-updates`), and so is the look for everyone (`manage-appearance`). The application's navigation shows each link only to someone who may use it (`@can('manage-export')` and so on).
+   - **The owner's pages.** General, Branding, Export, Backups and Updates are for the owner only, each behind a gate of its own (`manage-general`, `manage-branding`, `manage-export`, `manage-backups`, `manage-updates`), and so is the look for everyone (`manage-appearance`). The application's navigation shows each link only to someone who may use it (`@can('manage-export')` and so on).
 4. `product.json` and `config/anvil.php` describe the product (above). The platform's own settings (the data folder, backups, updates, payments, the logo, the setup steps) have their defaults in `packages/platform/config/anvil.php`, and the design system's (the palettes, the navigation) in `packages/ui/config/anvil.php`; a key the application sets wins.
-5. `resources/css/app.css` imports the fonts and the four stylesheets of `packages/ui`; `resources/js/app.js` imports the theme scripts of `packages/ui` and the branding script of `packages/platform`; `vite.config.js` also builds `packages/ui/resources/js/theme-init.js`, which the layout loads first, before anything is drawn.
+5. `resources/css/app.css` imports the fonts and the five stylesheets of `packages/ui` (the print rules last); `resources/js/app.js` imports the theme scripts of `packages/ui` and the branding and time zone scripts of `packages/platform`; `vite.config.js` also builds `packages/ui/resources/js/theme-init.js`, which the layout loads first, before anything is drawn.
 6. The application provides:
    - a route named `home` (the first page after signing in), whose view extends `anvil-ui::layouts.app`;
-   - its navigation, the view named by `config('anvil.views.navigation')` (without one, the layout lists the home page and Settings › Appearance);
+   - its navigation, the view named by `config('anvil.views.navigation')` (without one, the layout lists the home page and Settings › Appearance). The platform's pages it can link to: `general.edit` (owner only), `appearance.edit`, `branding.edit`, `export.show`, `backups.show`, `updates.show` and `about.show` (everyone who is signed in);
    - its own setup steps, if it has any, in `config('anvil.install.steps')` (below);
    - its error pages (`resources/views/errors/`, extending `anvil-ui::layouts.plain`), because Laravel looks for those in the application;
    - the user model that `auth.providers.users.model` names, with `name`, `email` and `password`.
@@ -65,7 +80,7 @@ The `anvil:` command names, every address (`/install/…`, `/login`, `/logout`, 
 
 The wizard is welcome (with the setup code), database, owner, then the product's own steps, then the review. `config('anvil.install.steps')` lists the product's steps in order; each is a class that implements `Anvil\Platform\Install\SetupStep`: its name (its routes are `install.<name>` and `install.<name>.store`, behind `install.step:<name>`), the words the welcome page uses for it, the field of `settings.json` it saves (and how that field is checked when it is written, imported or restored), its row on the review page, and an optional sentence for "What finishing does".
 
-- The platform has one: `Anvil\Platform\Install\OrganizationStep` (`business`), the name and address of the business or household, worded from `words.organization`.
+- The platform has one: `Anvil\Platform\Install\OrganizationStep` (`business`), the name and address of the business or household, worded from `words.organization`. Its page also asks for the install's time zone, which is saved as a field of its own (`timezone`), not as part of `business`.
 - Books adds `App\Install\ChartStep` (`chart`): how to start the chart of accounts. Its page (`App\Http\Controllers\Install\ChartController`), form request and views are Books' own.
 
 Import and restore stay where they were: links on the owner step, open once the database is chosen, closed for good when setup has finished. A step that the product does not list never opens, even if its route exists.

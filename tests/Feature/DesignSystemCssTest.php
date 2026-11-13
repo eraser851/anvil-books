@@ -140,7 +140,8 @@ class DesignSystemCssTest extends TestCase
         $this->assertNotEmpty($phone, 'shell.css has its narrow-window query');
         $this->assertMatchesRegularExpression('/\.main-nav ul\s*\{[^}]*flex-wrap:\s*wrap;/', $phone[1]);
         $this->assertDoesNotMatchRegularExpression('/overflow-x:\s*auto/', $phone[1]);
-        $this->assertMatchesRegularExpression('/\.sidebar-footer\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\);/', $phone[1]);
+        // On a phone the footer's controls are in the menu "Theme and account": two short rows.
+        $this->assertMatchesRegularExpression('/\.phone-menu-panel\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\);/', $phone[1]);
         $this->assertMatchesRegularExpression('/@media \(max-width: 700px\)\s*\{\s*\.tabs\s*\{\s*flex-wrap:\s*wrap;/', $components);
 
         // The file field's button is drawn like a secondary button, and a long path in code breaks.

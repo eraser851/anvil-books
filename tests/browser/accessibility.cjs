@@ -289,6 +289,11 @@ async function worker(w, sync, app) {
   // Setup, step by step. Each worker walks the wizard in its own session; only the
   // first one finishes it, once every worker has checked every step.
   await each(w, 'setup: welcome, before the code', cells, at('/install'));
+  await each(w, 'setup: welcome, the server help open', cells, async (pg) => {
+    const status = await go(pg, '/install');
+    await pg.locator('main details.disclosure > summary').click();
+    return status;
+  });
   await go(page, '/install');
   const code = fs.readFileSync(path.join(app.data, 'setup-code.txt'), 'utf8').trim();
   await submit(page, 'Continue', { code });
@@ -306,6 +311,12 @@ async function worker(w, sync, app) {
   await submit(page, 'Continue', { name: OWNER.name, email: OWNER.email, password: OWNER.password, password_confirmation: OWNER.password });
   await expectPath(page, '/install/business', 'the owner step');
   await each(w, 'setup: business', cells, at('/install/business'));
+  await each(w, 'setup: business, with errors', cells, async (pg) => {
+    await go(pg, '/install/business');
+    // A zone that is not on the list, as a form that was tampered with would send.
+    await pg.evaluate(() => { const option = document.querySelector('#field-timezone option'); option.value = 'Mars/Olympus'; option.selected = true; });
+    return submit(pg, 'Continue', { name: '' });
+  });
   await go(page, '/install/business');
   await submit(page, 'Continue', { name: 'Juniper Lane Studio', address: '12 Juniper Lane\nPortland, OR 97201' });
   await expectPath(page, '/install/chart', 'the business step');
@@ -334,6 +345,20 @@ async function worker(w, sync, app) {
 
   // The owner's pages.
   await each(w, 'home', cells, at('/'));
+  await each(w, 'home, the phone menu open', cells, async (pg) => {
+    const status = await go(pg, '/');
+    // The menu "Theme and account" is shown up to 1050 px; above that the sidebar has its footer.
+    const menu = pg.locator('.phone-menu > summary');
+    if (await menu.isVisible()) await menu.click();
+    return status;
+  });
+  await each(w, 'settings: general', cells, at('/settings/general'));
+  await each(w, 'settings: general, with errors', cells, async (pg) => {
+    await go(pg, '/settings/general');
+    await pg.evaluate(() => { const option = document.querySelector('#field-timezone option'); option.value = 'Mars/Olympus'; option.selected = true; });
+    return submit(pg, 'Save');
+  });
+  await each(w, 'settings: about', cells, at('/settings/about'));
   await each(w, 'design system', cells, at('/design'));
   await each(w, 'settings: appearance', cells, at('/settings/appearance'));
   await each(w, 'settings: appearance, with errors', cells, async (pg) => {
@@ -371,16 +396,20 @@ async function worker(w, sync, app) {
   await each(w, 'settings: backups, with a key and a backup', cells, at('/settings/backups'));
 
   // Someone who is not the owner.
-  if (w.index === 0 && wanted('error 403')) App.helper(app.env, ['add-person', PERSON.name, PERSON.email], { ANVIL_BROWSER_PASSWORD: PERSON.password });
+  if (w.index === 0 && (wanted('error 403') || wanted('settings: about, not the owner') || wanted('settings: appearance, not the owner'))) App.helper(app.env, ['add-person', PERSON.name, PERSON.email], { ANVIL_BROWSER_PASSWORD: PERSON.password });
   await sync();
-  if (wanted('error 403')) {
+  if (wanted('error 403') || wanted('settings: about, not the owner') || wanted('settings: appearance, not the owner')) {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await go(page, '/');
-    await page.locator('.sidebar form button[type="submit"]').click();
+    // The sidebar's own Sign out (the phone menu holds a second one, shown up to 1050 px).
+    await page.locator('.sidebar-footer form button[type="submit"]').click();
     await page.waitForURL('**/login');
     await signIn(page, PERSON);
   }
   await each(w, 'error 403 (backups, not the owner)', cells, at('/settings/backups'));
+  await each(w, 'error 403 (general, not the owner)', cells, at('/settings/general'));
   await each(w, 'settings: appearance, not the owner', cells, at('/settings/appearance'));
+  await each(w, 'settings: about, not the owner', cells, at('/settings/about'));
   await sync();
 
   // Maintenance mode, last.

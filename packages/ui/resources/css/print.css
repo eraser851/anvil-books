@@ -1,0 +1,135 @@
+/*
+ * Printing. A page printed from any theme, light or dark, is dark ink on white
+ * paper: the color tokens are set again for print, so no component needs to know.
+ * The navigation, the buttons and the skip link are left out; a table is never cut
+ * through a row, and its head is repeated on each sheet; a status keeps its word
+ * and an outline, without its color. One small line at the top (.print-line, from
+ * the layout) says whose page it is and when it was printed.
+ *
+ * This is the one stylesheet that names colors itself: they are ink and paper, on
+ * purpose, and no theme changes them. Everything else stays on the tokens.
+ */
+@media print {
+  html[data-palette],
+  html[data-palette][data-theme="dark"] {
+    color-scheme: light;
+    --surface: #ffffff;
+    --paper: #ffffff;
+    --line: #9a9a9a;
+    --ink: #111111;
+    --muted: #444444;
+    --heading: #000000;
+    --accent: #111111;
+    --accent-ink: #ffffff;
+    --accent-soft: #ffffff;
+    --accent-100: #ffffff;
+    --accent-200: #ffffff;
+    --success: #111111;
+    --warning: #111111;
+    --danger: #111111;
+  }
+
+  @page {
+    margin: 15mm;
+  }
+
+  body {
+    background: #ffffff;
+    font-size: 11pt;
+  }
+
+  .sidebar,
+  .split-panel,
+  .skip-link,
+  .topbar .cluster,
+  .on-this-page,
+  .no-print,
+  .page-content button,
+  .page-content .button {
+    display: none;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .app-shell {
+    display: block;
+    min-height: 0;
+  }
+
+  .page-wrap {
+    padding: 0;
+  }
+
+  .page-content,
+  .topbar {
+    max-width: none;
+  }
+
+  .panel {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .panel + .panel {
+    margin-top: 18pt;
+  }
+
+  .table-wrap {
+    overflow: visible;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-row-group;
+  }
+
+  tr,
+  .notice,
+  .facts > dd {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  caption {
+    break-after: avoid;
+  }
+
+  th {
+    border-bottom: 1.5pt solid #111111;
+    color: #111111;
+  }
+
+  tbody tr:hover,
+  tr.is-selected,
+  tr[aria-selected="true"] {
+    background: none;
+  }
+
+  /* A status keeps its word and its outline; it does not need its color. */
+  .status {
+    border-color: #111111;
+    background: none;
+    color: #111111;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .print-line {
+    margin: 0 0 10pt;
+    padding-bottom: 6pt;
+    border-bottom: 1px solid #9a9a9a;
+    color: #444444;
+    font-size: 9pt;
+  }
+}

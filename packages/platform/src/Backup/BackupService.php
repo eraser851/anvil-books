@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Backup;
 
+use Anvil\Core\Clock;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\Transfer\ExportArchive;
 use Anvil\Platform\Transfer\Exporter;
@@ -86,13 +87,13 @@ final class BackupService
      */
     public function catchUp(bool $dryRun = false, ?CarbonImmutable $now = null): CatchUpResult
     {
-        $decision = $this->catchUpDecision($now ?? CarbonImmutable::now('UTC'));
+        $decision = $this->catchUpDecision($now ?? Clock::utc());
 
         if ($dryRun || ! $decision->due() || ! $this->state->isInstalled()) {
             return new CatchUpResult($decision, null);
         }
 
-        $backup = $this->make('catch-up', true, fn (): bool => $this->catchUpDecision($now ?? CarbonImmutable::now('UTC'))->due());
+        $backup = $this->make('catch-up', true, fn (): bool => $this->catchUpDecision($now ?? Clock::utc())->due());
 
         return new CatchUpResult($decision, $backup);
     }
@@ -117,7 +118,7 @@ final class BackupService
      */
     private function make(string $trigger, bool $prune, ?callable $stillNeeded): ?BackupResult
     {
-        $at = CarbonImmutable::now('UTC');
+        $at = Clock::utc();
 
         if (! $this->state->isInstalled()) {
             throw new BackupException('Setup has not finished, so there is nothing to back up yet.');

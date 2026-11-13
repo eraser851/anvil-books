@@ -590,6 +590,14 @@ hr {
   font-weight: 600;
 }
 
+/* The phone's menu, "Theme and account" (see layouts/app.blade.php). Up to 1050 px
+   the sidebar is a block above the page: the footer is not shown there, and its
+   controls are in this menu instead, a plain <details> that opens in place. Above
+   1050 px the menu is not shown and the footer is, as it always was. */
+.phone-menu {
+  display: none;
+}
+
 @media (max-width: 1050px) {
   .app-shell {
     grid-template-columns: 1fr;
@@ -597,11 +605,168 @@ hr {
 
   .sidebar {
     position: static;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
     height: auto;
     max-height: none;
-    padding: 14px 14px 12px;
+    padding: 10px 14px;
     overflow: visible;
+  }
+
+  /* The name and the menu share the first row: the name at the left, the menu's
+     button at the right. When the menu opens, what it holds follows in the same
+     row, so nothing jumps. */
+  .sidebar > .brand {
+    grid-row: 1;
+    grid-column: 1;
+    z-index: 1;
+    justify-self: start;
+    min-height: 38px;
+    max-width: calc(100% - 11.5rem);
+    padding-left: 2px;
+  }
+
+  /* The menu fills the row, so a name that wraps onto a second line still sits inside it. */
+  .sidebar > .phone-menu {
+    display: block;
+    grid-row: 1;
+    grid-column: 1;
+    align-self: stretch;
+    min-width: 0;
+  }
+
+  .sidebar > .sidebar-footer {
+    display: none;
+  }
+
+  /* The navigation has its own name for screen readers; the small label is left out here. */
+  .sidebar > .main-nav .nav-label {
+    display: none;
+  }
+
+  .phone-menu > summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    min-height: 38px;
+    margin-left: auto;
+    padding: 6px 12px;
+    border: 1px solid var(--sidebar-muted);
+    border-radius: var(--radius-md);
+    color: var(--sidebar-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .phone-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* A small arrow drawn with borders: down when closed, up when open. */
+  .phone-menu > summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin: -4px 2px 0 2px;
+    border-right: 2px solid currentcolor;
+    border-bottom: 2px solid currentcolor;
+    transform: rotate(45deg);
+  }
+
+  .phone-menu[open] > summary::after {
+    margin-top: 4px;
+    transform: rotate(-135deg);
+  }
+
+  .phone-menu > summary:hover,
+  .phone-menu[open] > summary {
+    background: var(--sidebar-active);
+  }
+
+  /* Two short rows: the theme and the mode side by side, then the person and Sign out. */
+  .phone-menu-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+    padding: 12px 0 4px;
+    border-top: 1px solid var(--sidebar-active);
+  }
+
+  .phone-menu-panel > .sidebar-status,
+  .phone-menu-panel > form {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .phone-menu-panel label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--sidebar-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .phone-menu-panel button,
+  .phone-menu-panel select {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 10px;
+    border: 1px solid var(--sidebar-muted);
+    border-radius: var(--radius-md);
+    background: var(--sidebar);
+    color: var(--sidebar-ink);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .phone-menu-panel select option {
+    background: var(--sidebar);
+    color: var(--sidebar-ink);
+  }
+
+  .phone-menu-panel button:hover,
+  .phone-menu-panel select:hover {
+    background: var(--sidebar-active);
+  }
+
+  .phone-menu-panel > .phone-menu-mode {
+    align-self: end;
+  }
+
+  .phone-menu-panel > form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px solid var(--sidebar-active);
+  }
+
+  .phone-menu-panel .signed-in {
+    margin: 0;
+    color: var(--sidebar-muted);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+  }
+
+  .phone-menu-panel > form button {
+    width: auto;
+  }
+
+  /* A backup that needs attention stays in sight: one line under the links.
+     A backup that is fine is said inside the menu only. */
+  .sidebar > .phone-alert {
+    margin: 0;
+    padding: 0 2px 2px;
   }
 
   .main-nav {
@@ -620,44 +785,32 @@ hr {
     padding: 6px 10px;
   }
 
-  /* Two short rows: the theme and the mode side by side, then the person and Sign out. */
-  .sidebar-footer {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px;
-    padding-top: 10px;
-  }
-
-  .sidebar-footer > label,
-  .sidebar-footer > form,
-  .sidebar-footer > .sidebar-status {
-    grid-column: 1 / -1;
-  }
-
-  .sidebar-footer > .sidebar-status {
-    margin: 0;
-  }
-
-  .sidebar-footer > form {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-
-  .sidebar-footer > form .signed-in {
-    margin: 0;
-  }
-
-  .sidebar-footer > form button {
-    width: auto;
-  }
-
   .topbar {
     display: grid;
     gap: 14px;
   }
 }
 
-/* The narrowest phones (320 px): slimmer gutters, so a field and its text keep their room. */
+/* Above 1050 px the line that needs attention is already in the sidebar footer. */
+@media (min-width: 1051px) {
+  .sidebar > .phone-alert {
+    display: none;
+  }
+}
+
+/* The narrowest phones (320 px): slimmer gutters, so a field and its text keep their room.
+   In the header the name gives up its small icon and a little size, so it stays on one
+   line beside the menu's button. */
 @media (max-width: 360px) {
+  .sidebar > .brand {
+    max-width: calc(100% - 11rem);
+    font-size: 1.05rem;
+  }
+
+  .sidebar > .brand .brand-icon {
+    display: none;
+  }
+
   .page-wrap {
     padding-right: 12px;
     padding-left: 12px;
@@ -668,14 +821,8 @@ hr {
   }
 }
 
-@media print {
-  .sidebar,
-  .split-panel,
-  .skip-link {
-    display: none;
-  }
-
-  .app-shell {
-    display: block;
-  }
+/* What is only for a printed page (the line at its top) is not shown on a screen.
+   The print rules themselves are in print.css. */
+.print-only {
+  display: none;
 }

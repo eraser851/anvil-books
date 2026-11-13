@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Transfer;
 
+use Anvil\Core\Clock;
 use Anvil\Core\SchemaFingerprint;
 use Anvil\Platform\Branding;
 use Anvil\Platform\InstallState;
@@ -87,9 +88,10 @@ class ExportImportRoundTripTest extends TestCase
         $zip = $this->exportInstall();
         $entries = $this->zipEntries($zip);
 
-        // In the export: the business and the chart, and nothing about a database.
+        // In the export: the business, the time zone and the chart, and nothing about a database.
         $exported = json_decode($entries['data/settings.json'], true, 8, JSON_THROW_ON_ERROR);
-        $this->assertSame(['business', 'chart_of_accounts'], array_keys($exported));
+        $this->assertSame(['business', 'timezone', 'chart_of_accounts'], array_keys($exported));
+        $this->assertSame('America/Chicago', $exported['timezone']);
         $this->assertSame(['name' => 'Harbor Studio', 'address' => "1 Dock Road\nTown"], $exported['business']);
 
         foreach ($entries as $name => $contents) {
@@ -102,7 +104,9 @@ class ExportImportRoundTripTest extends TestCase
 
         $saved = json_decode((string) file_get_contents($this->dataDirectory().DIRECTORY_SEPARATOR.'settings.json'), true, 8, JSON_THROW_ON_ERROR);
 
-        $this->assertSame(['database', 'business', 'chart_of_accounts'], array_keys($saved));
+        $this->assertSame(['database', 'business', 'timezone', 'chart_of_accounts'], array_keys($saved));
+        $this->assertSame('America/Chicago', $saved['timezone'], 'an import keeps the time zone the export carries');
+        $this->assertSame('America/Chicago', Clock::zone());
         $this->assertSame($this->ownDatabaseSection(), $saved['database']);
         $this->assertSame($exported['business'], $saved['business']);
         $this->assertSame('template', $saved['chart_of_accounts']);

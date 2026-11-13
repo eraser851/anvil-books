@@ -45,6 +45,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The third-party notices
+    |--------------------------------------------------------------------------
+    |
+    | The text file with every part the application is built with and its
+    | license text (scripts/bill-of-materials.php writes it for a release).
+    | Settings > About links to it when this copy has it. Null means
+    | THIRD-PARTY-NOTICES.txt in the application folder.
+    |
+    */
+
+    'notices_file' => null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Online payments
     |--------------------------------------------------------------------------
     |
@@ -112,6 +126,26 @@ return [
     */
 
     'hosts' => env('ANVIL_HOST'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | SQLite
+    |--------------------------------------------------------------------------
+    |
+    | Every SQLite connection waits up to five seconds for another writer. On
+    | this computer's own disk it also uses write-ahead logging; in a container,
+    | on a network drive and in a synced folder that stays off, as far as the
+    | application can tell (see Anvil\Platform\Support\SqliteSafety).
+    | ANVIL_SQLITE_WAL decides it by hand: "false" keeps write-ahead logging off
+    | (set it when the data folder is somewhere the application cannot see is
+    | unsafe, such as a network drive with a drive letter), "true" switches it on
+    | regardless. Left empty, the application decides.
+    |
+    */
+
+    'sqlite' => [
+        'wal' => env('ANVIL_SQLITE_WAL'),
+    ],
 
     'trusted_proxies' => env('ANVIL_TRUSTED_PROXIES'),
 

@@ -294,6 +294,44 @@ if [ -n "$app_dir" ]; then
     export ANVIL_APP_DIR="$app_dir"
 fi
 
+# 2d. Where the data folder is. On a network file system, or in a folder a sync
+# program copies (Dropbox, Nextcloud and the like), a SQLite database can be damaged:
+# such places do not keep its locks, and a sync program copies the file while it is
+# being written. Two cheap looks: the folder names on the way, and the kind of file
+# system (findmnt, or else stat). A sync or backup program that watches an ordinary
+# folder cannot be seen. When something is found, the app is told to keep SQLite's
+# write-ahead log off (ANVIL_SQLITE_WAL=false; docs/databases.md), the log and the
+# journal say so at every start, and the reason is left in location-warning.txt for
+# the launcher to show once.
+data_risk=''
+case "$data/" in
+    */Dropbox/* | */OneDrive/* | */Nextcloud/* | */ownCloud/* | */"Google Drive"/* | */GoogleDrive/* | */pCloudDrive/* | */Syncthing/* | */MEGA/* | */Seafile/*)
+        data_risk="it is in a folder a sync program copies"
+        ;;
+esac
+if [ -z "$data_risk" ]; then
+    fs_type=''
+    if command -v findmnt > /dev/null 2>&1; then
+        fs_type="$(findmnt -n -o FSTYPE -T "$data" 2> /dev/null | head -n 1 || true)"
+    fi
+    if [ -z "$fs_type" ]; then
+        fs_type="$(stat -f -c %T "$data" 2> /dev/null || true)"
+    fi
+    case "$fs_type" in
+        nfs* | cifs | smb* | afs | ceph | lustre | ncpfs | davfs* | 9p | v9fs | drvfs | vboxsf | virtiofs | fuse.sshfs | fuse.rclone | fuse.davfs2 | fuse.glusterfs | fuse.gvfsd-fuse | fuse.vmhgfs-fuse | fuse.s3fs)
+            data_risk="it is on a network file system ($fs_type)"
+            ;;
+    esac
+fi
+if [ -n "$data_risk" ]; then
+    export ANVIL_SQLITE_WAL=false
+    log "Warning: the data folder is not on this computer's own disk: $data_risk. A database kept on a network drive or in a sync folder can be damaged. Keep your backups up to date, and move the data folder to this computer's own disk when you can."
+    echo "$app_name: warning: the data folder ($data) is not on this computer's own disk: $data_risk. A database kept there can be damaged; keep your backups up to date." >&2
+    printf '%s\n' "$data_risk" > "$data/location-warning.txt" 2> /dev/null || true
+else
+    rm -f "$data/location-warning.txt" "$data/location-warning.shown" 2> /dev/null || true
+fi
+
 # The environment the server and artisan both get. Names follow config/anvil.php
 # and .env.example, plus the storage override. ANVIL_INSTALL_DIR tells the app where
 # its program folder is (the updater needs it). XDG_DATA_HOME and XDG_CONFIG_HOME

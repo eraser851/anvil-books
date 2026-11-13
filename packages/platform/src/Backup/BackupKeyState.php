@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Backup;
 
+use Anvil\Core\Clock;
 use Anvil\Platform\AtomicFile;
 use Anvil\Platform\DataDirectory;
 use Anvil\Platform\StorageException;
@@ -131,7 +132,7 @@ final class BackupKeyState
 
     private static function now(): string
     {
-        return CarbonImmutable::now('UTC')->format('Y-m-d\TH:i:s\Z');
+        return Clock::utc()->format('Y-m-d\TH:i:s\Z');
     }
 
     private static function isTime(string $at): bool

@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Http\Controllers;
 
+use Anvil\Core\Clock;
 use Anvil\Platform\Backup\BackupException;
 use Anvil\Platform\Backup\BackupFormat;
 use Anvil\Platform\Backup\BackupKeyFile;
@@ -14,8 +15,8 @@ use Anvil\Platform\Backup\CatchUp;
 use Anvil\Platform\Backup\KeyCopy;
 use Anvil\Platform\Backup\KeySource;
 use Anvil\Platform\Backup\Retention;
+use Anvil\Platform\Support\TimeZoneList;
 use Anvil\Platform\Transfer\TransferException;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,6 +85,7 @@ class BackupsController
                 'catchUpHours' => CatchUp::hours(),
             ],
             'retention' => Retention::fromConfig(),
+            'clock' => TimeZoneList::label(Clock::zone()),
         ]);
     }
 
@@ -287,7 +289,8 @@ class BackupsController
     private function when(string $iso): string
     {
         try {
-            return CarbonImmutable::parse($iso, 'UTC')->format('Y-m-d H:i').' UTC';
+            // On the install's own clock, with its name: "2026-11-10 21:12 CST".
+            return Clock::shown($iso);
         } catch (Throwable) {
             // The run log is a file that a person can edit; a time that is not a time must not break the page.
             return '(unknown time)';

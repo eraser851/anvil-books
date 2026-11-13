@@ -306,6 +306,44 @@ class AppearancePageTest extends TestCase
         ];
     }
 
+    /**
+     * What the page script needs to keep the form in step with the page (its own
+     * behaviour is in tests/browser/behaviours.cjs).
+     */
+    public function test_the_custom_card_names_the_theme_the_page_goes_to_after_a_one_mode_theme(): void
+    {
+        // With no Custom theme saved: a theme with both modes (here the product's default).
+        $html = $this->withUnencryptedCookies(['anvil_palette' => 'terminal'])->get('/settings/appearance')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/id="palette-custom"[^>]*\sdata-page-palette="harbor"/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="palette-custom"[^>]*data-page-href=/', $html);
+        $this->assertSame(1, substr_count($html, 'data-page-palette='), 'only the Custom card names one');
+        $this->assertStringNotContainsString('data-keep-choices', $html);
+
+        // With one saved: the person's own Custom colors, and their stylesheet.
+        $saved = $this->post('/settings/appearance', $this->customInput());
+        $hash = CustomTheme::make('#c0392b', '#223344', 'warm', 'source-serif-4', 'round')->hash();
+
+        $html = $this->withUnencryptedCookies(['anvil_palette' => 'hearth'])
+            ->withCookie('anvil_custom', $saved->getCookie('anvil_custom')->getValue())
+            ->get('/settings/appearance')
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('~id="palette-custom"[^>]*\sdata-page-palette="custom"\s+data-page-href="[^"]*/appearance/custom\.css\?v='.$hash.'"~', $html);
+    }
+
+    public function test_a_form_that_comes_back_with_errors_is_marked_to_keep_what_was_chosen(): void
+    {
+        $html = $this->followingRedirects()
+            ->from('/settings/appearance')
+            ->post('/settings/appearance', $this->customInput(['accent' => 'red']))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/<form[^>]*data-appearance-form[^>]*\sdata-keep-choices/', $html);
+    }
+
     public function test_a_failed_save_shows_the_errors_and_keeps_what_was_typed(): void
     {
         $response = $this->followingRedirects()

@@ -10,11 +10,21 @@
 // sets data-mode-locked: the page is drawn in that mode, the Mode button is off
 // and says why, and the person's own mode (data-theme-mode) is kept for when
 // another theme is chosen.
+//
+// Every change is also announced on the document as an "anvil:look" event
+// ({ kind: 'mode' or 'palette', persist }), so a form that shows the same choices
+// (Settings > Appearance) can stay in step with the sidebar's Theme list and Mode
+// button instead of posting an old choice back.
 
 const THEME_COOKIE = 'anvil_theme';
 const PALETTE_COOKIE = 'anvil_palette';
 const MODES = ['light', 'dark', 'system'];
 const MODE_LABELS = { light: 'Light', dark: 'Dark', system: 'System' };
+
+// Follow Omarchy asks the server whether the desktop's theme changed when the
+// window comes back into focus, but at most once in this long.
+const OMARCHY_EVERY_MS = 60 * 1000;
+let omarchyAskedAt = 0;
 
 const root = document.documentElement;
 const deviceDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -27,6 +37,11 @@ function writeCookie(name, value) {
 
 function lockedMode() {
   return root.dataset.modeLocked || null;
+}
+
+/** Tell the page that the look changed: which part, and whether the choice was kept in a cookie. */
+function announce(kind, persist) {
+  document.dispatchEvent(new CustomEvent('anvil:look', { detail: { kind, persist } }));
 }
 
 function paletteLabel() {
@@ -77,6 +92,7 @@ export function applyMode(mode, persist = true) {
   }
 
   syncToggles(mode);
+  announce('mode', persist);
 }
 
 function syncPaletteSelects(palette) {
@@ -153,11 +169,14 @@ export async function applyPalette(palette, { persist = true, href = null, lock 
 
   syncPaletteSelects(palette);
   syncToggles(root.dataset.themeMode || 'system');
+  announce('palette', persist);
 }
 
 /**
  * Follow Omarchy: when the window comes back into focus, ask whether the Omarchy
- * theme has changed since the page was drawn, and if so use the new colors.
+ * theme has changed since the page was drawn, and if so use the new colors. Only
+ * while Follow Omarchy is the theme, and at most once a minute: a window that is
+ * clicked in and out of does not ask the server each time.
  */
 async function checkOmarchy() {
   const link = document.querySelector('link[data-omarchy-theme][data-status]');
@@ -165,6 +184,14 @@ async function checkOmarchy() {
   if (root.dataset.palette !== 'omarchy' || !link) {
     return;
   }
+
+  const now = Date.now();
+
+  if (omarchyAskedAt !== 0 && now - omarchyAskedAt < OMARCHY_EVERY_MS) {
+    return;
+  }
+
+  omarchyAskedAt = now;
 
   try {
     const response = await fetch(link.dataset.status, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });

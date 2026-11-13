@@ -16,7 +16,7 @@ These files can be in it. Each is written in one step, so a file is either the o
 | `setup-open.txt` | Desktop app only, and only for a moment: a copy of the setup code that the launcher writes just before it opens the app's window, readable only by you. The setup page reads it once, for a request from the same computer, deletes it, and opens setup without the code being typed. It is ignored when it is more than two minutes old, and removed when setup finishes. |
 | `app.key` | The application key, for installs whose environment does not set `APP_KEY`. The first page visit makes it: `base64:` followed by 32 random bytes. It is never replaced; a damaged one is left as it is, because a new key could not read what the old one protected. Back it up with the rest of the folder. The desktop app keeps its key here too. |
 | `install.json` | When setup finished and for which product: `installed_at` (UTC, like `2026-10-16T12:00:00Z`) and `product` (`books`). The site counts as installed only if this file exists, can be read as JSON, has both fields and names this product. Until then, every page goes to `/install`. |
-| `settings.json` | The answers from the wizard, and nothing else (see below). Settings > Branding can change the business name and address in it later. |
+| `settings.json` | The answers from the wizard, and nothing else (see below). Settings > Branding can change the business name and address in it later, and Settings > General the time zone. |
 | `branding.json` | The install's accent color, set in Settings > Branding (see [branding](#branding)). It holds only the fields it knows, today just `accent`, and is deleted when the accent goes back to the default. Not there until an accent has been saved. |
 | `branding/logo.png` | The logo uploaded in Settings > Branding, already checked and redrawn as a PNG of at most 1024 pixels on its longest side. It is served by the app and is never in `public/`. Not there until a logo has been uploaded. |
 | `exports/` | Exports made by `php artisan anvil:export` when you do not name a file, and the hidden temporary files (names start with `.anvil-export-`) of an export in progress, which the next export deletes once they are an hour old. An export holds the password hashes of the accounts and all of your business data, so treat the folder like a backup. Not there until an export has been made. See [backup and restore](backup-restore.md). |
@@ -37,15 +37,28 @@ These files can be in it. Each is written in one step, so a file is either the o
 | `database.host`, `database.port`, `database.database`, `database.username`, `database.password` | MySQL and MariaDB only |
 | `business.name` | The business name |
 | `business.address` | The address, or `null` if none was given |
+| `timezone` | The install's time zone, as PHP names it, such as `America/Chicago` (see [the time zone](#the-time-zone)). `UTC` when none was chosen. |
 | `chart_of_accounts` | `template`, `empty` or `import-later` |
 
 **The database password is stored in `settings.json` in plain text,** because the application needs it to connect. Treat the file, and any backup of it, like a password. It is never shown on a page or written to a log. The owner's name, email address and password are not in this file: the owner is a row in the `users` table, with the password stored only as a hash.
 
 **Starting setup again.** Deleting `install.json` makes the site open the setup wizard again, with a new setup code. Setup will not finish while the database already holds an account, so it cannot add a second owner to a database that has one. Importing an export (see [backup and restore](backup-restore.md)) has the same rule: it only goes into a database that holds no data.
 
-**Exports do not carry `settings.json` whole.** An export holds its `business` and `chart_of_accounts` fields and never its `database` section, so the database password is never in an export. An import writes the importing install's own `database` section back into the new `settings.json`.
+**Exports do not carry `settings.json` whole.** An export holds its `business`, `timezone` and `chart_of_accounts` fields and never its `database` section, so the database password is never in an export. An import writes the importing install's own `database` section back into the new `settings.json`.
 
 The repository's `.gitignore` ignores `settings.json`, `install.json` and `branding.json` wherever they are, and everything in `storage/app` (which is where `branding/logo.png` is by default). They must never be committed.
+
+## The time zone
+
+An install has one time zone, for everyone who uses it. It decides three things and nothing else: which date is "today" (the date a new entry starts with, what is due today), which month is "this month", and the clock the times on a page are read on. Without it those follow UTC, so in a United States evening "today" is already tomorrow.
+
+- **Setup asks for it** on the "Your business" step. The list starts at your browser's own time zone, and the hint says so; with JavaScript off it starts at UTC and asks you to choose.
+- **Settings > General** (owner only) changes it later. The list is every time zone the server's PHP knows, as cities grouped by region, and under it the page shows the time it is there now, so a wrong choice is seen at once.
+- **Nothing that is saved changes.** A date is stored as a plain date and a moment as a UTC timestamp, as before, and backup file names stay in UTC. Only "today", "this month" and the times shown follow the setting.
+- **It travels with your data:** an export and a backup carry it, and an import or a restore keeps it.
+- **The daily backup follows it** unless `ANVIL_BACKUP_TIMEZONE` names another clock (see [backups](#backups)): 02:30 is half past two at night where you are.
+
+For developers: the one place that knows the time zone is `Anvil\Core\Clock`, and `php scripts/check-clock.php` fails on product or package code that asks the system clock instead (see [scripts](../scripts/README.md#the-clock-check)).
 
 ## Branding
 
@@ -73,7 +86,7 @@ Encrypted backups are described in [backup and restore](backup-restore.md). Thei
 | `ANVIL_BACKUP_DIR` | The folder backups are kept in. It must be outside `public/`. | `backups` in the data folder |
 | `ANVIL_BACKUP_SCHEDULE` | Whether the scheduler makes a backup every day. `false` switches it off. | `true` |
 | `ANVIL_BACKUP_TIME` | When, as `HH:MM` on a 24-hour clock. A value that is not a time falls back to the default. | `02:30` |
-| `ANVIL_BACKUP_TIMEZONE` | The time zone of that time, like `America/Chicago`. | The application's time zone (`UTC` unless changed) |
+| `ANVIL_BACKUP_TIMEZONE` | The time zone of that time, like `America/Chicago`. Leave it unset unless the backups must run on another clock than the install's. | The install's own time zone ([Settings > General](#the-time-zone); `UTC` until one is chosen) |
 | `ANVIL_BACKUP_CATCH_UP` | Whether the catch-up check makes a daily backup that a switched-off computer missed (see [a missed backup](backup-restore.md#a-missed-backup-the-catch-up-check)). `false` switches the check off and leaves the daily backup alone. It also needs `ANVIL_BACKUP_SCHEDULE`. | `true` |
 | `ANVIL_BACKUP_CATCH_UP_HOURS` | How old the newest backup may be, in whole hours from 1 to 8760, before the check makes one (after the daily time has passed). A value that is not one is 24. Below 24 on a server means more than one backup a day. | `24` |
 | `ANVIL_BACKUP_KEEP_DAILY`, `ANVIL_BACKUP_KEEP_WEEKLY`, `ANVIL_BACKUP_KEEP_MONTHLY` | How many days, weeks and months of backups are kept (the newest backup of each). The newest backup is always kept, whatever these say. | `7`, `4`, `12` |
@@ -117,5 +130,11 @@ Where the database comes from depends on whether the environment names one:
 Either way, finishing setup gets the database ready by itself: it creates the SQLite file if needed, runs the migrations, and then makes the owner account. No command line is needed. If the database cannot be reached, or the tables cannot be made, setup says so in plain words and changes nothing.
 
 Before setup has finished, the app keeps its sessions and its rate-limit counts in files, because the database may have no tables yet.
+
+**SQLite's safety settings.** Every SQLite connection waits up to five seconds for another writer instead of failing at once, and on this computer's own disk it uses write-ahead logging (see [SQLite's two extra files](databases.md#sqlites-two-extra-files)). One setting decides the second by hand:
+
+| Setting | What it does | Default |
+|---|---|---|
+| `ANVIL_SQLITE_WAL` | `false` keeps write-ahead logging off; `true` switches it on regardless. Set `false` when the data folder is somewhere the app cannot see is unsafe, such as a network drive that has a drive letter on a server. The desktop launchers and the container image set it themselves. | not set: the app decides (on, unless it runs in a container or finds the database on a network drive or in a synced folder) |
 
 See also: [branding and themes](branding-theming.md), [databases](databases.md), [security model](security-model.md).

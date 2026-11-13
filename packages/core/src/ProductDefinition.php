@@ -35,6 +35,10 @@ use RuntimeException;
  *                  the sidebar's accent ("own"; may be empty)
  *     transfer     excluded_tables: tables of the product's own that exports and
  *                  backups leave out, each with the reason
+ *     source       (optional) url: where the project's source code is (an https address);
+ *                  version_url: the address of one version's source, with {version}
+ *                  where the version goes (may be left out). Settings > About links
+ *                  to it, so no page or class names the address or whose it is.
  *     icons        (optional) folder: where the product's icons are, relative to the
  *                  application (resources/icons); tile: the icon's tile color, as #rrggbb.
  *                  The folder must hold every file of ICON_FILES (with <id> the product
@@ -100,6 +104,8 @@ final class ProductDefinition
         public readonly string $menuGenericName = '',
         public readonly array $menuCategories = [],
         public readonly array $menuKeywords = [],
+        public readonly ?string $sourceUrl = null,
+        public readonly ?string $sourceVersionUrl = null,
     ) {}
 
     /**
@@ -271,6 +277,8 @@ final class ProductDefinition
             throw new RuntimeException("The product definition's palette cannot be {$palette}: a product starts in one of the eight themes or High contrast.");
         }
 
+        [$sourceUrl, $sourceVersionUrl] = self::source($data);
+
         [$iconFolder, $iconTile] = [null, null];
 
         if (array_key_exists('icons', $data)) {
@@ -303,7 +311,41 @@ final class ProductDefinition
             menuGenericName: $menuGenericName,
             menuCategories: $menuCategories,
             menuKeywords: $menuKeywords,
+            sourceUrl: $sourceUrl,
+            sourceVersionUrl: $sourceVersionUrl,
         );
+    }
+
+    /**
+     * source: where the source code is, and where one version's is. Both are put
+     * into a link, so each must be a plain https address: no spaces, quotes, angle
+     * brackets or control characters.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{0: string|null, 1: string|null}
+     *
+     * @throws RuntimeException an address is wrong
+     */
+    private static function source(array $data): array
+    {
+        if (! array_key_exists('source', $data)) {
+            return [null, null];
+        }
+
+        $source = $data['source'];
+        $address = '~^https://[^\s"\'<>\\\\\x00-\x1f\x7f]{1,300}$~D';
+
+        if (! is_array($source) || ! is_string($source['url'] ?? null) || preg_match($address, $source['url']) !== 1) {
+            throw new RuntimeException('The product definition\'s source.url must be an https address, with no spaces or quotes.');
+        }
+
+        $version = $source['version_url'] ?? null;
+
+        if ($version !== null && (! is_string($version) || preg_match($address, $version) !== 1 || ! str_contains($version, '{version}'))) {
+            throw new RuntimeException('The product definition\'s source.version_url must be an https address with {version} where the version goes.');
+        }
+
+        return [$source['url'], $version];
     }
 
     /**

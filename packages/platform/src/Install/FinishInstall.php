@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Install;
 
+use Anvil\Core\Clock;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\SettingsStore;
 use Anvil\Platform\SetupCode;
@@ -24,7 +25,8 @@ use Throwable;
  *       - writes `settings.json` in the data folder: the chosen database (unless
  *         the environment names one), then what each of the product's setup steps
  *         saves (see SetupSteps; in Books, the business name and address and the
- *         chart-of-accounts choice);
+ *         chart-of-accounts choice), and the install's time zone, which the
+ *         organization step asked for (UTC when it was not asked);
  *  3. last, once the owner is committed, writes the `install.json` marker, which
  *     makes the site count as installed;
  *  4. deletes the setup code.
@@ -72,6 +74,7 @@ final class FinishInstall
         $settings = [
             ...($chosen === null ? [] : ['database' => $chosen]),
             ...array_map(static fn (array $step): mixed => $step[0]->settingsValue($step[1]), $answers),
+            'timezone' => self::timezone($wizard),
         ];
 
         $users = (string) config('auth.providers.users.model');
@@ -114,6 +117,14 @@ final class FinishInstall
         }
 
         $this->code->forget();
+    }
+
+    /** The time zone chosen on the organization step, or UTC when there is none that PHP knows. */
+    private static function timezone(Wizard $wizard): string
+    {
+        $zone = $wizard->data('business')['timezone'] ?? null;
+
+        return is_string($zone) && Clock::isZone($zone) ? $zone : Clock::DEFAULT_ZONE;
     }
 
     /**

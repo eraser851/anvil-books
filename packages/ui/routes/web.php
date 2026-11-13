@@ -15,7 +15,8 @@ Route::middleware('web')->group(function (): void {
         Route::get('/settings/appearance', [AppearanceController::class, 'edit'])->name('appearance.edit');
         Route::post('/settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
         Route::get('/settings/appearance/preview', [AppearanceController::class, 'preview'])->name('appearance.preview');
-        Route::get('/settings/appearance/use-everyone', [AppearanceController::class, 'useEveryone'])->name('appearance.use-everyone');
+        // It clears the person's own choices, so it is a form with the usual token, never an address to open.
+        Route::post('/settings/appearance/use-everyone', [AppearanceController::class, 'useEveryone'])->name('appearance.use-everyone');
         Route::post('/settings/appearance/everyone', [AppearanceController::class, 'updateEveryone'])->name('appearance.everyone.update');
     });
 

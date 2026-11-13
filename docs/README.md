@@ -17,8 +17,8 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 - [Upgrading](upgrade.md): moving to a newer version safely.
 - [Updates](updates.md): installing an update in the desktop app (built, and run on real desktop builds on GitHub): the checks, the backup first, the swap, the automatic rollback, and the signed package format.
 - [Backup and restore](backup-restore.md): encrypted and scheduled backups (with a catch-up for a missed day), saving a copy of the key, checking and restoring them (also on the setup pages), keeping the right number, and export and import (all built), with both file formats.
-- [Databases](databases.md): SQLite, MySQL 8 and MariaDB 11.8, which to choose, and what the database scaffold does so far.
-- [Configuration](configuration.md): the settings you can change.
+- [Databases](databases.md): SQLite, MySQL 8 and MariaDB 11.8, which to choose, why a SQLite database belongs on the computer's own disk, and what the database scaffold does so far.
+- [Configuration](configuration.md): the settings you can change, the data folder and the install's time zone.
 - [Branding and themes](branding-theming.md): your business name, logo and accent color; the eight themes, Terminal and Hearth, Custom, following Omarchy, fonts, the look for everyone and the accent ramp; the app's icon.
 - [Accessibility](accessibility.md): what is checked (WCAG 2.2 AA), the keyboard walk through every form, and how to report a problem.
 

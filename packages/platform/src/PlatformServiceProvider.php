@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform;
 
+use Anvil\Core\Clock;
 use Anvil\Core\Product;
 use Anvil\Core\RecordSchemaFingerprint;
 use Anvil\Platform\Backup\BackupLine;
@@ -35,7 +36,6 @@ use Anvil\Platform\Update\UpdateTarget;
 use Anvil\Ui\InstallAccent;
 use Anvil\Ui\InstallAppearance;
 use Anvil\Ui\Palettes;
-use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -59,16 +59,18 @@ use Throwable;
  *
  *  - the defaults in config/anvil.php of this package (the data folder,
  *    backups, updates, payments, the logo and the setup steps);
- *  - the settings that come from the data folder (see LiveConfiguration);
+ *  - the settings that come from the data folder (see LiveConfiguration), and the
+ *    install's time zone for the shared clock (Anvil\Core\Clock);
  *  - the views, as anvil-platform::...;
  *  - the pages in routes/web.php of this package, with their rate limits;
  *  - the commands, and the daily backup and its catch-up in Laravel's scheduler;
- *  - who may use the Branding, Export, Backups and Updates pages (the owner; see Owner);
+ *  - who may use the General, Branding, Export, Backups and Updates pages (the owner; see Owner);
  *  - the health check at /up;
  *  - the install's accent color for the design system (Settings > Branding),
  *    and the look for everyone (appearance.json, Settings > Appearance);
  *  - the product's icons on every page, its web manifest, and the brand, the
- *    sign-in panel's line and the sidebar's backup line for the layouts;
+ *    sign-in panel's line, the sidebar's backup line and the printed page's top
+ *    line for the layouts;
  *  - the schema fingerprint recorded after every migration run.
  */
 class PlatformServiceProvider extends ServiceProvider
@@ -91,6 +93,10 @@ class PlatformServiceProvider extends ServiceProvider
         // are counted before setup: read from the data folder, before anything
         // connects or encrypts.
         LiveConfiguration::apply($this->app);
+
+        // The shared clock reads the install's time zone from settings.json in the data
+        // folder, each time it is asked, so a change in Settings > General is seen at once.
+        Clock::zoneFrom(static fn (): ?string => (new SettingsStore)->timezone());
 
         // The reverse proxies that are believed about where a request came from (ANVIL_TRUSTED_PROXIES).
         TrustedProxies::apply();
@@ -155,6 +161,9 @@ class PlatformServiceProvider extends ServiceProvider
         // Export holds the whole database, every account's password hash included.
         Gate::define('manage-export', static fn (Authenticatable $user): bool => Owner::is($user));
 
+        // General holds the install's time zone: what "today" is, for everyone.
+        Gate::define('manage-general', static fn (Authenticatable $user): bool => Owner::is($user));
+
         // Branding is the name, logo and accent color everyone sees.
         Gate::define('manage-branding', static fn (Authenticatable $user): bool => Owner::is($user));
 
@@ -181,9 +190,11 @@ class PlatformServiceProvider extends ServiceProvider
             $view->with('promise', self::promise());
         });
 
-        // The sidebar's backup line, for people who may manage backups.
+        // The sidebar's backup line, for people who may manage backups; and the one small
+        // line at the top of a printed page.
         View::composer('anvil-ui::layouts.app', function (ViewContract $view): void {
             $view->with('sidebarStatus', self::backupLine());
+            $view->with('printLine', self::printLine());
         });
     }
 
@@ -211,6 +222,22 @@ class PlatformServiceProvider extends ServiceProvider
     }
 
     /**
+     * The line at the top of a printed page: whose page it is, the product, and the
+     * day it was printed, on the install's own clock ("Juniper Lane Studio · Anvil
+     * Books · Printed November 10, 2026"). It is not shown on a screen.
+     */
+    private static function printLine(): string
+    {
+        try {
+            $business = (new SettingsStore)->business()['name'] ?? null;
+        } catch (Throwable) {
+            $business = null;
+        }
+
+        return implode(' · ', array_filter([$business, Product::name(), 'Printed '.Clock::now()->format('F j, Y')]));
+    }
+
+    /**
      * The sidebar's backup line, or null for someone who may not manage backups (or
      * when it cannot be worked out, which never stops a page).
      *
@@ -228,7 +255,7 @@ class PlatformServiceProvider extends ServiceProvider
             return BackupLine::describe(
                 (new BackupRuns)->all(),
                 (new KeySource)->isSet(),
-                CarbonImmutable::now('UTC'),
+                Clock::now(),
                 route('backups.show', absolute: false),
             );
         } catch (Throwable) {

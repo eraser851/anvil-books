@@ -18,6 +18,7 @@
       last       the last run, or null
       runs       the latest runs
       schedule   enabled, time, timezone, catchUp (the check for a missed backup is on), catchUpHours
+      clock      the name of the install's time zone, which the times are shown in
       retention  how many days, weeks and months are kept
 --}}
 
@@ -231,7 +232,7 @@
                 @else
                     <div class="table-wrap">
                         <table class="table-stack">
-                            <caption>Newest first. Times are UTC.</caption>
+                            <caption>Newest first. Times are on this install's clock: {{ $clock }}.</caption>
                             <thead>
                                 <tr>
                                     <th scope="col">Backup</th>
@@ -303,7 +304,7 @@
                 @else
                     <div class="table-wrap">
                         <table class="table-stack">
-                            <caption>Latest first. Times are UTC. A failure says why, in words that never include the key.</caption>
+                            <caption>Latest first. Times are on this install's clock: {{ $clock }}. A failure says why, in words that never include the key.</caption>
                             <thead>
                                 <tr>
                                     <th scope="col">When</th>

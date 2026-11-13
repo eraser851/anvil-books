@@ -10,12 +10,14 @@ Status: built for the pages that exist today (setup, sign-in, the home page, the
 - **Text contrast** of at least 4.5:1 (body text at least 7:1) in every theme, both modes, checked by `php artisan anvil:contrast`. A Custom theme, and a theme worked out from Omarchy, cannot fail it.
 - **Targets of at least 24 px.** Checkboxes and radio buttons are clicked through their labels.
 - **Windows contrast themes** (forced colors): borders, the focus outline, the chosen theme and the current page stay visible.
-- **Phones and zoom:** every page works at 320 px wide (what a 1280 px window shows at 400% zoom) without scrolling sideways. Tables become short labelled lists on narrow screens, and a region that still scrolls sideways can be reached and scrolled with the keyboard.
+- **Phones and zoom:** every page works at 320 px wide (what a 1280 px window shows at 400% zoom) without scrolling sideways. Tables become short labelled lists on narrow screens, and a region that still scrolls sideways can be reached and scrolled with the keyboard. Up to 1050 px the theme, the mode and Sign out are in one menu beside the name ("Theme and account"), a disclosure that works without JavaScript; the page links stay in sight.
+- **Printing:** dark ink on white paper from every theme, light or dark, at 7:1 or more, without the navigation and the buttons, with table rows kept whole.
 - **Motion** only plays when the computer has not asked for reduced motion.
 
 ## How it is checked
 
 - **The browser test** (`npm run test:browser`, in `tests/browser`) opens every page in every theme, light and dark, at 320, 390, 768 and 1280 px, in a real browser. On each it runs axe-core's WCAG 2.0, 2.1 and 2.2 A and AA rules and tabs through every control to check its focus outline. It also checks the points above that axe cannot see (errors tied to their fields, the landmarks and skip link, target sizes, forced colors), and that nothing is cut and nothing scrolls sideways. CI runs a sample of it on every pull request and all of it on `main`. It found 101 problems on the pages as they were before 0.5; it finds none now.
+- **The behaviours test** (`npm run test:behaviours`, also in `tests/browser`) checks, in the same real browser, what a page does rather than how it reads: the phone menu (also with JavaScript off), the printed page from dark themes, the Appearance form staying in step with the sidebar, the mode choice coming back after a dark-only theme, and the setup wizard's time zone list.
 - **The PHP tests** check the markup of every page on the server: labels, `aria-invalid` and `aria-describedby` on fields with errors, and no inline scripts or styles.
 - **A keyboard walk** (below) through every form, done with Tab, Shift+Tab, typing, the arrow keys, Space and Enter only.
 
@@ -23,22 +25,26 @@ Status: built for the pages that exist today (setup, sign-in, the home page, the
 
 Done on a fresh install at 1280 px, with nothing but the keyboard: setup was completed from the setup code to "Finish setup", then signing in, then every Settings page. Every stop showed its focus outline. A group of radio buttons is one stop (the arrow keys move within it, Space chooses).
 
+**Changed since the walk, and not walked again by hand** (the browser test tabs through each of these pages and checks every stop's outline): the welcome page's "Installing on a server?", the time zone on the business step, General and About in the sidebar and their pages, and the phone menu. The tables below list the stops as they are now.
+
 | Page | The stops, in order |
 |---|---|
-| Setup: welcome | Skip to the page · Anvil Books · Setup code · Continue |
+| Setup: welcome | Skip to the page · Anvil Books · Setup code · Installing on a server? · Continue |
 | Setup: database | Skip to the page · Anvil Books · Back · Continue |
 | Setup: owner | Skip to the page · Anvil Books · "import it" · "restore it" · Your name · Email address · Password · Type the password again · Back · Continue |
-| Setup: business | Skip to the page · Anvil Books · Business name · Address · Back · Continue |
+| Setup: business | Skip to the page · Anvil Books · Business name · Address · Time zone · Back · Continue |
 | Setup: chart of accounts | Skip to the page · Anvil Books · the chart choices (one group) · Back · Continue |
 | Setup: review and finish | Skip to the page · Anvil Books · Back · Finish setup |
 | Sign in | Skip to the page · Anvil Books · Email address · Password · Sign in |
 
-Every page with the sidebar starts the same way: Skip to the page · Anvil Books · Home · Appearance · Branding · Export · Backups · Updates · Design system · the backup line's link · Theme · Color mode · Sign out. Then:
+Every page with the sidebar starts the same way: Skip to the page · Anvil Books · Home · General · Appearance · Branding · Export · Backups · Updates · Design system · About · the backup line's link · Theme · Color mode · Sign out. (Up to 1050 px wide: Skip to the page · Anvil Books · Theme and account, which opens Theme · Color mode · Sign out · then the links.) Then:
 
 | Page | The stops after the sidebar |
 |---|---|
 | Home | Appearance settings · Branding settings · See every component |
-| Settings: Appearance | Just for you · Preview · Fonts · For everyone · Use the look for everyone · Light or dark (one group) · Theme (one group) · Headings · Body text · Save appearance · Cancel · then, for the owner: Theme · Light or dark (one group) · Headings · Body text · Save for everyone |
+| Settings: General | Time zone · Save |
+| Settings: About | Settings › Updates · Read the license · The source code of this version |
+| Settings: Appearance | Just for you · Preview · Fonts · For everyone · Use the look for everyone (a button) · Light or dark (one group) · Theme (one group) · Headings · Body text · Save appearance · Cancel · then, for the owner: Theme · Light or dark (one group) · Headings · Body text · Save for everyone |
 | Settings: Branding | Business name · Address · Save business details · Choose a picture · Upload logo · Pick the accent color · Accent color · Save accent color |
 | Settings: Export | Download an export |
 | Settings: Backups (no key yet) | Create a key file |

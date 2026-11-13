@@ -467,9 +467,85 @@ function Clear-CachedConfig {
 
 # The environment the server and php.exe both get. Names follow config/anvil.php
 # and .env.example, plus the storage override. PHPRC makes both programs read the
+# Why the data folder is not on this computer's own disk, in a few words, or '' when
+# nothing says so. A SQLite database on a network drive, or in a folder a sync program
+# copies (OneDrive, Dropbox and the like), can be damaged: such places do not keep its
+# locks, and a sync program copies the file while it is being written. It looks at the
+# path (a network share's name, a sync program's folder name), at the drive (a drive
+# letter that is a network drive), and at the folders OneDrive names in the environment.
+# It cannot see a sync or backup program that watches an ordinary folder.
+function Get-DataFolderRisk {
+    param([string]$Folder)
+    try {
+        $full = [System.IO.Path]::GetFullPath($Folder)
+        if ($full.StartsWith('\\')) {
+            return 'it is on a network share'
+        }
+        $root = [System.IO.Path]::GetPathRoot($full)
+        if (-not [string]::IsNullOrEmpty($root)) {
+            $drive = New-Object System.IO.DriveInfo -ArgumentList $root
+            if ($drive.DriveType -eq [System.IO.DriveType]::Network) {
+                return 'it is on a network drive (' + $root.TrimEnd('\') + ')'
+            }
+        }
+        $inside = $full.TrimEnd('\') + '\'
+        foreach ($name in @('OneDrive', 'OneDriveConsumer', 'OneDriveCommercial')) {
+            $sync = [Environment]::GetEnvironmentVariable($name)
+            if (-not [string]::IsNullOrWhiteSpace($sync)) {
+                if ($inside.StartsWith($sync.TrimEnd('\') + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    return 'it is in a folder a sync program copies (OneDrive)'
+                }
+            }
+        }
+        foreach ($part in $full.Split('\')) {
+            if ($part -match '^(OneDrive( - .+)?|Dropbox( \(.+\))?|Google Drive|GoogleDrive|My Drive|iCloudDrive|iCloud Drive|Nextcloud|ownCloud|pCloud Drive|pCloudDrive|Box|Box Sync|MEGA|MEGAsync|Syncthing|Seafile|Tresorit|Proton Drive)$') {
+                return "it is in a folder a sync program copies ($part)"
+            }
+        }
+    } catch {
+        # A folder that cannot be looked at is no reason to stop the app.
+    }
+    return ''
+}
+
+# Says so when the data folder is on a network drive or in a synced folder: in the log
+# at every start, and in a box the first time (and again if the reason changes; what was
+# shown is kept in location-warning.txt in the data folder). Never while a command or an
+# update runs, which has no one to show a box to.
+function Show-DataFolderWarning {
+    param([string]$DataDirectory)
+    $risk = Get-DataFolderRisk -Folder $DataDirectory
+    if ($risk -eq '') {
+        return
+    }
+    $message = "The data folder of $AppName is not on this computer's own disk: $risk. A database kept on a network drive or in a sync folder can be damaged. Keep your backups up to date, and move the data folder to this computer's own disk when you can. The folder is: $DataDirectory"
+    Write-LauncherLog -Message $message
+    $marker = Join-Path $DataDirectory 'location-warning.txt'
+    $seen = ''
+    try {
+        if (Test-Path -LiteralPath $marker) {
+            $seen = [System.IO.File]::ReadAllText($marker).Trim()
+        }
+    } catch {
+        $seen = ''
+    }
+    if ($NoOpen -or $Artisan -or $ApplyUpdate -or $Update -ne '' -or $seen -eq $risk) {
+        return
+    }
+    try {
+        [System.IO.File]::WriteAllText($marker, $risk)
+        Add-Type -AssemblyName System.Windows.Forms
+        [void][System.Windows.Forms.MessageBox]::Show($message, $AppName, 'OK', 'Warning')
+    } catch {
+        # The log has it.
+    }
+}
+
 # php.ini in the install folder. ANVIL_INSTALL_DIR tells the app where its program
 # folder is, which the updater needs. XDG_DATA_HOME and XDG_CONFIG_HOME move the
 # files Caddy would otherwise keep in its own folder inside the roaming application data.
+# ANVIL_SQLITE_WAL=false, when the data folder is on a network drive or in a synced
+# folder: the app then keeps SQLite's write-ahead log off (docs/databases.md).
 function Set-AppEnvironment {
     param(
         $Paths,
@@ -491,6 +567,10 @@ function Set-AppEnvironment {
     $env:APP_KEY = $AppKey
     $env:XDG_DATA_HOME = Join-Path $DataDirectory 'xdg\data'
     $env:XDG_CONFIG_HOME = Join-Path $DataDirectory 'xdg\config'
+    $risk = Get-DataFolderRisk -Folder $DataDirectory
+    if ($risk -ne '') {
+        $env:ANVIL_SQLITE_WAL = 'false'
+    }
 }
 
 # First-run step 4. Runs the migrations with the bundled php.exe ("frankenphp
@@ -914,6 +994,7 @@ function Start-App {
         [string]$BaseUrl
     )
     Write-LauncherLog -Message "Starting $AppName on port $PortNumber."
+    Show-DataFolderWarning -DataDirectory $DataDirectory
     Invoke-FirstRun -Paths $Paths -DataDirectory $DataDirectory -PortNumber $PortNumber
     $caddyfile = Copy-ServerConfig -Paths $Paths -DataDirectory $DataDirectory
 

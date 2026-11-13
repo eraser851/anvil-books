@@ -21,6 +21,11 @@
       owner           whether this person may set the look for everyone
       everyoneValues  that form's values
       everyoneChoices that form's theme list
+
+    For the page script (appearance.js): the form is marked data-keep-choices when it
+    comes back with errors (it then keeps what was chosen instead of reading the page's
+    own theme), and the Custom card names the theme the page goes to when Custom is
+    chosen after a one-mode theme (data-page-palette, data-page-href).
 --}}
 
 @use('Anvil\Ui\Fonts')
@@ -70,6 +75,18 @@
 
         return Palettes::description($key);
     };
+
+    // Custom is drawn on the page only once it is saved. Chosen after a one-mode theme, the
+    // page goes to this theme instead, so light or dark can be chosen again: the person's
+    // saved Custom colors, or else the look for everyone when it has both modes, or else
+    // the product's own default.
+    if ($appearance->hasSavedCustom()) {
+        $unlockedPalette = Palettes::CUSTOM;
+        $unlockedHref = route('appearance.custom', ['v' => $appearance->customHash()]);
+    } else {
+        $unlockedPalette = in_array($everyone->palette, Palettes::shipped(), true) && ! Palettes::isDarkOnly($everyone->palette) ? $everyone->palette : Palettes::default();
+        $unlockedHref = null;
+    }
 
     $firstCard = $cards[0] ?? 'harbor';
     $summaryFields = [
@@ -121,12 +138,14 @@
               data-preview-url="{{ route('appearance.preview') }}"
               data-presets="{{ json_encode($presets) }}"
               @if ($preview !== null) data-initial="{{ json_encode($preview) }}" @endif
+              @if ($errors->any()) data-keep-choices @endif
               novalidate>
             @csrf
 
             @include('anvil-ui::partials.error-summary', ['title' => 'Some choices need fixing', 'fields' => $summaryFields])
 
-            <p class="muted">These choices are yours, kept in this browser. <a href="{{ route('appearance.use-everyone') }}">Use the look for everyone</a> to clear them.</p>
+            {{-- The button belongs to the small form after this one (its "form" attribute): it posts, with the token. --}}
+            <p class="muted">These choices are yours, kept in this browser. <button type="submit" class="link-button" form="use-everyone-form">Use the look for everyone</button> to clear them.</p>
 
             {{-- The person's own mode, sent even while a one-mode theme switches the radios off. A radio, when on, comes later and wins. --}}
             <input type="hidden" name="theme" value="{{ $ownMode }}" data-own-mode>
@@ -179,6 +198,7 @@
                                        data-label="{{ Palettes::label($key) }}"
                                        @if ($cardLock !== null) data-mode-locked="{{ $cardLock }}" data-lock-note="{{ $cardNote }}" @endif
                                        @if ($key === Palettes::OMARCHY && $omarchy !== null) data-href="{{ AppearanceController::omarchyHref($omarchy) }}" @endif
+                                       @if ($key === Palettes::CUSTOM) data-page-palette="{{ $unlockedPalette }}" @if ($unlockedHref !== null) data-page-href="{{ $unlockedHref }}" @endif @endif
                                        @checked($chosen === $key)>
                                 <span class="palette-body">
                                     <span class="palette-chips" aria-hidden="true">
@@ -439,6 +459,11 @@
             </div>
         </form>
 
+        {{-- "Use the look for everyone": clearing the person's own choices is a change, so it is posted. --}}
+        <form id="use-everyone-form" method="post" action="{{ route('appearance.use-everyone') }}" hidden>
+            @csrf
+        </form>
+
         {{-- The look for everyone --}}
         @if ($owner)
             <form method="post" action="{{ route('appearance.everyone.update') }}" class="stack-lg" novalidate>
@@ -540,7 +565,7 @@
                 <div class="stack">
                     <p class="for-everyone-now"><strong>{{ $everyone->saved ? 'Set by the owner:' : 'Set for this install:' }}</strong> {{ $everyone->describe() }}</p>
                     @if ($appearance->ownChoices)
-                        <p>You are using your own choices in this browser. <a href="{{ route('appearance.use-everyone') }}">Use the look for everyone instead</a>.</p>
+                        <p>You are using your own choices in this browser. <button type="submit" class="link-button" form="use-everyone-form">Use the look for everyone instead</button>.</p>
                     @else
                         <p>You are using it in this browser.</p>
                     @endif

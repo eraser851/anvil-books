@@ -133,6 +133,7 @@ trait MovesAnInstall
         app(SettingsStore::class)->write([
             'database' => ['driver' => 'mysql', 'host' => 'source-host.example.test', 'port' => 3306, 'database' => 'source_books', 'username' => 'source_user', 'password' => self::SOURCE_DATABASE_PASSWORD],
             'business' => ['name' => 'Harbor Studio', 'address' => "1 Dock Road\nTown"],
+            'timezone' => 'America/Chicago',
             'chart_of_accounts' => 'template',
         ]);
 

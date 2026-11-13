@@ -37,6 +37,10 @@ class BackupCatchUpTest extends TestCase
         $this->useKeyFile();
         $this->makeTransferTables();
         $this->fillInstall();
+
+        // The times in these tests are on a UTC clock. The install they fill keeps Chicago
+        // time, which the daily backup would follow, so the backups' own time zone is named.
+        config(['anvil.backup.timezone' => 'UTC']);
     }
 
     /** @return list<array{at: string, trigger: string, status: string, file: string|null, bytes: int|null, error: string|null}> */

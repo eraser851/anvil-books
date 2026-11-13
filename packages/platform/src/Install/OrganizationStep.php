@@ -10,7 +10,9 @@ use Anvil\Platform\SettingsStore;
  * give one, of the business or household the install is for. The words come from
  * the product ("organization": business in Books, household in Keep). Its page is
  * /install/business, and it is saved as "business" in settings.json, which
- * Settings > Branding changes later and the home page shows.
+ * Settings > Branding changes later and the home page shows. The same page asks
+ * for the install's time zone, which is a field of its own in settings.json
+ * ("timezone"; see FinishInstall and Anvil\Core\Clock), not part of "business".
  */
 final class OrganizationStep implements SetupStep
 {

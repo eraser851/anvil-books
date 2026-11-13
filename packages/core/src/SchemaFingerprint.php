@@ -349,7 +349,7 @@ final class SchemaFingerprint
 
         $connection->table(self::TABLE)->insert([
             'fingerprint' => $fingerprint,
-            'recorded_at' => now(),
+            'recorded_at' => Clock::utc(),
             'app_version' => $appVersion,
         ]);
 

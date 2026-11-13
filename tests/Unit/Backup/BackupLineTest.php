@@ -3,6 +3,7 @@
 namespace Tests\Unit\Backup;
 
 use Anvil\Platform\Backup\BackupLine;
+use Anvil\Platform\SettingsStore;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,14 @@ class BackupLineTest extends TestCase
         parent::setUp();
 
         config(['anvil.backup.schedule' => true, 'anvil.backup.time' => '02:30', 'anvil.backup.timezone' => 'America/New_York']);
+
+        // The line is read on the install's own clock (Settings > General).
+        $this->installZone('America/New_York');
+    }
+
+    private function installZone(string $zone): void
+    {
+        app(SettingsStore::class)->write(['business' => ['name' => 'Test Studio'], 'timezone' => $zone]);
     }
 
     /** A run as the log keeps it. */
@@ -37,11 +46,50 @@ class BackupLineTest extends TestCase
         return BackupLine::describe($runs, $keySet, CarbonImmutable::parse($now, 'UTC'), self::HREF);
     }
 
-    public function test_a_backup_in_time_says_when_in_the_schedules_time_zone(): void
+    public function test_a_backup_in_time_says_when_on_the_installs_clock(): void
     {
         // 2026-10-28 01:12 UTC is 9:12 PM on October 27 in New York.
         $this->assertSame(['text' => 'Backed up today at 9:12 PM', 'link' => null, 'href' => null, 'tone' => null], $this->line([$this->backupRun('2026-10-28T01:12:00Z')], true, '2026-10-28T02:00:00Z'));
         $this->assertSame('Backed up yesterday at 2:30 AM', $this->line([$this->backupRun('2026-10-27T06:30:00Z')], true, '2026-10-28T12:00:00Z')['text']);
+    }
+
+    public function test_at_11_pm_in_chicago_a_backup_from_this_evening_is_from_today(): void
+    {
+        // The install is in Chicago and nothing names a time zone for the backups.
+        config(['anvil.backup.timezone' => null]);
+        $this->installZone('America/Chicago');
+
+        // 11 p.m. on November 10 in Chicago is 05:00 on November 11 in UTC; the backup was at 9:12 p.m.
+        $this->assertSame('Backed up today at 9:12 PM', $this->line([$this->backupRun('2026-11-11T03:12:00Z')], true, '2026-11-11T05:00:00Z')['text']);
+
+        // One made at 2:30 that morning (08:30 UTC) is also from today, not from yesterday.
+        $this->assertSame('Backed up today at 2:30 AM', $this->line([$this->backupRun('2026-11-10T08:30:00Z')], true, '2026-11-11T05:00:00Z')['text']);
+
+        // With no backup yet, the first one is tonight's 2:30 a.m., on the same clock.
+        $this->assertSame('First backup tonight at 2:30 AM', $this->line([], true, '2026-11-11T05:00:00Z')['text']);
+    }
+
+    public function test_a_time_zone_named_for_the_backups_decides_when_they_run_and_the_line_is_still_on_the_installs_clock(): void
+    {
+        // The backups run at 02:30 UTC (ANVIL_BACKUP_TIMEZONE); the business keeps Chicago time.
+        config(['anvil.backup.timezone' => 'UTC']);
+        $this->installZone('America/Chicago');
+
+        // 02:30 UTC on November 11 is 8:30 p.m. on November 10 in Chicago.
+        $this->assertSame('Backed up today at 8:30 PM', $this->line([$this->backupRun('2026-11-11T02:30:00Z')], true, '2026-11-11T05:00:00Z')['text']);
+        $this->assertSame('First backup today at 8:30 PM', $this->line([], true, '2026-11-10T20:00:00Z')['text']);
+
+        // Overdue is counted from the daily time in the backups' own time zone: the run after
+        // November 9, 02:30 UTC was due on November 10 at 02:30 UTC, and a day after that it is late.
+        $this->assertNull($this->line([$this->backupRun('2026-11-09T02:30:00Z')], true, '2026-11-11T02:29:00Z')['tone']);
+        $this->assertSame('warning', $this->line([$this->backupRun('2026-11-09T02:30:00Z')], true, '2026-11-11T02:31:00Z')['tone']);
+    }
+
+    public function test_an_install_with_no_time_zone_reads_the_line_in_utc(): void
+    {
+        app(SettingsStore::class)->write(['business' => ['name' => 'Test Studio']]);
+
+        $this->assertSame('Backed up today at 1:12 AM', $this->line([$this->backupRun('2026-10-28T01:12:00Z')], true, '2026-10-28T02:00:00Z')['text']);
     }
 
     public function test_a_backup_more_than_a_day_past_the_next_daily_one_is_overdue(): void

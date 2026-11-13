@@ -73,7 +73,7 @@ Very rarely, putting the old version back can fail too (a folder in use, a full 
 
 1. Stop the app (Windows `.\launcher.ps1 -Stop`; Linux stop the runner or `systemctl --user stop anvil-books`).
 2. If the program folder holds the new version, rename it away, and rename `<program folder>.previous` back to the program folder's name.
-3. Move `database.sqlite` out of the data folder (keep it), then restore: `.\launcher.ps1 -Artisan anvil:backup:restore "<the backup>"` or `./anvil-books-run --artisan anvil:backup:restore "<the backup>"`. The launcher makes a new, empty database first.
+3. Move `database.sqlite` out of the data folder (keep it), together with `database.sqlite-wal` and `database.sqlite-shm` if they are there (the three belong together; see [the database's extra files](databases.md#sqlites-two-extra-files)), then restore: `.\launcher.ps1 -Artisan anvil:backup:restore "<the backup>"` or `./anvil-books-run --artisan anvil:backup:restore "<the backup>"`. The launcher makes a new, empty database first.
 4. Start the app as usual.
 
 ## Going back to the version before
@@ -82,7 +82,7 @@ An update is never undone by installing an older package: that is refused, becau
 
 1. Stop the app.
 2. Rename the program folder away and `<program folder>.previous` back (or unpack the older version's package).
-3. Move `database.sqlite` out of the data folder, and restore the backup made just before the update with the older version (a backup can only be restored by the version that made it).
+3. Move `database.sqlite` out of the data folder, with `database.sqlite-wal` and `database.sqlite-shm` if they are there, and restore the backup made just before the update with the older version (a backup can only be restored by the version that made it).
 
 That backup is kept by the [retention rules](backup-restore.md#keeping-the-right-number-retention) until the run log no longer remembers it (its last 60 runs, about two months of daily backups). Copy it somewhere else if you may want it longer.
 

@@ -91,6 +91,25 @@ final class Contrast
     ];
 
     /**
+     * The colors that carry a meaning in every theme: a red, an amber and a green.
+     * A theme's accent must not be mistaken for one of them (see hueGaps()).
+     *
+     * @var list<string>
+     */
+    public const STATUS_COLORS = ['danger', 'warning', 'success'];
+
+    /**
+     * How far apart, in degrees of hue (OKLCH), an accent and each status color
+     * must be. The pairs above cannot see this: an accent and a status color are
+     * never drawn on each other, so a coral accent beside a red danger color
+     * passed every one of them.
+     */
+    public const MIN_HUE_GAP = 30.0;
+
+    /** Below this chroma (OKLCH) a color has no hue to speak of: black, white or a grey. */
+    public const NO_HUE_BELOW = 0.02;
+
+    /**
      * Every pair a theme with the ramp must pass: the 16, the focus pairs, the
      * ramp's and the sidebar's.
      *
@@ -99,6 +118,60 @@ final class Contrast
     public static function allChecks(): array
     {
         return [...self::CHECKS, ...self::FOCUS_CHECKS, ...self::RAMP_CHECKS, ...self::SIDEBAR_CHECKS];
+    }
+
+    /**
+     * How far the accent's hue is from each status color's, in degrees (0 to 180,
+     * the short way round the color wheel): status => degrees. Null for every
+     * status when the accent has no hue (a black or grey accent cannot be read as
+     * a red, an amber or a green), and for a status color that has none.
+     *
+     * @param  array<string, string>  $tokens  must hold accent, danger, warning and success
+     * @return array<string, float|null>
+     *
+     * @throws InvalidArgumentException when one of them is missing or is not a hex color
+     */
+    public static function hueGaps(array $tokens): array
+    {
+        $oklch = [];
+
+        foreach (['accent', ...self::STATUS_COLORS] as $name) {
+            $value = self::resolve($tokens, $name);
+
+            if ($value === null) {
+                throw new InvalidArgumentException("Token \"{$name}\" is missing or is not a hex color.");
+            }
+
+            $oklch[$name] = Color::fromHex($value)->toOklch();
+        }
+
+        $gaps = [];
+
+        foreach (self::STATUS_COLORS as $status) {
+            if ($oklch['accent'][1] < self::NO_HUE_BELOW || $oklch[$status][1] < self::NO_HUE_BELOW) {
+                $gaps[$status] = null;
+
+                continue;
+            }
+
+            $gap = abs($oklch['accent'][2] - $oklch[$status][2]);
+            $gaps[$status] = $gap > 180.0 ? 360.0 - $gap : $gap;
+        }
+
+        return $gaps;
+    }
+
+    /**
+     * The status colors the accent is too close to: status => degrees of hue
+     * between them, for each gap under MIN_HUE_GAP. Empty when the accent is
+     * clearly apart from all three.
+     *
+     * @param  array<string, string>  $tokens
+     * @return array<string, float>
+     */
+    public static function accentTooClose(array $tokens): array
+    {
+        return array_filter(self::hueGaps($tokens), static fn (?float $gap): bool => $gap !== null && $gap < self::MIN_HUE_GAP);
     }
 
     /**

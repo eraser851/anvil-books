@@ -36,7 +36,7 @@ final class SetupSteps
                 throw new RuntimeException('The setup step "'.$name.'" needs a name of its own (lower-case letters, digits and dashes).');
             }
 
-            if (in_array($key, ['database', ...$keys], true)) {
+            if (in_array($key, ['database', 'timezone', ...$keys], true)) {
                 throw new RuntimeException('The setup step "'.$name.'" needs a settings field of its own.');
             }
 

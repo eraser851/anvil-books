@@ -48,7 +48,7 @@ class InstallCompletionTest extends TestCase
 
         // settings.json: exactly the fields the wizard collects, and nothing about the owner.
         $settings = $this->savedSettings();
-        $this->assertSame(['database', 'business', 'chart_of_accounts'], array_keys($settings));
+        $this->assertSame(['database', 'business', 'timezone', 'chart_of_accounts'], array_keys($settings));
         $this->assertSame(['driver' => 'sqlite', 'file' => 'books.sqlite'], $settings['database']);
         $this->assertSame(['name' => 'Test Studio', 'address' => "1 Test Lane\nTestville"], $settings['business']);
         $this->assertSame('template', $settings['chart_of_accounts']);

@@ -149,12 +149,39 @@ class AppearanceForEveryoneTest extends TestCase
         $this->assertStringContainsString('You are using it in this browser.', $html);
 
         $html = $this->withUnencryptedCookies(['anvil_palette' => 'fern'])->get('/settings/appearance')->getContent();
-        $this->assertStringContainsString('<a href="'.route('appearance.use-everyone').'">Use the look for everyone instead</a>', $html);
+        $this->assertStringContainsString('<button type="submit" class="link-button" form="use-everyone-form">Use the look for everyone instead</button>', $html);
+        $this->assertStringNotContainsString('href="'.route('appearance.use-everyone').'"', $html, 'a link must not change anything');
+    }
+
+    public function test_use_the_look_for_everyone_is_a_form_that_posts_with_the_token_never_a_link(): void
+    {
+        $html = $this->withUnencryptedCookies(['anvil_palette' => 'fern'])->get('/settings/appearance')->assertOk()->getContent();
+        $xpath = new \DOMXPath($this->loadHtml($html));
+
+        $form = $xpath->query('//form[@id="use-everyone-form"]');
+        $this->assertSame(1, $form->length);
+        $this->assertSame('post', strtolower($form->item(0)->getAttribute('method')));
+        $this->assertSame(route('appearance.use-everyone'), $form->item(0)->getAttribute('action'));
+        $this->assertSame(1, $xpath->query('.//input[@type="hidden"][@name="_token"]', $form->item(0))->length);
+
+        // Both places that offer it are buttons of that form; no address on the page does it.
+        $this->assertGreaterThanOrEqual(1, $xpath->query('//button[@type="submit"][@form="use-everyone-form"]')->length);
+        $this->assertSame(0, $xpath->query('//a[contains(@href, "use-everyone")]')->length);
+        $this->assertSame(0, $xpath->query('//form[@data-appearance-form]//form')->length, 'a form inside the appearance form');
+    }
+
+    public function test_opening_the_address_changes_nothing(): void
+    {
+        $response = $this->withUnencryptedCookies(['anvil_palette' => 'fern', 'anvil_theme' => 'dark'])->get('/settings/appearance/use-everyone');
+
+        // No page answers a GET there (an address that matches no page is "not found" in this app).
+        $response->assertNotFound();
+        $this->assertSame([], array_filter($response->headers->getCookies(), static fn ($cookie): bool => str_starts_with($cookie->getName(), 'anvil_')), 'a GET cleared a cookie');
     }
 
     public function test_use_the_look_for_everyone_forgets_the_persons_own_choices_but_keeps_their_custom_colors(): void
     {
-        $response = $this->withUnencryptedCookies(['anvil_palette' => 'fern', 'anvil_theme' => 'dark'])->get('/settings/appearance/use-everyone');
+        $response = $this->withUnencryptedCookies(['anvil_palette' => 'fern', 'anvil_theme' => 'dark'])->post('/settings/appearance/use-everyone');
 
         $response->assertRedirect(route('appearance.edit'));
 

@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Http\Controllers;
 
+use Anvil\Core\Clock;
 use Anvil\Platform\ConnectionTester;
 use Anvil\Platform\DatabaseTarget;
 use Anvil\Platform\DataDirectory;
@@ -16,6 +17,7 @@ use Anvil\Platform\Install\SetupSteps;
 use Anvil\Platform\Install\Wizard;
 use Anvil\Platform\SetupCode;
 use Anvil\Platform\StorageException;
+use Anvil\Platform\Support\TimeZoneList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,11 +64,20 @@ class InstallController
             }
         }
 
+        // The desktop app runs on the person's own computer (its launcher names the program
+        // folder), so its welcome page says nothing about a server or a database.
+        $desktop = self::isTheDesktopApp();
+
         return view('anvil-platform::install.welcome', [
             'writable' => DataDirectory::isWritable(),
             'unlocked' => $unlocked,
-            'summary' => self::listInWords(['see where your data is kept', 'create your account', ...array_map(static fn (SetupStep $step): string => $step->welcomePhrase(), SetupSteps::all())]),
-            ...$this->codeFileLocation($code, $saved),
+            'desktop' => $desktop,
+            'summary' => self::listInWords([
+                ...($desktop ? [] : [Wizard::databaseIsChosenByEnvironment() ? 'see where your data is kept' : 'choose a database']),
+                'create your account',
+                ...array_map(static fn (SetupStep $step): string => $step->welcomePhrase(), SetupSteps::all()),
+            ]),
+            ...$this->codeFileLocation($request, $code, $saved, $desktop),
         ]);
     }
 
@@ -170,12 +181,18 @@ class InstallController
     public function business(Request $request): View
     {
         $saved = Wizard::for($request)->data('business') ?? [];
+        $zone = old('timezone', $saved['timezone'] ?? null);
+        $chosen = is_string($zone) && Clock::isZone($zone);
 
         return view('anvil-platform::install.business', [
             'values' => [
                 'name' => (string) old('name', $saved['name'] ?? ''),
                 'address' => (string) old('address', $saved['address'] ?? ''),
+                'timezone' => $chosen ? $zone : Clock::DEFAULT_ZONE,
             ],
+            'zones' => TimeZoneList::groups(),
+            // Until a zone has been chosen, the page script starts the list at the browser's own.
+            'proposeTimezone' => ! $chosen && ! $request->session()->hasOldInput(),
         ]);
     }
 
@@ -184,6 +201,7 @@ class InstallController
         Wizard::for($request)->remember('business', [
             'name' => $request->validated('name'),
             'address' => $request->validated('address'),
+            'timezone' => $request->validated('timezone') ?? Clock::DEFAULT_ZONE,
         ]);
 
         return redirect()->route(Wizard::route(Wizard::next('business')));
@@ -260,27 +278,43 @@ class InstallController
         return redirect()->route('install.welcome')->withErrors(['code' => $message]);
     }
 
+    /** Whether this is the desktop app: its launcher names the program folder (ANVIL_INSTALL_DIR). */
+    private static function isTheDesktopApp(): bool
+    {
+        $folder = config('anvil.update.install_dir');
+
+        return is_string($folder) && $folder !== '';
+    }
+
     /**
      * Where the welcome page says the code file is. Inside the application's own
      * folder, the path from there (such as storage/app/setup-code.txt); anywhere
      * else, only the file name, so the page never shows a full server path.
      *
-     * @return array{codeFile: string|null, codeFileIsRelative: bool}
+     * The one exception is the desktop app asked from its own computer: if its
+     * launcher could not open setup by itself, the person has to find the file,
+     * and the folder is their own, so the page gives the whole path (codeFilePath).
+     *
+     * @return array{codeFile: string|null, codeFileIsRelative: bool, codeFilePath: string|null}
      */
-    private function codeFileLocation(SetupCode $code, bool $saved): array
+    private function codeFileLocation(Request $request, SetupCode $code, bool $saved, bool $desktop): array
     {
         if (! $saved) {
-            return ['codeFile' => null, 'codeFileIsRelative' => false];
+            return ['codeFile' => null, 'codeFileIsRelative' => false, 'codeFilePath' => null];
         }
 
         $base = rtrim(base_path(), '/\\').DIRECTORY_SEPARATOR;
         $path = $code->path();
 
-        if (str_starts_with($path, $base)) {
-            return ['codeFile' => str_replace('\\', '/', substr($path, strlen($base))), 'codeFileIsRelative' => true];
+        if ($desktop && SetupOpenFile::isFromThisComputer($request)) {
+            return ['codeFile' => SetupCode::FILE, 'codeFileIsRelative' => false, 'codeFilePath' => $path];
         }
 
-        return ['codeFile' => SetupCode::FILE, 'codeFileIsRelative' => false];
+        if (str_starts_with($path, $base)) {
+            return ['codeFile' => str_replace('\\', '/', substr($path, strlen($base))), 'codeFileIsRelative' => true, 'codeFilePath' => null];
+        }
+
+        return ['codeFile' => SetupCode::FILE, 'codeFileIsRelative' => false, 'codeFilePath' => null];
     }
 
     /**

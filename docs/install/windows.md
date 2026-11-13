@@ -61,6 +61,10 @@ Unpack it anywhere in your profile and double-click `start.cmd`. Its `README.txt
 
 **On GitHub (0.4, passed on October 28, 2026, 42 checks): the `installer` job** of the desktop trial workflow, on GitHub's Windows runner: the installer run silently; the program folder in `%LOCALAPPDATA%\Programs` exactly the package's; the uninstaller beside it and the Installed apps entry; the Start-menu shortcut; no desktop shortcut and no sign-in task unless asked; the app started with the shortcut's command, set up, given a backup key and a backup; the app's own update with the portable ZIP; a newer installer over the running app; the sign-in task turned on and off; the silent uninstall keeping the data whole; installing again over that data; and `/DELETEDATA`. Added in 0.5, not run on GitHub yet: the app's own icon on the installer, the shortcuts and the Installed apps entry, and the uninstall log saying whether the data folder was kept or deleted.
 
+## Where the data folder may be
+
+Keep the data folder (`%LOCALAPPDATA%\anvil-books`) on the computer's own disk. On a network drive, or in a folder OneDrive, Dropbox or another sync program copies, the database can be damaged. The launcher warns the first time it finds the folder on one, and writes it in its log at every start. To have your books elsewhere, copy the backups there instead. See [keep a SQLite database on the computer's own disk](../databases.md#keep-a-sqlite-database-on-the-computers-own-disk).
+
 ## What has not been tried
 
 - **The installer on a real desktop:** its pages, SmartScreen on an unsigned installer, the Start-menu shortcut clicked, and the uninstaller's window with its box (the `installer` job uninstalls silently). [The hands-on check](desktop-hands-on-check.md#windows-the-installer-04) covers these.

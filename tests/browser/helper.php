@@ -15,8 +15,14 @@
  *       A second person, who is not the owner (the owner is the first account),
  *       with the password in ANVIL_BROWSER_PASSWORD. For the pages only the owner
  *       may open, which answer anyone else with the 403 page.
+ *
+ *   php tests/browser/helper.php failed-backup
+ *       A failed backup in the run log, as the newest run, so the sidebar's backup
+ *       line is the one that asks for attention ("Backup failed ...").
  */
 
+use Anvil\Core\Clock;
+use Anvil\Platform\Backup\BackupRuns;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\DB;
@@ -53,5 +59,17 @@ if ($command === 'add-person' && isset($argv[2], $argv[3])) {
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email>\n");
+if ($command === 'failed-backup') {
+    app(BackupRuns::class)->record([
+        'at' => Clock::utc()->format('Y-m-d\TH:i:s\Z'),
+        'trigger' => 'scheduled',
+        'status' => BackupRuns::STATUS_FAILED,
+        'file' => null,
+        'bytes' => null,
+        'error' => 'The backups folder could not be written to.',
+    ]);
+    exit(0);
+}
+
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup\n");
 exit(2);

@@ -78,7 +78,7 @@ class InstallEnvironmentDatabaseTest extends TestCase
         $this->post(route('install.finish'))->assertRedirect(route('login'));
 
         $settings = app(SettingsStore::class)->read();
-        $this->assertSame(['business', 'chart_of_accounts'], array_keys($settings));
+        $this->assertSame(['business', 'timezone', 'chart_of_accounts'], array_keys($settings));
         $this->assertNull(app(SettingsStore::class)->database());
 
         $this->assertTrue(app(InstallState::class)->isInstalled());

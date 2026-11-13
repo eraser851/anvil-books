@@ -5,6 +5,7 @@ namespace Tests\Unit\Backup;
 use Anvil\Platform\Backup\BackupSchedule;
 use Anvil\Platform\Backup\CatchUp;
 use Anvil\Platform\Backup\CatchUpDecision;
+use Anvil\Platform\SettingsStore;
 use Carbon\CarbonImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -186,6 +187,28 @@ class CatchUpTest extends TestCase
         $this->assertSame(CatchUpDecision::TOO_EARLY, $this->decide('2026-10-22 07:29:00')->reason);
         $this->assertSame(CatchUpDecision::DUE, $this->decide('2026-10-22 07:30:00')->reason);
         $this->assertStringContainsString('America/Chicago', $this->decide('2026-10-22 08:00:00')->message);
+    }
+
+    public function test_with_no_time_zone_named_for_the_backups_the_daily_time_is_on_the_installs_clock(): void
+    {
+        // The install is in Chicago (Settings > General); ANVIL_BACKUP_TIMEZONE is not set.
+        app(SettingsStore::class)->write(['business' => ['name' => 'Test Studio'], 'timezone' => 'America/Chicago']);
+
+        // 7 p.m. on November 10 in Chicago (01:00 UTC on the 11th): today's 02:30 passed this
+        // morning, so a missed backup is made up. On a UTC clock it would be "too early".
+        $this->assertSame(CatchUpDecision::DUE, $this->decide('2026-11-11 01:00:00')->reason);
+
+        // 11 p.m. the same evening (05:00 UTC): still November 10 there, and still due.
+        $this->assertSame(CatchUpDecision::DUE, $this->decide('2026-11-11 05:00:00')->reason);
+        $this->assertStringContainsString('America/Chicago', $this->decide('2026-11-11 05:00:00')->message);
+
+        // 1 a.m. on November 11 in Chicago (07:00 UTC): today's 02:30 has not come yet.
+        $this->assertSame(CatchUpDecision::TOO_EARLY, $this->decide('2026-11-11 07:00:00')->reason);
+        $this->assertSame(CatchUpDecision::DUE, $this->decide('2026-11-11 08:30:00')->reason);
+
+        // A time zone named for the backups wins.
+        config(['anvil.backup.timezone' => 'UTC']);
+        $this->assertSame(CatchUpDecision::DUE, $this->decide('2026-11-11 07:00:00')->reason);
     }
 
     public function test_a_daily_time_that_does_not_exist_on_a_clock_change_day_moves_to_the_hour_after(): void

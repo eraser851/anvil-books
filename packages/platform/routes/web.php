@@ -1,9 +1,11 @@
 <?php
 
+use Anvil\Platform\Http\Controllers\AboutController;
 use Anvil\Platform\Http\Controllers\Auth\SignInController;
 use Anvil\Platform\Http\Controllers\BackupsController;
 use Anvil\Platform\Http\Controllers\BrandingController;
 use Anvil\Platform\Http\Controllers\ExportController;
+use Anvil\Platform\Http\Controllers\GeneralController;
 use Anvil\Platform\Http\Controllers\HealthController;
 use Anvil\Platform\Http\Controllers\IconsController;
 use Anvil\Platform\Http\Controllers\InstallController;
@@ -83,6 +85,20 @@ Route::middleware('web')->group(function (): void {
     Route::post('/logout', [SignInController::class, 'destroy'])->name('logout')->middleware('auth');
 
     Route::middleware('auth')->group(function (): void {
+        // About: the version, the license and its text, where the source code is, and the
+        // third-party notices, for everyone who is signed in. The page itself leaves the two
+        // folders on the computer out for anyone but the owner.
+        Route::get('/settings/about', [AboutController::class, 'show'])->name('about.show');
+        Route::get('/settings/about/license', [AboutController::class, 'license'])->name('about.license');
+        Route::get('/settings/about/notices', [AboutController::class, 'notices'])->name('about.notices');
+
+        // General: the install's time zone, for the owner only, because it decides what
+        // "today" is for everyone. Anyone else gets a 403.
+        Route::middleware('can:manage-general')->group(function (): void {
+            Route::get('/settings/general', [GeneralController::class, 'edit'])->name('general.edit');
+            Route::post('/settings/general', [GeneralController::class, 'update'])->name('general.update');
+        });
+
         // Branding: the business name and address, the logo and the accent color, for the
         // owner only, because everyone sees them. Anyone else gets a 403. Each part has
         // its own form, so a mistake in one does not hold back another.

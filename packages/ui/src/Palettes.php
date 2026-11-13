@@ -47,8 +47,8 @@ final class Palettes
         ],
         'clay' => [
             'label' => 'Clay',
-            'description' => 'Terracotta and sand, with soft rounded corners. Warm and earthy.',
-            'accent' => '#a8402a', 'sidebar' => '#3b2219', 'tone' => 'warm', 'heading' => 'inter', 'corners' => 'round',
+            'description' => 'Terracotta and sand with a deep teal accent, and soft rounded corners. Warm and earthy.',
+            'accent' => '#1c7289', 'sidebar' => '#3b2219', 'tone' => 'warm', 'heading' => 'inter', 'corners' => 'round',
         ],
         'glacier' => [
             'label' => 'Glacier',
@@ -63,17 +63,17 @@ final class Palettes
         'volt' => [
             'label' => 'Volt',
             'description' => 'Black, white and electric lime, with monospaced headings and square corners. Technical and sharp.',
-            'accent' => '#3d6a00', 'sidebar' => '#111111', 'tone' => 'neutral', 'heading' => 'jetbrains-mono', 'corners' => 'square',
+            'accent' => '#1c1c1c', 'sidebar' => '#111111', 'tone' => 'neutral', 'heading' => 'jetbrains-mono', 'corners' => 'square',
         ],
         'saffron' => [
             'label' => 'Saffron',
-            'description' => 'Gold and ivory with a sunny parchment sidebar and serif headings. Bright and optimistic.',
-            'accent' => '#855400', 'sidebar' => '#f3e7c4', 'tone' => 'warm', 'heading' => 'source-serif-4', 'corners' => 'soft',
+            'description' => 'Gold and ivory with an indigo accent, a sunny parchment sidebar and serif headings. Bright and optimistic.',
+            'accent' => '#5d5dbf', 'sidebar' => '#f3e7c4', 'tone' => 'warm', 'heading' => 'source-serif-4', 'corners' => 'soft',
         ],
         'lagoon' => [
             'label' => 'Lagoon',
-            'description' => 'Deep teal with a coral accent on a mint-white page. Fresh and friendly.',
-            'accent' => '#bd3c11', 'sidebar' => '#0f3d3a', 'tone' => 'cool', 'heading' => 'montserrat', 'corners' => 'round',
+            'description' => 'Deep teal with a sea-blue accent on a mint-white page. Fresh and friendly.',
+            'accent' => '#166ab1', 'sidebar' => '#0f3d3a', 'tone' => 'cool', 'heading' => 'montserrat', 'corners' => 'round',
         ],
         self::CONTRAST => [
             'label' => 'High contrast',

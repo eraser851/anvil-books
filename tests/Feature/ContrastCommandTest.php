@@ -58,16 +58,18 @@ class ContrastCommandTest extends TestCase
 
     public function test_it_reproduces_the_published_table(): void
     {
-        // Body text and lowest pair for each theme, from the themes specification.
+        // Body text and lowest pair for each theme, from the themes specification. Clay, Saffron and
+        // Lagoon have the accents of the November 2026 theme sheet (deep teal, indigo, sea blue); Volt's
+        // new light accent (black) does not change its lowest pair.
         $expected = [
             'Harbor' => [['16.4:1', '5.3:1 (accent on accent-soft)'], ['14.7:1', '5.9:1 (accent on accent-soft)']],
             'Fern' => [['14.6:1', '5.2:1 (success on paper)'], ['14.5:1', '7.3:1 (sidebar-muted on sidebar)']],
-            'Clay' => [['15.7:1', '4.9:1 (accent on accent-soft)'], ['14.6:1', '6.0:1 (accent on accent-soft)']],
+            'Clay' => [['15.7:1', '4.8:1 (accent on accent-soft)'], ['14.6:1', '5.5:1 (accent on accent-soft)']],
             'Glacier' => [['15.8:1', '5.2:1 (accent on accent-soft)'], ['15.0:1', '7.0:1 (sidebar-muted on sidebar)']],
             'Orchid' => [['17.2:1', '5.3:1 (success on paper)'], ['15.4:1', '6.7:1 (sidebar-muted on sidebar)']],
             'Volt' => [['18.2:1', '5.2:1 (success on paper)'], ['15.6:1', '5.9:1 (sidebar-muted on sidebar)']],
-            'Saffron' => [['15.7:1', '5.6:1 (accent on accent-soft)'], ['15.1:1', '6.5:1 (sidebar-muted on sidebar)']],
-            'Lagoon' => [['15.5:1', '4.7:1 (accent on accent-soft)'], ['14.9:1', '6.6:1 (accent on accent-soft)']],
+            'Saffron' => [['15.7:1', '4.8:1 (accent on accent-soft)'], ['15.1:1', '5.4:1 (accent on accent-soft)']],
+            'Lagoon' => [['15.5:1', '4.9:1 (accent on accent-soft)'], ['14.9:1', '5.5:1 (accent on accent-soft)']],
         ];
 
         $output = $this->capture();

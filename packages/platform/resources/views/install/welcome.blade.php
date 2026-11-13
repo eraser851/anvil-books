@@ -1,5 +1,24 @@
 @extends('anvil-ui::layouts.split')
 
+{{--
+    The wizard's first screen.
+
+    Given by InstallController::welcome():
+      writable            whether the data folder can be written to
+      unlocked            whether the setup code was entered (or the desktop app opened setup itself)
+      desktop             whether this is the desktop app, on the person's own computer
+      summary             what setup will ask, as words for one sentence
+      codeFile            the code file's name, or its path from the application folder, or null
+                          when the code could not be saved
+      codeFileIsRelative  whether codeFile is a path from the application folder
+      codeFilePath        the file's full path, for the desktop app asked from its own computer only
+
+    The code field comes first, in plain words. Where the code is kept, the
+    folder's setting and the command are for whoever runs a server, so they are
+    folded under "Installing on a server?" (a <details>: it opens without any
+    script). The desktop app opens setup by itself and shows none of it.
+--}}
+
 @use('Anvil\Core\Product')
 
 @section('status', 'Setup')
@@ -24,6 +43,10 @@
         @endunless
 
         @if ($unlocked)
+            @if ($desktop)
+                <p class="muted">Everything stays on this computer. Nothing is sent anywhere.</p>
+            @endif
+
             <div class="cluster">
                 <a class="button primary" href="{{ route('install.database') }}">Start setup</a>
             </div>
@@ -36,14 +59,25 @@
 
                 @if ($codeFile === null)
                     <p class="muted">The code could not be saved in the data folder, so there is none to enter yet. Make the data folder writable, then reload this page.</p>
-                @elseif ($codeFileIsRelative)
-                    <p class="muted">It is in the file <code>{{ $codeFile }}</code>, inside the folder that holds this site's files. If you can run commands on the server, <code>php artisan anvil:setup-code</code> shows it too.</p>
-                @else
-                    <p class="muted">It is in the file <code>{{ $codeFile }}</code> in this site's data folder (the folder named by <code>ANVIL_DATA_DIR</code>). If you can run commands on the server, <code>php artisan anvil:setup-code</code> shows it too. The desktop app enters it for you when it opens setup.</p>
                 @endif
 
                 <x-anvil-ui::field name="code" label="Setup code" spellcheck="false" autocomplete="off" autocapitalize="characters"
                          help="Sixteen letters and numbers, like ABCD-EFGH-JKMN-PQRS. Dashes and spaces do not matter." />
+
+                @if ($codeFile !== null)
+                    <details class="disclosure">
+                        <summary>Installing on a server?</summary>
+                        @if ($codeFilePath !== null)
+                            <p>The code is in the file <code>{{ $codeFile }}</code> in this site's data folder: <code>{{ $codeFilePath }}</code>.</p>
+                        @elseif ($codeFileIsRelative)
+                            <p>The code is in the file <code>{{ $codeFile }}</code>, inside the folder that holds this site's files.</p>
+                        @else
+                            <p>The code is in the file <code>{{ $codeFile }}</code> in this site's data folder.</p>
+                        @endif
+                        <p>The data folder is the one named by <code>ANVIL_DATA_DIR</code>. If you can run commands on the server, this shows the code too:</p>
+                        <p><code>php artisan anvil:setup-code</code></p>
+                    </details>
+                @endif
 
                 <div class="cluster">
                     <button type="submit" class="button primary">Continue</button>

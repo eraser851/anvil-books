@@ -181,7 +181,7 @@ A backup kept by any rule is kept. Days, weeks and months are counted in UTC fro
 
 ### Scheduling
 
-The backup is in Laravel's scheduler: `php artisan anvil:backup --scheduled`, every day at `ANVIL_BACKUP_TIME` (`HH:MM` on a 24-hour clock, default `02:30`) in `ANVIL_BACKUP_TIMEZONE` (default: the application's time zone, UTC unless changed). A time that is not valid falls back to 02:30, so a typo never switches backups off. `ANVIL_BACKUP_SCHEDULE=false` switches the daily backup off.
+The backup is in Laravel's scheduler: `php artisan anvil:backup --scheduled`, every day at `ANVIL_BACKUP_TIME` (`HH:MM` on a 24-hour clock, default `02:30`) in `ANVIL_BACKUP_TIMEZONE` (default: the install's own time zone, set at setup and in Settings > General; UTC until one is chosen). So 02:30 is half past two at night where you are, unless you name another clock for the backups. The sidebar's backup line and the times on the Backups page are always on the install's own clock. A time that is not valid falls back to 02:30, so a typo never switches backups off. `ANVIL_BACKUP_SCHEDULE=false` switches the daily backup off.
 
 The scheduler only decides *when*. Something has to run it:
 
@@ -213,7 +213,7 @@ A computer that is switched off at the daily time makes no backup then. So there
 
 1. the daily backup and the catch-up are both switched on (`ANVIL_BACKUP_SCHEDULE` and `ANVIL_BACKUP_CATCH_UP`);
 2. a backup key is set (without one the daily run already records the failure, and the check stays quiet instead of filling the run log every hour);
-3. **today's backup time has passed** (in `ANVIL_BACKUP_TIMEZONE`);
+3. **today's backup time has passed** (in `ANVIL_BACKUP_TIMEZONE`, or else the install's own time zone);
 4. **there is no backup from the last 24 hours** in the backups folder (`ANVIL_BACKUP_CATCH_UP_HOURS`), whoever made it: the schedule, "Back up now" or a command;
 5. no catch-up has been tried since today's backup time. **A failed catch-up counts as tried**, so a broken setup (an unplugged drive, say) is not retried every hour and does not fill the run log; the next day's time starts a new day of trying. A failed *daily* run does not count, so it gets one catch-up retry.
 

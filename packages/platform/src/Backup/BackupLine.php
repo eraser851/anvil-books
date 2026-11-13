@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Backup;
 
+use Anvil\Core\Clock;
 use Carbon\CarbonImmutable;
 
 /**
@@ -18,9 +19,12 @@ use Carbon\CarbonImmutable;
  *
  * It reads the run log (backup-runs.json: at most 60 runs, under 256 KB) and
  * whether a key is set (a setting or one file's presence), and the schedule from
- * the configuration: one small read per page, never the backups folder. Times are
- * in the schedule's time zone. It is worked out when the page loads, so it is not
- * a live region.
+ * the configuration: one small read per page, never the backups folder. The times
+ * and the words "today" and "yesterday" are on the install's own clock (Settings >
+ * General; see Anvil\Core\Clock), which is the clock the reader keeps. Whether a
+ * backup is overdue is counted from the daily backup's own time, which is in the
+ * schedule's time zone (ANVIL_BACKUP_TIMEZONE, or else the install's as well). It
+ * is worked out when the page loads, so it is not a live region.
  */
 final class BackupLine
 {
@@ -31,7 +35,7 @@ final class BackupLine
      */
     public static function describe(array $runs, bool $keySet, CarbonImmutable $now, string $href): array
     {
-        $zone = BackupSchedule::timezone();
+        $zone = Clock::zone();
         $local = $now->setTimezone($zone);
         $last = $runs[0] ?? null;
 
@@ -74,7 +78,7 @@ final class BackupLine
             return self::line('No backups yet', 'Back up now', $href.'#now-title');
         }
 
-        $next = self::nextSlot($local);
+        $next = self::nextSlot($local)->setTimezone($zone);
         $day = match (true) {
             $next->isSameDay($local) => 'today',
             $next->hour < 6 => 'tonight',
@@ -84,7 +88,7 @@ final class BackupLine
         return self::line('First backup '.$day.' at '.$next->format('g:i A'));
     }
 
-    /** The first daily backup time after the given moment, in the schedule's time zone. */
+    /** The first daily backup time after the given moment: a time of day in the schedule's time zone. */
     private static function nextSlot(CarbonImmutable $after): CarbonImmutable
     {
         [$hour, $minute] = array_map('intval', explode(':', BackupSchedule::time()));

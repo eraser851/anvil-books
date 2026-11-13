@@ -2,7 +2,7 @@
 
 namespace Anvil\Platform\Backup;
 
-use Carbon\CarbonImmutable;
+use Anvil\Core\Clock;
 use Illuminate\Contracts\Session\Session;
 
 /**
@@ -110,7 +110,7 @@ final class KeyCopy
     {
         $session->put(self::GRANT, [
             'made_at' => $this->state->read()['made_at'],
-            'until' => CarbonImmutable::now()->getTimestamp() + self::GRANT_SECONDS,
+            'until' => Clock::utc()->getTimestamp() + self::GRANT_SECONDS,
         ]);
     }
 
@@ -124,7 +124,7 @@ final class KeyCopy
         }
 
         // A grant is for the key file that was made then, and not for a later one.
-        return $grant['until'] >= CarbonImmutable::now()->getTimestamp()
+        return $grant['until'] >= Clock::utc()->getTimestamp()
             && ($grant['made_at'] ?? null) === $this->state->read()['made_at'];
     }
 

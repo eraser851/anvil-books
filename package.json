@@ -5,7 +5,8 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:browser": "node tests/browser/accessibility.cjs"
+        "test:browser": "node tests/browser/accessibility.cjs",
+        "test:behaviours": "node tests/browser/behaviours.cjs"
     },
     "devDependencies": {
         "@axe-core/playwright": "4.13.0",

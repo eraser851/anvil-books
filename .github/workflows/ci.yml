@@ -139,6 +139,11 @@ jobs:
       - name: Workflow actions are pinned (report only, until they are)
         run: php scripts/check-actions.php --report
 
+      # "Today" and "this month" come from the shared clock (Anvil\Core\Clock), which knows the install's
+      # time zone. A direct now(), today(), Carbon::now() or date() in product or package code fails here.
+      - name: No direct clock calls outside the shared clock
+        run: php scripts/check-clock.php
+
       # The license texts of what the desktop program holds are gathered once per pinned FrankenPHP version
       # (plan decision R10): the version the workflows pin must have its folder, whole.
       - name: Third-party notices for the pinned FrankenPHP (packages/platform/desktop/notices)
@@ -328,6 +333,14 @@ jobs:
 
       - name: Chrome is there
         run: google-chrome --version
+
+      # What the page script and the stylesheet do, which the PHP tests cannot see: the time zone
+      # proposed at setup, the Appearance form in step with the sidebar, the mode choice back after
+      # a dark-only theme, Follow Omarchy asking once a minute, the printed page, the phone header.
+      - name: Browser test (behaviours)
+        env:
+          ANVIL_PHP: php
+        run: npm run test:behaviours
 
       # A push to main: the whole matrix. Pull requests and other branches: the sample.
       - name: Browser test

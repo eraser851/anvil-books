@@ -7,7 +7,7 @@ Docker Compose is an optional way to run Anvil Books for people who already run 
 ## What you get
 
 - **One container**, built on FrankenPHP's official image, with the app inside it.
-- **Your data in a named volume** (`anvil-books-data`): the SQLite database, settings, keys, backups and logs. Removing or replacing the container keeps it.
+- **Your data in a named volume** (`anvil-books-data`): the SQLite database, settings, keys, backups and logs. Removing or replacing the container keeps it. In a container SQLite keeps its ordinary journal: the image sets `ANVIL_SQLITE_WAL=false`, because a volume can be a folder on another computer, where the write-ahead log cannot be trusted (see [databases](../databases.md#sqlites-two-extra-files)). Keep the volume on the Docker host's own disk, not on a network share.
 - **Only this computer can reach it.** The port is published on 127.0.0.1 (48080 unless you set `ANVIL_HOST_PORT`).
 - **A health check**, and a locked-down container: an ordinary user, no capabilities, no new privileges.
 - **MariaDB, if you want it**: a database service in the same file, switched off until you remove its comment marks.

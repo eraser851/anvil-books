@@ -163,6 +163,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Where the source code is
+    |--------------------------------------------------------------------------
+    |
+    | The project's address, and the address of one version's source with
+    | {version} where the version goes, from product.json ("source"). Settings >
+    | About links to it: the license gives everyone who uses the application the
+    | right to its source. Null when the product names none.
+    |
+    */
+
+    'source' => [
+        'url' => $product->sourceUrl,
+        'version_url' => $product->sourceVersionUrl,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Design page
     |--------------------------------------------------------------------------
     |

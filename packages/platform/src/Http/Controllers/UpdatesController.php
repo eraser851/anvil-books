@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Http\Controllers;
 
+use Anvil\Core\Clock;
 use Anvil\Platform\Backup\BackupException;
 use Anvil\Platform\Backup\BackupStore;
 use Anvil\Platform\Backup\KeySource;
@@ -11,7 +12,6 @@ use Anvil\Platform\Update\TrustedKeys;
 use Anvil\Platform\Update\UpdateException;
 use Anvil\Platform\Update\UpdateService;
 use Anvil\Platform\Update\UpdateState;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -203,7 +203,7 @@ class UpdatesController
         }
 
         try {
-            return CarbonImmutable::parse($iso, 'UTC')->format('Y-m-d H:i').' UTC';
+            return Clock::shown($iso);
         } catch (Throwable) {
             return null;
         }

@@ -101,7 +101,7 @@
   --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
 }
 
-/* Clay: Terracotta and sand, with soft rounded corners. Warm and earthy. */
+/* Clay: Terracotta and sand with a deep teal accent, and soft rounded corners. Warm and earthy. */
 [data-palette="clay"] {
   color-scheme: light;
   --surface: #f6eee5;
@@ -110,9 +110,9 @@
   --ink: #2b1d16;
   --muted: #6b5749;
   --heading: #5a2a18;
-  --accent: #a8402a;
+  --accent: #1c7289;
   --accent-ink: #ffffff;
-  --accent-soft: #f8e3d9;
+  --accent-soft: #dcf3fb;
   --sidebar: #3b2219;
   --sidebar-ink: #fbefe7;
   --sidebar-muted: #d0b2a2;
@@ -120,7 +120,7 @@
   --success: #2f7a52;
   --warning: #875700;
   --danger: #9e1f3b;
-  --focus-ring: rgba(168, 64, 42, 0.35);
+  --focus-ring: rgba(28, 114, 137, 0.35);
   --radius: 18px;
   --radius-md: 14px;
   --radius-sm: 9px;
@@ -134,9 +134,9 @@
   --ink: #f3e9e2;
   --muted: #bba79a;
   --heading: #f2b9a1;
-  --accent: #f08a68;
-  --accent-ink: #2a120a;
-  --accent-soft: #3a2219;
+  --accent: #5cabc3;
+  --accent-ink: #001a22;
+  --accent-soft: #082e38;
   --sidebar: #120d0a;
   --sidebar-ink: #f3e9e2;
   --sidebar-muted: #a99486;
@@ -144,7 +144,7 @@
   --success: #79cf9f;
   --warning: #e8b860;
   --danger: #ff8fa0;
-  --focus-ring: rgba(240, 138, 104, 0.35);
+  --focus-ring: rgba(92, 171, 195, 0.35);
   --radius: 18px;
   --radius-md: 14px;
   --radius-sm: 9px;
@@ -251,7 +251,8 @@
   --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Volt: Black, white and electric lime, with monospaced headings and square corners. Technical and sharp. */
+/* Volt: Black, white and electric lime, with monospaced headings and square corners. Technical and sharp.
+   In light mode the accent is black with lime words on it; in dark mode it is the lime itself. */
 [data-palette="volt"] {
   color-scheme: light;
   --surface: #f2f2ef;
@@ -260,8 +261,8 @@
   --ink: #121212;
   --muted: #5a5a53;
   --heading: #121212;
-  --accent: #3d6a00;
-  --accent-ink: #f7ffe6;
+  --accent: #1c1c1c;
+  --accent-ink: #d2f95c;
   --accent-soft: #ecf8cf;
   --sidebar: #111111;
   --sidebar-ink: #f4f4ef;
@@ -270,7 +271,7 @@
   --success: #1f7a3d;
   --warning: #8a5d00;
   --danger: #b3261e;
-  --focus-ring: rgba(61, 106, 0, 0.35);
+  --focus-ring: rgba(28, 28, 28, 0.35);
   --radius: 2px;
   --radius-md: 2px;
   --radius-sm: 2px;
@@ -301,7 +302,7 @@
   --font-heading: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
-/* Saffron: Gold and ivory with a sunny parchment sidebar and serif headings. Bright and optimistic. */
+/* Saffron: Gold and ivory with an indigo accent, a sunny parchment sidebar and serif headings. Bright and optimistic. */
 [data-palette="saffron"] {
   color-scheme: light;
   --surface: #fbf6e9;
@@ -310,9 +311,9 @@
   --ink: #26211a;
   --muted: #685d4a;
   --heading: #3d2f12;
-  --accent: #855400;
+  --accent: #5d5dbf;
   --accent-ink: #ffffff;
-  --accent-soft: #fbefc9;
+  --accent-soft: #ebedff;
   --sidebar: #f3e7c4;
   --sidebar-ink: #2e2510;
   --sidebar-muted: #665733;
@@ -320,7 +321,7 @@
   --success: #2e7346;
   --warning: #9a4a00;
   --danger: #a8322d;
-  --focus-ring: rgba(133, 84, 0, 0.35);
+  --focus-ring: rgba(93, 93, 191, 0.35);
   --radius: 8px;
   --radius-md: 6px;
   --radius-sm: 4px;
@@ -334,9 +335,9 @@
   --ink: #f5eedc;
   --muted: #b8ab8a;
   --heading: #f6d98b;
-  --accent: #f2c14e;
-  --accent-ink: #231a03;
-  --accent-soft: #352a0e;
+  --accent: #9196e5;
+  --accent-ink: #131428;
+  --accent-soft: #24263f;
   --sidebar: #1a160c;
   --sidebar-ink: #f5eedc;
   --sidebar-muted: #a99a73;
@@ -344,14 +345,14 @@
   --success: #7dd39a;
   --warning: #f5a35c;
   --danger: #ff8c80;
-  --focus-ring: rgba(242, 193, 78, 0.35);
+  --focus-ring: rgba(145, 150, 229, 0.35);
   --radius: 8px;
   --radius-md: 6px;
   --radius-sm: 4px;
   --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
 }
 
-/* Lagoon: Deep teal with a coral accent on a mint-white page. Fresh and friendly. */
+/* Lagoon: Deep teal with a sea-blue accent on a mint-white page. Fresh and friendly. */
 [data-palette="lagoon"] {
   color-scheme: light;
   --surface: #eef6f4;
@@ -360,9 +361,9 @@
   --ink: #0f2826;
   --muted: #4b6763;
   --heading: #0c4743;
-  --accent: #bd3c11;
+  --accent: #166ab1;
   --accent-ink: #ffffff;
-  --accent-soft: #fde8df;
+  --accent-soft: #e2f0ff;
   --sidebar: #0f3d3a;
   --sidebar-ink: #effaf8;
   --sidebar-muted: #9cc6c0;
@@ -370,7 +371,7 @@
   --success: #16775a;
   --warning: #8a5c00;
   --danger: #a3173a;
-  --focus-ring: rgba(189, 60, 17, 0.35);
+  --focus-ring: rgba(22, 106, 177, 0.35);
   --radius: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
@@ -384,9 +385,9 @@
   --ink: #e3f4f1;
   --muted: #93b5b0;
   --heading: #8fe0d5;
-  --accent: #ff8a65;
-  --accent-ink: #2a0c02;
-  --accent-soft: #3a1d14;
+  --accent: #64a3e3;
+  --accent-ink: #071727;
+  --accent-soft: #172a3e;
   --sidebar: #061312;
   --sidebar-ink: #e3f4f1;
   --sidebar-muted: #85aaa5;
@@ -394,7 +395,7 @@
   --success: #5fd6b0;
   --warning: #ecc15e;
   --danger: #ff8aa0;
-  --focus-ring: rgba(255, 138, 101, 0.35);
+  --focus-ring: rgba(100, 163, 227, 0.35);
   --radius: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
@@ -630,32 +631,32 @@
   --sidebar-danger: #ff9b8f;
 }
 [data-palette="clay"] {
-  --accent-100: #fff4f1;
-  --accent-200: #ffe4de;
-  --accent-300: #ffc9bc;
-  --accent-400: #fc9e89;
-  --accent-500: #e37962;
-  --accent-600: #c35841;
-  --accent-700: #a8402a;
-  --accent-800: #812714;
-  --accent-900: #5d1606;
+  --accent-100: #ebfaff;
+  --accent-200: #d2f1fc;
+  --accent-300: #b2e0f0;
+  --accent-400: #87c6da;
+  --accent-500: #5da7bf;
+  --accent-600: #3889a0;
+  --accent-700: #1c7289;
+  --accent-800: #005367;
+  --accent-900: #003948;
   --focus: var(--accent-800);
-  --sidebar-accent: #e37962;
+  --sidebar-accent: #5da7bf;
   --sidebar-warning: #bb8842;
   --sidebar-danger: #e96778;
 }
 [data-palette="clay"][data-theme="dark"] {
-  --accent-100: #37170d;
-  --accent-200: #492012;
-  --accent-300: #652d1a;
-  --accent-400: #8a3f25;
-  --accent-500: #b25637;
-  --accent-600: #d67251;
-  --accent-700: #f08a68;
-  --accent-800: #ffb79e;
-  --accent-900: #ffdcd0;
+  --accent-100: #0c252d;
+  --accent-200: #11333d;
+  --accent-300: #174654;
+  --accent-400: #216173;
+  --accent-500: #328096;
+  --accent-600: #5cabc3;
+  --accent-700: #6cbbd3;
+  --accent-800: #97d6ea;
+  --accent-900: #c3edfa;
   --focus: var(--accent-800);
-  --sidebar-accent: #f08a68;
+  --sidebar-accent: #5cabc3;
   --sidebar-warning: #e8b860;
   --sidebar-danger: #ff8fa0;
 }
@@ -720,17 +721,17 @@
   --sidebar-danger: #ff8fae;
 }
 [data-palette="volt"] {
-  --accent-100: #effce5;
-  --accent-200: #ddf4ce;
-  --accent-300: #c3e4ac;
-  --accent-400: #a0ca80;
-  --accent-500: #7dac56;
-  --accent-600: #5e8d32;
-  --accent-700: #3d6a00;
-  --accent-800: #305600;
-  --accent-900: #203c00;
+  --accent-100: #f7f7f7;
+  --accent-200: #ebebeb;
+  --accent-300: #d7d7d7;
+  --accent-400: #bababa;
+  --accent-500: #9b9b9b;
+  --accent-600: #7d7d7d;
+  --accent-700: #636363;
+  --accent-800: #4a4a4a;
+  --accent-900: #1c1c1c;
   --focus: var(--accent-800);
-  --sidebar-accent: #5e8d32;
+  --sidebar-accent: #9b9b9b;
   --sidebar-warning: #a47629;
   --sidebar-danger: #da4e41;
 }
@@ -750,62 +751,62 @@
   --sidebar-danger: #ff8a80;
 }
 [data-palette="saffron"] {
-  --accent-100: #fff5ea;
-  --accent-200: #ffe7cc;
-  --accent-300: #f4d1a9;
-  --accent-400: #deb17c;
-  --accent-500: #c39051;
-  --accent-600: #a4712d;
-  --accent-700: #855400;
-  --accent-800: #684000;
-  --accent-900: #492b00;
+  --accent-100: #f5f6ff;
+  --accent-200: #e7eaff;
+  --accent-300: #cfd4ff;
+  --accent-400: #adb3ff;
+  --accent-500: #8b8ff2;
+  --accent-600: #6e70d3;
+  --accent-700: #5d5dbf;
+  --accent-800: #3f3d91;
+  --accent-900: #2a276a;
   --focus: var(--accent-800);
-  --sidebar-accent: #855400;
+  --sidebar-accent: #3f3d91;
   --sidebar-warning: #9a4a00;
   --sidebar-danger: #a8322d;
 }
 [data-palette="saffron"][data-theme="dark"] {
-  --accent-100: #2d1f00;
-  --accent-200: #3c2b00;
-  --accent-300: #523c00;
-  --accent-400: #705300;
-  --accent-500: #936e00;
-  --accent-600: #b78a00;
-  --accent-700: #d6a62c;
-  --accent-800: #f2c14e;
-  --accent-900: #fce2a9;
+  --accent-100: #1d1f37;
+  --accent-200: #282a4a;
+  --accent-300: #383a66;
+  --accent-400: #4e518b;
+  --accent-500: #696cb4;
+  --accent-600: #9196e5;
+  --accent-700: #a0a5f6;
+  --accent-800: #c0c5ff;
+  --accent-900: #dfe2ff;
   --focus: var(--accent-800);
-  --sidebar-accent: #f2c14e;
+  --sidebar-accent: #9196e5;
   --sidebar-warning: #f5a35c;
   --sidebar-danger: #ff8c80;
 }
 [data-palette="lagoon"] {
-  --accent-100: #fff4f1;
-  --accent-200: #ffe5dd;
-  --accent-300: #ffc9ba;
-  --accent-400: #ff9d81;
-  --accent-500: #ef704c;
-  --accent-600: #cf4d26;
-  --accent-700: #bd3c11;
-  --accent-800: #852200;
-  --accent-900: #5e1400;
+  --accent-100: #f1f8ff;
+  --accent-200: #ddedff;
+  --accent-300: #badbff;
+  --accent-400: #82c0ff;
+  --accent-500: #57a0e8;
+  --accent-600: #3381ca;
+  --accent-700: #166ab1;
+  --accent-800: #004c86;
+  --accent-900: #00345f;
   --focus: var(--accent-800);
-  --sidebar-accent: #ff9d81;
+  --sidebar-accent: #82c0ff;
   --sidebar-warning: #c9984f;
   --sidebar-danger: #ff7486;
 }
 [data-palette="lagoon"][data-theme="dark"] {
-  --accent-100: #39150a;
-  --accent-200: #4c1e0e;
-  --accent-300: #692914;
-  --accent-400: #8f391d;
-  --accent-500: #b94f2d;
-  --accent-600: #de6c48;
-  --accent-700: #ff8a65;
-  --accent-800: #ffb69f;
-  --accent-900: #ffdcd0;
+  --accent-100: #0f2337;
+  --accent-200: #152f49;
+  --accent-300: #1d4266;
+  --accent-400: #2a5b8a;
+  --accent-500: #3d78b2;
+  --accent-600: #64a3e3;
+  --accent-700: #74b3f4;
+  --accent-800: #a2cfff;
+  --accent-900: #d1e7ff;
   --focus: var(--accent-800);
-  --sidebar-accent: #ff8a65;
+  --sidebar-accent: #64a3e3;
   --sidebar-warning: #ecc15e;
   --sidebar-danger: #ff8aa0;
 }

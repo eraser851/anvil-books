@@ -190,6 +190,59 @@ With `--report` the last line starts with `REPORT:`. When everything is pinned i
 | 1 | At least one is not. |
 | 2 | Setup or usage error: unknown option, the folder cannot be found, or no workflow files found. |
 
+## The clock check
+
+`check-clock.php` checks that no product or package code asks the system clock what "today" is. An install has one time zone (Settings > General) and what is stored stays in UTC, so at 11 p.m. in Chicago the system clock says it is already tomorrow. The one place that knows the install's time zone is `Anvil\Core\Clock` (see [the clock](../docs/shared-platform.md#the-clock)). Run it after you change PHP or Blade code.
+
+### What it checks
+
+It reads the PHP and Blade files under `app/`, `routes/`, `resources/views/`, `database/migrations/` and, for each package, `packages/NAME/src/`, `routes/` and `resources/views/`. Tests, factories, seeders, build scripts and `vendor/` are not read, and neither is the clock itself (`packages/core/src/Clock.php`). Comments are left out first. A line fails if it has:
+
+1. the helpers `now()` or `today()`;
+2. `Carbon::now()`, `CarbonImmutable::now()` or `Date::now()`, or the same with `today()`, `tomorrow()` or `yesterday()`;
+3. `date()`, `idate()`, `getdate()`, `localtime()`, `date_create()` or `date_create_immutable()`;
+4. `new DateTime()` or `new DateTimeImmutable()` with nothing in it, or with the word `now`, `today`, `tomorrow`, `yesterday` or `midnight`;
+5. `::parse('today')` or `::create('today')` (and `now`, `tomorrow`, `yesterday`);
+6. `->isToday()`, `->isTomorrow()`, `->isYesterday()`, `->isCurrentMonth()` or `->isCurrentYear()`, which compare with the system clock.
+
+Not flagged: a method of that name on another class (`$this->now()`, `UpdateState::now()`), `time()`, `gmdate()`, and a `DateTime` made from a stored value. Those are moments, and a moment is the same everywhere. It reads one line at a time and does not run the code, so a call it cannot see (a function name held in a variable) is not found; and it does not read JavaScript.
+
+### Allowing one line
+
+A line that only stamps a moment for storage, and never decides "today", can ask `Clock::utc()`. Where that does not fit, put a comment with `clock-ok:` and the reason on the line, or on the line above it:
+
+```
+// clock-ok: the time a row was written, kept in UTC
+'recorded_at' => now(),
+```
+
+In a Blade file: `{{-- clock-ok: the reason --}}`. Each allowed line is printed as a `NOTE:`. An allowance with no reason fails, and so does one that allows nothing, so the list cannot outlive its reasons. Today no line in this repository needs one.
+
+### How to run it
+
+```
+php scripts/check-clock.php
+```
+
+Add `--root DIR` to check another folder (it needs its own `app/`, `routes/`, `resources/views/` or `packages/`).
+
+### What you see
+
+```
+app/Http/Controllers/HomeController.php:21: asks the system clock directly; ask Anvil\Core\Clock "now()"
+FAIL: 1 direct clock call or allowance problem in 232 files checked. Ask Anvil\Core\Clock instead (see scripts/README.md).
+```
+
+When it is clean it prints `PASS: N files checked; no direct clock call outside Anvil\Core\Clock (M allowed with a reason).`
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No direct clock call. |
+| 1 | At least one, or a problem with an allowance. |
+| 2 | Setup or usage error: unknown option, the folder cannot be found, or no code found to check. |
+
 ## The Omarchy theme check
 
 `check-omarchy-themes.php` checks that Follow Omarchy (the Linux desktop's theme that follows the Omarchy desktop's own) can read every theme an Omarchy release ships. Omarchy keeps the current theme as a copy of one of its theme folders, so the app's reader (`Anvil\Ui\Omarchy`) is run on each theme folder as it is: the six colors must be read (from `colors.toml`, or else `alacritty.toml`), and the theme worked out from them must pass every contrast check. A theme it cannot read fails, because a person who picks it would see the app fall back to the look for everyone.
@@ -274,8 +327,8 @@ It stops at the first step that fails.
 | 7 | tests on MariaDB | the same on MariaDB, only if configured (below); otherwise skipped |
 | 8 | schema fingerprint (fresh SQLite migrate, --check) | `php artisan migrate --force` on a new temporary SQLite file, then `php artisan anvil:schema:fingerprint --check` |
 | 9 | front-end build (npm run build) | `npm run build` |
-| 10 | palette contrast (anvil:contrast) | `php artisan anvil:contrast` |
-| 11 | Markdown links, build templates, notices and workflow actions | `php scripts/check-links.php`, `php scripts/check-templates.php`, `php scripts/bill-of-materials.php check-notices` and `php scripts/check-actions.php --report` (report only for now: see [the workflow actions check](#the-workflow-actions-check)) |
+| 10 | palette contrast (anvil:contrast) | `php artisan anvil:contrast`: every theme's contrast pairs, and each accent kept apart from its theme's danger, warning and success colors |
+| 11 | Markdown links, build templates, notices, workflow actions and the clock | `php scripts/check-links.php`, `php scripts/check-templates.php`, `php scripts/bill-of-materials.php check-notices`, `php scripts/check-actions.php --report` (report only for now: see [the workflow actions check](#the-workflow-actions-check)) and `php scripts/check-clock.php` ([the clock check](#the-clock-check)) |
 | 12 | forbidden-content scan | the scan described above, with `-RequireDenylist` (`--require-denylist` in bash) only if the denylist file exists; otherwise it runs without that flag and prints a `NOTE:` line |
 | 13 | dependency audits (composer audit, npm audit) | `composer audit` and `npm audit --audit-level=high` |
 
@@ -321,10 +374,11 @@ A failing step prints `FAIL:` with its name, then the last 60 lines of that step
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml` runs the same checks as the local CI scripts, on GitHub, for every push and every pull request. It has two jobs.
+`.github/workflows/ci.yml` runs the same checks as the local CI scripts, on GitHub, for every push and every pull request. It has three jobs.
 
-- **`checks`** runs on PHP 8.4. It is steps 1 to 5 and 8 to 13 of the table above: composer validate, PHP syntax, code style, compiled views, the tests on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end build, the palette contrast check, the Markdown link check, the build-template check, the workflow actions check (report only for now) and the notices check (four separate steps there), the check of Omarchy's themes (below; CI only, because it fetches Omarchy's pinned release), the forbidden-content scan, and the composer and npm audits.
+- **`checks`** runs on PHP 8.4. It is steps 1 to 5 and 8 to 13 of the table above: composer validate, PHP syntax, code style, compiled views, the tests on SQLite, the schema fingerprint check on a fresh SQLite migrate, the front-end build, the palette contrast check, the Markdown link check, the build-template check, the workflow actions check (report only for now), the clock check and the notices check (five separate steps there), the check of Omarchy's themes (below; CI only, because it fetches Omarchy's pinned release), the forbidden-content scan, and the composer and npm audits.
 - **`tests`** runs the test suite on PHP 8.3 and on PHP 8.4, each against SQLite, MySQL 8.0 and MariaDB 11.8: six runs. MySQL and MariaDB run as service containers that exist only for the job, with passwords that are marked in the file as CI-only. Their database is named `anvil_books_test`. The runs set `ANVIL_TEST_DB`, the `DB_*` variables and `ANVIL_TEST_DB_ALLOW_WIPE=1`, the same values the local scripts copy from the `ANVIL_CI_*` variables.
+- **`browser`** builds the front end and runs the two browser tests in `tests/browser` with the runner's own Chrome: the behaviours test (`npm run test:behaviours`: what the page script and the stylesheet do, such as the phone menu, the printed page and the Appearance form staying in step with the sidebar), then the accessibility test (`npm run test:browser`: a sample on pull requests and branches, every theme, mode and width on `main`). Neither is in the local CI scripts; run them yourself after `npm run build`, with `ANVIL_PHP` naming PHP if it is not on your PATH.
 
 Other files belong with it, and are all started by hand only:
 

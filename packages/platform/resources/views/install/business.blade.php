@@ -30,6 +30,22 @@
                     <p class="error" id="field-address-error">{{ $message }}</p>
                 @enderror
             </div>
+
+            {{-- The install's time zone. Without the page script it starts at UTC and the hint asks for a choice. --}}
+            <div class="field narrow">
+                <label for="field-timezone">Time zone</label>
+                <select id="field-timezone"
+                        name="timezone"
+                        aria-describedby="field-timezone-help @error('timezone') field-timezone-error @enderror"
+                        @error('timezone') aria-invalid="true" @enderror
+                        @if ($proposeTimezone) data-timezone-propose data-timezone-proposed="Taken from this browser: {zone}. Change it if the {{ Product::word('organization') }} keeps another clock. It decides what &quot;today&quot; means, and you can change it later in Settings › General." @endif>
+                    @include('anvil-platform::partials.timezone-options', ['zones' => $zones, 'chosen' => $values['timezone']])
+                </select>
+                <p class="help" id="field-timezone-help" data-timezone-help>Choose the time zone the {{ Product::word('organization') }} keeps. It decides what "today" means. You can change it later in Settings › General.</p>
+                @error('timezone')
+                    <p class="error" id="field-timezone-error">{{ $message }}</p>
+                @enderror
+            </div>
         </div>
 
         <div class="cluster">

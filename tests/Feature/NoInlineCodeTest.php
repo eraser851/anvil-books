@@ -98,6 +98,7 @@ class NoInlineCodeTest extends TestCase
             'home' => ['/'],
             'design page' => ['/design'],
             'appearance page' => ['/settings/appearance'],
+            'general page' => ['/settings/general'],
             'branding page' => ['/settings/branding'],
             'a page that does not exist' => ['/no/such/page'],
         ];

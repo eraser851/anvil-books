@@ -74,6 +74,7 @@ class BackupRoundTripTest extends TestCase
         $this->assertSame($this->ownDatabaseSection(), $saved['database']);
         $this->assertSame($before['settings']['business'], $saved['business']);
         $this->assertSame($before['settings']['chart_of_accounts'], $saved['chart_of_accounts']);
+        $this->assertSame('America/Chicago', $saved['timezone'], 'a restore keeps the time zone the backup carries');
 
         $this->assertTrue(app(InstallState::class)->isInstalled());
 

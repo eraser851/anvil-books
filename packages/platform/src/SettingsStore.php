@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform;
 
+use Anvil\Core\Clock;
 use Anvil\Platform\Install\SetupSteps;
 use InvalidArgumentException;
 use JsonException;
@@ -18,6 +19,9 @@ use JsonException;
  *                           for sqlite: file (a file name in the data folder)
  *                           for the others: host, port, database, username, password
  *     business            name, address (optional): the business or household
+ *     timezone            the install's time zone, as PHP names it ("America/Chicago"):
+ *                         what "today" and "this month" mean, and the clock times are
+ *                         shown on (see Anvil\Core\Clock). Without it the install is on UTC.
  *     and one field for each of the product's setup steps (see SetupSteps; in
  *     Books, chart_of_accounts: template, empty or import-later), checked by its step
  *
@@ -29,8 +33,8 @@ use JsonException;
  *
  * Writes are atomic: the file is either the old one or the whole new one.
  * Setup writes the whole file once (write()); afterwards Settings > Branding
- * can change the business name and address (updateBusiness()) without touching
- * anything else in it.
+ * can change the business name and address (updateBusiness()), and Settings >
+ * General the time zone (updateTimezone()), without touching anything else in it.
  */
 final class SettingsStore
 {
@@ -47,6 +51,13 @@ final class SettingsStore
     ];
 
     private const BUSINESS_FIELDS = ['name', 'address'];
+
+    /**
+     * The time zone last read, with the file it was read from: [place|time|size, zone].
+     *
+     * @var array{0: string, 1: string|null}|null
+     */
+    private static ?array $timezoneRead = null;
 
     /** Where the settings file is (or will be). */
     public function path(): string
@@ -129,6 +140,35 @@ final class SettingsStore
     }
 
     /**
+     * The install's time zone as saved, or null when there is none or it is not
+     * a zone PHP knows. Asked on every page, so the answer is kept for as long as
+     * the file is the same one (its place, its time and its size).
+     */
+    public function timezone(): ?string
+    {
+        $path = $this->path();
+
+        clearstatcache(true, $path);
+
+        if (! is_file($path)) {
+            return null;
+        }
+
+        $stamp = $path.'|'.filemtime($path).'|'.filesize($path);
+
+        if (self::$timezoneRead !== null && self::$timezoneRead[0] === $stamp) {
+            return self::$timezoneRead[1];
+        }
+
+        $zone = $this->read()['timezone'] ?? null;
+        $zone = is_string($zone) && Clock::isZone($zone) ? $zone : null;
+
+        self::$timezoneRead = [$stamp, $zone];
+
+        return $zone;
+    }
+
+    /**
      * Save these settings, replacing the whole file.
      *
      * Anything that is not one of the fields named in the class description is
@@ -147,6 +187,9 @@ final class SettingsStore
             $clean,
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
         ).PHP_EOL);
+
+        // The clock reads the time zone from this file: it must not keep the old answer.
+        self::$timezoneRead = null;
     }
 
     /**
@@ -192,6 +235,22 @@ final class SettingsStore
     }
 
     /**
+     * Change the install's time zone and nothing else, the way updateBusiness()
+     * changes the business: read, replace the one field, write the whole file.
+     * A file that cannot be read is never replaced.
+     *
+     * @throws InvalidArgumentException the zone is not one PHP knows, or the saved file holds something write() refuses
+     * @throws StorageException the saved file cannot be read, or the new file could not be written
+     */
+    public function updateTimezone(string $timezone): void
+    {
+        $saved = $this->readForUpdate();
+        $saved['timezone'] = $timezone;
+
+        $this->write($saved);
+    }
+
+    /**
      * The saved settings for read-modify-write. No file at all is the same as an
      * empty one; a file that cannot be read as settings is an error.
      *
@@ -232,7 +291,7 @@ final class SettingsStore
     {
         $fields = $this->productFields();
 
-        $this->onlyKeys($settings, ['database', 'business', ...array_keys($fields)], 'settings');
+        $this->onlyKeys($settings, ['database', 'business', 'timezone', ...array_keys($fields)], 'settings');
 
         $clean = [];
 
@@ -242,6 +301,10 @@ final class SettingsStore
 
         if (array_key_exists('business', $settings)) {
             $clean['business'] = $this->validatedBusiness($settings['business']);
+        }
+
+        if (array_key_exists('timezone', $settings)) {
+            $clean['timezone'] = $this->validatedTimezone($settings['timezone']);
         }
 
         foreach ($fields as $field => $step) {
@@ -294,13 +357,14 @@ final class SettingsStore
 
     /**
      * The fields an export carries from one install to another: every field but the
-     * database section, in the order they are saved.
+     * database section, in the order they are saved. The time zone travels with the
+     * data, so a restore or an import keeps the clock the entries were made on.
      *
      * @return list<string>
      */
     public function carriedFields(): array
     {
-        return ['business', ...array_keys($this->productFields())];
+        return ['business', 'timezone', ...array_keys($this->productFields())];
     }
 
     /**
@@ -316,13 +380,32 @@ final class SettingsStore
     }
 
     /**
+     * A time zone, checked as write() checks it: a name PHP knows, exactly as PHP writes it.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function checkTimezone(mixed $timezone): string
+    {
+        return $this->validatedTimezone($timezone);
+    }
+
+    private function validatedTimezone(mixed $timezone): string
+    {
+        if (! is_string($timezone) || ! Clock::isZone($timezone)) {
+            throw new InvalidArgumentException('The setting "timezone" must be a time zone this server knows, such as America/Chicago.');
+        }
+
+        return $timezone;
+    }
+
+    /**
      * The fields the product's setup steps save, besides "business" (the platform's own).
      *
      * @return array<string, Install\SetupStep>
      */
     private function productFields(): array
     {
-        return array_diff_key(SetupSteps::settingFields(), ['business' => true]);
+        return array_diff_key(SetupSteps::settingFields(), ['business' => true, 'timezone' => true]);
     }
 
     /** @return array<string, string|null> */

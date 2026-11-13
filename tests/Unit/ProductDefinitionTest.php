@@ -66,6 +66,51 @@ class ProductDefinitionTest extends TestCase
         $this->assertSame(['', [], []], [$product->menuGenericName, $product->menuCategories, $product->menuKeywords], 'No menu words: the menu entry leaves those lines out.');
     }
 
+    public function test_the_source_address_comes_from_the_product_definition(): void
+    {
+        $product = ProductDefinition::fromArray([...self::valid(), 'source' => [
+            'url' => 'https://source.example.test/anvil/keep',
+            'version_url' => 'https://source.example.test/anvil/keep/tree/v{version}',
+        ]]);
+
+        $this->assertSame('https://source.example.test/anvil/keep', $product->sourceUrl);
+        $this->assertSame('https://source.example.test/anvil/keep/tree/v{version}', $product->sourceVersionUrl);
+
+        // Left out, there is none; the address of a version may be left out by itself.
+        $this->assertSame([null, null], [ProductDefinition::fromArray(self::valid())->sourceUrl, ProductDefinition::fromArray(self::valid())->sourceVersionUrl]);
+        $this->assertNull(ProductDefinition::fromArray([...self::valid(), 'source' => ['url' => 'https://source.example.test/x']])->sourceVersionUrl);
+
+        // Books names its own, and the running app has it.
+        $books = ProductDefinition::load(base_path('product.json'));
+        $this->assertSame(['url' => $books->sourceUrl, 'version_url' => $books->sourceVersionUrl], config('anvil.source'));
+        $this->assertStringStartsWith('https://', (string) $books->sourceUrl);
+        $this->assertStringStartsWith($books->sourceUrl.'/', (string) $books->sourceVersionUrl);
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function wrongSources(): array
+    {
+        return [
+            'not a section' => ['https://source.example.test/x'],
+            'no address' => [['version_url' => 'https://source.example.test/x/tree/v{version}']],
+            'not https' => [['url' => 'http://source.example.test/x']],
+            'a script address' => [['url' => 'javascript:alert(1)']],
+            'a space in it' => [['url' => 'https://source.example.test/a b']],
+            'a quote in it' => [['url' => 'https://source.example.test/a"b']],
+            'a version address with no version in it' => [['url' => 'https://source.example.test/x', 'version_url' => 'https://source.example.test/x/tree/main']],
+            'a version address that is not https' => [['url' => 'https://source.example.test/x', 'version_url' => 'ftp://source.example.test/v{version}']],
+        ];
+    }
+
+    #[DataProvider('wrongSources')]
+    public function test_a_source_address_that_is_not_a_plain_https_address_is_refused(mixed $source): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('source');
+
+        ProductDefinition::fromArray([...self::valid(), 'source' => $source]);
+    }
+
     public function test_the_menu_entrys_words_come_from_desktop_menu(): void
     {
         $books = ProductDefinition::load(base_path('product.json'));

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Backup;
 
 use Anvil\Platform\Backup\BackupSchedule;
+use Anvil\Platform\SettingsStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
@@ -121,7 +122,7 @@ class BackupScheduleTest extends TestCase
         $this->assertSame('30 2 * * *', $entries[0]->expression);
     }
 
-    public function test_the_time_zone_is_configurable_and_a_wrong_one_means_the_applications(): void
+    public function test_the_time_zone_is_configurable_and_a_wrong_one_or_none_means_the_installs(): void
     {
         config(['anvil.backup.timezone' => 'America/Chicago']);
         $this->assertSame('America/Chicago', (string) $this->entries()[0]->timezone);
@@ -130,8 +131,23 @@ class BackupScheduleTest extends TestCase
         config(['anvil.backup.timezone' => 'Mars/Olympus']);
         $this->assertSame('UTC', (string) $this->entries()[0]->timezone);
 
-        config(['anvil.backup.timezone' => null, 'app.timezone' => 'Europe/Berlin']);
+        // With no time zone named for the backups, the daily time is on the install's own
+        // clock (Settings > General), so 02:30 is half past two at night where the business is.
+        app(SettingsStore::class)->write(['business' => ['name' => 'Test Studio'], 'timezone' => 'Europe/Berlin']);
+
+        config(['anvil.backup.timezone' => null]);
         $this->assertSame('Europe/Berlin', BackupSchedule::timezone());
+        $this->assertSame('Europe/Berlin', (string) $this->entries()[0]->timezone);
+
+        config(['anvil.backup.timezone' => 'Mars/Olympus']);
+        $this->assertSame('Europe/Berlin', BackupSchedule::timezone());
+
+        // A time zone named for the backups still wins over the install's.
+        config(['anvil.backup.timezone' => 'America/Chicago']);
+        $this->assertSame('America/Chicago', BackupSchedule::timezone());
+
+        // The application's own setting is not the install's clock: stored timestamps stay in UTC.
+        $this->assertSame('UTC', config('app.timezone'));
     }
 
     public function test_the_entry_is_due_at_that_time_and_not_a_minute_either_side(): void

@@ -12,7 +12,15 @@
 //
 // A theme with one mode only (Terminal, Hearth, Follow Omarchy) switches the mode
 // radios off, with the reason tied to them, and keeps the person's own choice for
-// when another theme is chosen.
+// when another theme is chosen. Choosing Custom after such a theme gives the mode
+// choice back: Custom is not drawn on the page until it is saved, so the page goes
+// to the theme its card names (the person's saved Custom colors, or else a theme
+// with both modes) instead of staying locked in the dark one.
+//
+// The form stays in step with the sidebar. When it opens it reads the theme and
+// the mode the page is drawn with, and it reads them again whenever the sidebar's
+// Theme list or Mode button changes them ("anvil:look", from theme.js), so Save
+// never posts an older choice back over a newer one.
 
 import { applyMode, applyPalette } from './theme.js';
 
@@ -226,6 +234,31 @@ function init(form) {
     }
   }
 
+  /**
+   * Read the page's own theme and mode into the form. what: 'palette', 'mode', or
+   * both when left out. A theme that has no card here (none is drawn without one)
+   * leaves the cards as they are.
+   */
+  function readPage(what) {
+    if (what !== 'mode') {
+      const card = form.querySelector(`input[type="radio"][name="palette"][value="${root.dataset.palette}"]`);
+
+      if (card) {
+        card.checked = true;
+      }
+    }
+
+    if (what !== 'palette') {
+      ownMode = root.dataset.themeMode || ownMode;
+
+      if (ownModeInput) {
+        ownModeInput.value = ownMode;
+      }
+    }
+
+    showChosen();
+  }
+
   /** The preview boxes, its title and the panels that belong to the chosen theme. */
   function showChosen() {
     const card = chosenCard();
@@ -326,6 +359,9 @@ function init(form) {
 
       if (input.value !== 'custom') {
         applyPalette(input.value, { persist: false, href: input.dataset.href || null, lock: input.dataset.modeLocked || null });
+      } else if (root.dataset.modeLocked && input.dataset.pagePalette) {
+        // Leaving a one-mode theme for Custom: the page leaves it too, so light or dark can be chosen again.
+        applyPalette(input.dataset.pagePalette, { persist: false, href: input.dataset.pageHref || null, lock: null });
       }
     });
   });
@@ -365,7 +401,28 @@ function init(form) {
     });
   }
 
-  showChosen();
+  // The sidebar's Theme list or Mode button changed the look (a choice the form itself
+  // makes is not kept in a cookie, and is already in the form).
+  document.addEventListener('anvil:look', (event) => {
+    if (event.detail && event.detail.persist) {
+      readPage(event.detail.kind);
+    }
+  });
+
+  // When the form opens, and when the browser brings the page back from its history with
+  // the form as it was left: read what the page is drawn with. A form that came back with
+  // errors keeps what was chosen, so it can be corrected.
+  if (form.hasAttribute('data-keep-choices')) {
+    showChosen();
+  } else {
+    readPage();
+  }
+
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      readPage();
+    }
+  });
 
   if (form.dataset.initial) {
     apply(JSON.parse(form.dataset.initial));

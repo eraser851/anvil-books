@@ -94,6 +94,10 @@ These come from the project's principles. A pull request that breaks one will no
 3. **Deterministic money.** Amounts use exact decimal math (the `brick/math` library). Never use floating-point numbers for money, not even for a quick calculation or a test. Rounding rules must be explicit and tested.
 4. **No telemetry.** No analytics, no tracking, no ads, and nothing that sends data anywhere without the user clearly asking for it. An update check must be started by the user and must be documented.
 
+## Today comes from the shared clock
+
+An install has a time zone of its own, and what is stored stays in UTC. So code never asks the system clock what "today" or "this month" is: `now()`, `today()`, `Carbon::now()` and `date()` say it is already tomorrow during a United States evening. Ask `Anvil\Core\Clock` instead (`Clock::today()`, `Clock::date()`, `Clock::month()`, `Clock::shown($stored)`; `Clock::utc()` for a timestamp that is stored). `php scripts/check-clock.php` checks this, in CI too; [docs/shared-platform.md](docs/shared-platform.md#the-clock) has the list. A test of anything that depends on the date should try 11 p.m. in `America/Chicago`.
+
 ## Check for forbidden content before you commit
 
 Two copies of the same check, `scripts/scan-forbidden.ps1` (Windows PowerShell) and `scripts/scan-forbidden.sh` (bash), look for secrets, private files and private names. Run one before every commit:

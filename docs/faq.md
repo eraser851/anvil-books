@@ -20,6 +20,10 @@ The plan is that it does not. There is no telemetry and there are no ads. Any up
 
 You do. An export of everything in an install, in plain files (a ZIP of JSON Lines files and a manifest), is built, so you can keep a copy or move to another install of the same version. See [backup and restore](backup-restore.md).
 
+## Can I keep my books in OneDrive or Dropbox, or on a network drive?
+
+Not the data folder itself: a sync program or a network drive can damage the database. Keep the data folder on the computer's own disk, and copy the **backups** to the cloud or the other drive instead; they are encrypted, and each one is a finished file. See [databases](databases.md#keep-a-sqlite-database-on-the-computers-own-disk).
+
 ## Are my backups encrypted?
 
 Yes. A backup is sealed with authenticated encryption (libsodium, XChaCha20-Poly1305) under a key that only you hold: a key file the app makes for you, or a passphrase you choose. Without the key a backup cannot be read or changed. The same key is the only way to restore it, so keep a copy somewhere other than the computer it protects. There is no recovery if it is lost. See [backup and restore](backup-restore.md) and [how backups are protected](security-model.md#how-backups-are-protected).

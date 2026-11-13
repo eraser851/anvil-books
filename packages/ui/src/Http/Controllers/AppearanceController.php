@@ -148,6 +148,8 @@ class AppearanceController
     /**
      * "Use the look for everyone": forget the person's own mode, theme and fonts in
      * this browser. Their Custom colors are kept, so choosing Custom again brings them back.
+     * It changes something, so it is posted from a form with the page's token; opening
+     * its address does nothing.
      */
     public function useEveryone(Request $request): RedirectResponse
     {

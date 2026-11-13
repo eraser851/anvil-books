@@ -48,7 +48,7 @@ class SetupStepsTest extends TestCase
         $this->assertSame('chart', Wizard::next('business'));
         $this->assertSame('done', Wizard::next('chart'));
         $this->assertSame('chart', Wizard::previous('done'));
-        $this->assertSame(['business', 'chart_of_accounts'], (new SettingsStore)->carriedFields());
+        $this->assertSame(['business', 'timezone', 'chart_of_accounts'], (new SettingsStore)->carriedFields());
     }
 
     public function test_the_steps_guard_is_the_routers_own_alias_so_an_application_alias_list_cannot_drop_it(): void
@@ -67,7 +67,7 @@ class SetupStepsTest extends TestCase
 
         $this->get(route('install.welcome'))
             ->assertOk()
-            ->assertSee('You will see where your data is kept, create your account and name your household.')
+            ->assertSee('You will choose a database, create your account and name your household.')
             ->assertDontSee('chart of accounts')
             ->assertDontSee('The bookkeeping itself');
 
@@ -100,7 +100,7 @@ class SetupStepsTest extends TestCase
         $this->post(route('install.finish'))->assertRedirect(route('login'));
 
         $settings = json_decode((string) file_get_contents($this->dataDirectory().DIRECTORY_SEPARATOR.'settings.json'), true, 8, JSON_THROW_ON_ERROR);
-        $this->assertSame(['database', 'business'], array_keys($settings));
+        $this->assertSame(['database', 'business', 'timezone'], array_keys($settings));
         $this->assertSame(['name' => 'The Rivera household', 'address' => null], $settings['business']);
     }
 

@@ -36,9 +36,13 @@ COPY app/ /opt/{{APP_ID}}/app/
 COPY Caddyfile /opt/{{APP_ID}}/Caddyfile
 COPY --chmod=755 entrypoint.sh /usr/local/bin/{{APP_ID}}
 
+# ANVIL_SQLITE_WAL=false: a container's volume can be a folder on another computer, or one
+# shared with a desktop's own system, where SQLite's write-ahead log cannot be trusted. The
+# database keeps its ordinary journal, and still waits five seconds for another writer.
 ENV ANVIL_DATA_DIR={{CONTAINER_DATA_DIR}} \
     ANVIL_APP_DIR=/opt/{{APP_ID}}/app \
-    ANVIL_PORT={{CONTAINER_PORT}}
+    ANVIL_PORT={{CONTAINER_PORT}} \
+    ANVIL_SQLITE_WAL=false
 
 LABEL org.opencontainers.image.title="{{APP_NAME}}" \
     org.opencontainers.image.description="{{APP_SUMMARY}}" \

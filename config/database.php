@@ -38,6 +38,8 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+            // Null here means the shared platform decides: a busy timeout of five seconds, and
+            // write-ahead logging on this computer's own disk (Anvil\Platform\Support\SqliteSafety).
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,

@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Backup;
 
+use Anvil\Core\Clock;
 use DateTimeZone;
 use Illuminate\Console\Scheduling\Schedule;
 
@@ -21,10 +22,12 @@ use Illuminate\Console\Scheduling\Schedule;
  * makes one backup a day.
  *
  * The time comes from config('anvil.backup.time') as HH:MM on a 24-hour clock,
- * and the time zone from config('anvil.backup.timezone') or else the
- * application's. A value that is not valid falls back to 02:30 and the
- * application's time zone, so a typo never switches backups off; the Backups
- * page shows what is in use.
+ * and the time zone from config('anvil.backup.timezone') (ANVIL_BACKUP_TIMEZONE)
+ * or else the install's own (Settings > General; see Anvil\Core\Clock). So
+ * "02:30" is half past two at night where the business is, unless the person
+ * who runs the server names another clock for the backups. A value that is not
+ * valid falls back to 02:30 and the install's time zone, so a typo never
+ * switches backups off; the Backups page shows what is in use.
  */
 final class BackupSchedule
 {
@@ -55,7 +58,7 @@ final class BackupSchedule
             return $zone;
         }
 
-        return (string) config('app.timezone', 'UTC');
+        return Clock::zone();
     }
 
     /** The cron expression that the schedule entry uses. */

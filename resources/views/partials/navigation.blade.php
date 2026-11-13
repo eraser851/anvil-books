@@ -7,6 +7,9 @@
                 <p class="nav-label">Workspace</p>
                 <ul>
                     <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>Home</a></li>
+                    @can('manage-general')
+                        <li><a href="{{ route('general.edit') }}" @if (request()->routeIs('general.edit')) aria-current="page" @endif>General</a></li>
+                    @endcan
                     <li><a href="{{ route('appearance.edit') }}" @if (request()->routeIs('appearance.edit')) aria-current="page" @endif>Appearance</a></li>
                     @can('manage-branding')
                         <li><a href="{{ route('branding.edit') }}" @if (request()->routeIs('branding.edit')) aria-current="page" @endif>Branding</a></li>
@@ -23,5 +26,6 @@
                     @if (config('anvil.design_page'))
                         <li><a href="{{ route('design') }}" @if (request()->routeIs('design')) aria-current="page" @endif>Design system</a></li>
                     @endif
+                    <li><a href="{{ route('about.show') }}" @if (request()->routeIs('about.show')) aria-current="page" @endif>About</a></li>
                 </ul>
             </nav>

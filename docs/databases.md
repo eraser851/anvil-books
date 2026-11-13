@@ -21,8 +21,25 @@ This page describes what exists today in the repository, and what has and has no
 
 ## Choosing a database
 
-- **SQLite** is for one person on one computer. It is the default, and the desktop app uses it.
+- **SQLite** is for one person on one computer. It is the default, and the desktop app uses it. **Keep its file on that computer's own disk** (see below).
 - **MySQL 8 or MariaDB 11.8** is for web hosting and for several people using the same install. Use the `mariadb` connection (`DB_CONNECTION=mariadb`) for a MariaDB server and `mysql` for a MySQL server. Using the `mysql` driver against a MariaDB server is refused by the guard pack command, so that the right pack is chosen.
+
+## Keep a SQLite database on the computer's own disk
+
+**Do not keep the data folder on a network drive, or in a folder that a sync program copies** (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud, Syncthing and the like). SQLite relies on the disk to lock the file while it is written. A network drive often does not keep those locks, and a sync program copies the file while it is half written, or puts an older copy back over a newer one. Either can damage the database, and the damage may only show later.
+
+- To have your books on another computer or in the cloud, copy the **backups** there (they are encrypted, and each is one finished file): see [copying backups away from this computer](backup-restore.md#copying-backups-away-from-this-computer). To use the app from several computers, run one install on a server with MySQL or MariaDB.
+- **What the app checks, and what it cannot.** When it starts, the desktop launcher looks at the data folder: on Windows, whether it is a network share or a network drive (also one with a drive letter), a folder OneDrive names as its own, or a folder with a sync program's own name on the way (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud and others); on Linux, the same folder names and the kind of file system (NFS, a Windows share, a folder over SSH, a Windows disk seen from WSL). If it finds one, it warns (a box on Windows, the first time; a desktop notification on Linux; the launcher's log every time) and tells the app to keep write-ahead logging off. The app itself makes the same checks, except that it cannot tell a network drive with a drive letter from a disk. **Nothing can see** a sync or backup program that watches an ordinary folder under a name of its own, so no warning does not mean the folder is safe.
+- Settings > About shows the owner where the data folder is.
+
+### SQLite's two extra files
+
+On a local disk the app uses SQLite's write-ahead logging: a page that reads and a job that writes (the daily backup, say) no longer wait for each other. SQLite then keeps two more files beside the database, with the same name and `-wal` and `-shm` at the end (`database.sqlite-wal`, `database.sqlite-shm`). They are part of the database while it is open:
+
+- **Move or copy the three together,** with the app stopped. A database moved without its `-wal` file can lose the last changes.
+- Backups and exports do not copy the file: they read the database through queries, so they are whole whatever the files look like. That is the way to copy your books.
+- Write-ahead logging stays off, and the two files are not there, in the container image and where the app finds the database on a network drive or in a synced folder (`ANVIL_SQLITE_WAL`, in [configuration](configuration.md#the-database), decides it by hand).
+- Every SQLite connection also waits up to five seconds for another writer before it gives up, so two things writing at the same moment take turns instead of one of them failing.
 
 ## Migrations
 

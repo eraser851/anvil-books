@@ -5,6 +5,7 @@ namespace Tests\Feature\Backup;
 use Anvil\Platform\Backup\BackupFormat;
 use Anvil\Platform\Backup\BackupKeyFile;
 use Anvil\Platform\Backup\BackupRuns;
+use Anvil\Platform\SettingsStore;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,9 @@ class BackupsPageTest extends TestCase
 
         $this->makeTransferTables();
         $this->fillInstall();
+
+        // The times in these tests are read on a UTC clock (the install they fill keeps Chicago time).
+        app(SettingsStore::class)->updateTimezone('UTC');
     }
 
     /** @return array<string, array{string, string}> */
@@ -336,6 +340,26 @@ class BackupsPageTest extends TestCase
         $this->assertFileDoesNotExist($this->dataDirectory().DIRECTORY_SEPARATOR.'backup.key');
     }
 
+    public function test_at_11_pm_in_chicago_the_times_are_on_the_installs_clock(): void
+    {
+        $this->useKeyFile();
+        $this->fill();
+        app(SettingsStore::class)->updateTimezone('America/Chicago');
+
+        // 11:00:05 p.m. on November 10 in Chicago; the file's name stays in UTC, as it is stored.
+        $this->travelTo(CarbonImmutable::parse('2026-11-11 05:00:05', 'UTC'));
+        $this->post('/settings/backups')->assertRedirect(route('backups.show'));
+
+        $this->assertSame(['anvil-books-backup-20261111-050005.anvilbak'], $this->backupNames());
+
+        $html = $this->get('/settings/backups')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('~<span class="status success">Checked</span>\s*2026-11-10 23:00 CST, started by &quot;Back up now&quot;\.~', $html);
+        $this->assertStringNotContainsString('2026-11-11 05:00', $html);
+        $this->assertStringContainsString("Times are on this install's clock: Chicago (Central Time).", $html);
+        $this->assertStringContainsString('<p class="sidebar-status">Backed up today at 11:00 PM</p>', $html);
+    }
+
     // Back up now ------------------------------------------------------------------------
 
     public function test_back_up_now_makes_a_checked_backup_and_the_page_lists_it(): void
@@ -500,8 +524,9 @@ class BackupsPageTest extends TestCase
     {
         $this->oneBackup();
 
-        // Things that really are in the data folder, to be sure they are not served.
-        file_put_contents($this->dataDirectory().DIRECTORY_SEPARATOR.'settings.json', '{"business":{"name":"Secret Co"}}');
+        // Things that really are in the data folder, to be sure they are not served. (The business
+        // name itself is on every page, in the line a printed page starts with, so the marker is elsewhere.)
+        file_put_contents($this->dataDirectory().DIRECTORY_SEPARATOR.'settings.json', '{"business":{"name":"Test Studio"},"note":"Secret Co"}');
         file_put_contents($this->backupsFolder().DIRECTORY_SEPARATOR.'.anvil-backup-0123456789abcdef.tmp', 'temporary');
 
         $response = $this->post('/settings/backups/download', ['file' => $name]);

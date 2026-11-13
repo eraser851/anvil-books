@@ -20,6 +20,8 @@ use Illuminate\Contracts\Foundation\Application;
  *  - The database. When the environment does not name a database
  *    (config('anvil.database_from_environment') is false), the database that
  *    setup saved in settings.json becomes the default connection.
+ *  - Every SQLite connection gets a busy timeout, and write-ahead logging on
+ *    this computer's own disk (see SqliteSafety).
  *  - Before setup has finished, the rate limiter keeps its counts in files,
  *    because the database may have no tables yet.
  */
@@ -29,6 +31,7 @@ final class LiveConfiguration
     {
         self::useAppKeyFromDataFolder(create: ! $app->runningInConsole());
         self::useDatabaseFromSettings($app);
+        SqliteSafety::apply();
         self::countRateLimitsInFilesBeforeSetup();
     }
 
