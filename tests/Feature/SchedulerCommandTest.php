@@ -180,9 +180,24 @@ class SchedulerCommandTest extends TestCase
 
     // The process that runs the schedule ----------------------------------------------------------------
 
+    /**
+     * "schedule:run --whisper" as ScheduleRunProcess runs it, with the child's clock pinned (see
+     * tests/Fixtures/artisan-at.php). With the default backup time (02:30) the hourly catch-up check is due
+     * at minute 0 of every hour, so on the real clock this test failed whenever it ran then. At twenty
+     * past, nothing in the schedule is due, whatever the time of day the suite runs.
+     */
+    private const NOTHING_DUE_AT = '2026-11-16 14:20:00';
+
+    private function scheduleRunAt(string $at): string
+    {
+        return implode(' ', array_map('escapeshellarg', [
+            PHP_BINARY, base_path('tests/Fixtures/artisan-at.php'), $at, $this->dataDirectory(),
+        ])).' schedule:run --whisper';
+    }
+
     public function test_the_schedule_is_run_as_its_own_process_and_its_exit_code_and_output_come_back(): void
     {
-        [$exit, $output] = (new ScheduleRunProcess)(fn (): bool => false);
+        [$exit, $output] = (new ScheduleRunProcess($this->scheduleRunAt(self::NOTHING_DUE_AT)))(fn (): bool => false);
 
         $this->assertSame(0, $exit, $output);
         $this->assertSame('', trim($output), 'nothing is due, and --whisper says nothing about it');

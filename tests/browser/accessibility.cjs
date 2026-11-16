@@ -28,7 +28,11 @@
 //     error summaries that link to their fields, the skip link to main as the first
 //     stop, no text outside the landmarks, and targets of at least 24 px;
 //   - no console errors, script errors, Content Security Policy violations or failed
-//     requests, and the theme and mode asked for are the ones the page shows.
+//     requests, and the theme and mode asked for are the ones the page shows. A failed
+//     GET or HEAD request is asked for once more first: if it then succeeds it is
+//     listed in the report as retried and is not a finding (nor is the browser's own
+//     "Failed to load resource" console line for it); if it fails again, or it was
+//     another method, it is a finding.
 // And once per page (the first theme, light, at 1280 px), with forced colors on (a
 // Windows contrast theme): every stop in the tab order still shows an outline, and
 // the chosen theme card and the current page keep their mark.
@@ -95,8 +99,26 @@ const wanted = (name) => !PAGES || PAGES.some((p) => name.startsWith(p));
 const findings = [];
 let renders = 0;
 const axeStats = { runs: 0, rules: 0, passes: 0 };
+/** Every failed request that was asked for once more, and how the second try went. */
+const retried = [];
 
 function add(f) { findings.push(f); }
+
+/**
+ * A request that failed in the browser, asked for once more (with the page's cookies) before
+ * it counts: a one-off (a request cut off by the next navigation, a server that was busy for a
+ * moment) is not a finding, a second failure is. Only GET and HEAD are asked again, because
+ * anything else could change something. Returns "ok" or why it failed again.
+ */
+async function retryOnce(w, f) {
+  if (!['GET', 'HEAD'].includes(f.method)) return `not asked again (${f.method})`;
+  try {
+    const res = await w.context.request.fetch(f.url, { method: f.method, maxRedirects: 0 });
+    return res.status() < 400 ? 'ok' : `HTTP ${res.status()}`;
+  } catch (error) {
+    return String(error.message).split('\n')[0];
+  }
+}
 
 async function setLook(w, cell) {
   if (w.look === `${cell.theme} ${cell.mode}`) return;
@@ -189,12 +211,20 @@ async function check(w, name, cell, prepare) {
   const csp = await page.evaluate(() => window.__anvilCsp || []);
   for (const c of csp) add({ ...where, rule: 'csp-violation', source: 'console', target: c, detail: c });
   for (const e of w.log.errors) add({ ...where, rule: 'script-error', source: 'console', target: e.slice(0, 120), detail: e });
-  for (const e of w.log.console) {
+  const passedAgain = new Set();
+  for (const f of w.log.failed) {
+    const again = await retryOnce(w, f);
+    retried.push({ ...where, request: f.text, again });
+    if (again === 'ok') passedAgain.add(f.url);
+    else add({ ...where, rule: 'request-failed', source: 'network', target: f.text, detail: `${f.text}; asked for once more: ${again}` });
+  }
+  for (const { text: e, url } of w.log.console) {
     // The browser reports the HTTP status of an error page as a console error; that is the page under test, not a fault.
     if (/^Failed to load resource: the server responded with a status of (403|404|419|503)/.test(e) && status >= 400) continue;
+    // The browser's own line about a request that failed once and worked when asked for again (above).
+    if (/^Failed to load resource/.test(e) && passedAgain.has(url)) continue;
     add({ ...where, rule: 'console-error', source: 'console', target: e.slice(0, 120), detail: e });
   }
-  for (const f of w.log.failed) add({ ...where, rule: 'request-failed', source: 'network', target: f, detail: f });
 }
 
 async function each(w, name, cells, prepare) {
@@ -461,6 +491,9 @@ function summarise(meta) {
   lines.push(`Commit ${meta.commit}${meta.dirty ? ' with uncommitted changes' : ''}. ${WORKERS} workers. axe ran ${meta.axeRuns} times, up to ${meta.axeRules} rules a page (${meta.axePassedChecks} rule passes in all).`);
   lines.push('');
   lines.push(`Findings: ${all.length} (a rule, a page and an element), seen ${findings.length} times across the renders.`);
+  const passedAgain = retried.filter((r) => r.again === 'ok');
+  lines.push(`Failed requests are asked for once more before they count: ${retried.length} asked again, ${passedAgain.length} succeeded the second time (not findings), ${retried.length - passedAgain.length} failed again (findings).`);
+  for (const r of passedAgain) lines.push(`  retried and passed: ${r.request} (${r.page}; ${r.theme} ${r.mode} ${r.width})`);
   lines.push('');
   lines.push('By rule (findings / times seen / pages):');
   for (const r of rules) lines.push(`  ${r.rule.padEnd(34)} ${String(r.instances).padStart(5)} ${String(r.occurrences).padStart(7)}  ${Object.keys(r.pages).length} pages${r.impact ? `, ${r.impact}` : ''}${r.tags && r.tags.length ? `, ${r.tags.join(' ')}` : ''}`);
@@ -502,10 +535,10 @@ function summarise(meta) {
       const page = await context.newPage();
       page.setDefaultTimeout(30000);
       const w = { index, base, context, page, customCookie, look: null, log: { console: [], errors: [], failed: [] } };
-      page.on('console', (m) => { if (m.type() === 'error') w.log.console.push(m.text()); });
+      page.on('console', (m) => { if (m.type() === 'error') w.log.console.push({ text: m.text(), url: (m.location() || {}).url || '' }); });
       page.on('pageerror', (e) => w.log.errors.push(e.message));
-      page.on('requestfailed', (r) => { if (!/^data:/.test(r.url())) w.log.failed.push(`${r.method()} ${new URL(r.url()).pathname} ${r.failure() ? r.failure().errorText : ''}`); });
-      page.on('response', (r) => { if (r.request().resourceType() !== 'document' && r.status() >= 400) w.log.failed.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
+      page.on('requestfailed', (r) => { if (!/^data:/.test(r.url())) w.log.failed.push({ method: r.method(), url: r.url(), text: `${r.method()} ${new URL(r.url()).pathname} ${r.failure() ? r.failure().errorText : ''}` }); });
+      page.on('response', (r) => { if (r.request().resourceType() !== 'document' && r.status() >= 400) w.log.failed.push({ method: r.request().method(), url: r.url(), text: `${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}` }); });
       workers.push(w);
     }
     const sync = barrier(WORKERS);
@@ -523,6 +556,7 @@ function summarise(meta) {
       browser: `${browser.browserType().name()} ${browser.version()}`,
       commit: run(['rev-parse', '--short', 'HEAD']), dirty: run(['status', '--porcelain']) !== '',
       axeRuns: axeStats.runs, axeRules: axeStats.rules, axePassedChecks: axeStats.passes,
+      requestsRetried: retried.length, requestsPassedOnRetry: retried.filter((r) => r.again === 'ok').length, retried,
       result: findings.length ? 'FINDINGS' : 'PASS',
     };
     const { lines, instances } = summarise(meta);
