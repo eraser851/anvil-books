@@ -4,6 +4,7 @@ namespace Anvil\Platform;
 
 use Anvil\Platform\Http\Middleware\InstallGuard;
 use Anvil\Platform\Http\Middleware\LimitRequestSize;
+use Anvil\Platform\Http\Middleware\LockWhenIdle;
 use Anvil\Platform\Http\Middleware\SecureResponseHeaders;
 use Anvil\Platform\Http\Middleware\ServeNamedHosts;
 use Anvil\Ui\Appearance;
@@ -46,6 +47,11 @@ final class Wiring
         // setup has finished, every page goes to /install; afterwards /install
         // goes to the sign-in page.
         $middleware->web(prepend: [InstallGuard::class]);
+
+        // Last in the web group, once the session is started and the forgery check has passed:
+        // the app lock (Settings > Security). A request after the minutes without use goes to
+        // the lock page, and a form sent then is held, never carried out.
+        $middleware->web(append: [LockWhenIdle::class]);
         // (The setup steps' "install.step" alias is the router's, added by PlatformServiceProvider: an
         // alias set here would be replaced by the application's own $middleware->alias() call.)
 

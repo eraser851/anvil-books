@@ -388,6 +388,46 @@ async function worker(w, sync, app) {
     await pg.evaluate(() => { const option = document.querySelector('#field-timezone option'); option.value = 'Mars/Olympus'; option.selected = true; });
     return submit(pg, 'Save');
   });
+  await each(w, 'settings: security', cells, at('/settings/security'));
+  await each(w, 'settings: security, with errors', cells, async (pg) => {
+    await go(pg, '/settings/security');
+    // A choice that is not on the page, as a form that was tampered with would send.
+    await pg.evaluate(() => { const radio = document.querySelector('main input[name="lock"][value="60"]'); radio.value = '30'; radio.checked = true; });
+    return submit(pg, 'Save');
+  });
+
+  // The app lock: on (60 minutes, so nothing locks by itself) for these states only, each
+  // worker's own session locked with "Lock now". (Wrong passwords are not counted here: the
+  // test's cache forgets them after each request; the PHP tests count them.)
+  const lockOn = wanted('lock: ');
+  if (w.index === 0 && lockOn) {
+    await go(page, '/settings/security');
+    await submit(page, 'Save', { lock: '60' });
+  }
+  await sync();
+  const locked = async (pg) => {
+    const status = await go(pg, '/lock');
+    if (new URL(pg.url()).pathname === '/lock') return status;
+    const [res] = await Promise.all([
+      pg.waitForNavigation({ waitUntil: 'load' }),
+      pg.evaluate(() => document.querySelector('form[action$="/lock/now"]').submit()),
+    ]);
+    return res ? res.status() : 0;
+  };
+  await each(w, 'lock: locked', cells, locked);
+  await each(w, 'lock: wrong password', cells, async (pg) => { await locked(pg); return submit(pg, 'Unlock', { password: 'not the password' }); });
+  if (lockOn) {
+    await go(page, '/lock');
+    if (new URL(page.url()).pathname === '/lock') await submit(page, 'Unlock', { password: OWNER.password });
+    await expectPath(page, '/', 'unlocking');
+  }
+  await sync();
+  if (w.index === 0 && lockOn) {
+    await go(page, '/settings/security');
+    await submit(page, 'Save', { lock: 'off' });
+  }
+  await sync();
+
   await each(w, 'settings: about', cells, at('/settings/about'));
   await each(w, 'design system', cells, at('/design'));
   await each(w, 'settings: appearance', cells, at('/settings/appearance'));

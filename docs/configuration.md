@@ -38,13 +38,14 @@ These files can be in it. Each is written in one step, so a file is either the o
 | `business.name` | The business name |
 | `business.address` | The address, or `null` if none was given |
 | `timezone` | The install's time zone, as PHP names it, such as `America/Chicago` (see [the time zone](#the-time-zone)). `UTC` when none was chosen. |
+| `lock_minutes` | The app lock: `5`, `15` or `60` minutes without use (see [the app lock](security-model.md#the-app-lock)). Not there when the lock is off, which is the default. |
 | `chart_of_accounts` | `template`, `empty` or `import-later` |
 
 **The database password is stored in `settings.json` in plain text,** because the application needs it to connect. Treat the file, and any backup of it, like a password. It is never shown on a page or written to a log. The owner's name, email address and password are not in this file: the owner is a row in the `users` table, with the password stored only as a hash.
 
 **Starting setup again.** Deleting `install.json` makes the site open the setup wizard again, with a new setup code. Setup will not finish while the database already holds an account, so it cannot add a second owner to a database that has one. Importing an export (see [backup and restore](backup-restore.md)) has the same rule: it only goes into a database that holds no data.
 
-**Exports do not carry `settings.json` whole.** An export holds its `business`, `timezone` and `chart_of_accounts` fields and never its `database` section, so the database password is never in an export. An import writes the importing install's own `database` section back into the new `settings.json`.
+**Exports do not carry `settings.json` whole.** An export holds its `business`, `timezone`, `lock_minutes` and `chart_of_accounts` fields and never its `database` section, so the database password is never in an export. An import writes the importing install's own `database` section back into the new `settings.json`.
 
 The repository's `.gitignore` ignores `settings.json`, `install.json` and `branding.json` wherever they are, and everything in `storage/app` (which is where `branding/logo.png` is by default). They must never be committed.
 

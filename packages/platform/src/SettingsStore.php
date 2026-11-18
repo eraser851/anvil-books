@@ -22,6 +22,9 @@ use JsonException;
  *     timezone            the install's time zone, as PHP names it ("America/Chicago"):
  *                         what "today" and "this month" mean, and the clock times are
  *                         shown on (see Anvil\Core\Clock). Without it the install is on UTC.
+ *     lock_minutes        the app lock: 5, 15 or 60 minutes without use before the next
+ *                         page asks for the person's password again (see
+ *                         Anvil\Platform\Lock\AppLock). Without it the lock is off.
  *     and one field for each of the product's setup steps (see SetupSteps; in
  *     Books, chart_of_accounts: template, empty or import-later), checked by its step
  *
@@ -33,8 +36,9 @@ use JsonException;
  *
  * Writes are atomic: the file is either the old one or the whole new one.
  * Setup writes the whole file once (write()); afterwards Settings > Branding
- * can change the business name and address (updateBusiness()), and Settings >
- * General the time zone (updateTimezone()), without touching anything else in it.
+ * can change the business name and address (updateBusiness()), Settings >
+ * General the time zone (updateTimezone()) and Settings > Security the app lock
+ * (updateLockMinutes()), without touching anything else in it.
  */
 final class SettingsStore
 {
@@ -51,6 +55,9 @@ final class SettingsStore
     ];
 
     private const BUSINESS_FIELDS = ['name', 'address'];
+
+    /** The app lock's choices, in minutes without use. No field means off. */
+    public const LOCK_MINUTES = [5, 15, 60];
 
     /**
      * The time zone last read, with the file it was read from: [place|time|size, zone].
@@ -166,6 +173,38 @@ final class SettingsStore
         self::$timezoneRead = [$stamp, $zone];
 
         return $zone;
+    }
+
+    /**
+     * The app lock's minutes as saved (5, 15 or 60), or null when the lock is
+     * off: no field, or a file that cannot be read. Asked on every request of
+     * someone signed in.
+     */
+    public function lockMinutes(): ?int
+    {
+        $minutes = $this->read()['lock_minutes'] ?? null;
+
+        return is_int($minutes) && in_array($minutes, self::LOCK_MINUTES, true) ? $minutes : null;
+    }
+
+    /**
+     * Set the app lock (5, 15 or 60 minutes; null turns it off, which removes
+     * the field) and change nothing else, the way updateTimezone() does. A file
+     * that cannot be read is never replaced.
+     *
+     * @throws InvalidArgumentException the minutes are not a choice, or the saved file holds something write() refuses
+     * @throws StorageException the saved file cannot be read, or the new file could not be written
+     */
+    public function updateLockMinutes(?int $minutes): void
+    {
+        $saved = $this->readForUpdate();
+        unset($saved['lock_minutes']);
+
+        if ($minutes !== null) {
+            $saved['lock_minutes'] = $minutes;
+        }
+
+        $this->write($saved);
     }
 
     /**
@@ -291,7 +330,7 @@ final class SettingsStore
     {
         $fields = $this->productFields();
 
-        $this->onlyKeys($settings, ['database', 'business', 'timezone', ...array_keys($fields)], 'settings');
+        $this->onlyKeys($settings, ['database', 'business', 'timezone', 'lock_minutes', ...array_keys($fields)], 'settings');
 
         $clean = [];
 
@@ -305,6 +344,14 @@ final class SettingsStore
 
         if (array_key_exists('timezone', $settings)) {
             $clean['timezone'] = $this->validatedTimezone($settings['timezone']);
+        }
+
+        if (array_key_exists('lock_minutes', $settings)) {
+            if (! is_int($settings['lock_minutes']) || ! in_array($settings['lock_minutes'], self::LOCK_MINUTES, true)) {
+                throw new InvalidArgumentException('The setting "lock_minutes" must be 5, 15 or 60.');
+            }
+
+            $clean['lock_minutes'] = $settings['lock_minutes'];
         }
 
         foreach ($fields as $field => $step) {
@@ -358,13 +405,14 @@ final class SettingsStore
     /**
      * The fields an export carries from one install to another: every field but the
      * database section, in the order they are saved. The time zone travels with the
-     * data, so a restore or an import keeps the clock the entries were made on.
+     * data, so a restore or an import keeps the clock the entries were made on; the
+     * app lock too, so a restored install is not left open where it was locked.
      *
      * @return list<string>
      */
     public function carriedFields(): array
     {
-        return ['business', 'timezone', ...array_keys($this->productFields())];
+        return ['business', 'timezone', 'lock_minutes', ...array_keys($this->productFields())];
     }
 
     /**
@@ -405,7 +453,7 @@ final class SettingsStore
      */
     private function productFields(): array
     {
-        return array_diff_key(SetupSteps::settingFields(), ['business' => true, 'timezone' => true]);
+        return array_diff_key(SetupSteps::settingFields(), ['business' => true, 'timezone' => true, 'lock_minutes' => true]);
     }
 
     /** @return array<string, string|null> */

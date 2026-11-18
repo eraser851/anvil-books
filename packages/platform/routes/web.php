@@ -1,6 +1,7 @@
 <?php
 
 use Anvil\Platform\Http\Controllers\AboutController;
+use Anvil\Platform\Http\Controllers\Auth\LockController;
 use Anvil\Platform\Http\Controllers\Auth\SignInController;
 use Anvil\Platform\Http\Controllers\BackupsController;
 use Anvil\Platform\Http\Controllers\BrandingController;
@@ -12,6 +13,7 @@ use Anvil\Platform\Http\Controllers\InstallController;
 use Anvil\Platform\Http\Controllers\InstallImportController;
 use Anvil\Platform\Http\Controllers\InstallRestoreController;
 use Anvil\Platform\Http\Controllers\NotFoundController;
+use Anvil\Platform\Http\Controllers\SecurityController;
 use Anvil\Platform\Http\Controllers\UpdatesController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\StartSession;
@@ -84,6 +86,17 @@ Route::middleware('web')->group(function (): void {
 
     Route::post('/logout', [SignInController::class, 'destroy'])->name('logout')->middleware('auth');
 
+    // The app lock (Settings > Security; see Anvil\Platform\Lock\AppLock): the lock page, the
+    // password that unlocks it (wrong ones are counted per account, and five in 15 minutes sign
+    // the person out; the form is also limited per minute), "Lock now", and the status the page
+    // script asks for. LockWhenIdle lets these through and does not count them as use.
+    Route::middleware('auth')->prefix('lock')->name('lock.')->controller(LockController::class)->group(function (): void {
+        Route::get('/', 'show')->name('show');
+        Route::post('/', 'unlock')->name('unlock')->middleware('throttle:app-lock');
+        Route::post('/now', 'lockNow')->name('now');
+        Route::get('/status', 'status')->name('status');
+    });
+
     Route::middleware('auth')->group(function (): void {
         // About: the version, the license and its text, where the source code is, and the
         // third-party notices, for everyone who is signed in. The page itself leaves the two
@@ -97,6 +110,13 @@ Route::middleware('web')->group(function (): void {
         Route::middleware('can:manage-general')->group(function (): void {
             Route::get('/settings/general', [GeneralController::class, 'edit'])->name('general.edit');
             Route::post('/settings/general', [GeneralController::class, 'update'])->name('general.update');
+        });
+
+        // Security: the app lock, for the owner only, because it is one setting for everyone.
+        // Anyone else gets a 403.
+        Route::middleware('can:manage-security')->group(function (): void {
+            Route::get('/settings/security', [SecurityController::class, 'edit'])->name('security.edit');
+            Route::post('/settings/security', [SecurityController::class, 'update'])->name('security.update');
         });
 
         // Branding: the business name and address, the logo and the accent color, for the

@@ -27,6 +27,7 @@ use Anvil\Platform\Console\Commands\UpdateDiscardCommand;
 use Anvil\Platform\Console\Commands\UpdateFinishCommand;
 use Anvil\Platform\Console\Commands\UpdateStatusCommand;
 use Anvil\Platform\Http\Middleware\EnsureInstallStep;
+use Anvil\Platform\Lock\AppLock;
 use Anvil\Platform\Support\BrandLogo;
 use Anvil\Platform\Support\LiveConfiguration;
 use Anvil\Platform\Support\Owner;
@@ -64,7 +65,9 @@ use Throwable;
  *  - the views, as anvil-platform::...;
  *  - the pages in routes/web.php of this package, with their rate limits;
  *  - the commands, and the daily backup and its catch-up in Laravel's scheduler;
- *  - who may use the General, Branding, Export, Backups and Updates pages (the owner; see Owner);
+ *  - who may use the General, Security, Branding, Export, Backups and Updates pages (the owner; see Owner);
+ *  - the app lock's page data for the layout ("Lock now", the page script's data, the notice
+ *    after unlocking; see Anvil\Platform\Lock\AppLock);
  *  - the health check at /up;
  *  - the install's accent color for the design system (Settings > Branding),
  *    and the look for everyone (appearance.json, Settings > Appearance);
@@ -164,6 +167,9 @@ class PlatformServiceProvider extends ServiceProvider
         // General holds the install's time zone: what "today" is, for everyone.
         Gate::define('manage-general', static fn (Authenticatable $user): bool => Owner::is($user));
 
+        // Security holds the app lock, one setting for everyone.
+        Gate::define('manage-security', static fn (Authenticatable $user): bool => Owner::is($user));
+
         // Branding is the name, logo and accent color everyone sees.
         Gate::define('manage-branding', static fn (Authenticatable $user): bool => Owner::is($user));
 
@@ -175,7 +181,8 @@ class PlatformServiceProvider extends ServiceProvider
         // product's icons: the small one for the sidebar, the mark and the tiled icon
         // for the pages without it (see ProductIcons).
         View::composer(['anvil-ui::layouts.app', 'anvil-ui::layouts.plain', 'anvil-ui::layouts.split'], function (ViewContract $view): void {
-            $view->with('brandLogo', BrandLogo::url());
+            // The lock page shows the product only: an uploaded logo is the business's own.
+            $view->with('brandLogo', request()->routeIs('lock.*') ? null : BrandLogo::url());
             $view->with('brandIcon', ProductIcons::small());
             $view->with('brandMark', ProductIcons::mark());
         });
@@ -195,6 +202,10 @@ class PlatformServiceProvider extends ServiceProvider
         View::composer('anvil-ui::layouts.app', function (ViewContract $view): void {
             $view->with('sidebarStatus', self::backupLine());
             $view->with('printLine', self::printLine());
+            $view->with('appLock', self::appLock());
+            $view->with('pageNotice', session(AppLock::RESEND_FLASH)
+                ? 'The form you sent was not saved because '.config('anvil.name').' was locked. What you typed is filled in again where this page allows (passwords and files are not kept): check it and send it again.'
+                : null);
         });
     }
 
@@ -235,6 +246,39 @@ class PlatformServiceProvider extends ServiceProvider
         }
 
         return implode(' · ', array_filter([$business, Product::name(), 'Printed '.Clock::now()->format('F j, Y')]));
+    }
+
+    /**
+     * What the layout needs while the app lock is on (see its comment), or null
+     * when it is off or nobody is signed in. Never stops a page.
+     *
+     * @return array{lockNow: string, seconds: int, status: string, page: string}|null
+     */
+    private static function appLock(): ?array
+    {
+        $user = auth()->user();
+        $request = request();
+
+        if ($user === null || ! $request->hasSession()) {
+            return null;
+        }
+
+        try {
+            $seconds = app(AppLock::class)->secondsLeft($request->session(), $user);
+        } catch (Throwable) {
+            return null;
+        }
+
+        if ($seconds === null) {
+            return null;
+        }
+
+        return [
+            'lockNow' => route('lock.now'),
+            'seconds' => $seconds,
+            'status' => route('lock.status'),
+            'page' => route('lock.show'),
+        ];
     }
 
     /**
@@ -293,6 +337,9 @@ class PlatformServiceProvider extends ServiceProvider
      *  - update: preparing, installing or discarding an update (Settings >
      *    Updates), 3 a minute per signed-in person, because preparing reads and
      *    unpacks a whole package and installing restarts the app.
+     *  - app-lock: the password on the lock page, 10 a minute per signed-in
+     *    person (wrong passwords are also counted per account: five in 15
+     *    minutes sign the person out; see Anvil\Platform\Lock\AppLock).
      */
     private function defineRateLimits(): void
     {
@@ -308,5 +355,6 @@ class PlatformServiceProvider extends ServiceProvider
         RateLimiter::for('backup-key-copy', fn (Request $request) => Limit::perMinute(5)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('backup-key-saved', fn (Request $request) => Limit::perMinute(10)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('update', fn (Request $request) => Limit::perMinute(3)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        RateLimiter::for('app-lock', fn (Request $request) => Limit::perMinute(10)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }

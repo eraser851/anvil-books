@@ -48,7 +48,7 @@ class SetupStepsTest extends TestCase
         $this->assertSame('chart', Wizard::next('business'));
         $this->assertSame('done', Wizard::next('chart'));
         $this->assertSame('chart', Wizard::previous('done'));
-        $this->assertSame(['business', 'timezone', 'chart_of_accounts'], (new SettingsStore)->carriedFields());
+        $this->assertSame(['business', 'timezone', 'lock_minutes', 'chart_of_accounts'], (new SettingsStore)->carriedFields());
     }
 
     public function test_the_steps_guard_is_the_routers_own_alias_so_an_application_alias_list_cannot_drop_it(): void

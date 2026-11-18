@@ -95,6 +95,10 @@ A product that keeps files besides its tables (Keep's receipts) registers a **st
    - its error pages (`resources/views/errors/`, extending `anvil-ui::layouts.plain`), because Laravel looks for those in the application;
    - the user model that `auth.providers.users.model` names, with `name`, `email` and `password`.
 
+## The app lock
+
+The platform has the app lock (Settings > Security; see [the security model](security-model.md#the-app-lock)): `Anvil\Platform\Lock\AppLock`, the `LockWhenIdle` middleware (added to the web group by `Wiring`), the lock page and its routes (`lock.show`, `lock.unlock`, `lock.now`, `lock.status`), Settings > Security (`security.edit`, behind the `manage-security` gate), "Lock now" in the shared layout's account menu, and the page script `packages/platform/resources/js/lock.js`. An application does two things of its own: imports the script in its `resources/js/app.js`, and links Settings > Security in its navigation for those who may use it (`@can('manage-security')`).
+
 ## The setup steps
 
 The wizard is welcome (with the setup code), database, owner, then the product's own steps, then the review. `config('anvil.install.steps')` lists the product's steps in order; each is a class that implements `Anvil\Platform\Install\SetupStep`: its name (its routes are `install.<name>` and `install.<name>.store`, behind `install.step:<name>`), the words the welcome page uses for it, the field of `settings.json` it saves (and how that field is checked when it is written, imported or restored), its row on the review page, and an optional sentence for "What finishing does".

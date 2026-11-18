@@ -431,6 +431,11 @@ tfoot td {
   margin-top: 4px;
 }
 
+/* One notice above a page's own content (a form held while the app was locked). */
+.page-notice {
+  margin-bottom: 24px;
+}
+
 .notice.info {
   border-color: var(--accent);
   background: var(--accent-soft);

@@ -19,7 +19,12 @@
       $sidebarStatus  one quiet line at the top of the sidebar footer, or null:
                       text, and optionally link and href, and tone (warning or danger) for the link;
       $printLine      one small line at the top of a printed page (whose page it is and when
-                      it was printed), or null. It is not shown on a screen.
+                      it was printed), or null. It is not shown on a screen;
+      $appLock        while the app lock is on: lockNow (the address "Lock now" posts to),
+                      seconds (left before the lock), status and page (the addresses the
+                      page script asks and goes to); or null when the lock is off;
+      $pageNotice     one sentence to show above the page once (a form held while the app
+                      was locked), or null.
 
     Up to 1050 px the sidebar is a block above the page. There the footer (Theme, Mode,
     Sign out) is not shown; the same controls are in one menu beside the name, "Theme and
@@ -75,6 +80,12 @@
                         Mode: <span data-theme-label>{{ ucfirst($appearance->lockedMode ?? $appearance->mode) }}</span>
                     </button>
                     @auth
+                        @if (($appLock ?? null) !== null)
+                            <form method="post" action="{{ $appLock['lockNow'] }}">
+                                @csrf
+                                <button type="submit">Lock now</button>
+                            </form>
+                        @endif
                         <form method="post" action="{{ route('logout') }}">
                             @csrf
                             <p class="signed-in">Signed in as {{ auth()->user()->name }}</p>
@@ -102,6 +113,12 @@
                 </button>
 
                 @auth
+                    @if (($appLock ?? null) !== null)
+                        <form method="post" action="{{ $appLock['lockNow'] }}">
+                            @csrf
+                            <button type="submit">Lock now</button>
+                        </form>
+                    @endif
                     <form method="post" action="{{ route('logout') }}" class="stack-sm">
                         @csrf
                         <p class="signed-in">Signed in as {{ auth()->user()->name }}</p>
@@ -128,8 +145,18 @@
                 @if (($printLine ?? null) !== null)
                     <p class="print-only print-line">{{ $printLine }}</p>
                 @endif
+                @if (($pageNotice ?? null) !== null)
+                    <div class="notice warning page-notice" role="status">
+                        <strong>{{ $pageNotice }}</strong>
+                    </div>
+                @endif
                 @yield('content')
             </main>
         </div>
     </div>
+
+    {{-- For the page script that moves to the lock page when the time is up (no script: the next click finds the lock). --}}
+    @if (($appLock ?? null) !== null)
+        <span hidden data-app-lock data-lock-in="{{ $appLock['seconds'] }}" data-lock-status="{{ $appLock['status'] }}" data-lock-page="{{ $appLock['page'] }}"></span>
+    @endif
 @endsection

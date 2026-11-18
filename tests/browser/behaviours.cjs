@@ -14,7 +14,11 @@
 //     navigation and the buttons, with table rows kept whole;
 //   - on a phone the header is one row and the links, with Theme, Mode and Sign
 //     out in a menu that opens without JavaScript; a backup that failed stays in
-//     sight under the links.
+//     sight under the links;
+//   - the app lock: with JavaScript a page moves to the lock page when its time is
+//     up (the browser's clock moved on), focus starts in the password field; without
+//     JavaScript the next click finds the lock, and the right password goes back to
+//     the page asked for.
 //
 //   npm run test:behaviours
 //   options: --port=48190   the server's port
@@ -387,6 +391,49 @@ function printedPage() {
         plain.locator('.phone-menu-panel form button[type="submit"]').click(),
       ]);
       check('phone header: without JavaScript Sign out signs out', pathOf(plain) === '/login', pathOf(plain));
+    });
+
+    // ---------- The app lock ----------
+    await group('app lock', async () => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await go(page, '/settings/security');
+      await page.locator('main input[name="lock"][value="60"]').check();
+      await submit(page, 'Save');
+      check('app lock: Settings > Security saves 60 minutes', (await page.locator('main input[name="lock"][value="60"]').isChecked()));
+
+      // The page's own clock is the browser's: moved on here. The server's is not, so the
+      // session is locked by "Lock now" in another tab, as another tab's use would.
+      await page.clock.install();
+      await go(page, '/');
+      check('app lock: "Lock now" is in the account menu while the lock is on', await page.locator('.sidebar-footer form[action$="/lock/now"] button').isVisible());
+      const other = await context.newPage();
+      await go(other, '/');
+      await Promise.all([other.waitForNavigation({ waitUntil: 'load' }), other.locator('.sidebar-footer form[action$="/lock/now"] button').click()]);
+      check('app lock: "Lock now" goes to the lock page', pathOf(other) === '/lock', pathOf(other));
+      await other.close();
+      check('app lock: before its time is up the page stays', pathOf(page) === '/');
+      await Promise.all([page.waitForURL('**/lock', { timeout: 15000 }), page.clock.fastForward('01:00:30')]);
+      await page.waitForLoadState('load');
+      check('app lock: with JavaScript the page moves to the lock page when its time is up', pathOf(page) === '/lock', pathOf(page));
+      const focus = await page.evaluate(() => (document.activeElement ? document.activeElement.getAttribute('name') : null));
+      check('app lock: the lock page puts focus in the password field', focus === 'password', String(focus));
+      await submit(page, 'Unlock', { password: OWNER.password });
+      check('app lock: the right password goes back to the page', pathOf(page) === '/', pathOf(page));
+
+      // Without JavaScript: the page on screen stays until the next click, which finds the lock.
+      await signIn(plain);
+      await plain.locator('.phone-menu > summary').click();
+      await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.locator('.phone-menu-panel form[action$="/lock/now"] button').click()]);
+      await go(plain, '/settings/about');
+      check('app lock: without JavaScript the next click finds the lock', pathOf(plain) === '/lock', pathOf(plain));
+      await submit(plain, 'Unlock', { password: OWNER.password });
+      check('app lock: without JavaScript the right password goes to the page asked for', pathOf(plain) === '/settings/about', pathOf(plain));
+
+      await go(page, '/settings/security');
+      await page.locator('main input[name="lock"][value="off"]').check();
+      await submit(page, 'Save');
+      await go(page, '/');
+      check('app lock: off again, "Lock now" is gone', (await page.locator('form[action$="/lock/now"]').count()) === 0);
     });
 
     check('no script errors on the way', errors.length === 0, errors.slice(0, 3).join(' | '));

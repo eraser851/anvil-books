@@ -17,6 +17,14 @@
             </div>
         @endif
 
+        {{-- After five wrong passwords on the lock page (see Anvil\Platform\Lock\AppLock). --}}
+        @if (session(\Anvil\Platform\Lock\AppLock::SIGNED_OUT_FLASH))
+            <div class="notice warning" role="alert">
+                <strong>You were signed out.</strong>
+                Five wrong passwords in 15 minutes sign you out. What you were typing before the lock is not kept.
+            </div>
+        @endif
+
         @if (! empty($restoredNotice))
             <div class="notice success" role="status">
                 <strong>{{ $restoredNotice }}</strong>

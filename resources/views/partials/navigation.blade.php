@@ -10,6 +10,9 @@
                     @can('manage-general')
                         <li><a href="{{ route('general.edit') }}" @if (request()->routeIs('general.edit')) aria-current="page" @endif>General</a></li>
                     @endcan
+                    @can('manage-security')
+                        <li><a href="{{ route('security.edit') }}" @if (request()->routeIs('security.edit')) aria-current="page" @endif>Security</a></li>
+                    @endcan
                     <li><a href="{{ route('appearance.edit') }}" @if (request()->routeIs('appearance.edit')) aria-current="page" @endif>Appearance</a></li>
                     @can('manage-branding')
                         <li><a href="{{ route('branding.edit') }}" @if (request()->routeIs('branding.edit')) aria-current="page" @endif>Branding</a></li>
