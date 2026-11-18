@@ -360,19 +360,19 @@ tfoot td {
 }
 
 /* Status pills. The tinted pill is the neutral one; success, warning and danger
-   are outlined, so their text always sits on the card color it was checked on. */
+   are outlined, so their text always sits on the card color it was checked on.
+   One tag style (PM18): .status and .pill share the same type and padding, in
+   sentence case, with the words shown exactly as they are written. */
 .status {
   display: inline-flex;
   align-items: center;
-  padding: 4px 9px;
+  padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -1053,10 +1053,8 @@ details.disclosure > :not(summary) {
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -1245,9 +1243,14 @@ html[data-palette="terminal"] {
   font-family: var(--font-mono);
 }
 
-[data-palette="terminal"] :is(.eyebrow, th, .status, .nav-label, .sidebar-footer > label, .pill, .pv-label) {
+[data-palette="terminal"] :is(.eyebrow, th, .nav-label, .sidebar-footer > label, .pv-label) {
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
+}
+
+/* Tags stay monospace in Terminal, without the labels' extra letter-spacing (PM18). */
+[data-palette="terminal"] :is(.status, .pill) {
+  font-family: var(--font-mono);
 }
 
 /* ===== Windows contrast themes (forced colors) =====

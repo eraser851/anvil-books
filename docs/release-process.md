@@ -110,13 +110,14 @@ GitHub counts Actions minutes for each job, rounded up to the whole minute. The 
 
 A newer run of the same kind for the same branch or pull request cancels the one still running. Dependabot opens at most one pull request a month for each kind of dependency (PHP, JavaScript, GitHub Actions), with every update of that kind in it; security updates still come as soon as they are published.
 
-**Expected minutes per push to `main`**, worked out from the jobs' time limits in the workflow (a job is stopped at its limit, so a run costs at most that) and the one duration on record: the whole browser test took 32 minutes on November 13, 2026. The other jobs' real durations are not recorded here, so their figures are upper limits.
+**Expected minutes per push to `main`**, worked out from the jobs' time limits in the workflow (a job is stopped at its limit, so a run costs at most that) and the durations on record: the whole browser test took 32 minutes on November 13, 2026 and 40.6 minutes in the nightly of November 14, 2026, and on November 17, 2026 the nightly was stopped at the old 45-minute limit. Its limit is now 45 minutes for the pull-request sample and 120 for the whole matrix, as in Anvil Keep. The other jobs' real durations are not recorded here, so their figures are upper limits.
 
 | | Jobs | At most |
 |---|---|---|
 | Before: a push to `main` | checks (20), six test legs (6 × 20), the whole browser test (45; 32 on record) | 185 minutes |
 | Before: a push to a branch with a pull request | the same, twice: once for the push, once for the pull request (the browser test as its sample) | about 370 minutes |
 | Now: a push to `main` | checks (20) | 20 minutes |
-| Now: a pull request, by hand, nightly or before a release | checks (20), five test legs (5 × 20), the browser test (45), and on a pull request the sign-off check (5) | 165 to 170 minutes |
+| Now: a pull request | checks (20), five test legs (5 × 20), the browser test's sample (45), the sign-off check (5) | 170 minutes |
+| Now: by hand, nightly or before a release | checks (20), five test legs (5 × 20), the whole browser test (120) | 240 minutes |
 
 See also: [CHANGELOG](../CHANGELOG.md), [updates](updates.md), [upgrading](upgrade.md), [SECURITY](../SECURITY.md), [the desktop build](../packages/platform/desktop/README.md#the-install-paths-04).

@@ -78,6 +78,29 @@ class DesignSystemCssTest extends TestCase
         $this->assertMatchesRegularExpression('/\.stat-strip strong\s*\{[^}]*font-variant-numeric:\s*tabular-nums/s', $css);
     }
 
+    public function test_status_and_pill_share_one_tag_style_in_sentence_case(): void
+    {
+        $css = $this->css('components.css');
+
+        foreach (['status', 'pill'] as $class) {
+            $this->assertSame(1, preg_match('/(?<![-\w])\.'.$class.'\s*\{([^}]*)\}/', $css, $match), ".{$class} has one main block");
+            $rule = $match[1];
+
+            $this->assertMatchesRegularExpression('/padding:\s*2px 8px;/', $rule, ".{$class} padding");
+            $this->assertMatchesRegularExpression('/font-size:\s*0\.8rem;/', $rule, ".{$class} size");
+            $this->assertMatchesRegularExpression('/font-weight:\s*600;/', $rule, ".{$class} weight");
+        }
+
+        // The words are shown as they are written: no capitals and no letter-spacing on a tag, in any theme.
+        preg_match_all('/([^{}]+)\{([^}]*)\}/', $css, $blocks, PREG_SET_ORDER);
+        foreach ($blocks as [, $selector, $body]) {
+            if (preg_match('/\.(status|pill)\b/', $selector) === 1) {
+                $this->assertStringNotContainsString('text-transform', $body, trim($selector));
+                $this->assertStringNotContainsString('letter-spacing', $body, trim($selector));
+            }
+        }
+    }
+
     public function test_the_stylesheets_load_nothing_from_other_sites(): void
     {
         foreach (['tokens.css', 'fonts.css', 'shell.css', 'components.css'] as $file) {

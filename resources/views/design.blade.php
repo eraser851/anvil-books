@@ -114,7 +114,8 @@
             </div>
         </section>
 
-        {{-- Table and status pills --}}
+        {{-- Table and status pills. One tag style (PM18): .status and .pill are in sentence case,
+             with the words exactly as written here; the stylesheet adds no capitals. --}}
         <section class="panel" aria-labelledby="d-table">
             <div class="panel-heading">
                 <div>

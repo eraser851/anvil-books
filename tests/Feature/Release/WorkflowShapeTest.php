@@ -115,6 +115,15 @@ class WorkflowShapeTest extends TestCase
         $this->assertStringContainsString('npm run test:browser -- --sample', $browser);
     }
 
+    public function test_the_browser_job_has_a_short_limit_for_the_sample_and_120_minutes_for_the_whole_matrix(): void
+    {
+        $browser = $this->block($this->ci(), 'browser', 2);
+
+        // The whole matrix took 40.6 minutes on November 14, 2026, and the nightly of November 17 was stopped at 45.
+        $this->assertStringContainsString("timeout-minutes: \${{ github.event_name == 'pull_request' && 45 || 120 }}", $browser);
+        $this->assertStringNotContainsString('timeout-minutes: 45', $browser);
+    }
+
     public function test_a_superseded_run_of_the_same_ref_is_cancelled(): void
     {
         foreach (['ci' => $this->ci(), 'release' => $this->release()] as $name => $text) {

@@ -364,12 +364,16 @@ jobs:
   # error summaries, the skip link and landmarks, 24 px targets, forced colors). The
   # runner's own Google Chrome is used (Playwright's "chrome" channel), so no browser is
   # downloaded. The report is kept as an artifact for 14 days.
+  #
+  # The time limit: 45 minutes for the sample, 120 for the whole matrix, as in Anvil Keep.
+  # The whole matrix took 40.6 minutes in the nightly of November 14, 2026, and on November 17
+  # the nightly was stopped at the old limit of 45, so 45 is too close for it.
   browser:
     name: Browser test (accessibility)
     needs: changes
     if: ${{ !cancelled() && github.event_name != 'push' && (github.event_name != 'schedule' || needs.changes.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 120 }}
 
     steps:
       - name: Check out the repository

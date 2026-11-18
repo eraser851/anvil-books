@@ -93,6 +93,8 @@ class DarkOnlyPresetsTest extends TestCase
         $css = (string) file_get_contents(base_path('packages/ui/resources/css/components.css'));
 
         $this->assertMatchesRegularExpression('/html\[data-palette="terminal"\]\s*\{\s*--font-numbers:\s*var\(--font-mono\);/', $css);
-        $this->assertMatchesRegularExpression('/\[data-palette="terminal"\] :is\(\.eyebrow, th, \.status, \.nav-label, \.sidebar-footer > label, \.pill, \.pv-label\)\s*\{\s*font-family:\s*var\(--font-mono\);/', $css);
+        $this->assertMatchesRegularExpression('/\[data-palette="terminal"\] :is\(\.eyebrow, th, \.nav-label, \.sidebar-footer > label, \.pv-label\)\s*\{\s*font-family:\s*var\(--font-mono\);/', $css);
+        // Tags stay monospace in Terminal, without the labels' extra letter-spacing (PM18).
+        $this->assertMatchesRegularExpression('/\[data-palette="terminal"\] :is\(\.status, \.pill\)\s*\{\s*font-family:\s*var\(--font-mono\);\s*\}/', $css);
     }
 }
