@@ -8,9 +8,10 @@ use Tests\TestCase;
 /**
  * The shape of the workflows under .github: what runs when, and what a release
  * build holds. CI costs minutes, so a push to main runs the checks job only (it
- * runs the tests on SQLite with the newest PHP); the other test legs and the
- * browser test run on a pull request (once), by hand, nightly when main changed,
- * and before every release build. The release build holds the two formats the
+ * runs the tests on SQLite with the newest PHP); the other test legs run on a
+ * pull request (once), by hand, nightly when main changed, and before every
+ * release build. The browser job runs its sample on a pull request and the whole
+ * matrix only by hand when asked for and before a release, never at night. The release build holds the two formats the
  * first public release offers (the Windows installer and the Linux tarball) and
  * the update packages they take; the other formats stay in the tree and in the
  * desktop trial. The files are read as text: there is no YAML reader here.
@@ -84,11 +85,28 @@ class WorkflowShapeTest extends TestCase
         $this->assertStringContainsString("if: github.event_name == 'schedule'", $changes);
         $this->assertStringContainsString('changed:', $changes);
 
-        foreach (['checks', 'tests', 'browser'] as $job) {
+        foreach (['checks', 'tests'] as $job) {
             $block = $this->block($this->ci(), $job, 2);
             $this->assertStringContainsString('needs: changes', $block, $job);
             $this->assertStringContainsString("needs.changes.outputs.changed == 'true'", $block, $job);
         }
+    }
+
+    public function test_the_browser_job_runs_only_on_pull_requests_by_hand_when_asked_and_before_a_release(): void
+    {
+        $browser = $this->block($this->ci(), 'browser', 2);
+
+        $this->assertStringContainsString("if: \${{ !cancelled() && (github.event_name == 'pull_request' || inputs.whole_browser_test == true) }}", $browser);
+        $this->assertStringNotContainsString('needs: changes', $browser);
+        $this->assertStringNotContainsString("'schedule'", $browser);
+
+        // Asked for by hand with a box that starts unticked; asked for by default when called, and the release asks.
+        $on = $this->block($this->ci(), 'on', 0);
+        $dispatch = $this->block($on, 'workflow_dispatch', 2);
+        $call = $this->block($on, 'workflow_call', 2);
+        $this->assertMatchesRegularExpression('/whole_browser_test:\n\s+description: [^\n]+\n\s+type: boolean\n\s+default: false/', $dispatch);
+        $this->assertMatchesRegularExpression('/whole_browser_test:\n\s+description: [^\n]+\n\s+type: boolean\n\s+default: true/', $call);
+        $this->assertMatchesRegularExpression('/with:\n\s+whole_browser_test: true/', $this->block($this->release(), 'ci', 2));
     }
 
     public function test_a_push_runs_the_checks_job_only_and_the_other_legs_wait_for_a_fuller_run(): void
@@ -98,16 +116,15 @@ class WorkflowShapeTest extends TestCase
         $this->assertStringContainsString('ANVIL_TEST_DB: sqlite', $checks);
         $this->assertStringContainsString("php-version: '8.4'", $checks);
 
-        foreach (['tests', 'browser'] as $job) {
-            $this->assertStringContainsString("github.event_name != 'push'", $this->block($this->ci(), $job, 2), $job);
-        }
+        $this->assertStringContainsString("github.event_name != 'push'", $this->block($this->ci(), 'tests', 2));
+        $this->assertStringNotContainsString("'push'", $this->block($this->ci(), 'browser', 2), 'the browser job runs only when asked for, never for a push');
 
         // The checks job already runs the suite on SQLite with PHP 8.4, so the matrix leaves that leg out.
         $tests = $this->block($this->ci(), 'tests', 2);
         $this->assertMatchesRegularExpression("/exclude:\n\s+- php: '8\.4'\n\s+database: sqlite/", $tests);
     }
 
-    public function test_the_browser_test_runs_its_sample_on_pull_requests_and_everything_otherwise(): void
+    public function test_the_browser_test_runs_its_sample_on_pull_requests_and_the_whole_matrix_when_asked_for(): void
     {
         $browser = $this->block($this->ci(), 'browser', 2);
 

@@ -92,6 +92,8 @@ jobs:
   ci:
     name: CI (every test leg and the browser test)
     uses: ./.github/workflows/ci.yml
+    with:
+      whole_browser_test: true
 
   build:
     name: Update packages, tarball, bill of materials and notices
