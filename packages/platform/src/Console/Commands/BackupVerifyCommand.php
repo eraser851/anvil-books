@@ -61,6 +61,11 @@ class BackupVerifyCommand extends Command
             $this->components->twoColumnDetail($table, (string) $rows);
         }
 
+        // The stored files, per store, each checked against its checksum (none in an install that registers no store).
+        foreach ($result->storedFiles as $store => $count) {
+            $this->components->twoColumnDetail('Stored files: '.$store, (string) $count);
+        }
+
         if (! $result->sameVersion) {
             $this->newLine();
             $this->components->warn('It was made by a different version than this one, so only the version that made it can restore it.');

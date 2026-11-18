@@ -122,7 +122,7 @@ class ExportImportRoundTripTest extends TestCase
         $manifest = $this->manifestOf($entries);
 
         $this->assertSame('anvil-export', $manifest['format']);
-        $this->assertSame(1, $manifest['format_version']);
+        $this->assertSame(2, $manifest['format_version']);
         $this->assertSame('books', $manifest['product']);
         $this->assertNull($manifest['app_version'], 'the application has no version setting yet');
         $this->assertSame(SchemaFingerprint::compute(DB::connection()), $manifest['schema_fingerprint']);

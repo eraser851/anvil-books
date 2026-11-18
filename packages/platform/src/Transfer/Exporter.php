@@ -6,6 +6,7 @@ use Anvil\Core\Product;
 use Anvil\Core\SchemaFingerprint;
 use Anvil\Platform\Branding;
 use Anvil\Platform\DataDirectory;
+use Anvil\Platform\Files\FileStores;
 use Anvil\Platform\SettingsStore;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,13 @@ use ZipArchive;
  *    when it is whole, so a failed export never leaves a half-made file under
  *    its real name. Files are private to their owner (mode 0600), and
  *    leftovers of an export that died half-way are swept up the next time.
+ *  - The stored files of every store the product registers (see FileStores)
+ *    go in as files/<store>/<sha256>, after the rows are read. Each is checked
+ *    against its name first, and a file that fails stops the export: a backup
+ *    that quietly carried a damaged file, or left it out, would be found out
+ *    only when it is needed. A store's size limit is not checked here: it is
+ *    for new files, and a file stored under an earlier, higher limit must
+ *    still be backed up.
  *  - It never writes inside public/, whatever the destination says.
  */
 final class Exporter
@@ -118,6 +126,10 @@ final class Exporter
                 $files[$path] = hash('sha256', $contents);
             }
 
+            // After the rows: a file added while they were read is carried too, and a
+            // row read is never missing its file because the file came later.
+            [$storedFiles, $storedPaths] = $this->storedFiles();
+
             $manifest = new Manifest(
                 (string) config('anvil.product'),
                 self::appVersion(),
@@ -128,9 +140,10 @@ final class Exporter
                 TableCatalog::migrationLog($database),
                 $tables,
                 $files,
+                $storedFiles,
             );
 
-            $zip = $this->buildZip($zipPath, $manifest, $written, $dataFiles);
+            $zip = $this->buildZip($zipPath, $manifest, $written, $dataFiles, $storedPaths);
 
             if (! $zip->close()) {
                 $zip = null;
@@ -149,7 +162,7 @@ final class Exporter
 
             clearstatcache(true, $destination);
 
-            return new ExportSummary($destination, (int) filesize($destination), $counts, array_keys($dataFiles), $fingerprint);
+            return new ExportSummary($destination, (int) filesize($destination), $counts, array_keys($dataFiles), $fingerprint, $manifest->storedCounts());
         } catch (TransferException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
@@ -313,6 +326,45 @@ final class Exporter
     }
 
     /**
+     * The stored files of every registered store: the manifest's list (store =>
+     * sorted checksums) and where each file is (path in the ZIP => path on disk).
+     * Every file is read once to check it against its name.
+     *
+     * @return array{0: array<string, list<string>>, 1: array<string, string>}
+     *
+     * @throws TransferException a file does not match its name, or there are more than an export holds
+     */
+    private function storedFiles(): array
+    {
+        $stores = [];
+        $paths = [];
+        $total = 0;
+
+        foreach (FileStores::all() as $name => $store) {
+            $hashes = $store->hashes();
+            $total += count($hashes);
+
+            if ($total > ExportFormat::MAX_STORED_FILES) {
+                throw new TransferException(sprintf('There are more than %d stored files, more than an export can hold, so nothing was exported.', ExportFormat::MAX_STORED_FILES));
+            }
+
+            foreach ($hashes as $hash) {
+                $path = $store->path($hash);
+
+                if (! $store->matches($hash)) {
+                    throw new TransferException('A stored file of "'.$name.'" in the data folder ('.$hash.') no longer matches its checksum, so it is damaged and nothing was exported. Put back a good copy of it, or remove it and what uses it, then export again.');
+                }
+
+                $paths[ExportFormat::storedFile($name, $hash)] = $path;
+            }
+
+            $stores[$name] = $hashes;
+        }
+
+        return [$stores, $paths];
+    }
+
+    /**
      * settings.json without its database section, or null when there is
      * nothing to carry. A file that is there but cannot be read stops the
      * export: leaving it out would make a backup that quietly lacks it.
@@ -347,8 +399,9 @@ final class Exporter
     /**
      * @param  list<array{table: TableInfo, rows: int, path: string}>  $written
      * @param  array<string, string>  $dataFiles
+     * @param  array<string, string>  $storedPaths  path in the ZIP => path on disk
      */
-    private function buildZip(string $zipPath, Manifest $manifest, array $written, array $dataFiles): ZipArchive
+    private function buildZip(string $zipPath, Manifest $manifest, array $written, array $dataFiles, array $storedPaths = []): ZipArchive
     {
         $zip = new ZipArchive;
 
@@ -364,6 +417,11 @@ final class Exporter
 
         foreach ($dataFiles as $path => $contents) {
             $added = $added && $zip->addFromString($path, $contents);
+        }
+
+        // Stored files are mostly pictures and PDFs, compressed already: stored as they are.
+        foreach ($storedPaths as $entry => $source) {
+            $added = $added && $zip->addFile($source, $entry) && $zip->setCompressionName($entry, ZipArchive::CM_STORE);
         }
 
         if (! $added) {

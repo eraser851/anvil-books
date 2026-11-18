@@ -61,6 +61,25 @@ An install has one time zone (Settings › General, asked at setup; `timezone` i
 
 A direct `now()`, `today()`, `Carbon::now()`, `date()` and the like in `app/`, `routes/`, the views, the migrations or a package is refused by `php scripts/check-clock.php`, which CI runs: at 11 p.m. in Chicago those say it is already tomorrow. A line that only stamps a moment for storage can ask `Clock::utc()`, or be allowed with a `clock-ok:` comment and its reason (see [scripts](../scripts/README.md#the-clock-check)). The platform tells the clock where the time zone is (`Clock::zoneFrom()`, in `PlatformServiceProvider`), and its own pages use it: the sidebar's backup line, the Backups and Updates pages' times, the printed page's top line, and the daily backup's time when `ANVIL_BACKUP_TIMEZONE` names no other clock.
 
+## Stored files
+
+A product that keeps files besides its tables (Keep's receipts) registers a **store** for them in its `config/anvil.php`:
+
+```php
+'transfer' => [
+    'excluded_tables' => $product->excludedTables,
+    'file_stores' => [
+        'attachments' => ['max_bytes' => 10485760],
+    ],
+],
+```
+
+- A store is the folder of the data folder with its name. Its name is a lower-case word (a letter, then letters, digits and underscores, at most 32 characters), never one the data folder already uses (`backups`, `branding`, `exports`, `tmp`, `update` and a few more; see `Anvil\Platform\Files\FileStores::RESERVED`). `max_bytes` is the largest new file it takes, from 1 byte to 1 GiB. It applies only when a file is stored for the first time: a file already in the store always goes into a backup, and a restore or an import puts back every file it holds, so lowering the limit never refuses an older backup.
+- `Anvil\Platform\Files\FileStore` keeps the bytes: `put()`, `putFile()` and `putStream()` store a file under the SHA-256 of its bytes and return it (the same bytes are stored once), `read()`, `has()`, `matches()` (still the bytes its name says), `delete()` and `hashes()`. Files are written whole under a temporary name and renamed, private to the owner. `FileStores::find('attachments')` gives a registered store.
+- **What a file is, which rows use it, when it may be deleted** (a file no row uses), the types it accepts and any re-encoding are the product's own. The platform only keeps bytes and carries them.
+- An export and a backup carry every file of every registered store, and an import or a restore puts each back and checks it against its name (see [stored files](backup-restore.md#stored-files)). An install refuses an archive with files of a store it does not register.
+- Books registers none; its tests register one that exists only in the tests.
+
 ## How an application uses it
 
 1. `composer.json` requires `anvil/core`, `anvil/platform` and `anvil/ui` from the `packages/*` path repository.

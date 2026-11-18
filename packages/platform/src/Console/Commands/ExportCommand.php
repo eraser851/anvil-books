@@ -61,6 +61,11 @@ class ExportCommand extends Command
             $this->components->twoColumnDetail($table, (string) $rows);
         }
 
+        // The stored files, per store, each checked against its checksum (none in an install that registers no store).
+        foreach ($summary->storedFiles as $store => $count) {
+            $this->components->twoColumnDetail('Stored files: '.$store, (string) $count);
+        }
+
         $this->line('The file is '.$summary->path);
         $this->newLine();
         $this->components->warn('This file holds the password hashes of the accounts and all of your business data. Keep it like a backup: private, and not in a shared or public place.');

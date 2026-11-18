@@ -19,7 +19,8 @@ use ZipArchive;
  *    know, or was made by another product (see Manifest);
  *  - the files in the ZIP are not the files the manifest lists;
  *  - any file's SHA-256 differs from the manifest, or a table file does not
- *    hold the number of rows the manifest says.
+ *    hold the number of rows the manifest says;
+ *  - a stored file's SHA-256 differs from its name (files/<store>/<sha256>).
  *
  * Every file is read once, as a stream, to check it, so a big export is never
  * held in memory; nothing is ever extracted to a path the ZIP names.
@@ -72,7 +73,7 @@ final class ExportArchive
             }
 
             // The ZIP must hold exactly the files the manifest lists, and the manifest.
-            $listed = array_keys($manifest->files);
+            $listed = [...array_keys($manifest->files), ...array_keys($manifest->storedPaths())];
             $held = array_values(array_diff($names, [ExportFormat::MANIFEST]));
 
             sort($listed, SORT_STRING);
@@ -158,6 +159,28 @@ final class ExportArchive
         return self::read($this->zip, $path, $limit);
     }
 
+    /**
+     * A stream of a stored file's bytes, for the caller to read and close.
+     *
+     * @return resource
+     *
+     * @throws TransferException the export does not list the file, or it cannot be read
+     */
+    public function storedStream(string $store, string $hash)
+    {
+        if (! in_array($hash, $this->manifest->storedFiles[$store] ?? [], true)) {
+            throw new TransferException('The export does not hold that stored file.');
+        }
+
+        $stream = $this->zip->getStream(ExportFormat::storedFile($store, $hash));
+
+        if ($stream === false) {
+            throw new TransferException('A stored file of "'.$store.'" could not be read from the export, so it is damaged. Nothing was imported.');
+        }
+
+        return $stream;
+    }
+
     /** Let go of the ZIP file. Safe to call more than once. */
     public function close(): void
     {
@@ -187,7 +210,7 @@ final class ExportArchive
      */
     private function verify(): void
     {
-        foreach ($this->manifest->files as $path => $expected) {
+        foreach ([...$this->manifest->files, ...$this->manifest->storedPaths()] as $path => $expected) {
             $stream = $this->zip->getStream($path);
 
             if ($stream === false) {
@@ -251,11 +274,13 @@ final class ExportArchive
      */
     private static function entryNames(ZipArchive $zip): array
     {
-        if ($zip->numFiles > ExportFormat::MAX_ENTRIES) {
+        if ($zip->numFiles > ExportFormat::MAX_ENTRIES + ExportFormat::MAX_STORED_FILES) {
             throw new TransferException('This ZIP file holds far more files than an export does, so nothing was imported.');
         }
 
+        /** @var array<string, true> $names */
         $names = [];
+        $others = 0;
 
         for ($index = 0; $index < $zip->numFiles; $index++) {
             $name = (string) $zip->getNameIndex($index);
@@ -264,18 +289,24 @@ final class ExportArchive
                 continue;
             }
 
-            if ($name !== ExportFormat::MANIFEST && ! ExportFormat::isKnownFile($name)) {
+            $stored = ExportFormat::parseStoredFile($name) !== null;
+
+            if (! $stored && $name !== ExportFormat::MANIFEST && ! ExportFormat::isKnownFile($name)) {
                 throw new TransferException('This ZIP file holds a file that an export never holds, so it is not a usable export. Nothing was imported.');
             }
 
-            if (in_array($name, $names, true)) {
+            if (isset($names[$name])) {
                 throw new TransferException('This ZIP file lists the same file twice, so it is not a usable export. Nothing was imported.');
             }
 
-            $names[] = $name;
+            if (! $stored && ++$others > ExportFormat::MAX_ENTRIES) {
+                throw new TransferException('This ZIP file holds far more files than an export does, so nothing was imported.');
+            }
+
+            $names[$name] = true;
         }
 
-        return $names;
+        return array_keys($names);
     }
 
     /**

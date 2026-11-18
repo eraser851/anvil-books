@@ -30,6 +30,13 @@ No version has been released yet. This file lists only what exists in the reposi
 
 ### Added
 
+- **Stored files in exports and backups: the export format's version 2 (November 18, 2026).** A product can now register a store of files in its `config/anvil.php` (`transfer.file_stores`: a name and the largest new file it takes). A store is a folder of the data folder whose files are named by the SHA-256 of their bytes (`Anvil\Platform\Files\FileStore`), so the same bytes are kept once. Books registers none; Keep's receipts will be the first.
+  - An export and a backup carry every file of every registered store as `files/<store>/<sha256>`, listed in the manifest's new `stored_files` field. Each file is checked against its name first; a damaged one stops the export or the backup with a message that names it.
+  - An import and a restore check every file against its name when the archive is opened, and again as it is written back, and refuse, changing nothing: a file that does not match, a store this install does not keep, and a damaged copy already in the data folder. A failure after files were written removes them with the rows.
+  - A store's size limit is for new files only: a file already in the store always goes into a backup, and a backup or an export always restores the files it holds, so lowering a limit later never refuses an older backup.
+  - An export may hold up to 100,000 stored files besides its 2,000 other entries, and a manifest up to 16 MB (it was 4 MB).
+  - **The format version is now 2.** An import reads versions 1 and 2, so earlier exports and backups still import and restore. An install with no store (Books) writes exactly what it wrote before, apart from the version number. An older install refuses a version 2 export, as it refuses any version it does not know; the backup file's own format (`anvil-backup`, version 1) is unchanged.
+  - The import, restore, export and backup-verify commands list the stored files per store when there are any.
 - **A docs check,** `scripts/check-docs.php`, in CI and the local CI scripts: it fails on stale statements ("not yet on GitHub" and the like), on the codes of plan decisions and commits named by their hash in the docs, and on the repository's address written anywhere but `product.json`. What it found is fixed: the docs say what is true now, and the history stays in this file.
 - **A sign-off check on pull requests,** `scripts/check-signoff.php`: every commit a pull request adds needs a `Signed-off-by:` line, as `CONTRIBUTING.md` asks; the message says how to add one.
 - **A test that the bill of materials lists the npm packages and the fonts** from the repository's own lock file. It already did; the test keeps it so.

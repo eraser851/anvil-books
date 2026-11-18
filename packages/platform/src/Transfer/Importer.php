@@ -4,6 +4,8 @@ namespace Anvil\Platform\Transfer;
 
 use Anvil\Core\SchemaFingerprint;
 use Anvil\Platform\Branding;
+use Anvil\Platform\Files\FileStore;
+use Anvil\Platform\Files\FileStores;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\InvalidLogoException;
 use Anvil\Platform\LogoImage;
@@ -30,7 +32,11 @@ use Throwable;
  *     migrations that have run, its tables or their columns differ from the
  *     export's ("export and import between the same version");
  *  2. a database that already holds rows in any table the export carries;
- *  3. settings, accent or logo files that this version would not have written.
+ *  3. settings, accent or logo files that this version would not have written;
+ *  4. stored files of a store this install does not register (see
+ *     FileStores), or whose place in the data folder holds a different,
+ *     damaged file already. A store's size limit is not applied: it is for
+ *     new files, and a file in a backup was stored under the limit of its day.
  *
  * The logo is never stored as it arrives: it is drawn again as a new PNG, as
  * an uploaded logo is (see checkedLogo()).
@@ -43,6 +49,10 @@ use Throwable;
  *  - the data-folder files are written one at a time, each in one step
  *    (AtomicFile): settings.json with the database section of THIS install
  *    (an export never carries one), branding.json, and the logo;
+ *  - the stored files are put back in their stores, each read from the ZIP
+ *    again and checked against its SHA-256 as it is written (FileStore), so a
+ *    file that does not match is refused and undoes the whole import. A file
+ *    the store holds already, unchanged, is left as it is;
  *  - the install is marked as installed (InstallState), unless it already is.
  *
  * If anything fails, the transaction is rolled back and every file written is
@@ -130,6 +140,7 @@ final class Importer
         $accent = $this->accentToWrite($archive);
         $notes = [];
         $logo = $this->logoToWrite($archive, $notes);
+        $stores = $this->storesToWrite($archive);
 
         // The changes: a database transaction and the files, undone together.
         $changes = new FileChanges;
@@ -138,7 +149,7 @@ final class Importer
         $marked = false;
 
         try {
-            $database->transaction(function () use ($archive, $catalog, $database, $changes, $settings, $accent, $logo, &$tables, &$files, &$marked): void {
+            $database->transaction(function () use ($archive, $catalog, $database, $changes, $settings, $accent, $logo, $stores, &$tables, &$files, &$marked): void {
                 foreach ($catalog->tables() as $table) {
                     $tables[$table->name] = $this->insertTable($database, $table, $archive);
                 }
@@ -159,6 +170,8 @@ final class Importer
                     $files[] = ExportFormat::LOGO;
                 }
 
+                $this->writeStoredFiles($archive, $stores, $changes);
+
                 if (! $this->state->isInstalled()) {
                     $changes->remember($this->state->path());
                     $this->state->markInstalled();
@@ -176,7 +189,7 @@ final class Importer
             $this->code->forget();
         }
 
-        return new ImportSummary($tables, $files, $manifest->appVersion, $manifest->createdAt, $manifest->databaseDriver, $notes);
+        return new ImportSummary($tables, $files, $manifest->appVersion, $manifest->createdAt, $manifest->databaseDriver, $notes, $manifest->storedCounts());
     }
 
     /**
@@ -399,6 +412,71 @@ final class Importer
             return [LogoImage::reencodeBytes($png), null];
         } catch (InvalidLogoException) {
             throw new TransferException('The logo in this export could not be read as a picture, so the export is damaged. Nothing was imported.');
+        }
+    }
+
+    /**
+     * The stores the export's stored files go into, by name, after checking
+     * that each is registered here and that no file's place already holds
+     * different bytes. (No size limit: see the class description.)
+     *
+     * @return array<string, FileStore>
+     *
+     * @throws TransferException
+     */
+    private function storesToWrite(ExportArchive $archive): array
+    {
+        $stores = [];
+
+        foreach ($archive->manifest()->storedFiles as $name => $hashes) {
+            $store = FileStores::find($name);
+
+            if ($store === null) {
+                throw new TransferException(sprintf(
+                    'This export holds stored files of a kind ("%s") that this version of %s does not keep, so nothing was imported. Export and import between the same version.',
+                    $name,
+                    config('anvil.name')
+                ));
+            }
+
+            foreach ($hashes as $hash) {
+                if ($store->has($hash) && ! $store->matches($hash)) {
+                    throw new TransferException('The data folder already holds a damaged copy of a stored file of "'.$name.'" ('.$hash.'), so nothing was imported. Remove it, then import again.');
+                }
+            }
+
+            $stores[$name] = $store;
+        }
+
+        return $stores;
+    }
+
+    /**
+     * Put every stored file back, checking each against its SHA-256 as it is
+     * written. A new file is noted in $changes first, so a failure later
+     * removes it again; a file the store held already is not touched.
+     *
+     * @param  array<string, FileStore>  $stores
+     *
+     * @throws TransferException|StorageException
+     */
+    private function writeStoredFiles(ExportArchive $archive, array $stores, FileChanges $changes): void
+    {
+        foreach ($stores as $name => $store) {
+            foreach ($archive->manifest()->storedFiles[$name] as $hash) {
+                if ($store->matches($hash)) {
+                    continue;
+                }
+
+                $changes->remember($store->path($hash));
+                $stream = $archive->storedStream($name, $hash);
+
+                try {
+                    $store->putStream($stream, $hash, limited: false);
+                } finally {
+                    fclose($stream);
+                }
+            }
         }
     }
 

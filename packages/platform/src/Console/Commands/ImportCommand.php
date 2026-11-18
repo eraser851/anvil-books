@@ -52,6 +52,11 @@ class ImportCommand extends Command
             $this->components->twoColumnDetail($table, (string) $rows);
         }
 
+        // The stored files, per store, each checked against its checksum (none in an install that registers no store).
+        foreach ($summary->storedFiles as $store => $count) {
+            $this->components->twoColumnDetail('Stored files: '.$store, (string) $count);
+        }
+
         // Anything that was left out (a logo this server could not check).
         foreach ($summary->notes as $note) {
             $this->components->warn($note);

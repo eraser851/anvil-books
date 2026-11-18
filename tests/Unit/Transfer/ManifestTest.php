@@ -69,6 +69,48 @@ class ManifestTest extends TestCase
         $this->assertNull(Manifest::fromJson($empty->toJson())->appVersion);
     }
 
+    public function test_stored_files_survive_being_written_and_read_and_name_their_paths(): void
+    {
+        $a = str_repeat('1', 64);
+        $b = str_repeat('2', 64);
+        $base = $this->manifest();
+        $manifest = new Manifest($base->product, $base->appVersion, $base->schemaFingerprint, $base->schemaFormat, $base->databaseDriver, $base->createdAt, $base->migrations, $base->tables, $base->files, ['receipts' => [$a, $b], 'empty_store' => []]);
+
+        $data = $this->decoded($manifest);
+        $this->assertSame('stored_files', array_key_last($data));
+        $this->assertSame(['receipts' => [$a, $b], 'empty_store' => []], $data['stored_files']);
+
+        $read = Manifest::fromJson($manifest->toJson());
+        $this->assertSame(['empty_store' => [], 'receipts' => [$a, $b]], $read->storedFiles);
+        $this->assertSame(['files/receipts/'.$a => $a, 'files/receipts/'.$b => $b], $read->storedPaths());
+        $this->assertSame(['empty_store' => 0, 'receipts' => 2], $read->storedCounts());
+        $this->assertSame(2, $read->formatVersion);
+    }
+
+    public function test_a_version_1_manifest_is_read(): void
+    {
+        $data = $this->decoded();
+        $data['format_version'] = 1;
+
+        $read = Manifest::fromJson(json_encode($data));
+
+        $this->assertSame(1, $read->formatVersion);
+        $this->assertSame([], $read->storedFiles);
+        $this->assertStringContainsString('"format_version": 1,', $read->toJson());
+    }
+
+    public function test_a_version_1_manifest_with_stored_files_is_damaged(): void
+    {
+        $data = $this->decoded();
+        $data['format_version'] = 1;
+        $data['stored_files'] = ['receipts' => []];
+
+        $this->expectException(TransferException::class);
+        $this->expectExceptionMessage('a version 1 export never holds stored files');
+
+        Manifest::fromJson(json_encode($data));
+    }
+
     public function test_a_newer_format_version_is_reported_as_a_newer_format_even_if_the_rest_is_unknown(): void
     {
         try {
@@ -108,6 +150,30 @@ class ManifestTest extends TestCase
             'a table file no table owns' => [static function (array &$data): void {
                 $data['files']['tables/orphan.jsonl'] = str_repeat('a', 64);
             }, 'no table in the list owns'],
+            'a stored file listed among the checksummed files' => [static function (array &$data): void {
+                $data['files']['files/receipts/'.str_repeat('a', 64)] = str_repeat('a', 64);
+            }, 'never holds'],
+            'stored files as a list' => [static function (array &$data): void {
+                $data['stored_files'] = [[str_repeat('a', 64)]];
+            }, '"stored_files" is not a list of stores'],
+            'a store name that climbs out' => [static function (array &$data): void {
+                $data['stored_files'] = ['..' => []];
+            }, 'names a store that cannot be one'],
+            'a store name the data folder uses' => [static function (array &$data): void {
+                $data['stored_files'] = ['backups' => []];
+            }, 'names a store that cannot be one'],
+            'a stored file with capital letters' => [static function (array &$data): void {
+                $data['stored_files'] = ['receipts' => [str_repeat('A', 64)]];
+            }, 'not named by 64 hexadecimal digits'],
+            'a stored file listed twice' => [static function (array &$data): void {
+                $data['stored_files'] = ['receipts' => [str_repeat('a', 64), str_repeat('a', 64)]];
+            }, 'listed once each, in order'],
+            'stored files out of order' => [static function (array &$data): void {
+                $data['stored_files'] = ['receipts' => [str_repeat('b', 64), str_repeat('a', 64)]];
+            }, 'listed once each, in order'],
+            'a store that is not a list' => [static function (array &$data): void {
+                $data['stored_files'] = ['receipts' => str_repeat('a', 64)];
+            }, 'are not a list'],
         ];
     }
 
@@ -146,6 +212,15 @@ class ManifestTest extends TestCase
         }
 
         foreach (['manifest.json', 'tables/', 'tables/a.b.jsonl', 'tables/a/b.jsonl', 'data/app.key', '../tables/users.jsonl', 'tables/users.jsonl/', 'tables/users.jsonl.php', "tables/users.jsonl\n"] as $path) {
+            $this->assertFalse(ExportFormat::isKnownFile($path), $path);
+        }
+
+        $hash = str_repeat('0123456789abcdef', 4);
+        $this->assertSame(['receipts', $hash], ExportFormat::parseStoredFile('files/receipts/'.$hash));
+        $this->assertSame('files/receipts/'.$hash, ExportFormat::storedFile('receipts', $hash));
+
+        foreach (['files/receipts/'.strtoupper($hash), 'files/receipts/'.$hash.'.pdf', 'files/../'.$hash, 'files/backups/'.$hash, 'files/receipts/sub/'.$hash, 'files/Receipts/'.$hash, 'files/receipts/'.$hash."\n", 'files/receipts/'] as $path) {
+            $this->assertNull(ExportFormat::parseStoredFile($path), $path);
             $this->assertFalse(ExportFormat::isKnownFile($path), $path);
         }
 

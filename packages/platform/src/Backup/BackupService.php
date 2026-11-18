@@ -248,6 +248,7 @@ final class BackupService
                 $tables,
                 array_keys($manifest->files),
                 $block->header->appVersion === self::appVersion(),
+                $manifest->storedCounts(),
             );
         });
     }

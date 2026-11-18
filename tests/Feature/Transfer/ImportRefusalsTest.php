@@ -3,6 +3,7 @@
 namespace Tests\Feature\Transfer;
 
 use Anvil\Platform\InstallState;
+use Anvil\Platform\Transfer\ExportFormat;
 use Anvil\Platform\Transfer\Importer;
 use Anvil\Platform\Transfer\TransferException;
 use App\Models\User;
@@ -114,12 +115,12 @@ class ImportRefusalsTest extends TestCase
     {
         $zip = $this->rewriteZip($this->freshInstallAndExport(), function (array &$entries): void {
             $manifest = $this->manifestOf($entries);
-            $manifest['format_version'] = 2;
+            $manifest['format_version'] = 3;
             $this->putManifest($entries, $manifest);
         });
 
-        $message = $this->assertRefused($zip, 'format version 2');
-        $this->assertStringContainsString('reads only version 1', $message);
+        $message = $this->assertRefused($zip, 'format version 3');
+        $this->assertStringContainsString('reads only versions 1 and 2', $message);
         $this->assertStringContainsString('Export and import between the same version', $message);
     }
 
@@ -245,7 +246,7 @@ class ImportRefusalsTest extends TestCase
     public function test_a_manifest_that_is_far_bigger_than_a_manifest_can_be_is_refused(): void
     {
         $zip = $this->rewriteZip($this->freshInstallAndExport(), function (array &$entries): void {
-            $entries['manifest.json'] .= str_repeat(' ', 4194304);
+            $entries['manifest.json'] .= str_repeat(' ', ExportFormat::MAX_MANIFEST_BYTES);
         });
 
         $this->assertRefused($zip, 'The file "manifest.json" in this export is larger than it should be');

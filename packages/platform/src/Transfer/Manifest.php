@@ -3,6 +3,8 @@
 namespace Anvil\Platform\Transfer;
 
 use Anvil\Core\SchemaFingerprint;
+use Anvil\Platform\Files\FileStore;
+use Anvil\Platform\Files\FileStores;
 use JsonException;
 
 /**
@@ -10,7 +12,7 @@ use JsonException;
  * every other file in the ZIP.
  *
  *     format              "anvil-export"
- *     format_version      1
+ *     format_version      2 (an import also reads 1)
  *     product             the product key of the install that made it, such as "books"
  *     app_version         that install's version, or null when it has none yet
  *     schema_fingerprint  the schema fingerprint of the database it was read from
@@ -21,6 +23,11 @@ use JsonException;
  *     tables              per table: name, rows, columns (the order of the values
  *                         in each row), binary_columns (stored as base64) and file
  *     files               path in the ZIP => SHA-256, for every file but this one
+ *                         and the stored files
+ *     stored_files        (version 2, only when the product registers a store)
+ *                         store name => the sorted list of the SHA-256 of each of
+ *                         its files; each is in the ZIP at files/<store>/<sha256>,
+ *                         so its name is its checksum
  *
  * An import reads the manifest first and trusts none of it: every field is
  * checked for its kind and its limits before anything is compared or written.
@@ -34,6 +41,8 @@ final class Manifest
      * @param  list<string>  $migrations
      * @param  list<array{name: string, rows: int, columns: list<string>, binary_columns: list<string>, file: string}>  $tables
      * @param  array<string, string>  $files  path in the ZIP => SHA-256 (64 lower-case hex digits)
+     * @param  array<string, list<string>>  $storedFiles  store name => the SHA-256 of each of its files, sorted
+     * @param  int  $formatVersion  the layout version the manifest says (an export is always written in ExportFormat::VERSION)
      */
     public function __construct(
         public readonly string $product,
@@ -45,14 +54,16 @@ final class Manifest
         public readonly array $migrations,
         public readonly array $tables,
         public readonly array $files,
+        public readonly array $storedFiles = [],
+        public readonly int $formatVersion = ExportFormat::VERSION,
     ) {}
 
     /** The manifest as the text that goes into the ZIP. */
     public function toJson(): string
     {
-        return json_encode([
+        $data = [
             'format' => ExportFormat::NAME,
-            'format_version' => ExportFormat::VERSION,
+            'format_version' => $this->formatVersion,
             'product' => $this->product,
             'app_version' => $this->appVersion,
             'schema_fingerprint' => $this->schemaFingerprint,
@@ -62,7 +73,15 @@ final class Manifest
             'migrations' => $this->migrations,
             'tables' => $this->tables,
             'files' => (object) $this->files,
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR).PHP_EOL;
+        ];
+
+        // Only a product that registers a store writes the field, so an install
+        // without one writes what version 1 wrote, apart from the version.
+        if ($this->storedFiles !== []) {
+            $data['stored_files'] = (object) $this->storedFiles;
+        }
+
+        return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR).PHP_EOL;
     }
 
     /**
@@ -88,11 +107,11 @@ final class Manifest
             throw self::damaged('the field "format_version" is missing or is not a number');
         }
 
-        if ($version !== ExportFormat::VERSION) {
+        if (! in_array($version, ExportFormat::READABLE_VERSIONS, true)) {
             throw new TransferException(sprintf(
-                'This export uses format version %d. This version of the application reads only version %d, so nothing was imported. Export and import between the same version.',
+                'This export uses format version %d. This version of the application reads only versions %s, so nothing was imported. Export and import between the same version.',
                 $version,
-                ExportFormat::VERSION
+                implode(' and ', ExportFormat::READABLE_VERSIONS)
             ));
         }
 
@@ -122,6 +141,10 @@ final class Manifest
 
         [$tables, $tableFiles] = self::tables($data['tables'] ?? null);
 
+        if (array_key_exists('stored_files', $data) && $version < ExportFormat::STORED_FILES_SINCE) {
+            throw self::damaged('a version '.$version.' export never holds stored files');
+        }
+
         return new self(
             self::text($data, 'product'),
             $appVersion,
@@ -132,7 +155,38 @@ final class Manifest
             self::migrations($data['migrations'] ?? null),
             $tables,
             self::files($data['files'] ?? null, $tableFiles),
+            self::storedFiles($data['stored_files'] ?? []),
+            $version,
         );
+    }
+
+    /**
+     * Every stored file as its path in the ZIP => its SHA-256 (the last part of
+     * its path).
+     *
+     * @return array<string, string>
+     */
+    public function storedPaths(): array
+    {
+        $paths = [];
+
+        foreach ($this->storedFiles as $store => $hashes) {
+            foreach ($hashes as $hash) {
+                $paths[ExportFormat::storedFile($store, $hash)] = $hash;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * How many stored files each store has.
+     *
+     * @return array<string, int>
+     */
+    public function storedCounts(): array
+    {
+        return array_map('count', $this->storedFiles);
     }
 
     /**
@@ -309,6 +363,56 @@ final class Manifest
         }
 
         return $files;
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private static function storedFiles(mixed $map): array
+    {
+        if (! is_array($map) || ($map !== [] && array_is_list($map))) {
+            throw self::damaged('the field "stored_files" is not a list of stores');
+        }
+
+        $stores = [];
+        $total = 0;
+
+        foreach ($map as $store => $hashes) {
+            $store = (string) $store;
+
+            if (! FileStores::isName($store)) {
+                throw self::damaged('the field "stored_files" names a store that cannot be one');
+            }
+
+            if (! is_array($hashes) || ! array_is_list($hashes)) {
+                throw self::damaged('the stored files of "'.$store.'" are not a list');
+            }
+
+            $total += count($hashes);
+
+            if ($total > ExportFormat::MAX_STORED_FILES) {
+                throw self::damaged('the field "stored_files" lists more files than an export holds');
+            }
+
+            foreach ($hashes as $hash) {
+                if (! is_string($hash) || ! FileStore::isHash($hash)) {
+                    throw self::damaged('a stored file of "'.$store.'" is not named by 64 hexadecimal digits');
+                }
+            }
+
+            $sorted = $hashes;
+            sort($sorted, SORT_STRING);
+
+            if ($sorted !== $hashes || count(array_unique($hashes)) !== count($hashes)) {
+                throw self::damaged('the stored files of "'.$store.'" are not listed once each, in order');
+            }
+
+            $stores[$store] = $hashes;
+        }
+
+        ksort($stores, SORT_STRING);
+
+        return $stores;
     }
 
     private static function damaged(string $what): TransferException

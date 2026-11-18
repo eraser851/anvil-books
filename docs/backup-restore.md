@@ -290,7 +290,7 @@ An example (shortened):
 
 **The data key** is 32 random bytes made for each backup and never reused. It is sealed under the wrapping key with `crypto_aead_xchacha20poly1305_ietf`, a random nonce, and as associated data the text `anvil-backup/1/key-wrap` followed by the whole header block (the magic, the length and the header). So **changing any byte of the header makes the wrapped key impossible to open**, even a change that leaves the header looking valid.
 
-**The payload** is the export archive (a ZIP; see [the export file format](#the-export-file-format-version-1)) sealed with `crypto_secretstream_xchacha20poly1305` under the data key. It starts with the stream's 24-byte header. Then come blocks of 65536 bytes of the archive, each 17 bytes longer when sealed, except the last, which is shorter or equal and is tagged FINAL; every block before it is tagged MESSAGE. The first block carries the text `anvil-backup/1/payload` as associated data. Each block is authenticated, their order is authenticated, and the last one is marked, so a changed, swapped, repeated, dropped or cut-short block, and bytes after the end, are all refused. An empty archive is one 17-byte block.
+**The payload** is the export archive (a ZIP; see [the export file format](#the-export-file-format-version-2)) sealed with `crypto_secretstream_xchacha20poly1305` under the data key. It starts with the stream's 24-byte header. Then come blocks of 65536 bytes of the archive, each 17 bytes longer when sealed, except the last, which is shorter or equal and is tagged FINAL; every block before it is tagged MESSAGE. The first block carries the text `anvil-backup/1/payload` as associated data. Each block is authenticated, their order is authenticated, and the last one is marked, so a changed, swapped, repeated, dropped or cut-short block, and bytes after the end, are all refused. An empty archive is one 17-byte block.
 
 **How a file is trusted.** Nothing in a backup is trusted until the key has opened it. A reader checks, in order: the magic; the length; every header field (kind, limits, no fields it does not know; a memory cost above 1 GiB or a time cost above 16 passes is refused so a file cannot be made to exhaust a computer); the file's size against the header; the product and the version, against this install; the SHA-256 of the sealed bytes; the key against the identifier; the wrapped key; every sealed block; and last the archive inside, with all the checks an import makes. The messages name what was checked and never repeat what the file said, apart from a plain label of at most 64 letters, digits and `. + _ -`.
 
@@ -316,6 +316,7 @@ An export is a copy in plain files that you can open and read, and an import bri
 - **Every table the migrations create.** They are found by looking at the live database, not from a list, so a table that a later version adds travels with no change to the export. Rows are in primary key order. All the tables are read inside one database transaction, so they agree with each other even while people are working.
 - **The accounts, password hashes included.** This is deliberate: you move your own install and must be able to sign in afterwards.
 - **From the data folder:** `settings.json` *without its database section*, `branding.json` (the accent color) and the logo, when they exist.
+- **Stored files,** when the product keeps any (see [stored files](#stored-files)). Books keeps none yet, so its exports and backups hold none.
 - **Never the database password** or any other database setting. The install that imports keeps its own.
 
 Some tables are left out on purpose, because they hold the state of one running install and moving them would do harm or nothing:
@@ -331,7 +332,7 @@ Some tables are left out on purpose, because they hold the state of one running 
 
 A column the database works out by itself (a generated column) is left out too, because the database refuses a value written into it and computes it again.
 
-## The export file format (version 1)
+## The export file format (version 2)
 
 An export is one ZIP file. Inside it:
 
@@ -341,7 +342,10 @@ tables/<table>.jsonl     the rows of one table, one JSON object per line
 data/settings.json       settings, without the database section (when there are any)
 data/branding.json       the accent color (when one is set)
 data/branding/logo.png   the logo (when one is uploaded)
+files/<store>/<sha256>   a stored file, named by the SHA-256 of its bytes (when the product keeps any)
 ```
+
+**Version 2** added the stored files. An import reads version 1 and version 2, so an export or a backup made before the change still imports and restores. An install that keeps no stored files (Books, today) writes exactly what version 1 wrote, apart from the number. An older install refuses a version 2 export, as it refuses any version it does not know.
 
 ### The manifest
 
@@ -350,7 +354,7 @@ data/branding/logo.png   the logo (when one is uploaded)
 | Field | Meaning |
 |---|---|
 | `format` | Always `anvil-export`. |
-| `format_version` | The layout version, a whole number. It is `1`. It changes only when this page's layout changes, and an import reads only the version it knows. |
+| `format_version` | The layout version, a whole number. It is `2`. It changes only when this page's layout changes, and an import reads only the versions it knows (`1` and `2`). |
 | `product` | The product key of the install that made the file, such as `books`. |
 | `app_version` | That install's version, or `null` while the application has no version setting. |
 | `schema_fingerprint` | The [schema fingerprint](databases.md#schema-fingerprint) of the database the rows were read from: 64 hexadecimal digits. |
@@ -359,14 +363,15 @@ data/branding/logo.png   the logo (when one is uploaded)
 | `created_at` | When it was made, in UTC, like `2026-10-20T12:00:00Z`. |
 | `migrations` | The names of the migrations that had run, sorted. |
 | `tables` | One entry per table, in the order an import fills them (a table comes after every table its foreign keys point to; tables that do not depend on each other are in name order). Each entry has `name`, `rows` (how many rows its file holds), `columns` (the order of the values in each row), `binary_columns` (see below) and `file`. |
-| `files` | The SHA-256 of every file in the ZIP except the manifest, by its path in the ZIP: 64 lower-case hexadecimal digits each. |
+| `files` | The SHA-256 of every file in the ZIP except the manifest and the stored files, by its path in the ZIP: 64 lower-case hexadecimal digits each. |
+| `stored_files` | Only when the product keeps stored files (version 2): for each store, by its name, the SHA-256 of each of its files, sorted, each once. A store with no files has an empty list. Each file is in the ZIP at `files/<store>/<sha256>`, so its name is its checksum. |
 
 An abbreviated example:
 
 ```json
 {
     "format": "anvil-export",
-    "format_version": 1,
+    "format_version": 2,
     "product": "books",
     "app_version": null,
     "schema_fingerprint": "9f2c...e41a",
@@ -409,6 +414,18 @@ An abbreviated example:
 - `data/branding.json` holds only `accent`, written the way the app writes it.
 - `data/branding/logo.png` is the logo exactly as the app keeps it: a PNG of at most 1024 pixels on its longest side.
 
+### Stored files
+
+A product can keep files besides its tables: receipts attached to a transaction, say. The shared platform keeps them in **stores**: a store is a folder of the [data folder](configuration.md#the-data-folder) with the store's name (`attachments/`, for example), and each file in it is named by the SHA-256 of its bytes, so the same bytes are stored once and a file's name is its own checksum. The product registers its stores (see [the shared platform](shared-platform.md#stored-files)), each with the largest new file it takes. **That limit is for new files only:** a file already in a store always goes into a backup, and a backup or an export always puts back the files it holds, so lowering a limit later never refuses an older backup.
+
+- **An export and a backup carry every file of every store** (only names that are a checksum; anything else in the folder stays behind), as `files/<store>/<sha256>`, stored in the ZIP as they are (they are mostly compressed already). The rows are read first, so every row read has its file.
+- **Each file is checked before it goes in:** a file whose bytes no longer match its name (damaged on disk) stops the export or the backup with a message that names the store and the file. A backup that quietly carried a damaged file, or left it out, would be found out only when it was needed.
+- **An import or a restore checks each file twice:** when the ZIP is opened, every file's SHA-256 must be its name (the same check as every other file), and when it is written back into its store, it is read from the ZIP again and its checksum worked out as it is written; a file that does not match is refused and nothing is imported.
+- **It refuses,** before anything changes: files of a store this install does not keep ("stored files of a kind ... that this version ... does not keep"); a file whose place in the store already holds different bytes (a damaged copy). A good copy already there is left as it is.
+- **If anything fails** after files were written, they are removed again with the rows.
+- An export holds at most 100,000 stored files, and at most 2,000 other files; its manifest at most 16 MB.
+- **Stored files are not encrypted in the data folder,** like the database file next to them. In a backup they are sealed with everything else.
+
 ### How a file is trusted
 
 The manifest is read first, and nothing in it is trusted: every field is checked for its kind and limits before it is used. The ZIP must hold exactly the files the manifest lists, and no others; the names of the entries are checked against the few names an export may have, and nothing is ever unpacked to a path the ZIP names. Each file is read as a stream, so a big export is never held in memory, and its SHA-256 must match the manifest. The checksums catch damage and accidental changes. They are not a signature: someone who can rebuild a ZIP can rebuild its manifest too, so only import files that came from you.
@@ -433,11 +450,12 @@ Every refusal says what is wrong in plain words and **changes nothing**: no row,
 3. a format version this application does not know ("This export uses format version N ...");
 4. an export made by another product (a Books install does not take a Keep export);
 5. a ZIP whose files are not exactly the files the manifest lists;
-6. any file whose SHA-256 differs from the manifest, and any table file that does not hold the number of rows the manifest says;
+6. any file whose SHA-256 differs from the manifest, any stored file whose SHA-256 is not its name, and any table file that does not hold the number of rows the manifest says;
 7. a database that is not **the same version**: its schema fingerprint, the migrations that have run, its tables or the columns of its tables differ from the export's. The message ends "Export and import between the same version.";
 8. a database that already holds rows in any table the export carries ("An export can only be imported into an empty database");
 9. settings, an accent or a logo that this version would not have written, including a `settings.json` that carries a `database` section;
-10. on the command line, a settings file in the data folder that cannot be read, because it may hold the only copy of the database password.
+10. stored files of a store this install does not keep, or whose place in the data folder already holds different bytes (see [stored files](#stored-files));
+11. on the command line, a settings file in the data folder that cannot be read, because it may hold the only copy of the database password.
 
 ### What an import does
 
@@ -445,8 +463,9 @@ After every check has passed, in this order, as one unit that is undone if any p
 
 1. It inserts the rows of every table in an order that satisfies the foreign keys, found from the database's own foreign keys, inside one database transaction. A table that points at itself (a parent account, say) is filled parent rows first. Tables that point at each other in a circle have no such order and are refused with a message that names them.
 2. It writes the data-folder files, each in one step: `settings.json` (with the database section of **this** install and the business and chart-of-accounts answers from the export), `branding.json` and the logo. The logo is not written as it arrives: it is checked and redrawn as a new PNG, exactly as an uploaded logo is, so a file that only looks like a picture is refused (and nothing is imported), and anything hidden in or after a real picture is gone. A logo the app itself stored comes through unchanged. On a server whose PHP has no gd extension the logo cannot be redrawn, so it is left out, everything else is brought in, and the import and restore commands say so.
-3. It marks the install as installed (`install.json`), unless it already is.
-4. When the transaction has committed, it deletes the setup code.
+3. It puts the stored files back in their stores, each checked against its SHA-256 as it is written.
+4. It marks the install as installed (`install.json`), unless it already is.
+5. When the transaction has committed, it deletes the setup code.
 
 If anything fails, the transaction is rolled back and every file written is put back as it was, or removed if it was new, so nothing is half-imported. The database's own error text is never shown, because it can name the host and the user; the application log gets the kind of error.
 
@@ -484,6 +503,7 @@ Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, 
 - **The desktop scheduler:** the loop alone against a fast clock (a run on each minute and never in the minute it starts in; no minute twice; a run longer than a minute and a computer that slept an hour not making runs pile up; the stop request seen within a tick, a stale one ignored, the run in progress told; a second scheduler refused while the lock is held and the lock let go however the loop ends; waiting for a slow server, ending when it never comes up, ending after three looks in a row without an answer and not after one; the status file; a quiet minute writing nothing; output and failures written down, a repeating problem once an hour); the files, the lock, the log (rotation, one line, nothing runaway) and the look at the port; and the real command run as its own process: it starts and writes itself down, stops when the stop file appears, a second one for the same data folder ends and the first goes on, it ends by itself when the server it watches is ended, and the process that runs `schedule:run` (its exit code and output, and the grace time after a stop).
 - **Live, on PHP's built-in server with a scratch install:** the setup wizard to the sign-in page; a key made on the page, the one free copy (headers, bytes identical to the key file), none for a second request, a wrong and a right password, the log lines, the reminder and its confirmation; "Back up now"; then on a second, new install the restore page with real uploads: the limit shown (2 MB, PHP's default), a file over `upload_max_filesize` and a request over `post_max_size` (both answered with the message and the limit), the wrong key (refused, database file still empty, nothing in `tmp`), no key, the right key (restored, signed in as the old owner, no key in the new install, nothing left in `tmp` or in PHP's upload folder), and the page closed afterwards; and the same with a passphrase that ends in a space (refused without the space, restored with it, and found nowhere in the data folder or the logs).
 - **Export and import:** the round trip (export, then a wiped database and data folder, then import, then every row of every table compared as text, and the data files compared byte for byte), including with tables that exist only in the test, a table that points at itself, text that looks like numbers, binary columns, empty text next to null, and failures half-way.
+- **Stored files** (with a store that exists only in the tests, because Books keeps none): an export and a backup with three files (one bigger than a 64 KiB block) imported and restored byte for byte, and the backup's own check counting them; the same bytes stored once; refused, with nothing changed: a file whose bytes are not its name, two files swapped, a file the manifest does not list or one it lists that is missing, a store this install does not keep, a damaged copy already in the data folder, a version 1 manifest that names stored files; a failure while the files are written undoing the rows and the files; an export and a backup refused while a file in the data folder is damaged; names in a store that are not a checksum left behind; a file over its store's limit of today (stored under a higher one) still backed up and restored, and imported; and an export and a backup in version 1 still imported and restored.
 
 **Not checked:**
 
@@ -495,11 +515,12 @@ Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, 
 - The restore page behind a real web server: nginx's or Apache's own limit on the size of a request is not visible to the page, and the "413" it answers with is not turned into a message. PHP's two limits were tried live on PHP's built-in server only.
 - A backup of real size uploaded through the page (the live run used a backup of a few kilobytes and junk files of 3 and 9 MB), and the time a passphrase takes at the default cost on a small host.
 - Time zone differences between servers for `timestamp` columns on MySQL (values are carried as the text the application wrote).
+- Stored files in large numbers or sizes: the tests store three small files. Memory stays flat (every file is copied as a stream), but the time an export with thousands of files takes was not measured.
 - Windows file modes: Windows has no modes, so the data folder's own permissions protect the files there; the checks of Unix modes are skipped on Windows.
 
 ## Planned
 
-- Uploaded documents and attachments in a backup and an export, once the application stores any.
+- Books' own attachments. The platform carries stored files (above), but Books keeps none yet.
 - Keeping a passphrase for new backups after a restore (today only a key file can be kept; a passphrase is set in the environment by the person).
 - Putting "a copy of the key was sent" into the audit trail, once the application has one.
 

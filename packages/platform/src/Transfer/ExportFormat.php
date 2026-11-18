@@ -2,6 +2,8 @@
 
 namespace Anvil\Platform\Transfer;
 
+use Anvil\Platform\Files\FileStore;
+use Anvil\Platform\Files\FileStores;
 use ZipArchive;
 
 /**
@@ -17,6 +19,12 @@ use ZipArchive;
  *     data/settings.json       the install's settings, without the database section
  *     data/branding.json       the accent color (only when one is set)
  *     data/branding/logo.png   the logo (only when one is uploaded)
+ *     files/<store>/<sha256>   a stored file of a store the product registers
+ *                              (see Anvil\Platform\Files\FileStores), named by its
+ *                              own SHA-256 (version 2 and later)
+ *
+ * Version 2 added the stored files. An import reads version 1 and version 2;
+ * a version 1 export never holds a stored file.
  *
  * Nothing in the ZIP is ever unpacked to a path the ZIP names. An import reads
  * the entries it knows by name and writes them to places of its own choosing.
@@ -26,8 +34,14 @@ final class ExportFormat
     /** Written in every manifest as "format". */
     public const NAME = 'anvil-export';
 
-    /** The layout version. An import reads this version and refuses every other. */
-    public const VERSION = 1;
+    /** The layout version an export is written in. */
+    public const VERSION = 2;
+
+    /** The layout versions an import reads. Every other is refused. */
+    public const READABLE_VERSIONS = [1, 2];
+
+    /** The first layout version that may hold stored files. */
+    public const STORED_FILES_SINCE = 2;
 
     public const MANIFEST = 'manifest.json';
 
@@ -36,6 +50,9 @@ final class ExportFormat
     public const BRANDING = 'data/branding.json';
 
     public const LOGO = 'data/branding/logo.png';
+
+    /** The folder inside the ZIP that holds the stored files, a folder per store. */
+    public const STORED_FOLDER = 'files';
 
     /** The folder inside the data folder where exports are made and kept. */
     public const FOLDER = 'exports';
@@ -63,8 +80,11 @@ final class ExportFormat
         'password_reset_tokens' => 'A reset link is a short-lived secret for one site, so it stays behind.',
     ];
 
-    /** The manifest is a list of tables and files. A bigger one is not ours. */
-    public const MAX_MANIFEST_BYTES = 4194304;
+    /**
+     * The manifest is a list of tables and files, and the checksums of the
+     * stored files (about 70 bytes each). A bigger one is not ours.
+     */
+    public const MAX_MANIFEST_BYTES = 16777216;
 
     /** The settings file is a few short fields. A bigger one is not ours. */
     public const MAX_SETTINGS_BYTES = 65536;
@@ -75,8 +95,14 @@ final class ExportFormat
     /** A stored logo is a PNG of at most 1024 pixels a side (the same limit Branding reads with). */
     public const MAX_LOGO_BYTES = 8388608;
 
-    /** An export holds one entry per table and a few more. A ZIP with more is not ours. */
+    /**
+     * An export holds one entry per table and a few more, besides its stored
+     * files. A ZIP with more is not ours.
+     */
     public const MAX_ENTRIES = 2000;
+
+    /** An export holds at most this many stored files, of all its stores together. */
+    public const MAX_STORED_FILES = 100000;
 
     /**
      * No file of an export, unpacked, is bigger than this (8 GiB). A ZIP can be
@@ -118,7 +144,30 @@ final class ExportFormat
         return preg_match('/^[A-Za-z0-9_]{1,64}$/D', $name) === 1;
     }
 
-    /** Whether this is the name of an entry an export may hold, apart from the manifest. */
+    /** The place of a stored file inside the ZIP. */
+    public static function storedFile(string $store, string $hash): string
+    {
+        return self::STORED_FOLDER.'/'.$store.'/'.$hash;
+    }
+
+    /**
+     * The store and the checksum a stored file's entry name holds, or null when
+     * the name is not that of a stored file.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public static function parseStoredFile(string $path): ?array
+    {
+        if (preg_match('~^'.self::STORED_FOLDER.'/([a-z][a-z0-9_]{0,31})/([0-9a-f]{64})$~D', $path, $match) !== 1
+            || ! FileStores::isName($match[1])
+            || ! FileStore::isHash($match[2])) {
+            return null;
+        }
+
+        return [$match[1], $match[2]];
+    }
+
+    /** Whether this is the name of an entry an export may hold, apart from the manifest and the stored files. */
     public static function isKnownFile(string $path): bool
     {
         if (in_array($path, [self::SETTINGS, self::BRANDING, self::LOGO], true)) {
