@@ -10,8 +10,9 @@ use Tests\TestCase;
  * build holds. CI costs minutes, so a push to main runs the checks job only (it
  * runs the tests on SQLite with the newest PHP); the other test legs run on a
  * pull request (once), by hand, nightly when main changed, and before every
- * release build. The browser job runs its sample on a pull request and the whole
- * matrix only by hand when asked for and before a release, never at night. The release build holds the two formats the
+ * release build. The browser job runs its sample on a pull request and by hand,
+ * and the whole matrix instead when the box is ticked and before a release; never
+ * for a push or at night. The release build holds the two formats the
  * first public release offers (the Windows installer and the Linux tarball) and
  * the update packages they take; the other formats stay in the tree and in the
  * desktop trial. The files are read as text: there is no YAML reader here.
@@ -92,21 +93,25 @@ class WorkflowShapeTest extends TestCase
         }
     }
 
-    public function test_the_browser_job_runs_only_on_pull_requests_by_hand_when_asked_and_before_a_release(): void
+    public function test_the_browser_job_never_runs_for_a_push_or_at_night_and_runs_the_whole_matrix_when_asked(): void
     {
         $browser = $this->block($this->ci(), 'browser', 2);
 
-        $this->assertStringContainsString("if: \${{ !cancelled() && (github.event_name == 'pull_request' || inputs.whole_browser_test == true) }}", $browser);
+        $this->assertStringContainsString("if: \${{ !cancelled() && github.event_name != 'push' && github.event_name != 'schedule' }}", $browser);
         $this->assertStringNotContainsString('needs: changes', $browser);
-        $this->assertStringNotContainsString("'schedule'", $browser);
+        $this->assertStringContainsString("WHOLE: \${{ inputs.whole_browser_matrix && 'yes' || 'no' }}", $browser);
+
+        // The same description as Anvil Keep's box.
+        $this->assertSame(2, substr_count($this->ci(), "description: 'Also run the whole browser matrix (slow; normally run locally and before a release)'"));
 
         // Asked for by hand with a box that starts unticked; asked for by default when called, and the release asks.
         $on = $this->block($this->ci(), 'on', 0);
         $dispatch = $this->block($on, 'workflow_dispatch', 2);
         $call = $this->block($on, 'workflow_call', 2);
-        $this->assertMatchesRegularExpression('/whole_browser_test:\n\s+description: [^\n]+\n\s+type: boolean\n\s+default: false/', $dispatch);
-        $this->assertMatchesRegularExpression('/whole_browser_test:\n\s+description: [^\n]+\n\s+type: boolean\n\s+default: true/', $call);
-        $this->assertMatchesRegularExpression('/with:\n\s+whole_browser_test: true/', $this->block($this->release(), 'ci', 2));
+        $this->assertMatchesRegularExpression('/whole_browser_matrix:\n\s+description: [^\n]+\n\s+type: boolean\n\s+default: false/', $dispatch);
+        $this->assertMatchesRegularExpression('/whole_browser_matrix:\n\s+description: [^\n]+\n\s+type: boolean\n\s+default: true/', $call);
+        $this->assertMatchesRegularExpression('/with:\n\s+whole_browser_matrix: true/', $this->block($this->release(), 'ci', 2));
+        $this->assertStringNotContainsString('whole_browser_test', $this->ci().$this->release());
     }
 
     public function test_a_push_runs_the_checks_job_only_and_the_other_legs_wait_for_a_fuller_run(): void
@@ -117,19 +122,18 @@ class WorkflowShapeTest extends TestCase
         $this->assertStringContainsString("php-version: '8.4'", $checks);
 
         $this->assertStringContainsString("github.event_name != 'push'", $this->block($this->ci(), 'tests', 2));
-        $this->assertStringNotContainsString("'push'", $this->block($this->ci(), 'browser', 2), 'the browser job runs only when asked for, never for a push');
+        $this->assertStringContainsString("github.event_name != 'push'", $this->block($this->ci(), 'browser', 2));
 
         // The checks job already runs the suite on SQLite with PHP 8.4, so the matrix leaves that leg out.
         $tests = $this->block($this->ci(), 'tests', 2);
         $this->assertMatchesRegularExpression("/exclude:\n\s+- php: '8\.4'\n\s+database: sqlite/", $tests);
     }
 
-    public function test_the_browser_test_runs_its_sample_on_pull_requests_and_the_whole_matrix_when_asked_for(): void
+    public function test_the_browser_test_runs_its_sample_unless_the_whole_matrix_is_asked_for(): void
     {
         $browser = $this->block($this->ci(), 'browser', 2);
 
-        $this->assertStringContainsString('if [ "$EVENT" = "pull_request" ]; then', $browser);
-        $this->assertStringContainsString('npm run test:browser -- --sample', $browser);
+        $this->assertMatchesRegularExpression('/if \[ "\$WHOLE" = "yes" \]; then\n\s+npm run test:browser -- --out=[^\n]+\n\s+else\n\s+npm run test:browser -- --sample /', $browser);
     }
 
     public function test_the_browser_job_has_a_short_limit_for_the_sample_and_120_minutes_for_the_whole_matrix(): void
@@ -137,7 +141,7 @@ class WorkflowShapeTest extends TestCase
         $browser = $this->block($this->ci(), 'browser', 2);
 
         // The whole matrix took 40.6 minutes on November 14, 2026, and the nightly of November 17 was stopped at 45.
-        $this->assertStringContainsString("timeout-minutes: \${{ github.event_name == 'pull_request' && 45 || 120 }}", $browser);
+        $this->assertStringContainsString('timeout-minutes: ${{ inputs.whole_browser_matrix && 120 || 45 }}', $browser);
         $this->assertStringNotContainsString('timeout-minutes: 45', $browser);
     }
 

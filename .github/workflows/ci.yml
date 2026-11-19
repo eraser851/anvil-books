@@ -11,9 +11,10 @@
 #   tests   the other test legs: PHP 8.3 on SQLite, MySQL 8.0 and MariaDB 11.8, and PHP 8.4
 #           on MySQL and MariaDB (the two database servers run as service containers). PHP 8.4
 #           on SQLite is the checks job's own test step.
-#   browser the standing browser tests (tests/browser) on the built app with SQLite: on pull
-#           requests the accessibility test's fixed sample; the whole matrix (every theme, mode
-#           and width) only when asked for by hand and before a release. It is not in
+#   browser the standing browser tests (tests/browser) on the built app with SQLite: the
+#           accessibility test's fixed sample on pull requests and by hand; the whole matrix
+#           (every theme, mode and width) instead when the whole_browser_matrix box is ticked,
+#           and before a release. It is not in
 #           scripts/ci-local: the whole matrix is run on a developer's computer before each
 #           commit that touches the screens (npm run build, then npm run test:browser).
 #   signoff pull requests only: every commit has a Signed-off-by line (CONTRIBUTING.md).
@@ -24,14 +25,15 @@
 #   a pull request             everything, once: the pull_request event only, so a branch
 #                              with a pull request is not also run for its push. The browser
 #                              test is its sample.
-#   by hand (Run workflow)     the checks and every test leg; the browser job, with the whole
-#                              matrix, only when "whole_browser_test" is ticked.
+#   by hand (Run workflow)     the checks, every test leg and the browser sample; with the
+#                              whole_browser_matrix box ticked, the whole matrix instead of
+#                              the sample.
 #   nightly                    the checks and every test leg (SQLite, MySQL and MariaDB), but
 #                              only when main has a commit from the last 24 hours (the changes
 #                              job); otherwise nothing else runs. Never the browser job.
 #   a release build            everything, with the whole browser matrix:
 #                              .github/workflows/release.yml calls this workflow (workflow_call,
-#                              whole_browser_test true) and builds nothing unless it passes.
+#                              whole_browser_matrix: true) and builds nothing unless it passes.
 #
 # Expected minutes (docs/release-process.md has the reckoning): a push to main used to start
 # 8 jobs, up to 185 minutes by their time limits; it now starts 1, up to 20.
@@ -51,14 +53,14 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      whole_browser_test:
-        description: 'Also run the browser job with the whole matrix (every theme, mode and width; up to 120 minutes)'
+      whole_browser_matrix:
+        description: 'Also run the whole browser matrix (slow; normally run locally and before a release)'
         type: boolean
         default: false
   workflow_call:
     inputs:
-      whole_browser_test:
-        description: 'Run the browser job with the whole matrix (the release workflow asks for it)'
+      whole_browser_matrix:
+        description: 'Also run the whole browser matrix (slow; normally run locally and before a release)'
         type: boolean
         default: true
   schedule:
@@ -372,27 +374,33 @@ jobs:
           DB_PASSWORD: ci-only-password
         run: php artisan test
 
-  # The standing browser test, on the built app with SQLite: on pull requests a fixed sample
-  # (Harbor, Glacier, High contrast and Custom; light and dark; 320 and 1280 px); by hand when
-  # whole_browser_test is ticked, and before a release (the release workflow asks for it), every
-  # theme (Terminal and Hearth in dark only), mode and width. Never on a push or at night: the
-  # whole matrix is run locally before each commit that touches the screens. Every page is checked with axe-core's WCAG A and AA rules, the focus walk, the
+  # The standing browser test, on the built app with SQLite: on pull requests and by hand a
+  # fixed sample (Harbor, Glacier, High contrast and Custom; light and dark; 320 and 1280 px);
+  # with the whole_browser_matrix box ticked, and before a release (the release workflow asks
+  # for it), every theme (Terminal and Hearth in dark only), mode and width instead. Never on a
+  # push or at night: the whole matrix is run locally before each commit that touches the screens. Every page is checked with axe-core's WCAG A and AA rules, the focus walk, the
   # layout checks and the checks axe cannot make (errors tied to their fields, linked
   # error summaries, the skip link and landmarks, 24 px targets, forced colors). The
   # runner's own Google Chrome is used (Playwright's "chrome" channel), so no browser is
   # downloaded. The report is kept as an artifact for 14 days.
   #
-  # The time limit: 45 minutes for the sample, 120 for the whole matrix, as in Anvil Keep.
-  # The whole matrix took 40.6 minutes in the nightly of November 14, 2026, and on November 17
-  # the nightly was stopped at the old limit of 45, so 45 is too close for it.
+  # The time limit: 45 minutes for the sample, 120 for the whole matrix. The whole matrix took
+  # 40.6 minutes in the nightly of November 14, 2026, and on November 17 the nightly was stopped
+  # at the old limit of 45, so 45 is too close for it.
+  #
+  # The same conditions as Anvil Keep's sample and whole-matrix jobs, in one job: Keep splits
+  # its whole matrix into 4 parts because in one job it ran out 120 minutes unfinished, while
+  # Books' whole matrix (3,608 renders) takes about 41 minutes on GitHub, well inside one
+  # 120-minute job, so it stays one job here.
   #
   # In a run called by the release workflow, github.event_name is the release's own event
-  # (workflow_dispatch), and inputs.whole_browser_test is true: the whole matrix runs.
+  # (workflow_dispatch), and inputs.whole_browser_matrix is true: the whole matrix runs. On a
+  # pull request the inputs are empty: the sample.
   browser:
     name: Browser test (accessibility)
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || inputs.whole_browser_test == true) }}
+    if: ${{ !cancelled() && github.event_name != 'push' && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 120 }}
+    timeout-minutes: ${{ inputs.whole_browser_matrix && 120 || 45 }}
 
     steps:
       - name: Check out the repository
@@ -432,16 +440,16 @@ jobs:
           ANVIL_PHP: php
         run: npm run test:behaviours
 
-      # A pull request: the sample. By hand (when asked for) and before a release: the whole matrix.
+      # The whole matrix when asked for (the box, or the release); the sample otherwise.
       - name: Browser test
         env:
           ANVIL_PHP: php
-          EVENT: ${{ github.event_name }}
+          WHOLE: ${{ inputs.whole_browser_matrix && 'yes' || 'no' }}
         run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            npm run test:browser -- --sample --out="$RUNNER_TEMP/browser-report"
-          else
+          if [ "$WHOLE" = "yes" ]; then
             npm run test:browser -- --out="$RUNNER_TEMP/browser-report"
+          else
+            npm run test:browser -- --sample --out="$RUNNER_TEMP/browser-report"
           fi
 
       - name: Keep the report

@@ -104,7 +104,7 @@ GitHub counts Actions minutes for each job, rounded up to the whole minute. The 
 |---|---|
 | A push to `main` | The checks job only. It runs the tests on SQLite with PHP 8.4, and every check. A push to any other branch runs nothing. |
 | A pull request | Everything, once: the checks, the other five test legs (PHP 8.3 on SQLite, MySQL and MariaDB; PHP 8.4 on MySQL and MariaDB), the browser test's sample, and the sign-off check. Only the `pull_request` event runs it, so a branch with a pull request is not run twice. |
-| By hand (Actions › CI › Run workflow) | The checks and every test leg. The browser job, with the whole matrix, only when the box "whole_browser_test" is ticked. |
+| By hand (Actions › CI › Run workflow) | The checks, every test leg and the browser test's sample. With the box "whole_browser_matrix" ticked ("Also run the whole browser matrix"), the whole matrix instead of the sample. |
 | Nightly (06:17 UTC) | The checks and every test leg (SQLite, MySQL and MariaDB), but only when `main` has a commit from the last 24 hours; otherwise one small job finds that out and nothing else runs. Never the browser job. |
 | Before a release | Everything, with the whole browser test: the release workflow calls CI first and asks for the whole matrix. |
 
@@ -112,7 +112,7 @@ The whole matrix is run on a developer's computer before each commit that touche
 
 A newer run of the same kind for the same branch or pull request cancels the one still running. Dependabot opens at most one pull request a month for each kind of dependency (PHP, JavaScript, GitHub Actions), with every update of that kind in it; security updates still come as soon as they are published.
 
-**Expected minutes per push to `main`**, worked out from the jobs' time limits in the workflow (a job is stopped at its limit, so a run costs at most that) and the durations on record: the whole browser test took 32 minutes on November 13, 2026 and 40.6 minutes in the nightly of November 14, 2026, and on November 17, 2026 the nightly was stopped at the old 45-minute limit. Its limit is now 45 minutes for the pull-request sample and 120 for the whole matrix, as in Anvil Keep. The other jobs' real durations are not recorded here, so their figures are upper limits.
+**Expected minutes per push to `main`**, worked out from the jobs' time limits in the workflow (a job is stopped at its limit, so a run costs at most that) and the durations on record: the whole browser test took 32 minutes on November 13, 2026 and 40.6 minutes in the nightly of November 14, 2026, and on November 17, 2026 the nightly was stopped at the old 45-minute limit. Its limit is now 45 minutes for the sample and 120 for the whole matrix. Books keeps the whole matrix in one job (about 41 minutes); Anvil Keep splits its own into four parts, because in one job it ran past 120 minutes. The other jobs' real durations are not recorded here, so their figures are upper limits.
 
 | | Jobs | At most |
 |---|---|---|
@@ -122,7 +122,7 @@ A newer run of the same kind for the same branch or pull request cancels the one
 | Now: a pull request | checks (20), five test legs (5 × 20), the browser test's sample (45), the sign-off check (5) | 170 minutes |
 | Now: nightly, when `main` changed that day | the small `changes` job (5), checks (20), five test legs (5 × 20) | 125 minutes |
 | Now: nightly, when `main` did not change | the small `changes` job (5) | 5 minutes |
-| Now: by hand | checks (20), five test legs (5 × 20); with the box ticked, the whole browser test too (120) | 120 minutes, or 240 |
+| Now: by hand | checks (20), five test legs (5 × 20), the browser test's sample (45); with the box ticked, the whole browser test instead (120) | 165 minutes, or 240 |
 | Now: before a release | checks (20), five test legs (5 × 20), the whole browser test (120) | 240 minutes |
 
 See also: [CHANGELOG](../CHANGELOG.md), [updates](updates.md), [upgrading](upgrade.md), [SECURITY](../SECURITY.md), [the desktop build](../packages/platform/desktop/README.md#the-install-paths-04).
