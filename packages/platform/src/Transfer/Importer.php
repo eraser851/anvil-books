@@ -12,6 +12,7 @@ use Anvil\Platform\LogoImage;
 use Anvil\Platform\SettingsStore;
 use Anvil\Platform\SetupCode;
 use Anvil\Platform\StorageException;
+use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -114,10 +115,11 @@ final class Importer
      *
      * @param  array<string, string|int>|null  $ownDatabase  the database section for the new settings.json: what this install uses to reach its database (setup passes the answer from its database step; the command passes what settings.json holds now), or null when the environment names the database and settings.json has none
      * @param  string|null  $connection  the database connection to import into, or null for the default one
+     * @param  (Closure(Connection, FileChanges): void)|null  $beforeCommit  called inside the transaction once every row, data file and stored file is in place, and before the install is marked as installed; a restore hands the backup's secrets to the application here (see BackupService). Anything it throws undoes the whole import, and a file it notes in the FileChanges is put back too.
      *
      * @throws TransferException
      */
-    public function import(ExportArchive $archive, ?array $ownDatabase, ?string $connection = null): ImportSummary
+    public function import(ExportArchive $archive, ?array $ownDatabase, ?string $connection = null, ?Closure $beforeCommit = null): ImportSummary
     {
         $manifest = $archive->manifest();
         $database = DB::connection($connection);
@@ -149,7 +151,7 @@ final class Importer
         $marked = false;
 
         try {
-            $database->transaction(function () use ($archive, $catalog, $database, $changes, $settings, $accent, $logo, $stores, &$tables, &$files, &$marked): void {
+            $database->transaction(function () use ($archive, $catalog, $database, $changes, $settings, $accent, $logo, $stores, $beforeCommit, &$tables, &$files, &$marked): void {
                 foreach ($catalog->tables() as $table) {
                     $tables[$table->name] = $this->insertTable($database, $table, $archive);
                 }
@@ -171,6 +173,10 @@ final class Importer
                 }
 
                 $this->writeStoredFiles($archive, $stores, $changes);
+
+                if ($beforeCommit !== null) {
+                    $beforeCommit($database, $changes);
+                }
 
                 if (! $this->state->isInstalled()) {
                     $changes->remember($this->state->path());

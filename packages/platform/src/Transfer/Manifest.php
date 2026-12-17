@@ -12,7 +12,8 @@ use JsonException;
  * every other file in the ZIP.
  *
  *     format              "anvil-export"
- *     format_version      2 (an import also reads 1)
+ *     format_version      2 (an import also reads 1); 3 only for the archive inside
+ *                         a backup that carries secrets (see ExportFormat)
  *     product             the product key of the install that made it, such as "books"
  *     app_version         that install's version, or null when it has none yet
  *     schema_fingerprint  the schema fingerprint of the database it was read from
@@ -23,7 +24,8 @@ use JsonException;
  *     tables              per table: name, rows, columns (the order of the values
  *                         in each row), binary_columns (stored as base64) and file
  *     files               path in the ZIP => SHA-256, for every file but this one
- *                         and the stored files
+ *                         and the stored files (data/secrets.json included, in
+ *                         version 3)
  *     stored_files        (version 2, only when the product registers a store)
  *                         store name => the sorted list of the SHA-256 of each of
  *                         its files; each is in the ZIP at files/<store>/<sha256>,
@@ -85,9 +87,11 @@ final class Manifest
     }
 
     /**
+     * @param  bool  $secretsAllowed  whether this is the archive inside a backup being opened, which may be version 3 and carry secrets (ExportFormat::SECRETS_VERSION); an import never allows it
+     *
      * @throws TransferException the text is not a manifest this version can use
      */
-    public static function fromJson(string $json): self
+    public static function fromJson(string $json, bool $secretsAllowed = false): self
     {
         try {
             $data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
@@ -107,11 +111,15 @@ final class Manifest
             throw self::damaged('the field "format_version" is missing or is not a number');
         }
 
-        if (! in_array($version, ExportFormat::READABLE_VERSIONS, true)) {
+        $readable = $secretsAllowed ? [...ExportFormat::READABLE_VERSIONS, ExportFormat::SECRETS_VERSION] : ExportFormat::READABLE_VERSIONS;
+
+        if (! in_array($version, $readable, true)) {
+            $last = array_pop($readable);
+
             throw new TransferException(sprintf(
                 'This export uses format version %d. This version of the application reads only versions %s, so nothing was imported. Export and import between the same version.',
                 $version,
-                implode(' and ', ExportFormat::READABLE_VERSIONS)
+                ($readable === [] ? '' : implode(', ', $readable).' and ').$last
             ));
         }
 
@@ -145,6 +153,15 @@ final class Manifest
             throw self::damaged('a version '.$version.' export never holds stored files');
         }
 
+        $files = self::files($data['files'] ?? null, $tableFiles);
+
+        // Secrets go with version 3 and version 3 with secrets, both ways, so one cannot travel without the other.
+        if (isset($files[ExportFormat::SECRETS]) !== ($version === ExportFormat::SECRETS_VERSION)) {
+            throw self::damaged($version === ExportFormat::SECRETS_VERSION
+                ? 'a version '.$version.' archive always holds secrets'
+                : 'a version '.$version.' export never holds secrets');
+        }
+
         return new self(
             self::text($data, 'product'),
             $appVersion,
@@ -154,10 +171,16 @@ final class Manifest
             self::text($data, 'created_at'),
             self::migrations($data['migrations'] ?? null),
             $tables,
-            self::files($data['files'] ?? null, $tableFiles),
+            $files,
             self::storedFiles($data['stored_files'] ?? []),
             $version,
         );
+    }
+
+    /** Whether the archive carries the application's secrets (only ever inside a backup). */
+    public function hasSecrets(): bool
+    {
+        return isset($this->files[ExportFormat::SECRETS]);
     }
 
     /**

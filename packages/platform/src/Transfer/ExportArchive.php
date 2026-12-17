@@ -2,6 +2,7 @@
 
 namespace Anvil\Platform\Transfer;
 
+use Anvil\Platform\Backup\SealedSecrets;
 use Generator;
 use Throwable;
 use ZipArchive;
@@ -20,7 +21,9 @@ use ZipArchive;
  *  - the files in the ZIP are not the files the manifest lists;
  *  - any file's SHA-256 differs from the manifest, or a table file does not
  *    hold the number of rows the manifest says;
- *  - a stored file's SHA-256 differs from its name (files/<store>/<sha256>).
+ *  - a stored file's SHA-256 differs from its name (files/<store>/<sha256>);
+ *  - (inside a backup only) the secrets entry is not exactly what a backup
+ *    writes (see Anvil\Platform\Backup\SealedSecrets::decode()).
  *
  * Every file is read once, as a stream, to check it, so a big export is never
  * held in memory; nothing is ever extracted to a path the ZIP names.
@@ -29,15 +32,20 @@ final class ExportArchive
 {
     private bool $closed = false;
 
+    /** @var array<string, string> the secrets the archive carries, checked (only inside a backup) */
+    private array $secrets = [];
+
     private function __construct(
         private readonly ZipArchive $zip,
         private readonly Manifest $manifest,
     ) {}
 
     /**
+     * @param  bool  $secretsAllowed  true only for the archive a backup has just been decrypted to (see BackupService): it may then be version 3 and carry the application's secrets, which are checked here with everything else. An import never allows it, so an archive with secrets is refused as a version it does not read.
+     *
      * @throws TransferException
      */
-    public static function open(string $path): self
+    public static function open(string $path, bool $secretsAllowed = false): self
     {
         ExportFormat::requireZipSupport();
 
@@ -60,7 +68,7 @@ final class ExportArchive
                 throw new TransferException('This ZIP file has no manifest.json, so it is not an Anvil export.');
             }
 
-            $manifest = Manifest::fromJson(self::read($zip, ExportFormat::MANIFEST, ExportFormat::MAX_MANIFEST_BYTES));
+            $manifest = Manifest::fromJson(self::read($zip, ExportFormat::MANIFEST, ExportFormat::MAX_MANIFEST_BYTES), $secretsAllowed);
 
             if ($manifest->product !== (string) config('anvil.product')) {
                 $product = Manifest::label($manifest->product);
@@ -86,6 +94,11 @@ final class ExportArchive
             $archive = new self($zip, $manifest);
             $archive->verify();
 
+            // Read once its checksum has passed, and checked in full, before anything uses it.
+            if ($manifest->hasSecrets()) {
+                $archive->secrets = SealedSecrets::decode(self::read($zip, ExportFormat::SECRETS, SealedSecrets::MAX_ENTRY_BYTES));
+            }
+
             return $archive;
         } catch (Throwable $exception) {
             if ($archive !== null) {
@@ -101,6 +114,17 @@ final class ExportArchive
     public function manifest(): Manifest
     {
         return $this->manifest;
+    }
+
+    /**
+     * The secrets the archive carries, by name, already checked; empty when it
+     * carries none. Only the archive inside a backup can carry any.
+     *
+     * @return array<string, string>
+     */
+    public function secrets(): array
+    {
+        return $this->secrets;
     }
 
     /**
@@ -189,6 +213,7 @@ final class ExportArchive
         }
 
         $this->closed = true;
+        SealedSecrets::forget($this->secrets);
 
         try {
             $this->zip->close();

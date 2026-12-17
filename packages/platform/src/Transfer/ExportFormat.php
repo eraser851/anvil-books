@@ -22,9 +22,20 @@ use ZipArchive;
  *     files/<store>/<sha256>   a stored file of a store the product registers
  *                              (see Anvil\Platform\Files\FileStores), named by its
  *                              own SHA-256 (version 2 and later)
+ *     data/secrets.json        the application's own secrets, only in the archive
+ *                              sealed inside a backup, and only when there are any
+ *                              (version 3; see Anvil\Platform\Backup\SealedSecrets)
  *
  * Version 2 added the stored files. An import reads version 1 and version 2;
  * a version 1 export never holds a stored file.
+ *
+ * Version 3 is the archive inside a backup that carries secrets, and nothing
+ * else: an export is never written in it, an archive without secrets is still
+ * written as version 2, and a version 3 archive always holds data/secrets.json.
+ * Only a restore reads it (ExportArchive::open() with secrets allowed); an
+ * import refuses it as a version it does not read. An older version of the
+ * application refuses it the same way, rather than restoring the backup
+ * without its secrets.
  *
  * Nothing in the ZIP is ever unpacked to a path the ZIP names. An import reads
  * the entries it knows by name and writes them to places of its own choosing.
@@ -37,11 +48,17 @@ final class ExportFormat
     /** The layout version an export is written in. */
     public const VERSION = 2;
 
-    /** The layout versions an import reads. Every other is refused. */
+    /** The layout versions an import reads. Every other is refused. (A restore also reads SECRETS_VERSION; see above.) */
     public const READABLE_VERSIONS = [1, 2];
 
     /** The first layout version that may hold stored files. */
     public const STORED_FILES_SINCE = 2;
+
+    /** The layout version of an archive that carries secrets: always and only such an archive. */
+    public const SECRETS_VERSION = 3;
+
+    /** The application's own secrets, in the archive sealed inside a backup (see Anvil\Platform\Backup\SealedSecrets). */
+    public const SECRETS = 'data/secrets.json';
 
     public const MANIFEST = 'manifest.json';
 
@@ -170,7 +187,7 @@ final class ExportFormat
     /** Whether this is the name of an entry an export may hold, apart from the manifest and the stored files. */
     public static function isKnownFile(string $path): bool
     {
-        if (in_array($path, [self::SETTINGS, self::BRANDING, self::LOGO], true)) {
+        if (in_array($path, [self::SETTINGS, self::BRANDING, self::LOGO, self::SECRETS], true)) {
             return true;
         }
 

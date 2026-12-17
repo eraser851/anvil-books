@@ -6,10 +6,12 @@ use Anvil\Core\Clock;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\Transfer\ExportArchive;
 use Anvil\Platform\Transfer\Exporter;
+use Anvil\Platform\Transfer\FileChanges;
 use Anvil\Platform\Transfer\Importer;
 use Anvil\Platform\Transfer\Manifest;
 use Anvil\Platform\Transfer\TransferException;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Log;
 use LogicException;
 use Throwable;
@@ -41,6 +43,14 @@ use Throwable;
  *
  * The decrypted archive exists on disk only while a verify or restore runs: as
  * a hidden file in the backups folder, mode 0600, deleted afterwards.
+ *
+ * The application's own secrets (SealedSecrets: a key it keeps wrapped under
+ * something a backup does not carry, say) are asked for when a backup is made
+ * and go into its archive only; an export never carries them. A restore refuses
+ * a backup with a secret this install keeps no keeper for, before anything is
+ * changed, and hands each keeper its secret inside the import's transaction.
+ * While a backup is made or opened, the unsealed archive in the scratch folder
+ * holds them too, like every row.
  */
 final class BackupService
 {
@@ -156,7 +166,14 @@ final class BackupService
             $this->store->deleteAtShutdown($archive);
             $this->store->deleteAtShutdown($sealed);
 
-            $summary = $this->exporter->export($archive);
+            // The application's own secrets go into this archive only, which is sealed at once (see SealedSecrets).
+            $secrets = SealedSecrets::gather();
+
+            try {
+                $summary = $this->exporter->export($archive, null, $secrets);
+            } finally {
+                SealedSecrets::forget($secrets);
+            }
 
             $header = $this->sealer->seal($archive, $sealed, $secret, $kdf, (string) config('anvil.product'), self::appVersion(), $at);
             @unlink($archive);
@@ -249,6 +266,7 @@ final class BackupService
                 array_keys($manifest->files),
                 $block->header->appVersion === self::appVersion(),
                 $manifest->storedCounts(),
+                array_keys($archive->secrets()),
             );
         });
     }
@@ -302,11 +320,22 @@ final class BackupService
             $summary = $this->withArchive($block, $secret, function (ExportArchive $archive) use ($block, $destination) {
                 $this->requireConsistent($block->header, $archive->manifest());
 
+                // Every secret the backup carries needs a keeper here; refused before anything is touched.
+                $secrets = $archive->secrets();
+                $keepers = SealedSecrets::keepersFor($secrets);
+
                 [$database, $connection] = $destination === null
                     ? [$this->importer->currentDatabaseSettings(), null]
                     : $destination();
 
-                return $this->importer->import($archive, $database, $connection);
+                // Each keeper gets its secret (or null) inside the import's transaction, after the rows and files.
+                $handOver = $keepers === [] ? null : static function (Connection $database, FileChanges $files) use ($keepers, $secrets): void {
+                    foreach ($keepers as $name => $keeper) {
+                        $keeper->restoreSecret($secrets[$name] ?? null, $database, $files);
+                    }
+                };
+
+                return $this->importer->import($archive, $database, $connection, $handOver);
             });
         } finally {
             $this->unlock($lock);
@@ -371,7 +400,8 @@ final class BackupService
             $this->store->deleteAtShutdown($temporary);
             $this->opener->decryptTo($block, $dataKey, $temporary);
 
-            $archive = ExportArchive::open($temporary);
+            // The one place an archive may carry secrets: it was just decrypted and authenticated with the backup's key.
+            $archive = ExportArchive::open($temporary, secretsAllowed: true);
 
             return $use($archive);
         } finally {

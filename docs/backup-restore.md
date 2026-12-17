@@ -26,6 +26,7 @@ This page is about keeping your books safe and moving them. Two different jobs a
 | Copying backups to another place by itself | Not built: see [copying backups away](#copying-backups-away-from-this-computer) |
 | A practice restore on the desktop app | Planned with the desktop app. The setup pages' restore is what it will use |
 | Uploaded documents and attachments in a backup or export | Planned: the app does not store any yet |
+| Secrets an application keeps, carried sealed inside its backups and never in an export | Built in the shared platform. Books keeps none. See [application secrets in a backup](#application-secrets-in-a-backup) |
 
 A backup and an export hold the same things (see [what an export holds](#what-an-export-holds)); a backup is that export sealed with encryption. Both go between **the same version** only. A restore, like an import, refuses a file made by a different version instead of guessing. Upgrading to a newer version (see [upgrading](upgrade.md)) is a separate job.
 
@@ -160,6 +161,19 @@ A restore does not bring a key back: the key never travels with the backups, so 
 - **When it cannot be done.** If this install already has a backup key (named by the environment, or a `backup.key` already in the data folder), the page leaves the box out and the command refuses `--keep-key`, before anything is restored; the key that is set stays, and nothing is changed. A request for it with a passphrase, or with no `--key-file`, is refused the same way. Nothing is restored in those cases, so you can run the restore again without the option.
 - **If it fails after the restore.** The restore is done by then and stays. The sign-in page (or the command, which exits with an error) says the books were restored but the key file could not be kept, and why, and that a key can be made in Settings > Backups (or with `php artisan anvil:backup:key`).
 - **It is recorded.** `backup-key.json` in the data folder notes when the key was kept (`kept_at`), and the application log notes that a key file was kept (the event `backup.key.kept`), never the key. Like a key made here, a kept key starts with no confirmed copy, so the owner is reminded to save one until they say they have: the app cannot tell whether the file you uploaded came from somewhere other than this computer.
+
+#### Application secrets in a backup
+
+An application on the shared platform can keep a few secrets of its own that must come back with a restore but must never be in an export: a key that its stored files are encrypted with, say. They travel in the backup, **inside its encryption**, as one more entry of the sealed archive (`data/secrets.json`), and nowhere else. **Books keeps none**, so its backups carry none and nothing on this page changes for it.
+
+- **Making a backup.** Each secret the application registers is asked for (see [the shared platform](shared-platform.md#secrets-in-a-backup)). Those it gives go into the archive with their names, each with its checksum in the manifest, and the archive is sealed and checked like any other. An application with nothing to carry yet gives none, and its backup is the same as one without the entry.
+- **Never in an export.** "Download an export" and `anvil:export` never ask for a secret, and an import refuses an archive that carries one, with the message for a format it does not know. A backup that holds secrets cannot be passed off as an export.
+- **Restoring.** The entry is read only after the backup has been opened with its key and every check of the archive has passed, its checksum included. Then it must be exactly what a backup writes, and each secret must have a keeper in this install; a backup with a secret this version does not keep is refused ("This backup holds a secret of a kind ... that this version ... does not keep"), before anything changes. The secrets are handed to the application inside the restore's transaction, after every row and file is in place and before the install is marked installed. If the application cannot take one, the whole restore is undone. A restore into a new, empty install (on the command line or on the setup pages) delivers them; that is what they are for.
+- **Limits.** A secret's name is a lower-case word of at most 32 letters, digits and underscores, starting with a letter. A backup carries at most 16 secrets, each of 1 to 4096 bytes, and the entry is at most 128 KiB.
+- **What the check of a backup says.** `anvil:backup:verify` names no secret and shows none; the platform's verify result lists the names.
+- **In the clear for a moment.** While a backup is made, checked or restored, the archive in the private `tmp` folder of the data folder holds the secrets in the clear, as it holds every row, and is deleted when the step ends (see [where backups are kept](#where-backups-are-kept)).
+
+The archive inside such a backup is [export format version 3](#the-export-file-format-version-2). A backup without secrets is version 2, as before; a backup that holds secrets is refused by an older version of the application, by that number, instead of being restored without them.
 
 **Practice a restore before you need one.** On a spare computer, or a spare folder and database: install the same version, run `anvil:backup:verify` on a recent backup, then `anvil:backup:restore`, sign in, and look at the books. You are checking three things: that you have the key, that you know the steps, and that the backup holds what you expect. Do it once now, and again after you change the key or move to a new version.
 
@@ -343,9 +357,12 @@ data/settings.json       settings, without the database section (when there are 
 data/branding.json       the accent color (when one is set)
 data/branding/logo.png   the logo (when one is uploaded)
 files/<store>/<sha256>   a stored file, named by the SHA-256 of its bytes (when the product keeps any)
+data/secrets.json        only inside a backup, and only when the application keeps secrets (version 3)
 ```
 
 **Version 2** added the stored files. An import reads version 1 and version 2, so an export or a backup made before the change still imports and restores. An install that keeps no stored files (Books, today) writes exactly what version 1 wrote, apart from the number. An older install refuses a version 2 export, as it refuses any version it does not know.
+
+**Version 3** is version 2 with `data/secrets.json`, the application's [secrets](#application-secrets-in-a-backup), and is only ever found sealed inside a backup. The entry is one line of JSON: each secret's name and its bytes in base64, names in byte order, and a line break (`{"vault_key":"q2Fb...="}`). A version 3 archive always holds the entry and a version 1 or 2 archive never does; anything else is damaged. A restore reads versions 1, 2 and 3; an import reads 1 and 2 only. Every export, and every backup with no secret in it, is still version 2.
 
 ### The manifest
 
@@ -354,7 +371,7 @@ files/<store>/<sha256>   a stored file, named by the SHA-256 of its bytes (when 
 | Field | Meaning |
 |---|---|
 | `format` | Always `anvil-export`. |
-| `format_version` | The layout version, a whole number. It is `2`. It changes only when this page's layout changes, and an import reads only the versions it knows (`1` and `2`). |
+| `format_version` | The layout version, a whole number. It is `2` (`3` inside a backup that holds [secrets](#application-secrets-in-a-backup)). It changes only when this page's layout changes, and an import reads only the versions it knows (`1` and `2`). |
 | `product` | The product key of the install that made the file, such as `books`. |
 | `app_version` | That install's version, or `null` while the application has no version setting. |
 | `schema_fingerprint` | The [schema fingerprint](databases.md#schema-fingerprint) of the database the rows were read from: 64 hexadecimal digits. |
@@ -504,6 +521,7 @@ Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, 
 - **Live, on PHP's built-in server with a scratch install:** the setup wizard to the sign-in page; a key made on the page, the one free copy (headers, bytes identical to the key file), none for a second request, a wrong and a right password, the log lines, the reminder and its confirmation; "Back up now"; then on a second, new install the restore page with real uploads: the limit shown (2 MB, PHP's default), a file over `upload_max_filesize` and a request over `post_max_size` (both answered with the message and the limit), the wrong key (refused, database file still empty, nothing in `tmp`), no key, the right key (restored, signed in as the old owner, no key in the new install, nothing left in `tmp` or in PHP's upload folder), and the page closed afterwards; and the same with a passphrase that ends in a space (refused without the space, restored with it, and found nowhere in the data folder or the logs).
 - **Export and import:** the round trip (export, then a wiped database and data folder, then import, then every row of every table compared as text, and the data files compared byte for byte), including with tables that exist only in the test, a table that points at itself, text that looks like numbers, binary columns, empty text next to null, and failures half-way.
 - **Stored files** (with a store that exists only in the tests, because Books keeps none): an export and a backup with three files (one bigger than a 64 KiB block) imported and restored byte for byte, and the backup's own check counting them; the same bytes stored once; refused, with nothing changed: a file whose bytes are not its name, two files swapped, a file the manifest does not list or one it lists that is missing, a store this install does not keep, a damaged copy already in the data folder, a version 1 manifest that names stored files; a failure while the files are written undoing the rows and the files; an export and a backup refused while a file in the data folder is damaged; names in a store that are not a checksum left behind; a file over its store's limit of today (stored under a higher one) still backed up and restored, and imported; and an export and a backup in version 1 still imported and restored.
+- **Application secrets** (with a keeper that exists only in the tests, because Books keeps none; on SQLite): a secret of every byte value backed up (found nowhere in the sealed file, in the clear or in base64), restored into a wiped install on the command line and on the setup pages, and handed over byte for byte, once, inside the transaction with every row in place; a file the keeper writes kept; a backup with no secret (with no keeper, and with a keeper that has nothing) the same archive as before, version 2, and restored with the keeper told "none"; the check of a backup naming the secret; refused, with nothing changed and the keeper never called: a secret this install has no keeper for, sixteen kinds of damaged entry (not JSON, a list, empty, bad names, not base64, too large, too many, out of order, spaces, a name twice, too large an entry), an entry swapped with the manifest left as it was, the entry missing from a version 3 archive, the entry in a version 2 archive, and a changed byte in the sealed data; a keeper that fails undoing the rows and the file it wrote; an import refusing an archive that carries secrets; an export (the command and the page) holding none, with a keeper that has one, and never asking it.
 
 **Not checked:**
 
@@ -516,6 +534,7 @@ Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, 
 - A backup of real size uploaded through the page (the live run used a backup of a few kilobytes and junk files of 3 and 9 MB), and the time a passphrase takes at the default cost on a small host.
 - Time zone differences between servers for `timestamp` columns on MySQL (values are carried as the text the application wrote).
 - Stored files in large numbers or sizes: the tests store three small files. Memory stays flat (every file is copied as a stream), but the time an export with thousands of files takes was not measured.
+- Application secrets on MySQL and MariaDB: their tests were run on SQLite only so far. They use the same restore as every other backup test.
 - Windows file modes: Windows has no modes, so the data folder's own permissions protect the files there; the checks of Unix modes are skipped on Windows.
 
 ## Planned

@@ -210,6 +210,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Secrets that travel inside backups
+    |--------------------------------------------------------------------------
+    |
+    | The application's own secrets that a backup carries inside its
+    | encryption, and only there (never in an export): name => the class of
+    | its keeper, which implements Anvil\Platform\Backup\SealedSecretKeeper.
+    | A name is a lower-case word (a letter, then letters, digits and
+    | underscores, at most 32). See docs/backup-restore.md, "Secrets in a
+    | backup". Books keeps none.
+    |
+    */
+
+    'backup_secrets' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | Updates
     |--------------------------------------------------------------------------
     |

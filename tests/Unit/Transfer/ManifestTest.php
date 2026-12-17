@@ -122,6 +122,82 @@ class ManifestTest extends TestCase
         }
     }
 
+    // Version 3: an archive inside a backup that carries the application's secrets -----------------------
+
+    /** @return array<string, mixed> a version 3 manifest, with its secrets entry */
+    private function withSecrets(): array
+    {
+        $data = $this->decoded();
+        $data['format_version'] = ExportFormat::SECRETS_VERSION;
+        $data['files'][ExportFormat::SECRETS] = str_repeat('e', 64);
+
+        return $data;
+    }
+
+    public function test_a_version_3_manifest_is_read_only_where_a_backup_is_opened(): void
+    {
+        $json = json_encode($this->withSecrets());
+
+        $read = Manifest::fromJson($json, secretsAllowed: true);
+        $this->assertSame(3, $read->formatVersion);
+        $this->assertTrue($read->hasSecrets());
+        $this->assertStringContainsString('"format_version": 3,', $read->toJson());
+
+        // An import (and anything else that reads an export) refuses it, with the message for a newer format.
+        try {
+            Manifest::fromJson($json);
+            $this->fail('An archive with secrets was read as an export.');
+        } catch (TransferException $exception) {
+            $this->assertStringContainsString('format version 3', $exception->getMessage());
+            $this->assertStringContainsString('reads only versions 1 and 2', $exception->getMessage());
+        }
+
+        $this->assertFalse(Manifest::fromJson($this->manifest()->toJson())->hasSecrets());
+        $this->assertFalse(Manifest::fromJson($this->manifest()->toJson(), secretsAllowed: true)->hasSecrets());
+    }
+
+    public function test_where_a_backup_is_opened_a_version_4_is_still_refused_and_the_message_names_3(): void
+    {
+        $data = $this->withSecrets();
+        $data['format_version'] = 4;
+
+        $this->expectException(TransferException::class);
+        $this->expectExceptionMessage('reads only versions 1, 2 and 3');
+
+        Manifest::fromJson(json_encode($data), secretsAllowed: true);
+    }
+
+    public function test_secrets_and_the_version_always_go_together(): void
+    {
+        $withoutSecrets = $this->withSecrets();
+        unset($withoutSecrets['files'][ExportFormat::SECRETS]);
+
+        $secretsInVersion2 = $this->withSecrets();
+        $secretsInVersion2['format_version'] = 2;
+
+        $secretsInVersion1 = $this->withSecrets();
+        $secretsInVersion1['format_version'] = 1;
+
+        foreach ([
+            [$withoutSecrets, 'a version 3 archive always holds secrets'],
+            [$secretsInVersion2, 'a version 2 export never holds secrets'],
+            [$secretsInVersion1, 'a version 1 export never holds secrets'],
+        ] as [$data, $expected]) {
+            try {
+                Manifest::fromJson(json_encode($data), secretsAllowed: true);
+                $this->fail($expected);
+            } catch (TransferException $exception) {
+                $this->assertStringContainsString($expected, $exception->getMessage());
+                $this->assertStringContainsString('damaged', $exception->getMessage());
+            }
+        }
+
+        // And where only exports are read, a version 2 that holds secrets is damaged too.
+        $this->expectException(TransferException::class);
+        $this->expectExceptionMessage('a version 2 export never holds secrets');
+        Manifest::fromJson(json_encode($secretsInVersion2));
+    }
+
     /** @return array<string, array{0: callable(array<string, mixed>&): void, 1: string}> */
     public static function spoilings(): array
     {
@@ -207,7 +283,7 @@ class ManifestTest extends TestCase
 
     public function test_only_names_an_export_holds_are_known(): void
     {
-        foreach (['data/settings.json', 'data/branding.json', 'data/branding/logo.png', 'tables/users.jsonl', 'tables/zz_test_accounts.jsonl'] as $path) {
+        foreach (['data/settings.json', 'data/branding.json', 'data/branding/logo.png', 'data/secrets.json', 'tables/users.jsonl', 'tables/zz_test_accounts.jsonl'] as $path) {
             $this->assertTrue(ExportFormat::isKnownFile($path), $path);
         }
 

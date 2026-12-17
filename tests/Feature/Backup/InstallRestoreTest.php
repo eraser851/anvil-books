@@ -20,6 +20,7 @@ use Tests\Concerns\StartsUninstalled;
 use Tests\Support\AssertsStrictMarkup;
 use Tests\Support\MakesBackups;
 use Tests\Support\MovesAnInstall;
+use Tests\Support\RecordingSecretKeeper;
 use Tests\Support\WalksTheSetupWizard;
 use Tests\TestCase;
 
@@ -258,6 +259,32 @@ class InstallRestoreTest extends TestCase
     }
 
     // It works ---------------------------------------------------------------------------------------------
+
+    public function test_the_secrets_a_backup_carries_reach_the_applications_keeper_through_the_wizards_own_connection(): void
+    {
+        // Books keeps no secret; a keeper that exists only in the tests stands in for an application that does.
+        RecordingSecretKeeper::reset();
+        config(['anvil.backup_secrets' => ['vault_key' => RecordingSecretKeeper::class]]);
+        RecordingSecretKeeper::$give = $secret = random_bytes(32);
+
+        try {
+            [$backup, $keyCopy] = $this->aBackupFromAnotherInstall();
+            RecordingSecretKeeper::$give = null;
+            $this->chooseTheDatabase();
+
+            $this->restore(['backup' => $this->upload($backup), 'key_file' => $this->upload($keyCopy, 'backup.key')])
+                ->assertRedirect(route('login'));
+
+            $this->assertSame($this->expectedRows, $this->snapshot());
+            $this->assertCount(1, RecordingSecretKeeper::$received);
+            $this->assertSame(bin2hex($secret), bin2hex((string) RecordingSecretKeeper::$received[0]['secret']));
+            $this->assertSame(3, RecordingSecretKeeper::$received[0]['users'], 'the keeper reads the rows the restore just put in, through the connection it is given');
+            $this->assertGreaterThanOrEqual(1, RecordingSecretKeeper::$received[0]['transaction_level']);
+            $this->assertNoWorkFilesLeft();
+        } finally {
+            RecordingSecretKeeper::reset();
+        }
+    }
 
     public function test_a_backup_is_restored_with_its_key_file_instead_of_making_an_owner(): void
     {

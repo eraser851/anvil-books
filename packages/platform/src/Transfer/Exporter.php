@@ -4,6 +4,7 @@ namespace Anvil\Platform\Transfer;
 
 use Anvil\Core\Product;
 use Anvil\Core\SchemaFingerprint;
+use Anvil\Platform\Backup\SealedSecrets;
 use Anvil\Platform\Branding;
 use Anvil\Platform\DataDirectory;
 use Anvil\Platform\Files\FileStores;
@@ -40,6 +41,9 @@ use ZipArchive;
  *    for new files, and a file stored under an earlier, higher limit must
  *    still be backed up.
  *  - It never writes inside public/, whatever the destination says.
+ *  - The application's secrets (see Anvil\Platform\Backup\SealedSecrets) go in
+ *    only when the caller passes them, and only BackupService does, for the
+ *    archive it seals at once. Settings > Export and anvil:export pass none.
  */
 final class Exporter
 {
@@ -71,13 +75,17 @@ final class Exporter
      * yet, outside public/.
      *
      * @param  string|null  $connection  the database connection to export, or null for the default one
+     * @param  array<string, string>  $secrets  the application's secrets, name => bytes (see Anvil\Platform\Backup\SealedSecrets): ONLY for the archive a backup seals at once (BackupService). An export never passes any. With none, the archive is format version 2, as before; with some, it is version 3 and holds data/secrets.json.
      *
      * @throws TransferException the export cannot be made; nothing is left at $destination
      */
-    public function export(string $destination, ?string $connection = null): ExportSummary
+    public function export(string $destination, ?string $connection = null, #[\SensitiveParameter] array $secrets = []): ExportSummary
     {
         ExportFormat::requireZipSupport();
         self::refuseInsidePublic($destination);
+
+        // Checked before anything is written; a mistake here is the application's, not the person's.
+        $secretsEntry = $secrets === [] ? null : SealedSecrets::encode($secrets);
 
         if (file_exists($destination)) {
             throw new TransferException('A file with that name already exists, so it was not replaced. Choose another name.');
@@ -122,6 +130,10 @@ final class Exporter
                 ];
             }
 
+            if ($secretsEntry !== null) {
+                $dataFiles[ExportFormat::SECRETS] = $secretsEntry;
+            }
+
             foreach ($dataFiles as $path => $contents) {
                 $files[$path] = hash('sha256', $contents);
             }
@@ -141,6 +153,7 @@ final class Exporter
                 $tables,
                 $files,
                 $storedFiles,
+                $secretsEntry === null ? ExportFormat::VERSION : ExportFormat::SECRETS_VERSION,
             );
 
             $zip = $this->buildZip($zipPath, $manifest, $written, $dataFiles, $storedPaths);

@@ -39,7 +39,7 @@ The desktop build reads the same file (`packages/platform/desktop/product.php`, 
 |---|---|---|
 | `packages/core` | `Anvil\Core` | The product definition and the version file, the shared clock (below), the schema fingerprint and the guard packs. Later: money, the ledger and the audit trail. |
 | `packages/ui` | `Anvil\Ui`, views `anvil-ui::…` | The design system: the tokens, shell and component stylesheets (`resources/css`), the fonts, the eight palettes and the Custom theme, contrast checks, the theme scripts (`resources/js`), the page layouts (`anvil-ui::layouts.base`, `.app`, `.plain`), the `<x-anvil-ui::field>` component, Settings › Appearance, the Custom theme's stylesheet and `anvil:contrast`. |
-| `packages/platform` | `Anvil\Platform`, views `anvil-platform::…` | The setup wizard (with import and restore instead of an owner), signing in and out, Settings › Branding, Export, Backups and Updates, encrypted backups with key files, retention, the schedule and the catch-up, export and import, the updater, the desktop scheduler (`anvil:scheduler`), the health check at `/up`, the secure headers, the data folder and its settings, the other `anvil:` commands (setup code, schema fingerprint, guard packs), the branding script, and the desktop build (`desktop/`: the launcher, the runner, the portable packages and the desktop trial). |
+| `packages/platform` | `Anvil\Platform`, views `anvil-platform::…` | The setup wizard (with import and restore instead of an owner), signing in and out, Settings › Branding, Export, Backups and Updates, encrypted backups with key files (and the application's secrets, sealed inside them), retention, the schedule and the catch-up, export and import, PDF documents (with dompdf), the updater, the desktop scheduler (`anvil:scheduler`), the health check at `/up`, the secure headers, the data folder and its settings, the other `anvil:` commands (setup code, schema fingerprint, guard packs), the branding script, and the desktop build (`desktop/`: the launcher, the runner, the portable packages and the desktop trial). |
 
 Each package has a service provider (`Anvil\Ui\UiServiceProvider`, `Anvil\Platform\PlatformServiceProvider`) that registers its configuration defaults (`config/anvil.php` of the package, merged under `anvil`), its views, its routes (`routes/web.php` of the package, in the `web` group), its commands, its rate limits, its gates and its schedule entries. An application can replace any view by putting a file of the same name under `resources/views/vendor/anvil-ui/` or `resources/views/vendor/anvil-platform/` (Laravel's own rule). There are no translation files yet: the text is English, in the views and classes.
 
@@ -79,6 +79,53 @@ A product that keeps files besides its tables (Keep's receipts) registers a **st
 - **What a file is, which rows use it, when it may be deleted** (a file no row uses), the types it accepts and any re-encoding are the product's own. The platform only keeps bytes and carries them.
 - An export and a backup carry every file of every registered store, and an import or a restore puts each back and checks it against its name (see [stored files](backup-restore.md#stored-files)). An install refuses an archive with files of a store it does not register.
 - Books registers none; its tests register one that exists only in the tests.
+
+## Secrets in a backup
+
+A product that keeps a secret which must come back with a restore, and must never be in an export (Keep's wrapped vault key), registers a **keeper** for it, by name, in its `config/anvil.php`:
+
+```php
+'backup_secrets' => [
+    'vault_key' => App\Vault\VaultKeyKeeper::class,
+],
+```
+
+`backup_secrets` is a key of its own at the top of `anvil`, so an application that sets `backup` does not lose it. The keeper is made by the container and implements `Anvil\Platform\Backup\SealedSecretKeeper`:
+
+```php
+public function secretForBackup(): ?string;
+public function restoreSecret(?string $secret, Illuminate\Database\Connection $database, Anvil\Platform\Transfer\FileChanges $files): void;
+```
+
+- **A backup** calls `secretForBackup()` on every keeper and carries what each gives (1 to 4096 bytes; `null` for nothing yet) inside its encryption, as `data/secrets.json`. An export never asks.
+- **A restore** calls `restoreSecret()` on every keeper, once: with its bytes, or with `null` when the backup carries none for it (an older backup, or one made before there was anything to keep). It is called only after the backup was opened with its key and every check passed, **inside the restore's transaction**, after every row and stored file is in place and before the install is marked installed.
+- **Use the connection it is given** for any row, not `DB::` (on the setup pages that is not the default connection), and write any file with `$files->write($path, $bytes)` (or call `$files->remember($path)` before you write it yourself), so it is put back if the restore is undone.
+- **To refuse,** throw. The whole restore is undone and nothing is kept; the message of an `Anvil\Platform\Transfer\TransferException` is shown to the person as it is, and any other error as "The import failed and was undone", with its kind in the log. A backup with a secret the install has no keeper for is refused before anything changes.
+- **Names:** a lower-case word (a letter, then letters, digits and underscores, at most 32 characters). At most 16 keepers.
+- Books registers none; its tests register one that exists only in the tests. See [application secrets in a backup](backup-restore.md#application-secrets-in-a-backup) for the format and what a restore refuses.
+
+## PDF documents
+
+`Anvil\Platform\Pdf\PdfRenderer` turns an HTML document the application made into the bytes of a PDF, on the server, with [dompdf](https://github.com/dompdf/dompdf) (LGPL-2.1, a dependency of `anvil/platform`):
+
+```php
+$pdf = app(PdfRenderer::class)->render($html, $printCss);                        // US Letter, portrait
+$pdf = app(PdfRenderer::class)->render($html, $printCss, paper: 'a4', orientation: 'landscape');
+$pdf = app(PdfRenderer::class)->render($html, $printCss, at: $issuedAt);         // the same bytes every time
+```
+
+`render(string $html, string $css = '', string $paper = 'letter', string $orientation = 'portrait', ?CarbonInterface $at = null): string` returns the PDF, or throws `Anvil\Platform\Pdf\PdfException` with a plain message (dompdf's own message, which can quote the document, goes nowhere; the log gets its kind). `PdfRenderer::paperSizes()` lists the paper names, and `PdfRenderer::isAvailable()` says whether dompdf is installed.
+
+- **Nothing is fetched and no file is read.** Remote resources are off, and the only address dompdf may open is a `data:` URI. An `http:`, `https:` or `file:` stylesheet, `@import`, image or font is refused before any request is made: an image is drawn as dompdf's "broken image" box, the rest is left out. Put a logo in as a `data:` URI.
+- **No script runs:** embedded PHP (`<script type="text/php">`) and the PDF's own JavaScript are both off.
+- **One font that ships with dompdf, DejaVu Sans,** is the default (Unicode, embedded as a subset). A font family dompdf does not have falls back to it.
+- **The CSS** passed in is read as author CSS before the document's own `<style>`, with the `print` media type, so `@media print` rules and `page-break-*` apply.
+- **Working files** (font metrics, font subsets, image copies, a font the document brings in from a `data:` URI) go into a private folder made for each render in the data folder's `tmp`, and the folder is deleted afterwards. Nothing is written next to dompdf's own files, and no render sees a font another one brought.
+- **The same every time.** A PDF has two things that usually differ on each run: its dates and its file identifier. The dates are `$at` (now, in UTC, when it is not given), and the identifier is worked out from the inputs and `$at`. So the same HTML, CSS, paper and `$at` give the same bytes; give a document's issue time as `$at` to make it again exactly as issued.
+- **Escape what people typed** in the HTML, as for a page (Blade's `{{ }}`). The PDF is a file that is downloaded; the page's Content-Security-Policy does not apply to it and is not changed for it, because the HTML is never served to a browser.
+- **Not made:** tagged (accessible) PDF, a document language, PDF/A.
+
+Books makes no PDF yet.
 
 ## How an application uses it
 

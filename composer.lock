@@ -40,9 +40,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/platform",
-                "reference": "2cc022e4316e99678a5d199343dfeea12c56663a"
+                "reference": "8c1e3c30addfb316f1a0eef2f4bd961de5058b75"
             },
             "require": {
+                "dompdf/dompdf": "^3.1",
                 "illuminate/support": "^13.0",
                 "php": "^8.3"
             },
