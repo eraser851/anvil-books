@@ -21,15 +21,18 @@
  * - B1 One signed amount per line, plus a debit and minus a credit (F8). An
  *   entry balances when its lines add up to zero; it has at least two lines,
  *   no line of zero, and no line on an unknown account or one already retired.
+ *   A line on receivables or payables names a contact: the fixture's own rule
+ *   (year.json's conventions), not one of the plan's refusals.
  * - B2 A reversal is a new entry with every line of the original turned
  *   around, dated on or after it; one per entry (section E).
  * - B3 Numbers are given at posting, in posting order, gapless per sequence
  *   (F12). Which sequence each kind uses, prefixes, padding and yearly reset
  *   come from year.json's conventions.
- * - B4 Nothing is posted, reversed or used as a reversal date on or before the
- *   lock date in force when it is posted; nothing but the opening entry is
- *   dated before the books' start; the opening entry is not reversed once its
- *   date is closed (sections E, F, G).
+ * - B4 Nothing dated on or before the lock date in force when it is posted is
+ *   posted, and no reversal is dated on or before it; an entry dated in closed
+ *   books can still be reversed by a new entry dated after the lock date.
+ *   Nothing but the opening entry is dated before the books' start; the
+ *   opening entry is not reversed once its date is closed (sections E, F, G).
  * - B5 A balance is the sum of an account's lines dated on or before the
  *   date. Income and expense accounts count from the start of the fiscal year
  *   of the date (the trial balance and the general ledger, section H).
@@ -104,7 +107,9 @@ $larkspur = (static function (): array {
     $lock = null;
     $lockLog = [];
     $snapshots = [];
-    $violations = static function (array $e, ?string $lock, array $byKey, ?array $reversed = null) use ($accounts, $start): array {
+    $closedReversed = [];
+    $contactRequired = array_map(static fn (string $role): string => $roleAccount[$role], $conv['contact_required_on_role_accounts']);
+    $violations = static function (array $e, ?string $lock, array $byKey, ?array $reversed = null) use ($accounts, $start, $contactRequired): array {
         // The rules a posting breaks (B1, B4), from the state it is posted in.
         $why = [];
         if ($e['kind'] === 'reversal') {
@@ -137,6 +142,9 @@ $larkspur = (static function (): array {
                 } elseif (($accounts[$l['account']]['retired_on'] ?? null) !== null && $accounts[$l['account']]['retired_on'] <= $e['posted_on']) {
                     $why[] = 'retired_account';
                 }
+                if (in_array($l['account'], $contactRequired, true) && ($l['contact'] ?? null) === null) {
+                    $why[] = 'contact_required';
+                }
             }
             if ($e['kind'] !== 'opening' && $e['date'] < $start) {
                 $why[] = 'before_books_start';
@@ -154,6 +162,9 @@ $larkspur = (static function (): array {
         $reversed = isset($e['reverses']) ? ($byKey[$e['reverses']] ?? null) : null;
         $why = $violations($e, $lock, $byKey, $reversed === null ? null : $entries[$reversed]);
         $check('entry '.$e['key'].' breaks no rule when posted', $why === []);
+        if ($e['kind'] === 'reversal' && $why === [] && $lock !== null && $entries[$reversed]['date'] <= $lock) {
+            $closedReversed[] = $e['key'];
+        }
 
         if ($e['kind'] === 'reversal') {
             $lines = array_map(static fn (array $l): array => ['account' => $l['account'], 'amount' => -$l['amount'], 'contact' => $l['contact']], $entries[$reversed]['lines']);
@@ -207,6 +218,8 @@ $larkspur = (static function (): array {
         }
     }
     $check('every lock change sits after an entry of the ledger', count($lockLog) === count($y['lock_changes']));
+    // An entry dated in closed books is still reversed, by an entry dated after the lock date (section F).
+    $check('at least one entry dated in closed books is reversed by an entry dated in open books', $closedReversed !== []);
 
     // Final state for reading figures.
     $allLines = [];
@@ -639,6 +652,13 @@ $larkspur = (static function (): array {
         $depOk = $depOk && ($sumLines($allLines, $iss[$label]['from'], $iss[$label]['to'])['6080'] ?? 0) === $want;
     }
     $check('each month\'s depreciation is the business\'s rule', $depOk);
+    // Utilities: each month carries its own bill (June's by its accrual, the July reversal and the late bill netting to zero in July).
+    $utilOk = true;
+    foreach (range(1, 12) as $mm) {
+        $label = sprintf('2026-%02d', $mm);
+        $utilOk = $utilOk && ($sumLines($allLines, $iss[$label]['from'], $iss[$label]['to'])['6065'] ?? 0) === $facts['utilities_monthly'][$label];
+    }
+    $check('each month\'s utilities are that month\'s bill', $utilOk);
     // Lines on the receivables and payables accounts name a contact; every contact and account named exists.
     $namesOk = true;
     foreach ($allLines as $l) {

@@ -44,7 +44,7 @@ class LarkspurYearExpectationsTest extends TestCase
         // the rules it names.
         $checks = self::expected()['checks'];
 
-        $this->assertSame(931, $checks['total']);
+        $this->assertSame(984, $checks['total']);
         $this->assertSame([], $checks['failed']);
     }
 
@@ -124,12 +124,24 @@ class LarkspurYearExpectationsTest extends TestCase
         }
         $this->assertSame('2026-12-31', $lock);
 
-        // The cases that must not post are kept apart from the ledger; each names what it follows and why it fails.
+        // The cases that must not post are kept apart from the ledger; each names what it follows and why it fails,
+        // every reason being one the conventions name and say in words.
         foreach ($y['not_posted'] as $np) {
             $this->assertArrayNotHasKey($np['key'], $keys);
             $this->assertTrue(isset($keys[$np['after']]) || in_array($np['after'], array_column($y['lock_changes'], 'key'), true));
             $this->assertContains($np['outcome'], ['refused', 'returns_existing']);
             $this->assertSame($np['outcome'] === 'refused', $np['refused_because'] !== []);
+            foreach ($np['refused_because'] as $reason) {
+                $this->assertNotSame('', $y['conventions']['refusal_reasons'][$reason] ?? '', $np['key']);
+            }
+        }
+
+        // Every choice the plan left open is stated once in the conventions, and WORKED.md names each.
+        $worked = (string) file_get_contents(base_path('tests/Support/LarkspurYear/WORKED.md'));
+        foreach (array_keys($y['conventions']) as $k) {
+            if ($k !== 'about') {
+                $this->assertStringContainsString('(`'.$k.'`)', $worked, $k);
+            }
         }
     }
 
@@ -160,15 +172,24 @@ class LarkspurYearExpectationsTest extends TestCase
         $this->assertSame([2050916, 8513, 34515], [$is['total_expenses'], $is['total_other_income'], $is['total_other_expenses']]);
         // Net income $29,941.80 - $20,509.16 + $85.13 - $345.15 = $9,172.62.
         $this->assertSame(917262, $is['net_income']);
-        $this->assertSame([-50053, 191635, 588311, 187369], array_map(static fn (string $q): int => $e['income_statements'][$q]['net_income'], ['2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4']));
+        // Each month carries its own utilities bill, so the months and quarters stand on their own.
+        $months = array_map(static fn (int $m): string => sprintf('2026-%02d', $m), range(1, 12));
+        $utilities = [21480, 20535, 18860, 16625, 15490, 17470, 19240, 19815, 17130, 18265, 20510, 23775];
+        $this->assertSame($utilities, array_map(static fn (string $m): int => self::line($e['income_statements'][$m]['expenses'], '6065'), $months));
+        $this->assertSame(229195, array_sum($utilities));
+        $this->assertSame([946, -39121, -72753, 95662, 76516, 80332, 113695, 139676, 278755, 136786, 96134, 10634], array_map(static fn (string $m): int => $e['income_statements'][$m]['net_income'], $months));
+        // Q1 $9.46 - $391.21 - $727.53 = ($1,109.28); Q2 $956.62 + $765.16 + $803.32 = $2,525.10;
+        // Q3 $1,136.95 + $1,396.76 + $2,787.55 = $5,321.26; Q4 $1,367.86 + $961.34 + $106.34 = $2,435.54; together $9,172.62.
+        $this->assertSame([-110928, 252510, 532126, 243554], array_map(static fn (string $q): int => $e['income_statements'][$q]['net_income'], ['2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4']));
+        $this->assertSame(917262, -110928 + 252510 + 532126 + 243554);
 
-        // The year-end trial balance: $79,238.47 each side.
-        $this->assertSame([7923847, 7923847], [$e['trial_balances']['2026-12-31']['debit_total'], $e['trial_balances']['2026-12-31']['credit_total']]);
+        // The year-end trial balance: $78,288.87 each side.
+        $this->assertSame([7828887, 7828887], [$e['trial_balances']['2026-12-31']['debit_total'], $e['trial_balances']['2026-12-31']['credit_total']]);
 
-        // The year-end balance sheet: assets $24,448.96 = liabilities $5,408.74 + equity $19,040.22
+        // The year-end balance sheet: assets $23,499.36 = liabilities $4,459.14 + equity $19,040.22
         // (opening balance equity $31,367.60 + owner's capital $3,000.00 - draws $24,500.00 + net income $9,172.62).
         $bs = $e['balance_sheets']['2026-12-31'];
-        $this->assertSame([2444896, 540874, 1904022, 0, 917262], [$bs['total_assets'], $bs['total_liabilities'], $bs['total_equity'], $bs['retained_earnings'], $bs['net_income_this_year']]);
+        $this->assertSame([2349936, 445914, 1904022, 0, 917262], [$bs['total_assets'], $bs['total_liabilities'], $bs['total_equity'], $bs['retained_earnings'], $bs['net_income_this_year']]);
         $this->assertSame(3136760 + 300000 - 2450000 + 917262, $bs['total_equity']);
 
         // Pinecrest overpaid by $54.88 in March: a credit on its receivable until May's invoice of $856.20 uses it, leaving $801.32, paid June 22.
@@ -177,7 +198,8 @@ class LarkspurYearExpectationsTest extends TestCase
         $this->assertSame(85620 - 5488, $e['receivables']['2026-05-31']['by_contact']['Pinecrest Senior Living']);
         // Owed at the year end.
         $this->assertSame(211980, $e['receivables']['2026-12-31']['total']);
-        $this->assertSame(['Keyline Parts Supply' => 28495, 'Cedar Lane Properties' => 118735], $e['payables']['2026-12-31']['by_contact']);
+        // Owed to vendors: Keyline's December parts bill and Cedar Lane's December utilities, the late bill.
+        $this->assertSame(['Keyline Parts Supply' => 28495, 'Cedar Lane Properties' => 23775], $e['payables']['2026-12-31']['by_contact']);
     }
 
     public function test_reversals_numbers_and_closes_by_hand(): void
@@ -189,21 +211,29 @@ class LarkspurYearExpectationsTest extends TestCase
         $this->assertSame([$by['feb-fuel-mistake-reversed']['number'], $by['feb-fuel-mistake']['number']], [$by['feb-fuel-mistake']['reversed_by'], $by['feb-fuel-mistake-reversed']['reverses']]);
         $this->assertSame($by['jun-utilities-accrual']['number'], $by['jul-utilities-accrual-reversed']['reverses']);
         $this->assertSame('2026-07-01', $by['jul-utilities-accrual-reversed']['date']);
-        // Utilities: the first half's $1,104.60 counts in June, not July.
-        $this->assertSame([110460, 0], [self::line($e['income_statements']['2026-06']['expenses'], '6065'), self::line($e['income_statements']['2026-07']['expenses'], '6065')]);
+        // Utilities: June's $174.70 counts in June by its accrual; in July the reversal and June's late bill cancel, leaving July's own $192.40.
+        $this->assertSame([17470, 19240], [self::line($e['income_statements']['2026-06']['expenses'], '6065'), self::line($e['income_statements']['2026-07']['expenses'], '6065')]);
+        // March's card charges (J-0045), dated in books closed through March 31, are reversed on April 24, in open books, and posted again.
+        $this->assertSame(['J-0045', '2026-03-24', 'J-0054', '2026-04-24', 'J-0055'], [$by['mar-card']['number'], $by['mar-card']['date'], $by['mar-card']['reversed_by'], $by['apr-mar-card-reversed']['date'], $by['apr-mar-card-corrected']['number']]);
+        $this->assertSame('2026-03-31', $e['lock_changes'][0]['closed_through']);
+        // March keeps the mistake ($120.00 under office supplies); April carries the correction; neither month's net income moves.
+        $this->assertSame([12000, 0], [self::line($e['income_statements']['2026-03']['expenses'], '6050'), self::line($e['income_statements']['2026-03']['expenses'], '6070')]);
+        $this->assertSame([-12000, 12000], [self::line($e['income_statements']['2026-04']['expenses'], '6050'), self::line($e['income_statements']['2026-04']['expenses'], '6070')]);
 
-        // 107 journal numbers with no gap, the late December bill the last of them though dated in 2026.
-        $this->assertSame(['count' => 107, 'first' => 'J-0001', 'last' => 'J-0107'], $e['numbering']['journal']);
-        $this->assertSame(['J-0107', '2026-12-31', '2027-01-22'], [$by['2026-dec-late-utilities']['number'], $by['2026-dec-late-utilities']['date'], $by['2026-dec-late-utilities']['posted_on']]);
-        $this->assertSame(['J-0105', 'J-0106'], [$by['2027-jan-rent']['number'], $by['2027-jan-sales-tax']['number']]);
+        // 111 journal numbers with no gap, the late December bill the last of them though dated in 2026.
+        $this->assertSame(['count' => 111, 'first' => 'J-0001', 'last' => 'J-0111'], $e['numbering']['journal']);
+        $this->assertSame(['J-0111', '2026-12-31', '2027-01-22'], [$by['2026-dec-late-utilities']['number'], $by['2026-dec-late-utilities']['date'], $by['2026-dec-late-utilities']['posted_on']]);
+        $this->assertSame(['J-0109', 'J-0110'], [$by['2027-jan-rent']['number'], $by['2027-jan-sales-tax']['number']]);
 
-        // The year closed with net income $10,359.97, reopened for the $1,187.35 bill, closed again at $9,172.62.
-        $this->assertSame(1035997, $e['year_closes']['year-close-2026']['net_income_of_the_year']);
+        // The year closed with net income $9,410.37, reopened for December's $237.75 utilities bill, closed again at $9,172.62.
+        $this->assertSame(941037, $e['year_closes']['year-close-2026']['net_income_of_the_year']);
         $this->assertSame(917262, $e['year_closes']['year-close-2026-again']['net_income_of_the_year']);
-        $this->assertSame(1035997 - 118735, 917262);
+        $this->assertSame(941037 - 23775, 917262);
         $this->assertSame(['2026-03-31', '2026-06-30', '2026-09-30', '2026-12-31', '2026-11-30', '2026-12-31'], array_column($e['lock_changes'], 'closed_through'));
         $refused = array_column($e['not_posted'], null, 'key');
         $this->assertSame(['date_in_closed_books'], $refused['december-after-year-close']['refused_because']);
+        $this->assertSame(['date_in_closed_books'], $refused['reverse-into-closed']['refused_because']);
+        $this->assertSame(['contact_required'], $refused['payable-without-contact']['refused_because']);
         $this->assertSame('J-0004', $refused['repeated-source']['returns']);
     }
 
@@ -215,16 +245,16 @@ class LarkspurYearExpectationsTest extends TestCase
         $this->assertSame(['posted' => 0, 'earlier_years_net_income' => 0, 'retained_earnings' => 0, 'net_income_this_year' => 917262], $e['retained_earnings']['2026-12-31']);
         $this->assertSame(['posted' => 0, 'earlier_years_net_income' => 917262, 'retained_earnings' => 917262, 'net_income_this_year' => -85000], $e['retained_earnings']['2027-01-31']);
         $this->assertSame([917262, -85000], [$e['balance_sheets']['2027-01-31']['retained_earnings'], $e['balance_sheets']['2027-01-31']['net_income_this_year']]);
-        // January 31, 2027's trial balance: $54,206.96 each side, retained earnings among the credits, rent the only expense.
+        // January 31, 2027's trial balance: $53,257.36 each side, retained earnings among the credits, rent the only expense.
         $tb = array_column($e['trial_balances']['2027-01-31']['rows'], null, 'code');
-        $this->assertSame([5420696, 5420696], [$e['trial_balances']['2027-01-31']['debit_total'], $e['trial_balances']['2027-01-31']['credit_total']]);
+        $this->assertSame([5325736, 5325736], [$e['trial_balances']['2027-01-31']['debit_total'], $e['trial_balances']['2027-01-31']['credit_total']]);
         $this->assertSame(917262, $tb['3800']['credit']);
         $this->assertSame(['6010' => 85000], array_map(static fn (array $r): int => $r['debit'], array_filter($tb, static fn (string $c): bool => $c >= '4000', ARRAY_FILTER_USE_KEY)));
         // A closed year's income statement still reads its own accounts.
         $this->assertSame(917262, $e['income_statements']['2026']['net_income']);
         // The accounting equation on the first and last day.
         $this->assertSame([4110555, 973795, 3136760], $e['equation_by_day']['days']['2026-01-01']);
-        $this->assertSame([2354696, 535674, 1819022], $e['equation_by_day']['days']['2027-01-31']);
+        $this->assertSame([2259736, 440714, 1819022], $e['equation_by_day']['days']['2027-01-31']);
         $this->assertCount(396, $e['equation_by_day']['days']);
     }
 
