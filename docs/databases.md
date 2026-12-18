@@ -4,7 +4,7 @@ Status: partly built. The database scaffold exists. The whole test suite has pas
 
 Anvil Books runs on three databases. **SQLite** is the default: it is a single file on your computer and needs no server, and it suits one person on one machine. **MySQL 8** and **MariaDB 11.8** are database servers, and they are the recommended choice for web hosting and for several people using one install. Other databases are not part of the plan for the first full release.
 
-This page describes what exists today in the repository, and what has and has not been checked. The ledger's tables exist (see [the ledger's tables](#the-ledgers-tables)), but nothing posts to them yet: there is no posting, no screen and no report that uses them. Anvil's other table records the schema fingerprint, described below.
+This page describes what exists today in the repository, and what has and has not been checked. The ledger's tables exist (see [the ledger's tables](#the-ledgers-tables)); services post to them and report from them, but there is no screen yet, so nothing posts from a page. Anvil's other table records the schema fingerprint, described below.
 
 ## What exists, and what has been checked
 
@@ -134,7 +134,7 @@ The file selection and the refusal to cross engines are tested without a server.
 
 ## The ledger's tables
 
-These tables hold the books. They exist and are migrated on all three engines, and the posting engine writes them (see [What posts](#what-posts)); the screens and the reports do not exist yet. Amounts are whole cents (minor units) in signed 64-bit integers: a positive amount is a debit, a negative one a credit, and the code reads them with `Anvil\Core\Money` (brick/math), never as floating point.
+These tables hold the books. They exist and are migrated on all three engines, and the posting engine writes them (see [What posts](#what-posts)) and the report services read them (see [The chart, contacts, opening balances and reports](#the-chart-contacts-opening-balances-and-reports)); the screens do not exist yet. Amounts are whole cents (minor units) in signed 64-bit integers: a positive amount is a debit, a negative one a credit, and the code reads them with `Anvil\Core\Money` (brick/math), never as floating point.
 
 | Table | What it holds | Rule |
 |---|---|---|
@@ -164,14 +164,27 @@ The posting engine (December 18, 2026) is services and one command; there are no
 - **Reversal** (`App\Ledger\Reversal`): a new entry with every line turned around, dated on or after the original and in open books, so an entry in closed books is reversed by one dated after the lock date. An entry is reversed once; asking again with the same date and memo returns the reversal already posted, and any other second reversal is refused. The opening entry cannot be reversed once its date is closed. `JournalDrafts::copyFromEntry()` copies a posted entry to a new draft, for "reverse and copy to a new draft".
 - **The lock date** (`App\Ledger\Lock`): close through a month end that has passed, later than the current lock; reopen to an earlier month end, or to nothing closed, with a reason. **The year close** (`App\Ledger\YearClose`) locks the fiscal year's last day after its checklist passes: the trial balance balances, no unposted draft is dated in the year, the opening entry exists, and the ledger check passes. A plain close through a year's last day is refused: the year close does that. Each change is a row of `lock_changes` and a history line; a year close's history line also keeps the entries posted, the last number, the trial balance totals and the year's net income. No closing entry is written.
 - **Fiscal year:** January to December until setup asks the first month (a later step). The first month may change only until the first entry posts (`App\Ledger\FiscalYear::startMayChange()`).
-- **History:** every posting, reversal, draft change and lock change adds one line to `activity_history`; posting a draft adds two in one batch (the entry's and the draft's).
+- **History:** every posting, reversal, draft change and lock change adds one line to `activity_history` (and so does every change to an account or a contact, below); posting a draft adds two in one batch (the entry's and the draft's).
 - **Gates:** `view-books`, `post-entries`, `manage-chart`, `close-books` and `manage-contacts` exist, owner-only; nothing uses them yet.
 
 `php artisan anvil:ledger:check` reads the stored rows and names every fault: an entry that does not balance or has fewer than two lines or a line of zero, a ledger that does not sum to zero, a line whose date differs from its entry's, a gap or repeat in a sequence's numbers, a broken fingerprint chain, an entry dated on or before the lock date that was posted while that lock was in force, and a reversal that does not mirror its original. It prints one line per fault and then `PASS` or `FAIL`, and exits 1 on a fault. It only reads.
 
 The fingerprint is a SHA-256 over the entry and its lines written by field name, with empty fields left out and a format version inside, chained to the previous entry's. A column a later version adds changes no earlier fingerprint.
 
-**Not built yet:** the chart's and contacts' services (adding, changing and retiring accounts, the starter chart, CSV import), the opening balances form and CSV, the reports, the screens, and showing the last check in Settings › About. Nothing posts from a screen.
+**Not built yet:** the screens (Accounts, Contacts, Opening balances, Reports), setup's chart step adding the chart it offers (the service is there, `App\Ledger\StarterChart`; setup does not call it yet), and showing the last check in Settings › About. Nothing posts from a screen.
+
+## The chart, contacts, opening balances and reports
+
+Services, with no screens yet (December 18, 2026). Each write is one transaction and one history line, and each refusal writes nothing and names its reason with a plain sentence, in the words of the approved mockups where they give them.
+
+- **Chart of accounts** (`App\Ledger\ChartOfAccounts`): add an account; change its code, name, subtype, role or description; retire and restore it. Codes are 3 to 6 digits and unique. The type, and whether the account counts down, cannot change once any line names the account. A role is held by one account: giving it to another moves it (two history lines in one batch), it is never simply dropped, and receivables or payables move only to an account with no lines. Retiring is refused while the account holds a role or has a balance (on the later of today and its last line's date; income and expense accounts count from that fiscal year's start).
+- **Starter charts** (`App\Ledger\StarterChart`): the standard chart of 40 accounts, or only retained earnings and opening balance equity, added once to an empty chart; "import later" adds nothing.
+- **Chart CSV** (`App\Ledger\ChartCsv`): the export writes every account (code, name, type, subtype, counts down, role, description, retired on). The import shows a preview first, each row ready, already there or refused with its reasons, writing nothing; then it adds every ready row in one transaction, or nothing at all while any row is refused. It never changes an account that exists, and importing the same file again adds nothing. An exported chart imported into an empty install is the same chart.
+- **Contacts** (`App\Contacts\Contacts`): add, change, retire and restore a customer, a vendor or both (neither is refused), with an optional email, phone, address and note.
+- **Opening balances** (`App\Opening\OpeningBalances`, `App\Opening\OpeningCsv`): the lines' two totals and their difference, and the line for opening balance equity that would close it, which is added only when asked; one opening entry, corrected (reversed and entered again) only while its date is open; a trial-balance CSV (account by code or name, debit, credit, contact, memo) read with a preview, every row matched or refused before anything posts.
+- **Reports** (`App\Ledger\Reports`): the trial balance, the general ledger with running balances, the balance sheet, the income statement, the journal, and receivables and payables by contact, for any date or period, closed years and dates before the books start included. Each returns its figures as `Money`, worked out from the lines every time, and gives a CSV (UTF-8, plain numbers with no currency symbol, text that a spreadsheet would run as a formula started with an apostrophe). Retained earnings are worked out (what is posted to the retained earnings account plus every earlier fiscal year's net income); no closing entry is written.
+
+A test posts the sample year through these services and compares every report the hand-worked figures give (4,177 figures: the trial balance and the balance sheet on 14 dates, 18 income statements, the general ledger of every account for 2026 and for January 2027, receivables and payables by contact, and the accounting equation on each of 396 days) to the cent.
 
 ## Running the tests on each database
 

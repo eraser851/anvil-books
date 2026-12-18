@@ -278,10 +278,11 @@ class LarkspurReplayTest extends TestCase
         $this->assertSame(0, $exit, $output);
         $this->assertStringContainsString('PASS: 112 entries and 467 lines checked', $output);
 
-        // One history line per material write: each entry posted (or reversed), each draft made and posted, each lock change.
+        // One history line per material write: each account and contact added, the account retired, each entry posted (or reversed), each draft made and posted, each lock change.
         $actions = HistoryEntry::query()->get()->countBy('action')->all();
         ksort($actions);
         $this->assertSame([
+            Action::CONTACT_CREATED => 10,
             Action::DRAFT_CREATED => 108,
             Action::DRAFT_POSTED => 108,
             Action::ENTRY_POSTED => 109,
@@ -289,8 +290,10 @@ class LarkspurReplayTest extends TestCase
             Action::BOOKS_CLOSED => 3,
             Action::BOOKS_REOPENED => 1,
             Action::YEAR_CLOSED => 2,
-        ], array_merge(array_fill_keys([Action::DRAFT_CREATED, Action::DRAFT_POSTED, Action::ENTRY_POSTED, Action::ENTRY_REVERSED, Action::BOOKS_CLOSED, Action::BOOKS_REOPENED, Action::YEAR_CLOSED], 0), $actions));
-        $this->assertSame(334, HistoryEntry::query()->count());
+            Action::ACCOUNT_CREATED => 33,
+            Action::ACCOUNT_RETIRED => 1,
+        ], array_merge(array_fill_keys([Action::CONTACT_CREATED, Action::DRAFT_CREATED, Action::DRAFT_POSTED, Action::ENTRY_POSTED, Action::ENTRY_REVERSED, Action::BOOKS_CLOSED, Action::BOOKS_REOPENED, Action::YEAR_CLOSED, Action::ACCOUNT_CREATED, Action::ACCOUNT_RETIRED], 0), $actions));
+        $this->assertSame(378, HistoryEntry::query()->count());
         $this->assertSame(0, HistoryEntry::query()->where('user_id', '!=', 1)->orWhereNull('user_id')->count(), 'every line names the owner');
 
         // The sequences end where the numbers end: OB-0001 and J-0111, nothing taken by a refused attempt.

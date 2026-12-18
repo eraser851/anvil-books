@@ -69,6 +69,98 @@ final class Reasons
     /** A draft has no date, so it cannot post. */
     public const DATE_REQUIRED = 'date_required';
 
+    // The chart, contacts, opening balances and CSV files (order steps 8 and 9), worded as the mockups word them.
+
+    /** An account's code is not 3 to 6 digits. */
+    public const CODE_INVALID = 'code_invalid';
+
+    /** Another account has the code. */
+    public const CODE_USED = 'code_used';
+
+    /** A chart file gives the same code on two rows. */
+    public const CODE_REPEATED = 'code_repeated';
+
+    /** An account or a contact has no name. */
+    public const NAME_REQUIRED = 'name_required';
+
+    /** A field is longer than its column holds. */
+    public const TOO_LONG = 'too_long';
+
+    /** Not one of the five types. */
+    public const UNKNOWN_TYPE = 'unknown_type';
+
+    /** Not one of the fixed subtypes. */
+    public const UNKNOWN_SUBTYPE = 'unknown_subtype';
+
+    /** The subtype belongs to another type. */
+    public const SUBTYPE_MISMATCH = 'subtype_mismatch';
+
+    /** The type (or whether it counts down) of an account with lines cannot change. */
+    public const TYPE_FIXED = 'type_fixed';
+
+    /** Not one of the fixed roles. */
+    public const UNKNOWN_ROLE = 'unknown_role';
+
+    /** The role needs an account of another type. */
+    public const ROLE_TYPE_MISMATCH = 'role_type_mismatch';
+
+    /** In a chart file: another account holds the role, or two rows give it. */
+    public const ROLE_TAKEN = 'role_taken';
+
+    /** A role is moved to another account, never just taken away. */
+    public const ROLE_CANNOT_BE_DROPPED = 'role_cannot_be_dropped';
+
+    /** Receivables or payables may move only to an account with no lines. */
+    public const ROLE_NEEDS_UNUSED_ACCOUNT = 'role_needs_unused_account';
+
+    /** An account with a balance cannot be retired. */
+    public const RETIRE_WITH_BALANCE = 'retire_with_balance';
+
+    /** An account that holds a role cannot be retired. */
+    public const RETIRE_ROLE_HELD = 'retire_role_held';
+
+    /** The standard chart or the two role accounts are added only to an empty chart. */
+    public const CHART_NOT_EMPTY = 'chart_not_empty';
+
+    /** A contact is neither a customer nor a vendor. */
+    public const CUSTOMER_OR_VENDOR = 'customer_or_vendor';
+
+    /** A file cannot be read as the CSV asked for. */
+    public const FILE_UNREADABLE = 'file_unreadable';
+
+    /** A date that is not a date. */
+    public const DATE_INVALID = 'date_invalid';
+
+    /** A yes-or-no cell in a file that is neither. */
+    public const NOT_YES_OR_NO = 'not_yes_or_no';
+
+    /** An amount in a file that cannot be read, or is below zero. */
+    public const AMOUNT_INVALID = 'amount_invalid';
+
+    /** A row gives both a debit and a credit. */
+    public const DEBIT_AND_CREDIT = 'debit_and_credit';
+
+    /** A name in a file matches more than one account. */
+    public const ACCOUNT_AMBIGUOUS = 'account_ambiguous';
+
+    /** A name in a file matches more than one contact. */
+    public const CONTACT_AMBIGUOUS = 'contact_ambiguous';
+
+    /** An opening entry stands already: it is corrected, not entered twice. */
+    public const OPENING_ENTRY_EXISTS = 'opening_entry_exists';
+
+    /** There is no opening entry to correct. */
+    public const NO_OPENING_ENTRY = 'no_opening_entry';
+
+    /** The start date would fall after an entry already posted. */
+    public const ENTRIES_BEFORE_START = 'entries_before_start';
+
+    /** The difference put in opening balance equity is not the one the lines now leave. */
+    public const DIFFERENCE_CHANGED = 'difference_changed';
+
+    /** No account has the opening balance equity role, so the difference has nowhere to go. */
+    public const NO_OPENING_BALANCE_EQUITY = 'no_opening_balance_equity';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -92,6 +184,36 @@ final class Reasons
         self::DRAFT_POSTED => 'The draft is posted: it is the source of its entry and does not change.',
         self::DRAFT_CHANGED_ELSEWHERE => 'The draft was changed somewhere else since it was opened.',
         self::DATE_REQUIRED => 'The entry needs a date.',
+        self::CODE_INVALID => 'A code is 3 to 6 digits.',
+        self::CODE_USED => 'That code is already used. Each code is used once.',
+        self::CODE_REPEATED => 'The file gives the same code on two rows. Each code is used once.',
+        self::NAME_REQUIRED => 'Give it a name.',
+        self::TOO_LONG => 'A field is longer than it can be.',
+        self::UNKNOWN_TYPE => 'The type must be asset, liability, equity, income or expense.',
+        self::UNKNOWN_SUBTYPE => 'That is not one of the subtypes.',
+        self::SUBTYPE_MISMATCH => 'The subtype belongs to another type.',
+        self::TYPE_FIXED => 'The type can\'t change: entries are posted to this account.',
+        self::UNKNOWN_ROLE => 'That is not one of the roles.',
+        self::ROLE_TYPE_MISMATCH => 'The role needs an account of another type.',
+        self::ROLE_TAKEN => 'Another account holds that role. One account holds each role.',
+        self::ROLE_CANNOT_BE_DROPPED => 'A role moves to another account; it can\'t be taken away.',
+        self::ROLE_NEEDS_UNUSED_ACCOUNT => 'Receivables and payables move only to an account with no lines yet: every line on them names a contact.',
+        self::RETIRE_WITH_BALANCE => 'The account wasn\'t retired: it has a balance. Move the balance to another account with a journal entry, then retire it.',
+        self::RETIRE_ROLE_HELD => 'The account holds a role. Move the role to another account first, then retire it.',
+        self::CHART_NOT_EMPTY => 'The chart already has accounts; a starting chart is added only to an empty one.',
+        self::CUSTOMER_OR_VENDOR => 'Mark the contact a customer, a vendor or both.',
+        self::FILE_UNREADABLE => 'The file can\'t be read as a CSV file.',
+        self::DATE_INVALID => 'Give a date as YYYY-MM-DD.',
+        self::NOT_YES_OR_NO => 'The cell must be yes or no.',
+        self::AMOUNT_INVALID => 'An amount can\'t be read.',
+        self::DEBIT_AND_CREDIT => 'A row gives both a debit and a credit. Give one of them.',
+        self::ACCOUNT_AMBIGUOUS => 'The name matches more than one account. Give the code instead.',
+        self::CONTACT_AMBIGUOUS => 'The name matches more than one contact.',
+        self::OPENING_ENTRY_EXISTS => 'The books already have an opening entry. Correct it instead of entering another.',
+        self::NO_OPENING_ENTRY => 'There is no opening entry to correct.',
+        self::ENTRIES_BEFORE_START => 'An entry is dated before that start date. The start date must be on or before the first entry.',
+        self::DIFFERENCE_CHANGED => 'The difference has changed since it was put in opening balance equity. Check the lines and choose again.',
+        self::NO_OPENING_BALANCE_EQUITY => 'No account holds the opening balance equity role, so the difference can\'t go there. Correct the lines.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

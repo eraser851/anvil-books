@@ -48,6 +48,12 @@ final class Dates
         return self::parse($date)->endOfMonth()->format('Y-m-d');
     }
 
+    /** "January 31, 2027": a date as a sentence says it. */
+    public static function words(string $date): string
+    {
+        return self::parse($date)->format('F j, Y');
+    }
+
     public static function addDays(string $date, int $days): string
     {
         return self::parse($date)->addDays($days)->format('Y-m-d');

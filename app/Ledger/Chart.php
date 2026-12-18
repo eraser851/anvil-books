@@ -8,7 +8,7 @@ namespace App\Ledger;
  * and later documents find an account by. People never edit these lists; the
  * chart's own rules (a subtype that matches its type, one account per role, a
  * type that does not change once posted to) are applied by the chart's
- * service, which comes with the posting engine.
+ * service, App\Ledger\ChartOfAccounts.
  */
 final class Chart
 {
@@ -61,6 +61,75 @@ final class Chart
 
     /** The roles whose account's every line must name a contact. */
     public const ROLES_THAT_NEED_A_CONTACT = ['receivables', 'payables'];
+
+    /** The subtypes whose accounts count down (a contra account) unless said otherwise. */
+    public const CONTRA_SUBTYPES = ['accumulated_depreciation', 'owners_draws'];
+
+    /** How a person reads each type. */
+    public const TYPE_LABELS = [
+        'asset' => 'Asset',
+        'liability' => 'Liability',
+        'equity' => 'Equity',
+        'income' => 'Income',
+        'expense' => 'Expense',
+    ];
+
+    /** How a person reads each subtype (the mockups' words). */
+    public const SUBTYPE_LABELS = [
+        'bank' => 'Bank',
+        'receivable' => 'Receivable',
+        'other_current_asset' => 'Other current asset',
+        'fixed_asset' => 'Fixed asset',
+        'accumulated_depreciation' => 'Accumulated depreciation',
+        'other_asset' => 'Other asset',
+        'credit_card' => 'Credit card',
+        'payable' => 'Payable',
+        'other_current_liability' => 'Other current liability',
+        'long_term_liability' => 'Long-term liability',
+        'owners_equity' => 'Owner\'s equity',
+        'owners_draws' => 'Owner\'s draws',
+        'retained_earnings' => 'Retained earnings',
+        'opening_balance_equity' => 'Opening balance equity',
+        'income' => 'Income',
+        'other_income' => 'Other income',
+        'cost_of_sales' => 'Cost of sales',
+        'expense' => 'Expense',
+        'other_expense' => 'Other expense',
+    ];
+
+    /** How a person reads each role. */
+    public const ROLE_LABELS = [
+        'receivables' => 'Receivables',
+        'payables' => 'Payables',
+        'sales_tax_payable' => 'Sales tax payable',
+        'retained_earnings' => 'Retained earnings',
+        'opening_balance_equity' => 'Opening balance equity',
+        'card_processor_clearing' => 'Card processor clearing',
+        'undeposited_funds' => 'Undeposited funds',
+    ];
+
+    /**
+     * A type, subtype or role as a file or a person writes it ("Other current
+     * asset", "owner's equity", "long-term liability", "other_current_asset")
+     * turned into its key ("other_current_asset"): lower case, apostrophes
+     * left out, spaces and hyphens as underscores. Whether the key is one of
+     * the lists is the caller's question.
+     */
+    public static function key(string $written): string
+    {
+        $key = mb_strtolower(trim($written));
+        $key = str_replace(['\'', "\u{2019}"], '', $key);
+
+        return (string) preg_replace('/[\s\-_]+/u', '_', $key);
+    }
+
+    /** "an asset", "a liability": a type with its article, for sentences. */
+    public static function aType(string $type): string
+    {
+        $word = mb_strtolower(self::TYPE_LABELS[$type] ?? $type);
+
+        return (in_array($word[0] ?? '', ['a', 'e', 'i', 'o', 'u'], true) ? 'an ' : 'a ').$word;
+    }
 
     /** An account's code: digits only, 3 to 6 of them. */
     public const CODE_PATTERN = '/^[0-9]{3,6}$/';

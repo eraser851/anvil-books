@@ -4,8 +4,8 @@ namespace App\History;
 
 /**
  * The kinds of line in the activity history, and the subject types they name.
- * The framework plan's section I lists what is recorded; the chart, contacts
- * and the chart import arrive with their services (order step 8).
+ * The framework plan's section I lists what is recorded. The opening entry
+ * is recorded as an entry posted (or reversed) of the kind "opening".
  */
 final class Action
 {
@@ -42,4 +42,32 @@ final class Action
 
     /** The lock date was lowered, with a reason. */
     public const BOOKS_REOPENED = 'lock.reopened';
+
+    public const SUBJECT_ACCOUNT = 'ledger_account';
+
+    public const SUBJECT_CONTACT = 'contact';
+
+    public const ACCOUNT_CREATED = 'ledger_account.created';
+
+    /** An account's name, code, subtype, description, role or type changed; the values hold only what changed. */
+    public const ACCOUNT_CHANGED = 'ledger_account.changed';
+
+    public const ACCOUNT_RETIRED = 'ledger_account.retired';
+
+    public const ACCOUNT_RESTORED = 'ledger_account.restored';
+
+    /**
+     * A chart was added in one go: the standard chart, the two role accounts
+     * of an empty chart, or a CSV file. No subject; the accounts' own
+     * "created" lines share its batch.
+     */
+    public const CHART_ADDED = 'chart.added';
+
+    public const CONTACT_CREATED = 'contact.created';
+
+    public const CONTACT_CHANGED = 'contact.changed';
+
+    public const CONTACT_RETIRED = 'contact.retired';
+
+    public const CONTACT_RESTORED = 'contact.restored';
 }

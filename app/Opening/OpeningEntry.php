@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\DB;
  * The opening entry (the framework plan's section G): one entry of the kind
  * "opening", numbered from its own sequence (OB-0001), posted through Posting
  * with the source ("opening", 0, "posted"); its date is the books' start
- * date. Only what posting needs is here: the form and the CSV trial balance
- * with its preview and the opening balance equity choice are a later step
- * (order step 9).
+ * date. Only what posting needs is here: the form, with its totals and the
+ * opening balance equity choice, is OpeningBalances, and the CSV trial
+ * balance with its preview is OpeningCsv; both post through here.
  *
  * Correcting it: while its date is open, it is reversed and entered again
  * (correct()); after its date is in closed books, Reversal refuses

@@ -2,7 +2,9 @@
 
 namespace Tests\Support;
 
+use App\Contacts\Contacts;
 use App\Journal\JournalDrafts;
+use App\Ledger\ChartOfAccounts;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\Lock;
@@ -11,12 +13,10 @@ use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Ledger\YearClose;
-use App\Models\Contact;
-use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\LockChange;
 use App\Models\User;
-use App\Opening\OpeningEntry;
+use App\Opening\OpeningBalances;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -29,8 +29,8 @@ use Illuminate\Support\Facades\DB;
  * each step the clock is set to that step's day (noon, plus a second for each
  * earlier step that day).
  *
- * The chart and the contacts are written straight into their tables: their
- * services are a later step (order step 8).
+ * The chart and the contacts are added through their services, and the
+ * opening entry through the opening balances' service (the form's).
  */
 trait ReplaysTheLarkspurYear
 {
@@ -55,30 +55,82 @@ trait ReplaysTheLarkspurYear
         return $owner;
     }
 
-    /** The fixture's 33 accounts and 10 contacts, written straight into their tables. */
+    /**
+     * The fixture's 33 accounts and 10 contacts, added through the chart's and
+     * the contacts' services (one history line each). 6110 Trade show fees is
+     * retired through the service with the clock at the start of its
+     * retirement day, then the clock goes back.
+     */
     protected function loadTheLarkspurChart(): void
     {
         $year = self::larkspurYear();
+        $chart = app(ChartOfAccounts::class);
 
         foreach ($year['accounts'] as $account) {
-            $this->accountIds[$account['code']] = LedgerAccount::query()->create([
+            $this->accountIds[$account['code']] = $chart->create([
                 'code' => $account['code'],
                 'name' => $account['name'],
                 'type' => $account['type'],
                 'subtype' => $account['subtype'],
                 'contra' => $account['contra'],
                 'role' => $account['role'],
-                'retired_at' => isset($account['retired_on']) ? $account['retired_on'].' 00:00:00' : null,
             ])->id;
         }
 
+        foreach ($year['accounts'] as $account) {
+            if (isset($account['retired_on'])) {
+                $this->travelTo(CarbonImmutable::parse($account['retired_on'].' 00:00:00', 'UTC'));
+                $chart->retire($this->accountIds[$account['code']]);
+                $this->travelBack();
+            }
+        }
+
         foreach ($year['contacts'] as $contact) {
-            $this->contactIds[$contact['key']] = Contact::query()->create([
+            $this->contactIds[$contact['key']] = app(Contacts::class)->create([
                 'name' => $contact['name'],
                 'is_customer' => $contact['is_customer'],
                 'is_vendor' => $contact['is_vendor'],
             ])->id;
         }
+    }
+
+    /**
+     * The whole year through the services, in the fixture's order, with no
+     * assertions (LarkspurReplayTest makes them): the owner signed in, the
+     * chart and contacts, every entry, every attempt that must not post, and
+     * every lock change. Leaves the clock on the last step's day.
+     *
+     * @return array<string, int> entry key => id
+     */
+    protected function replayTheLarkspurYear(): array
+    {
+        $year = self::larkspurYear();
+        $entriesByKey = array_column($year['entries'], null, 'key');
+        $entryIds = [];
+
+        $this->signInTheOwner();
+        $this->loadTheLarkspurChart();
+
+        foreach ($year['entries'] as $entry) {
+            $this->stepOn($entry['posted_on']);
+            $entryIds[$entry['key']] = $this->postLarkspurEntry($entry, $entryIds)->id;
+
+            foreach ($year['not_posted'] as $index => $attempt) {
+                if ($attempt['after'] === $entry['key']) {
+                    $this->stepOn($attempt['attempted_on']);
+                    $this->attemptLarkspurCase($attempt, $entryIds, $entriesByKey, $index + 1);
+                }
+            }
+
+            foreach ($year['lock_changes'] as $change) {
+                if ($change['after_entry'] === $entry['key']) {
+                    $this->stepOn($change['changed_on']);
+                    $this->makeLarkspurLockChange($change);
+                }
+            }
+        }
+
+        return $entryIds;
     }
 
     /** Set the clock to the next moment of a day: noon, plus a second for each earlier step that day. */
@@ -127,7 +179,7 @@ trait ReplaysTheLarkspurYear
     protected function postLarkspurEntry(array $entry, array $entryIds): LedgerEntry
     {
         return match ($entry['kind']) {
-            'opening' => app(OpeningEntry::class)->enter($entry['date'], $this->larkspurLines($entry['lines']), $entry['memo']),
+            'opening' => app(OpeningBalances::class)->enter($entry['date'], $this->larkspurLines($entry['lines']), $entry['memo']),
             'journal' => $this->postThroughADraft($entry),
             'reversal' => app(Reversal::class)->reverse($entryIds[$entry['reverses']], $entry['date'], $entry['memo']),
         };

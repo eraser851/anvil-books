@@ -84,7 +84,7 @@ class PostingTest extends TestCase
         $lineRows = DB::table('ledger_lines')->where('entry_id', $entry->id)->get()->map(static fn (object $line): array => (array) $line)->all();
         $this->assertSame(Fingerprint::of($row, $lineRows, Fingerprint::GENESIS), $entry->fingerprint);
 
-        $history = HistoryEntry::query()->sole();
+        $history = HistoryEntry::query()->where('subject_type', Action::SUBJECT_ENTRY)->sole();
         $this->assertSame([Action::ENTRY_POSTED, Action::SUBJECT_ENTRY, $entry->id, 1], [$history->action, $history->subject_type, $history->subject_id, $history->user_id]);
         $this->assertSame('J-0001', $history->new_values['number']);
         $this->assertSame(85000, $history->new_values['debits_minor']);
@@ -153,6 +153,7 @@ class PostingTest extends TestCase
 
     public function test_it_joins_the_callers_transaction_and_never_commits_on_its_own(): void
     {
+        $history = DB::table('activity_history')->count();
         DB::beginTransaction();
         $entry = app(Posting::class)->post($this->rent());
         $this->assertSame(1, DB::transactionLevel(), 'still in the caller\'s transaction');
@@ -160,7 +161,7 @@ class PostingTest extends TestCase
         DB::rollBack();
 
         $this->assertSame(0, DB::table('ledger_entries')->count());
-        $this->assertSame(0, DB::table('activity_history')->count());
+        $this->assertSame($history, DB::table('activity_history')->count(), 'only the chart and contacts lines');
 
         // The number went back with the rollback: no gap.
         $this->assertSame('J-0001', app(Posting::class)->post($this->rent())->number);
