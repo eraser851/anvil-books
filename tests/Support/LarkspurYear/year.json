@@ -1,0 +1,1991 @@
+{
+  "about": "SYNTHETIC. Larkspur Piano Service and every name, figure and event here are invented for Anvil Books' tests; nothing is taken from any real business or person. The input of the ledger fixture (BOOKS_FRAMEWORK_PLAN.md, section L): a one-person piano tuning and repair business's books from the move-in on January 1, 2026 to January 31, 2027. Money is whole cents in integers; one signed amount per line, plus a debit and minus a credit. \"entries\" is the ledger in the order it is posted; \"lock_changes\" the closes and the reopen, each placed after an entry; \"not_posted\" the attempts the engine must refuse (or, for a repeated source event, answer with the entry already posted), which are inputs for later engine tests and are not in the ledger; each names in \"after\" the entry (or lock change) it follows, and a case after an entry comes before any lock change placed after that same entry. \"conventions\" holds, in one place, every choice the plan left open. expectations.php beside it works out every expected figure (expected.json); WORKED.md shows the working by hand.",
+  "business": {
+    "name": "Larkspur Piano Service",
+    "owner": "Odile Brandt",
+    "what": "Piano tuning and repair, one person, a rented workshop and a van.",
+    "currency": "USD",
+    "minor_units": 2,
+    "fiscal_year_start_month": 1,
+    "books_start": "2026-01-01",
+    "moved_in_from": "a spreadsheet",
+    "facts": {
+      "sales_tax": "Sales tax of 8% (800 basis points) on parts only; tuning and repair labor are not taxed (an invented rule for an invented state). Parts are priced in whole dollars, so the tax is always whole cents. Paid over each quarter, in the month after.",
+      "sales_tax_basis_points": 800,
+      "van_loan": "Owed $7,500.00 at the move-in; $350.00 a month; interest 6% a year, worked monthly as the balance times 0.5%, half a cent rounded up, the rest of the payment reducing the balance.",
+      "van_loan_payment": 35000,
+      "van_loan_monthly_rate_per_thousand": 5,
+      "insurance": "$2,280.00 paid January 5 for the calendar year, used up at $190.00 a month.",
+      "insurance_monthly": 19000,
+      "depreciation": "Straight line, recorded monthly: the tools and equipment of the move-in $150.00 a month ($1,800.00 a year); the press bought March 10 for $2,400.00 over five years, $40.00 a month from April (the business's own rule: the first full month after purchase).",
+      "depreciation_monthly": {"2026-01":15000,"2026-02":15000,"2026-03":15000,"from_2026-04":19000}
+    }
+  },
+  "conventions": {
+    "about": "Choices the plan leaves open, assumed here and nowhere else. expectations.php reads them; changing one changes expected.json, not the code.",
+    "sequences": {
+      "journal": {"prefix":"J-","padding":4,"yearly_reset":false},
+      "opening": {"prefix":"OB-","padding":4,"yearly_reset":false}
+    },
+    "sequence_for_kind": {"opening":"opening","journal":"journal","reversal":"journal"},
+    "entry_ids": "Entries are numbered 1, 2, 3 ... in posting order (auto-increment, never deleted), the opening entry 1.",
+    "sources": {
+      "opening": {"type":"opening","id":"always 0 (the install itself)","event":"posted"},
+      "journal": {"type":"journal_draft","id":"the draft's id: drafts are made 1, 2, 3 ... in the order their entries post, none discarded","event":"posted"},
+      "reversal": {"type":"ledger_entry","id":"the id of the entry it reverses","event":"reversed"}
+    },
+    "ledger_income_and_expense_restart_each_fiscal_year": true,
+    "contact_required_on_role_accounts": ["receivables","payables"],
+    "reopen_closed_through": "A reopen lowers the lock to the month end the person chooses; here November 30, 2026.",
+    "refusal_reasons_when_several_apply": "A case that breaks more than one rule lists every reason it may be refused for; the engine may give any one of them."
+  },
+  "account_types": {
+    "asset": {"normal":"debit"},
+    "liability": {"normal":"credit"},
+    "equity": {"normal":"credit"},
+    "income": {"normal":"credit"},
+    "expense": {"normal":"debit"}
+  },
+  "subtypes": {
+    "bank": "asset",
+    "receivable": "asset",
+    "other_current_asset": "asset",
+    "fixed_asset": "asset",
+    "accumulated_depreciation": "asset",
+    "other_asset": "asset",
+    "credit_card": "liability",
+    "payable": "liability",
+    "other_current_liability": "liability",
+    "long_term_liability": "liability",
+    "owners_equity": "equity",
+    "owners_draws": "equity",
+    "retained_earnings": "equity",
+    "opening_balance_equity": "equity",
+    "income": "income",
+    "other_income": "income",
+    "cost_of_sales": "expense",
+    "expense": "expense",
+    "other_expense": "expense"
+  },
+  "accounts": [
+    {"code":"1010","name":"Checking","type":"asset","subtype":"bank","contra":false,"role":null},
+    {"code":"1020","name":"Savings","type":"asset","subtype":"bank","contra":false,"role":null},
+    {"code":"1050","name":"Undeposited funds","type":"asset","subtype":"other_current_asset","contra":false,"role":"undeposited_funds"},
+    {"code":"1060","name":"Card processor clearing","type":"asset","subtype":"other_current_asset","contra":false,"role":"card_processor_clearing"},
+    {"code":"1200","name":"Accounts receivable","type":"asset","subtype":"receivable","contra":false,"role":"receivables"},
+    {"code":"1300","name":"Prepaid insurance","type":"asset","subtype":"other_current_asset","contra":false,"role":null},
+    {"code":"1500","name":"Tools and equipment","type":"asset","subtype":"fixed_asset","contra":false,"role":null},
+    {"code":"1510","name":"Accumulated depreciation","type":"asset","subtype":"accumulated_depreciation","contra":true,"role":null},
+    {"code":"2010","name":"Credit card","type":"liability","subtype":"credit_card","contra":false,"role":null},
+    {"code":"2100","name":"Accounts payable","type":"liability","subtype":"payable","contra":false,"role":"payables"},
+    {"code":"2200","name":"Sales tax payable","type":"liability","subtype":"other_current_liability","contra":false,"role":"sales_tax_payable"},
+    {"code":"2300","name":"Accrued expenses","type":"liability","subtype":"other_current_liability","contra":false,"role":null},
+    {"code":"2700","name":"Van loan","type":"liability","subtype":"long_term_liability","contra":false,"role":null},
+    {"code":"3010","name":"Owner's capital","type":"equity","subtype":"owners_equity","contra":false,"role":null},
+    {"code":"3020","name":"Owner's draws","type":"equity","subtype":"owners_draws","contra":true,"role":null},
+    {"code":"3800","name":"Retained earnings","type":"equity","subtype":"retained_earnings","contra":false,"role":"retained_earnings"},
+    {"code":"3900","name":"Opening balance equity","type":"equity","subtype":"opening_balance_equity","contra":false,"role":"opening_balance_equity"},
+    {"code":"4010","name":"Tuning","type":"income","subtype":"income","contra":false,"role":null},
+    {"code":"4020","name":"Repairs and regulation","type":"income","subtype":"income","contra":false,"role":null},
+    {"code":"4030","name":"Parts sold","type":"income","subtype":"income","contra":false,"role":null},
+    {"code":"5010","name":"Parts used","type":"expense","subtype":"cost_of_sales","contra":false,"role":null},
+    {"code":"6010","name":"Workshop rent","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6020","name":"Insurance","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6030","name":"Van fuel and upkeep","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6040","name":"Bank fees","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6050","name":"Office supplies","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6060","name":"Phone and internet","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6065","name":"Workshop utilities","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6070","name":"Advertising","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6080","name":"Depreciation","type":"expense","subtype":"expense","contra":false,"role":null},
+    {"code":"6110","name":"Trade show fees","type":"expense","subtype":"expense","contra":false,"role":null,"retired_on":"2026-02-01"},
+    {"code":"8010","name":"Interest earned","type":"income","subtype":"other_income","contra":false,"role":null},
+    {"code":"8510","name":"Interest paid","type":"expense","subtype":"other_expense","contra":false,"role":null}
+  ],
+  "contacts": [
+    {"key":"westbrook","name":"Westbrook Community Choir","is_customer":true,"is_vendor":false},
+    {"key":"hollis","name":"Hollis Academy of Music","is_customer":true,"is_vendor":false},
+    {"key":"okafor","name":"Tamsin Okafor","is_customer":true,"is_vendor":false},
+    {"key":"lindqvist","name":"Ravi and Mei Lindqvist","is_customer":true,"is_vendor":false},
+    {"key":"pinecrest","name":"Pinecrest Senior Living","is_customer":true,"is_vendor":false},
+    {"key":"keyline","name":"Keyline Parts Supply","is_customer":false,"is_vendor":true},
+    {"key":"cedar","name":"Cedar Lane Properties","is_customer":false,"is_vendor":true},
+    {"key":"brightwater","name":"Brightwater Mutual","is_customer":false,"is_vendor":true},
+    {"key":"northgate","name":"Northgate Savings Bank","is_customer":false,"is_vendor":true},
+    {"key":"corliss","name":"Corliss Fuel and Auto","is_customer":false,"is_vendor":true}
+  ],
+  "entries": [
+    {
+      "key": "opening",
+      "kind": "opening",
+      "date": "2026-01-01",
+      "posted_on": "2026-01-01",
+      "source": {"type":"opening","id":0,"event":"posted"},
+      "memo": "Opening balances moved in from the spreadsheet",
+      "what": "The books move in: every balance on the spreadsheet at the end of 2025 becomes one opening entry.",
+      "lines": [
+        {"account":"1010","amount":1824055},
+        {"account":"1020","amount":1000000},
+        {"account":"1200","amount":215000,"contact":"westbrook"},
+        {"account":"1200","amount":126500,"contact":"okafor"},
+        {"account":"1500","amount":1260000},
+        {"account":"1510","amount":-315000},
+        {"account":"2010","amount":-128437},
+        {"account":"2100","amount":-64210,"contact":"keyline"},
+        {"account":"2200","amount":-31148},
+        {"account":"2700","amount":-750000,"contact":"northgate"},
+        {"account":"3900","amount":-3136760}
+      ]
+    },
+    {
+      "key": "jan-rent",
+      "kind": "journal",
+      "date": "2026-01-02",
+      "posted_on": "2026-01-02",
+      "source": {"type":"journal_draft","id":1,"event":"posted"},
+      "memo": "Workshop rent, January",
+      "what": "Odile pays January's workshop rent by check.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"1010","amount":-85000}
+      ]
+    },
+    {
+      "key": "jan-insurance",
+      "kind": "journal",
+      "date": "2026-01-05",
+      "posted_on": "2026-01-05",
+      "source": {"type":"journal_draft","id":2,"event":"posted"},
+      "memo": "Insurance for 2026, paid for the year",
+      "what": "The year's liability and equipment insurance is paid in advance: it is an asset (prepaid insurance) until each month uses its twelfth.",
+      "lines": [
+        {"account":"1300","amount":228000,"contact":"brightwater"},
+        {"account":"1010","amount":-228000}
+      ]
+    },
+    {
+      "key": "jan-pay-keyline",
+      "kind": "journal",
+      "date": "2026-01-08",
+      "posted_on": "2026-01-08",
+      "source": {"type":"journal_draft","id":3,"event":"posted"},
+      "memo": "Paid Keyline's December bill",
+      "what": "The parts bill owed at the move-in is paid.",
+      "lines": [
+        {"account":"2100","amount":64210,"contact":"keyline"},
+        {"account":"1010","amount":-64210}
+      ]
+    },
+    {
+      "key": "jan-westbrook",
+      "kind": "journal",
+      "date": "2026-01-09",
+      "posted_on": "2026-01-09",
+      "source": {"type":"journal_draft","id":4,"event":"posted"},
+      "memo": "Westbrook Community Choir: three pianos tuned, one hammer repair",
+      "what": "Work on account: three tunings, a repair and parts, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":82680,"contact":"westbrook"},
+        {"account":"4010","amount":-49500},
+        {"account":"4020","amount":-24000},
+        {"account":"4030","amount":-8500},
+        {"account":"2200","amount":-680}
+      ]
+    },
+    {
+      "key": "jan-pay-card",
+      "kind": "journal",
+      "date": "2026-01-12",
+      "posted_on": "2026-01-12",
+      "source": {"type":"journal_draft","id":5,"event":"posted"},
+      "memo": "Paid the December card statement",
+      "what": "The card balance at the move-in is paid in full.",
+      "lines": [
+        {"account":"2010","amount":128437},
+        {"account":"1010","amount":-128437}
+      ]
+    },
+    {
+      "key": "jan-westbrook-pays",
+      "kind": "journal",
+      "date": "2026-01-14",
+      "posted_on": "2026-01-14",
+      "source": {"type":"journal_draft","id":6,"event":"posted"},
+      "memo": "Westbrook Community Choir paid its December invoice",
+      "what": "A customer pays a balance from before the move-in.",
+      "lines": [
+        {"account":"1010","amount":215000},
+        {"account":"1200","amount":-215000,"contact":"westbrook"}
+      ]
+    },
+    {
+      "key": "jan-loan",
+      "kind": "journal",
+      "date": "2026-01-15",
+      "posted_on": "2026-01-15",
+      "source": {"type":"journal_draft","id":7,"event":"posted"},
+      "memo": "Van loan payment, January",
+      "what": "The van loan payment is split into interest (an expense) and principal (less owed).",
+      "lines": [
+        {"account":"8510","amount":3750,"contact":"northgate"},
+        {"account":"2700","amount":31250,"contact":"northgate"},
+        {"account":"1010","amount":-35000}
+      ]
+    },
+    {
+      "key": "jan-cash-sale",
+      "kind": "journal",
+      "date": "2026-01-16",
+      "posted_on": "2026-01-16",
+      "source": {"type":"journal_draft","id":8,"event":"posted"},
+      "memo": "Ravi and Mei Lindqvist: tuning and a string, paid on the spot",
+      "what": "A cash sale: paid at the door, so nothing is owed.",
+      "lines": [
+        {"account":"1010","amount":20820,"contact":"lindqvist"},
+        {"account":"4010","amount":-16500},
+        {"account":"4030","amount":-4000},
+        {"account":"2200","amount":-320}
+      ]
+    },
+    {
+      "key": "jan-sales-tax",
+      "kind": "journal",
+      "date": "2026-01-20",
+      "posted_on": "2026-01-20",
+      "source": {"type":"journal_draft","id":9,"event":"posted"},
+      "memo": "Sales tax for October to December 2025",
+      "what": "The sales tax collected in the last quarter of 2025 is paid over to the state.",
+      "lines": [
+        {"account":"2200","amount":31148},
+        {"account":"1010","amount":-31148}
+      ]
+    },
+    {
+      "key": "jan-okafor-pays",
+      "kind": "journal",
+      "date": "2026-01-22",
+      "posted_on": "2026-01-22",
+      "source": {"type":"journal_draft","id":10,"event":"posted"},
+      "memo": "Tamsin Okafor paid her November invoice",
+      "what": "The second balance from before the move-in is paid.",
+      "lines": [
+        {"account":"1010","amount":126500},
+        {"account":"1200","amount":-126500,"contact":"okafor"}
+      ]
+    },
+    {
+      "key": "jan-keyline-bill",
+      "kind": "journal",
+      "date": "2026-01-23",
+      "posted_on": "2026-01-23",
+      "source": {"type":"journal_draft","id":11,"event":"posted"},
+      "memo": "Keyline Parts Supply: strings, hammers and felts",
+      "what": "A vendor bill on account: parts used on jobs, owed to the vendor.",
+      "lines": [
+        {"account":"5010","amount":31840},
+        {"account":"2100","amount":-31840,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "jan-card",
+      "kind": "journal",
+      "date": "2026-01-26",
+      "posted_on": "2026-01-26",
+      "source": {"type":"journal_draft","id":12,"event":"posted"},
+      "memo": "Card charges, January",
+      "what": "Fuel and the phone bill go on the credit card.",
+      "lines": [
+        {"account":"6030","amount":14285,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"2010","amount":-23284}
+      ]
+    },
+    {
+      "key": "jan-hollis",
+      "kind": "journal",
+      "date": "2026-01-28",
+      "posted_on": "2026-01-28",
+      "source": {"type":"journal_draft","id":13,"event":"posted"},
+      "memo": "Hollis Academy of Music: six practice-room pianos tuned",
+      "what": "Work on account with no parts, so no sales tax.",
+      "lines": [
+        {"account":"1200","amount":99000,"contact":"hollis"},
+        {"account":"4010","amount":-99000}
+      ]
+    },
+    {
+      "key": "jan-draw",
+      "kind": "journal",
+      "date": "2026-01-30",
+      "posted_on": "2026-01-30",
+      "source": {"type":"journal_draft","id":14,"event":"posted"},
+      "memo": "Owner's draw, January",
+      "what": "Odile takes her monthly pay out of the business: a draw, not an expense.",
+      "lines": [
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-200000}
+      ]
+    },
+    {
+      "key": "jan-bank-fee",
+      "kind": "journal",
+      "date": "2026-01-31",
+      "posted_on": "2026-01-31",
+      "source": {"type":"journal_draft","id":15,"event":"posted"},
+      "memo": "Checking account fee, January",
+      "what": "The bank's monthly fee.",
+      "lines": [
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"1010","amount":-1200}
+      ]
+    },
+    {
+      "key": "jan-month-end",
+      "kind": "journal",
+      "date": "2026-01-31",
+      "posted_on": "2026-01-31",
+      "source": {"type":"journal_draft","id":16,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, January",
+      "what": "One twelfth of the prepaid insurance is used up, and the month's depreciation is recorded.",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":15000},
+        {"account":"1510","amount":-15000}
+      ]
+    },
+    {
+      "key": "feb-rent",
+      "kind": "journal",
+      "date": "2026-02-02",
+      "posted_on": "2026-02-02",
+      "source": {"type":"journal_draft","id":17,"event":"posted"},
+      "memo": "Workshop rent, February",
+      "what": "February's rent.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"1010","amount":-85000}
+      ]
+    },
+    {
+      "key": "feb-pay-keyline",
+      "kind": "journal",
+      "date": "2026-02-09",
+      "posted_on": "2026-02-09",
+      "source": {"type":"journal_draft","id":18,"event":"posted"},
+      "memo": "Paid Keyline's January bill",
+      "what": "The vendor bill of January 23 is paid.",
+      "lines": [
+        {"account":"2100","amount":31840,"contact":"keyline"},
+        {"account":"1010","amount":-31840}
+      ]
+    },
+    {
+      "key": "feb-hollis-pays",
+      "kind": "journal",
+      "date": "2026-02-10",
+      "posted_on": "2026-02-10",
+      "source": {"type":"journal_draft","id":19,"event":"posted"},
+      "memo": "Hollis Academy of Music paid its January invoice",
+      "what": "A customer pays an invoice of this year.",
+      "lines": [
+        {"account":"1010","amount":99000},
+        {"account":"1200","amount":-99000,"contact":"hollis"}
+      ]
+    },
+    {
+      "key": "feb-pay-card",
+      "kind": "journal",
+      "date": "2026-02-11",
+      "posted_on": "2026-02-11",
+      "source": {"type":"journal_draft","id":20,"event":"posted"},
+      "memo": "Paid the January card statement",
+      "what": "The card's January charges are paid.",
+      "lines": [
+        {"account":"2010","amount":23284},
+        {"account":"1010","amount":-23284}
+      ]
+    },
+    {
+      "key": "feb-fuel-mistake",
+      "kind": "journal",
+      "date": "2026-02-12",
+      "posted_on": "2026-02-12",
+      "source": {"type":"journal_draft","id":21,"event":"posted"},
+      "memo": "Fuel, Corliss Fuel and Auto",
+      "what": "A mistake: a fuel charge on the card is posted to Office supplies instead of Van fuel and upkeep.",
+      "lines": [
+        {"account":"6050","amount":6418,"contact":"corliss"},
+        {"account":"2010","amount":-6418}
+      ]
+    },
+    {
+      "key": "feb-hollis",
+      "kind": "journal",
+      "date": "2026-02-13",
+      "posted_on": "2026-02-13",
+      "source": {"type":"journal_draft","id":22,"event":"posted"},
+      "memo": "Hollis Academy of Music: recital grand, new hammers fitted",
+      "what": "A large repair on account, with parts and sales tax; it will be paid in two parts.",
+      "lines": [
+        {"account":"1200","amount":147964,"contact":"hollis"},
+        {"account":"4020","amount":-112000},
+        {"account":"4030","amount":-33300},
+        {"account":"2200","amount":-2664}
+      ]
+    },
+    {
+      "key": "feb-loan",
+      "kind": "journal",
+      "date": "2026-02-16",
+      "posted_on": "2026-02-16",
+      "source": {"type":"journal_draft","id":23,"event":"posted"},
+      "memo": "Van loan payment, February",
+      "what": "The loan payment, interest and principal.",
+      "lines": [
+        {"account":"8510","amount":3594,"contact":"northgate"},
+        {"account":"2700","amount":31406,"contact":"northgate"},
+        {"account":"1010","amount":-35000}
+      ]
+    },
+    {
+      "key": "feb-pinecrest",
+      "kind": "journal",
+      "date": "2026-02-18",
+      "posted_on": "2026-02-18",
+      "source": {"type":"journal_draft","id":24,"event":"posted"},
+      "memo": "Pinecrest Senior Living: two pianos tuned, a felt replaced",
+      "what": "Work on account for a new customer.",
+      "lines": [
+        {"account":"1200","amount":34512,"contact":"pinecrest"},
+        {"account":"4010","amount":-33000},
+        {"account":"4030","amount":-1400},
+        {"account":"2200","amount":-112}
+      ]
+    },
+    {
+      "key": "feb-westbrook-pays",
+      "kind": "journal",
+      "date": "2026-02-20",
+      "posted_on": "2026-02-20",
+      "source": {"type":"journal_draft","id":25,"event":"posted"},
+      "memo": "Westbrook Community Choir paid its January invoice",
+      "what": "A customer pays an invoice of this year.",
+      "lines": [
+        {"account":"1010","amount":82680},
+        {"account":"1200","amount":-82680,"contact":"westbrook"}
+      ]
+    },
+    {
+      "key": "feb-card",
+      "kind": "journal",
+      "date": "2026-02-24",
+      "posted_on": "2026-02-24",
+      "source": {"type":"journal_draft","id":26,"event":"posted"},
+      "memo": "Card charges, February",
+      "what": "Fuel, the phone bill and printer paper on the card.",
+      "lines": [
+        {"account":"6030","amount":13140,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"6050","amount":4675},
+        {"account":"2010","amount":-26814}
+      ]
+    },
+    {
+      "key": "feb-fuel-mistake-reversed",
+      "kind": "reversal",
+      "date": "2026-02-26",
+      "posted_on": "2026-02-26",
+      "source": {"type":"ledger_entry","id":22,"event":"reversed"},
+      "memo": "Reverses the fuel charge posted to Office supplies",
+      "what": "The mistake is cancelled by a reversal: a new entry with every line turned around. The original stays as it was.",
+      "reverses": "feb-fuel-mistake"
+    },
+    {
+      "key": "feb-fuel-corrected",
+      "kind": "journal",
+      "date": "2026-02-26",
+      "posted_on": "2026-02-26",
+      "source": {"type":"journal_draft","id":27,"event":"posted"},
+      "memo": "Fuel, Corliss Fuel and Auto (corrected)",
+      "what": "The same charge posted again, to the right account.",
+      "lines": [
+        {"account":"6030","amount":6418,"contact":"corliss"},
+        {"account":"2010","amount":-6418}
+      ]
+    },
+    {
+      "key": "feb-keyline-bill",
+      "kind": "journal",
+      "date": "2026-02-27",
+      "posted_on": "2026-02-27",
+      "source": {"type":"journal_draft","id":28,"event":"posted"},
+      "memo": "Keyline Parts Supply: hammer shanks and a set of bass strings",
+      "what": "A vendor bill on account.",
+      "lines": [
+        {"account":"5010","amount":41260},
+        {"account":"2100","amount":-41260,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "feb-draw",
+      "kind": "journal",
+      "date": "2026-02-27",
+      "posted_on": "2026-02-27",
+      "source": {"type":"journal_draft","id":29,"event":"posted"},
+      "memo": "Owner's draw, February",
+      "what": "The monthly draw.",
+      "lines": [
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-200000}
+      ]
+    },
+    {
+      "key": "feb-bank-fee",
+      "kind": "journal",
+      "date": "2026-02-28",
+      "posted_on": "2026-02-28",
+      "source": {"type":"journal_draft","id":30,"event":"posted"},
+      "memo": "Checking account fee, February",
+      "what": "The bank's monthly fee.",
+      "lines": [
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"1010","amount":-1200}
+      ]
+    },
+    {
+      "key": "feb-month-end",
+      "kind": "journal",
+      "date": "2026-02-28",
+      "posted_on": "2026-02-28",
+      "source": {"type":"journal_draft","id":31,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, February",
+      "what": "Insurance used and depreciation.",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":15000},
+        {"account":"1510","amount":-15000}
+      ]
+    },
+    {
+      "key": "mar-rent",
+      "kind": "journal",
+      "date": "2026-03-02",
+      "posted_on": "2026-03-02",
+      "source": {"type":"journal_draft","id":32,"event":"posted"},
+      "memo": "Workshop rent, March",
+      "what": "March's rent.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"1010","amount":-85000}
+      ]
+    },
+    {
+      "key": "mar-okafor",
+      "kind": "journal",
+      "date": "2026-03-06",
+      "posted_on": "2026-03-06",
+      "source": {"type":"journal_draft","id":33,"event":"posted"},
+      "memo": "Tamsin Okafor: sticking keys repaired, new key bushings",
+      "what": "Work on account with parts and sales tax.",
+      "lines": [
+        {"account":"1200","amount":51500,"contact":"okafor"},
+        {"account":"4020","amount":-38000},
+        {"account":"4030","amount":-12500},
+        {"account":"2200","amount":-1000}
+      ]
+    },
+    {
+      "key": "mar-owner-in",
+      "kind": "journal",
+      "date": "2026-03-09",
+      "posted_on": "2026-03-09",
+      "source": {"type":"journal_draft","id":34,"event":"posted"},
+      "memo": "Odile puts money in for the new press",
+      "what": "The owner puts her own money into the business: owner's capital, not income.",
+      "lines": [
+        {"account":"1010","amount":300000},
+        {"account":"3010","amount":-300000}
+      ]
+    },
+    {
+      "key": "mar-press",
+      "kind": "journal",
+      "date": "2026-03-10",
+      "posted_on": "2026-03-10",
+      "source": {"type":"journal_draft","id":35,"event":"posted"},
+      "memo": "Bought a key-bushing and hammer press",
+      "what": "A tool bought for the business is a fixed asset, not an expense: it is depreciated over five years from April.",
+      "lines": [
+        {"account":"1500","amount":240000,"contact":"keyline"},
+        {"account":"1010","amount":-240000}
+      ]
+    },
+    {
+      "key": "mar-pay-card",
+      "kind": "journal",
+      "date": "2026-03-11",
+      "posted_on": "2026-03-11",
+      "source": {"type":"journal_draft","id":36,"event":"posted"},
+      "memo": "Paid the February card statement",
+      "what": "The card's February charges, the corrected fuel charge among them, are paid.",
+      "lines": [
+        {"account":"2010","amount":33232},
+        {"account":"1010","amount":-33232}
+      ]
+    },
+    {
+      "key": "mar-pay-keyline",
+      "kind": "journal",
+      "date": "2026-03-12",
+      "posted_on": "2026-03-12",
+      "source": {"type":"journal_draft","id":37,"event":"posted"},
+      "memo": "Paid Keyline's February bill",
+      "what": "The vendor bill of February 27 is paid.",
+      "lines": [
+        {"account":"2100","amount":41260,"contact":"keyline"},
+        {"account":"1010","amount":-41260}
+      ]
+    },
+    {
+      "key": "mar-hollis-pays-part",
+      "kind": "journal",
+      "date": "2026-03-13",
+      "posted_on": "2026-03-13",
+      "source": {"type":"journal_draft","id":38,"event":"posted"},
+      "memo": "Hollis Academy of Music paid part of the recital grand invoice",
+      "what": "A part payment: the rest stays owed.",
+      "lines": [
+        {"account":"1010","amount":80000},
+        {"account":"1200","amount":-80000,"contact":"hollis"}
+      ]
+    },
+    {
+      "key": "mar-loan",
+      "kind": "journal",
+      "date": "2026-03-16",
+      "posted_on": "2026-03-16",
+      "source": {"type":"journal_draft","id":39,"event":"posted"},
+      "memo": "Van loan payment, March",
+      "what": "The loan payment, interest and principal.",
+      "lines": [
+        {"account":"8510","amount":3437,"contact":"northgate"},
+        {"account":"2700","amount":31563,"contact":"northgate"},
+        {"account":"1010","amount":-35000}
+      ]
+    },
+    {
+      "key": "mar-pinecrest-pays",
+      "kind": "journal",
+      "date": "2026-03-17",
+      "posted_on": "2026-03-17",
+      "source": {"type":"journal_draft","id":40,"event":"posted"},
+      "memo": "Pinecrest Senior Living paid $400.00 against its February invoice",
+      "what": "An overpayment: the customer paid more than it owed, so it now has a credit with the business.",
+      "lines": [
+        {"account":"1010","amount":40000},
+        {"account":"1200","amount":-40000,"contact":"pinecrest"}
+      ]
+    },
+    {
+      "key": "mar-westbrook",
+      "kind": "journal",
+      "date": "2026-03-20",
+      "posted_on": "2026-03-20",
+      "source": {"type":"journal_draft","id":41,"event":"posted"},
+      "memo": "Westbrook Community Choir: four pianos tuned before the spring concert, a pedal fixed",
+      "what": "Work on account with no parts.",
+      "lines": [
+        {"account":"1200","amount":81000,"contact":"westbrook"},
+        {"account":"4010","amount":-66000},
+        {"account":"4020","amount":-15000}
+      ]
+    },
+    {
+      "key": "mar-card",
+      "kind": "journal",
+      "date": "2026-03-24",
+      "posted_on": "2026-03-24",
+      "source": {"type":"journal_draft","id":42,"event":"posted"},
+      "memo": "Card charges, March",
+      "what": "Fuel, the phone bill and a listing in the community-music directory on the card.",
+      "lines": [
+        {"account":"6030","amount":15620,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"6070","amount":12000},
+        {"account":"2010","amount":-36619}
+      ]
+    },
+    {
+      "key": "mar-keyline-bill",
+      "kind": "journal",
+      "date": "2026-03-26",
+      "posted_on": "2026-03-26",
+      "source": {"type":"journal_draft","id":43,"event":"posted"},
+      "memo": "Keyline Parts Supply: tuning pins and center pins",
+      "what": "A vendor bill on account.",
+      "lines": [
+        {"account":"5010","amount":27630},
+        {"account":"2100","amount":-27630,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "mar-draw",
+      "kind": "journal",
+      "date": "2026-03-27",
+      "posted_on": "2026-03-27",
+      "source": {"type":"journal_draft","id":44,"event":"posted"},
+      "memo": "Owner's draw, March",
+      "what": "The monthly draw.",
+      "lines": [
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-200000}
+      ]
+    },
+    {
+      "key": "mar-bank-fee",
+      "kind": "journal",
+      "date": "2026-03-31",
+      "posted_on": "2026-03-31",
+      "source": {"type":"journal_draft","id":45,"event":"posted"},
+      "memo": "Checking account fee, March",
+      "what": "The bank's monthly fee.",
+      "lines": [
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"1010","amount":-1200}
+      ]
+    },
+    {
+      "key": "mar-interest",
+      "kind": "journal",
+      "date": "2026-03-31",
+      "posted_on": "2026-03-31",
+      "source": {"type":"journal_draft","id":46,"event":"posted"},
+      "memo": "Savings interest, January to March",
+      "what": "The savings account earns interest: other income.",
+      "lines": [
+        {"account":"1020","amount":2493},
+        {"account":"8010","amount":-2493}
+      ]
+    },
+    {
+      "key": "mar-month-end",
+      "kind": "journal",
+      "date": "2026-03-31",
+      "posted_on": "2026-03-31",
+      "source": {"type":"journal_draft","id":47,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, March",
+      "what": "Insurance used and depreciation (the press starts next month).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":15000},
+        {"account":"1510","amount":-15000}
+      ]
+    },
+    {
+      "key": "apr-sales-tax",
+      "kind": "journal",
+      "date": "2026-04-20",
+      "posted_on": "2026-04-20",
+      "source": {"type":"journal_draft","id":48,"event":"posted"},
+      "memo": "Sales tax for January to March",
+      "what": "The quarter's sales tax collected is paid over.",
+      "lines": [
+        {"account":"2200","amount":4776},
+        {"account":"1010","amount":-4776}
+      ]
+    },
+    {
+      "key": "apr-received",
+      "kind": "journal",
+      "date": "2026-04-22",
+      "posted_on": "2026-04-22",
+      "source": {"type":"journal_draft","id":49,"event":"posted"},
+      "memo": "Payments received, April",
+      "what": "Customers pay what they were billed the month before, and Hollis pays the rest of the recital grand invoice.",
+      "lines": [
+        {"account":"1010","amount":200464},
+        {"account":"1200","amount":-81000,"contact":"westbrook"},
+        {"account":"1200","amount":-51500,"contact":"okafor"},
+        {"account":"1200","amount":-67964,"contact":"hollis"}
+      ]
+    },
+    {
+      "key": "apr-card-and-parts",
+      "kind": "journal",
+      "date": "2026-04-26",
+      "posted_on": "2026-04-26",
+      "source": {"type":"journal_draft","id":50,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, April",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":14860,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"2010","amount":-23859},
+        {"account":"5010","amount":29875},
+        {"account":"2100","amount":-29875,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "apr-paid",
+      "kind": "journal",
+      "date": "2026-04-28",
+      "posted_on": "2026-04-28",
+      "source": {"type":"journal_draft","id":51,"event":"posted"},
+      "memo": "Paid from checking, April",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":3279,"contact":"northgate"},
+        {"account":"2700","amount":31721,"contact":"northgate"},
+        {"account":"2010","amount":36619},
+        {"account":"2100","amount":27630,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-385449}
+      ]
+    },
+    {
+      "key": "apr-billed",
+      "kind": "journal",
+      "date": "2026-04-30",
+      "posted_on": "2026-04-30",
+      "source": {"type":"journal_draft","id":52,"event":"posted"},
+      "memo": "Work billed, April",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":66000,"contact":"westbrook"},
+        {"account":"1200","amount":160440,"contact":"hollis"},
+        {"account":"1200","amount":16500,"contact":"okafor"},
+        {"account":"1200","amount":52760,"contact":"lindqvist"},
+        {"account":"4010","amount":-198000},
+        {"account":"4020","amount":-68000},
+        {"account":"4030","amount":-27500},
+        {"account":"2200","amount":-2200}
+      ]
+    },
+    {
+      "key": "apr-month-end",
+      "kind": "journal",
+      "date": "2026-04-30",
+      "posted_on": "2026-04-30",
+      "source": {"type":"journal_draft","id":53,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, April",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "may-received",
+      "kind": "journal",
+      "date": "2026-05-22",
+      "posted_on": "2026-05-22",
+      "source": {"type":"journal_draft","id":54,"event":"posted"},
+      "memo": "Payments received, May",
+      "what": "Customers pay what they were billed the month before.",
+      "lines": [
+        {"account":"1010","amount":295700},
+        {"account":"1200","amount":-66000,"contact":"westbrook"},
+        {"account":"1200","amount":-160440,"contact":"hollis"},
+        {"account":"1200","amount":-16500,"contact":"okafor"},
+        {"account":"1200","amount":-52760,"contact":"lindqvist"}
+      ]
+    },
+    {
+      "key": "may-card-and-parts",
+      "kind": "journal",
+      "date": "2026-05-26",
+      "posted_on": "2026-05-26",
+      "source": {"type":"journal_draft","id":55,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, May",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":17125,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"6050","amount":3840},
+        {"account":"2010","amount":-29964},
+        {"account":"5010","amount":34210},
+        {"account":"2100","amount":-34210,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "may-paid",
+      "kind": "journal",
+      "date": "2026-05-28",
+      "posted_on": "2026-05-28",
+      "source": {"type":"journal_draft","id":56,"event":"posted"},
+      "memo": "Paid from checking, May",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":3120,"contact":"northgate"},
+        {"account":"2700","amount":31880,"contact":"northgate"},
+        {"account":"2010","amount":23859},
+        {"account":"2100","amount":29875,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-374934}
+      ]
+    },
+    {
+      "key": "may-billed",
+      "kind": "journal",
+      "date": "2026-05-31",
+      "posted_on": "2026-05-31",
+      "source": {"type":"journal_draft","id":57,"event":"posted"},
+      "memo": "Work billed, May",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":57480,"contact":"westbrook"},
+        {"account":"1200","amount":49500,"contact":"hollis"},
+        {"account":"1200","amount":85620,"contact":"pinecrest"},
+        {"account":"1200","amount":94780,"contact":"okafor"},
+        {"account":"4010","amount":-132000},
+        {"account":"4020","amount":-103000},
+        {"account":"4030","amount":-48500},
+        {"account":"2200","amount":-3880}
+      ]
+    },
+    {
+      "key": "may-month-end",
+      "kind": "journal",
+      "date": "2026-05-31",
+      "posted_on": "2026-05-31",
+      "source": {"type":"journal_draft","id":58,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, May",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "jun-received",
+      "kind": "journal",
+      "date": "2026-06-22",
+      "posted_on": "2026-06-22",
+      "source": {"type":"journal_draft","id":59,"event":"posted"},
+      "memo": "Payments received, June",
+      "what": "Customers pay what they were billed the month before; Pinecrest uses its credit from March.",
+      "lines": [
+        {"account":"1010","amount":281892},
+        {"account":"1200","amount":-57480,"contact":"westbrook"},
+        {"account":"1200","amount":-49500,"contact":"hollis"},
+        {"account":"1200","amount":-80132,"contact":"pinecrest"},
+        {"account":"1200","amount":-94780,"contact":"okafor"}
+      ]
+    },
+    {
+      "key": "jun-card-and-parts",
+      "kind": "journal",
+      "date": "2026-06-26",
+      "posted_on": "2026-06-26",
+      "source": {"type":"journal_draft","id":60,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, June",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":16210,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"2010","amount":-25209},
+        {"account":"5010","amount":26840},
+        {"account":"2100","amount":-26840,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "jun-paid",
+      "kind": "journal",
+      "date": "2026-06-28",
+      "posted_on": "2026-06-28",
+      "source": {"type":"journal_draft","id":61,"event":"posted"},
+      "memo": "Paid from checking, June",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":2961,"contact":"northgate"},
+        {"account":"2700","amount":32039,"contact":"northgate"},
+        {"account":"2010","amount":29964},
+        {"account":"2100","amount":34210,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-385374}
+      ]
+    },
+    {
+      "key": "jun-billed",
+      "kind": "journal",
+      "date": "2026-06-30",
+      "posted_on": "2026-06-30",
+      "source": {"type":"journal_draft","id":62,"event":"posted"},
+      "memo": "Work billed, June",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":176100,"contact":"hollis"},
+        {"account":"1200","amount":49500,"contact":"westbrook"},
+        {"account":"1200","amount":16500,"contact":"lindqvist"},
+        {"account":"1200","amount":33000,"contact":"pinecrest"},
+        {"account":"4010","amount":-231000},
+        {"account":"4020","amount":-36000},
+        {"account":"4030","amount":-7500},
+        {"account":"2200","amount":-600}
+      ]
+    },
+    {
+      "key": "jun-interest",
+      "kind": "journal",
+      "date": "2026-06-30",
+      "posted_on": "2026-06-30",
+      "source": {"type":"journal_draft","id":63,"event":"posted"},
+      "memo": "Savings interest, April to June",
+      "what": "Interest earned on savings.",
+      "lines": [
+        {"account":"1020","amount":2512},
+        {"account":"8010","amount":-2512}
+      ]
+    },
+    {
+      "key": "jun-utilities-accrual",
+      "kind": "journal",
+      "date": "2026-06-30",
+      "posted_on": "2026-06-30",
+      "source": {"type":"journal_draft","id":64,"event":"posted"},
+      "memo": "Accrued: workshop utilities, January to June, not yet billed",
+      "what": "An accrued expense: the half year's utilities were used but the bill has not come, so the expense is recorded now against a liability (accrued expenses).",
+      "lines": [
+        {"account":"6065","amount":110460},
+        {"account":"2300","amount":-110460}
+      ]
+    },
+    {
+      "key": "jun-month-end",
+      "kind": "journal",
+      "date": "2026-06-30",
+      "posted_on": "2026-06-30",
+      "source": {"type":"journal_draft","id":65,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, June",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "jul-utilities-accrual-reversed",
+      "kind": "reversal",
+      "date": "2026-07-01",
+      "posted_on": "2026-07-01",
+      "source": {"type":"ledger_entry","id":66,"event":"reversed"},
+      "memo": "Reverses June's accrued utilities",
+      "what": "The accrual is reversed on the first day of the new month, so the bill, when it comes, is not counted twice.",
+      "reverses": "jun-utilities-accrual"
+    },
+    {
+      "key": "jul-utilities-bill",
+      "kind": "journal",
+      "date": "2026-07-08",
+      "posted_on": "2026-07-08",
+      "source": {"type":"journal_draft","id":66,"event":"posted"},
+      "memo": "Cedar Lane Properties: workshop utilities, January to June",
+      "what": "The landlord's half-year utilities bill arrives, on account.",
+      "lines": [
+        {"account":"6065","amount":110460},
+        {"account":"2100","amount":-110460,"contact":"cedar"}
+      ]
+    },
+    {
+      "key": "jul-sales-tax",
+      "kind": "journal",
+      "date": "2026-07-20",
+      "posted_on": "2026-07-20",
+      "source": {"type":"journal_draft","id":67,"event":"posted"},
+      "memo": "Sales tax for April to June",
+      "what": "The quarter's sales tax collected is paid over.",
+      "lines": [
+        {"account":"2200","amount":6680},
+        {"account":"1010","amount":-6680}
+      ]
+    },
+    {
+      "key": "jul-received",
+      "kind": "journal",
+      "date": "2026-07-22",
+      "posted_on": "2026-07-22",
+      "source": {"type":"journal_draft","id":68,"event":"posted"},
+      "memo": "Payments received, July",
+      "what": "Customers pay what they were billed the month before.",
+      "lines": [
+        {"account":"1010","amount":275100},
+        {"account":"1200","amount":-176100,"contact":"hollis"},
+        {"account":"1200","amount":-49500,"contact":"westbrook"},
+        {"account":"1200","amount":-16500,"contact":"lindqvist"},
+        {"account":"1200","amount":-33000,"contact":"pinecrest"}
+      ]
+    },
+    {
+      "key": "jul-pay-utilities",
+      "kind": "journal",
+      "date": "2026-07-24",
+      "posted_on": "2026-07-24",
+      "source": {"type":"journal_draft","id":69,"event":"posted"},
+      "memo": "Paid Cedar Lane's utilities bill",
+      "what": "The utilities bill is paid.",
+      "lines": [
+        {"account":"2100","amount":110460,"contact":"cedar"},
+        {"account":"1010","amount":-110460}
+      ]
+    },
+    {
+      "key": "jul-card-and-parts",
+      "kind": "journal",
+      "date": "2026-07-26",
+      "posted_on": "2026-07-26",
+      "source": {"type":"journal_draft","id":70,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, July",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":13975,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"2010","amount":-22974},
+        {"account":"5010","amount":51590},
+        {"account":"2100","amount":-51590,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "jul-paid",
+      "kind": "journal",
+      "date": "2026-07-28",
+      "posted_on": "2026-07-28",
+      "source": {"type":"journal_draft","id":71,"event":"posted"},
+      "memo": "Paid from checking, July",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":2801,"contact":"northgate"},
+        {"account":"2700","amount":32199,"contact":"northgate"},
+        {"account":"2010","amount":25209},
+        {"account":"2100","amount":26840,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-373249}
+      ]
+    },
+    {
+      "key": "jul-billed",
+      "kind": "journal",
+      "date": "2026-07-31",
+      "posted_on": "2026-07-31",
+      "source": {"type":"journal_draft","id":72,"event":"posted"},
+      "memo": "Work billed, July",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":16500,"contact":"okafor"},
+        {"account":"1200","amount":70680,"contact":"pinecrest"},
+        {"account":"1200","amount":254120,"contact":"lindqvist"},
+        {"account":"4010","amount":-16500},
+        {"account":"4020","amount":-233000},
+        {"account":"4030","amount":-85000},
+        {"account":"2200","amount":-6800}
+      ]
+    },
+    {
+      "key": "jul-month-end",
+      "kind": "journal",
+      "date": "2026-07-31",
+      "posted_on": "2026-07-31",
+      "source": {"type":"journal_draft","id":73,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, July",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "aug-transfer",
+      "kind": "journal",
+      "date": "2026-08-03",
+      "posted_on": "2026-08-03",
+      "source": {"type":"journal_draft","id":74,"event":"posted"},
+      "memo": "Moved money from savings to checking",
+      "what": "A transfer between two of the business's own accounts: no income, no expense.",
+      "lines": [
+        {"account":"1010","amount":400000},
+        {"account":"1020","amount":-400000}
+      ]
+    },
+    {
+      "key": "aug-received",
+      "kind": "journal",
+      "date": "2026-08-22",
+      "posted_on": "2026-08-22",
+      "source": {"type":"journal_draft","id":75,"event":"posted"},
+      "memo": "Payments received, August",
+      "what": "Customers pay what they were billed the month before.",
+      "lines": [
+        {"account":"1010","amount":341300},
+        {"account":"1200","amount":-16500,"contact":"okafor"},
+        {"account":"1200","amount":-70680,"contact":"pinecrest"},
+        {"account":"1200","amount":-254120,"contact":"lindqvist"}
+      ]
+    },
+    {
+      "key": "aug-card-and-parts",
+      "kind": "journal",
+      "date": "2026-08-26",
+      "posted_on": "2026-08-26",
+      "source": {"type":"journal_draft","id":76,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, August",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":15830,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"6050","amount":5215},
+        {"account":"2010","amount":-30044},
+        {"account":"5010","amount":30125},
+        {"account":"2100","amount":-30125,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "aug-paid",
+      "kind": "journal",
+      "date": "2026-08-28",
+      "posted_on": "2026-08-28",
+      "source": {"type":"journal_draft","id":77,"event":"posted"},
+      "memo": "Paid from checking, August",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":2640,"contact":"northgate"},
+        {"account":"2700","amount":32360,"contact":"northgate"},
+        {"account":"2010","amount":22974},
+        {"account":"2100","amount":51590,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-395764}
+      ]
+    },
+    {
+      "key": "aug-billed",
+      "kind": "journal",
+      "date": "2026-08-31",
+      "posted_on": "2026-08-31",
+      "source": {"type":"journal_draft","id":78,"event":"posted"},
+      "memo": "Work billed, August",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":264960,"contact":"hollis"},
+        {"account":"1200","amount":33000,"contact":"westbrook"},
+        {"account":"1200","amount":49500,"contact":"pinecrest"},
+        {"account":"4010","amount":-280500},
+        {"account":"4020","amount":-54000},
+        {"account":"4030","amount":-12000},
+        {"account":"2200","amount":-960}
+      ]
+    },
+    {
+      "key": "aug-month-end",
+      "kind": "journal",
+      "date": "2026-08-31",
+      "posted_on": "2026-08-31",
+      "source": {"type":"journal_draft","id":79,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, August",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "sep-received",
+      "kind": "journal",
+      "date": "2026-09-22",
+      "posted_on": "2026-09-22",
+      "source": {"type":"journal_draft","id":80,"event":"posted"},
+      "memo": "Payments received, September",
+      "what": "Customers pay what they were billed the month before.",
+      "lines": [
+        {"account":"1010","amount":347460},
+        {"account":"1200","amount":-264960,"contact":"hollis"},
+        {"account":"1200","amount":-33000,"contact":"westbrook"},
+        {"account":"1200","amount":-49500,"contact":"pinecrest"}
+      ]
+    },
+    {
+      "key": "sep-card-and-parts",
+      "kind": "journal",
+      "date": "2026-09-26",
+      "posted_on": "2026-09-26",
+      "source": {"type":"journal_draft","id":81,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, September",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":17645,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"6070","amount":12000},
+        {"account":"2010","amount":-38644},
+        {"account":"5010","amount":46280},
+        {"account":"2100","amount":-46280,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "sep-paid",
+      "kind": "journal",
+      "date": "2026-09-28",
+      "posted_on": "2026-09-28",
+      "source": {"type":"journal_draft","id":82,"event":"posted"},
+      "memo": "Paid from checking, September",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":2478,"contact":"northgate"},
+        {"account":"2700","amount":32522,"contact":"northgate"},
+        {"account":"2010","amount":30044},
+        {"account":"2100","amount":30125,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-381369}
+      ]
+    },
+    {
+      "key": "sep-billed",
+      "kind": "journal",
+      "date": "2026-09-30",
+      "posted_on": "2026-09-30",
+      "source": {"type":"journal_draft","id":83,"event":"posted"},
+      "memo": "Work billed, September",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":383280,"contact":"hollis"},
+        {"account":"1200","amount":92860,"contact":"westbrook"},
+        {"account":"1200","amount":16500,"contact":"okafor"},
+        {"account":"1200","amount":16500,"contact":"lindqvist"},
+        {"account":"4010","amount":-198000},
+        {"account":"4020","amount":-262000},
+        {"account":"4030","amount":-45500},
+        {"account":"2200","amount":-3640}
+      ]
+    },
+    {
+      "key": "sep-interest",
+      "kind": "journal",
+      "date": "2026-09-30",
+      "posted_on": "2026-09-30",
+      "source": {"type":"journal_draft","id":84,"event":"posted"},
+      "memo": "Savings interest, July to September",
+      "what": "Interest earned on savings.",
+      "lines": [
+        {"account":"1020","amount":1987},
+        {"account":"8010","amount":-1987}
+      ]
+    },
+    {
+      "key": "sep-month-end",
+      "kind": "journal",
+      "date": "2026-09-30",
+      "posted_on": "2026-09-30",
+      "source": {"type":"journal_draft","id":85,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, September",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "oct-sales-tax",
+      "kind": "journal",
+      "date": "2026-10-20",
+      "posted_on": "2026-10-20",
+      "source": {"type":"journal_draft","id":86,"event":"posted"},
+      "memo": "Sales tax for July to September",
+      "what": "The quarter's sales tax collected is paid over.",
+      "lines": [
+        {"account":"2200","amount":11400},
+        {"account":"1010","amount":-11400}
+      ]
+    },
+    {
+      "key": "oct-received",
+      "kind": "journal",
+      "date": "2026-10-22",
+      "posted_on": "2026-10-22",
+      "source": {"type":"journal_draft","id":87,"event":"posted"},
+      "memo": "Payments received, October",
+      "what": "Customers pay what they were billed the month before.",
+      "lines": [
+        {"account":"1010","amount":509140},
+        {"account":"1200","amount":-383280,"contact":"hollis"},
+        {"account":"1200","amount":-92860,"contact":"westbrook"},
+        {"account":"1200","amount":-16500,"contact":"okafor"},
+        {"account":"1200","amount":-16500,"contact":"lindqvist"}
+      ]
+    },
+    {
+      "key": "oct-card-and-parts",
+      "kind": "journal",
+      "date": "2026-10-26",
+      "posted_on": "2026-10-26",
+      "source": {"type":"journal_draft","id":88,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, October",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":18120,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"2010","amount":-27119},
+        {"account":"5010","amount":38815},
+        {"account":"2100","amount":-38815,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "oct-paid",
+      "kind": "journal",
+      "date": "2026-10-28",
+      "posted_on": "2026-10-28",
+      "source": {"type":"journal_draft","id":89,"event":"posted"},
+      "memo": "Paid from checking, October",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":2315,"contact":"northgate"},
+        {"account":"2700","amount":32685,"contact":"northgate"},
+        {"account":"2010","amount":38644},
+        {"account":"2100","amount":46280,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-406124}
+      ]
+    },
+    {
+      "key": "oct-billed",
+      "kind": "journal",
+      "date": "2026-10-31",
+      "posted_on": "2026-10-31",
+      "source": {"type":"journal_draft","id":90,"event":"posted"},
+      "memo": "Work billed, October",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":49500,"contact":"westbrook"},
+        {"account":"1200","amount":106720,"contact":"hollis"},
+        {"account":"1200","amount":87920,"contact":"pinecrest"},
+        {"account":"1200","amount":107640,"contact":"okafor"},
+        {"account":"4010","amount":-165000},
+        {"account":"4020","amount":-129000},
+        {"account":"4030","amount":-53500},
+        {"account":"2200","amount":-4280}
+      ]
+    },
+    {
+      "key": "oct-month-end",
+      "kind": "journal",
+      "date": "2026-10-31",
+      "posted_on": "2026-10-31",
+      "source": {"type":"journal_draft","id":91,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, October",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "nov-received",
+      "kind": "journal",
+      "date": "2026-11-22",
+      "posted_on": "2026-11-22",
+      "source": {"type":"journal_draft","id":92,"event":"posted"},
+      "memo": "Payments received, November",
+      "what": "Customers pay what they were billed the month before.",
+      "lines": [
+        {"account":"1010","amount":351780},
+        {"account":"1200","amount":-49500,"contact":"westbrook"},
+        {"account":"1200","amount":-106720,"contact":"hollis"},
+        {"account":"1200","amount":-87920,"contact":"pinecrest"},
+        {"account":"1200","amount":-107640,"contact":"okafor"}
+      ]
+    },
+    {
+      "key": "nov-card-and-parts",
+      "kind": "journal",
+      "date": "2026-11-26",
+      "posted_on": "2026-11-26",
+      "source": {"type":"journal_draft","id":93,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, November",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":16685,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"6050","amount":2760},
+        {"account":"2010","amount":-28444},
+        {"account":"5010","amount":25560},
+        {"account":"2100","amount":-25560,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "nov-paid",
+      "kind": "journal",
+      "date": "2026-11-28",
+      "posted_on": "2026-11-28",
+      "source": {"type":"journal_draft","id":94,"event":"posted"},
+      "memo": "Paid from checking, November",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":2152,"contact":"northgate"},
+        {"account":"2700","amount":32848,"contact":"northgate"},
+        {"account":"2010","amount":27119},
+        {"account":"2100","amount":38815,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":200000},
+        {"account":"1010","amount":-387134}
+      ]
+    },
+    {
+      "key": "nov-billed",
+      "kind": "journal",
+      "date": "2026-11-30",
+      "posted_on": "2026-11-30",
+      "source": {"type":"journal_draft","id":95,"event":"posted"},
+      "memo": "Work billed, November",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":103740,"contact":"westbrook"},
+        {"account":"1200","amount":132000,"contact":"hollis"},
+        {"account":"1200","amount":33000,"contact":"pinecrest"},
+        {"account":"1200","amount":28700,"contact":"lindqvist"},
+        {"account":"4010","amount":-264000},
+        {"account":"4020","amount":-27500},
+        {"account":"4030","amount":-5500},
+        {"account":"2200","amount":-440}
+      ]
+    },
+    {
+      "key": "nov-month-end",
+      "kind": "journal",
+      "date": "2026-11-30",
+      "posted_on": "2026-11-30",
+      "source": {"type":"journal_draft","id":96,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, November",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "dec-received",
+      "kind": "journal",
+      "date": "2026-12-22",
+      "posted_on": "2026-12-22",
+      "source": {"type":"journal_draft","id":97,"event":"posted"},
+      "memo": "Payments received, December",
+      "what": "Customers pay what they were billed the month before.",
+      "lines": [
+        {"account":"1010","amount":297440},
+        {"account":"1200","amount":-103740,"contact":"westbrook"},
+        {"account":"1200","amount":-132000,"contact":"hollis"},
+        {"account":"1200","amount":-33000,"contact":"pinecrest"},
+        {"account":"1200","amount":-28700,"contact":"lindqvist"}
+      ]
+    },
+    {
+      "key": "dec-card-and-parts",
+      "kind": "journal",
+      "date": "2026-12-26",
+      "posted_on": "2026-12-26",
+      "source": {"type":"journal_draft","id":98,"event":"posted"},
+      "memo": "Card charges and Keyline's parts bill, December",
+      "what": "The month's card charges and the month's parts bill, both owed, not yet paid.",
+      "lines": [
+        {"account":"6030","amount":14930,"contact":"corliss"},
+        {"account":"6060","amount":8999},
+        {"account":"2010","amount":-23929},
+        {"account":"5010","amount":28495},
+        {"account":"2100","amount":-28495,"contact":"keyline"}
+      ]
+    },
+    {
+      "key": "dec-paid",
+      "kind": "journal",
+      "date": "2026-12-28",
+      "posted_on": "2026-12-28",
+      "source": {"type":"journal_draft","id":99,"event":"posted"},
+      "memo": "Paid from checking, December",
+      "what": "Everything paid from checking this month in one entry: rent, the van loan (interest and principal), last month's card statement, last month's parts bill, the bank fee and the owner's draw.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"8510","amount":1988,"contact":"northgate"},
+        {"account":"2700","amount":33012,"contact":"northgate"},
+        {"account":"2010","amount":28444},
+        {"account":"2100","amount":25560,"contact":"keyline"},
+        {"account":"6040","amount":1200,"contact":"northgate"},
+        {"account":"3020","amount":250000},
+        {"account":"1010","amount":-425204}
+      ]
+    },
+    {
+      "key": "dec-billed",
+      "kind": "journal",
+      "date": "2026-12-31",
+      "posted_on": "2026-12-31",
+      "source": {"type":"journal_draft","id":100,"event":"posted"},
+      "memo": "Work billed, December",
+      "what": "Every invoice of the month in one entry: what each customer owes, by kind of work, with sales tax on the parts.",
+      "lines": [
+        {"account":"1200","amount":66000,"contact":"westbrook"},
+        {"account":"1200","amount":79980,"contact":"hollis"},
+        {"account":"1200","amount":49500,"contact":"pinecrest"},
+        {"account":"1200","amount":16500,"contact":"okafor"},
+        {"account":"4010","amount":-181500},
+        {"account":"4020","amount":-24000},
+        {"account":"4030","amount":-6000},
+        {"account":"2200","amount":-480}
+      ]
+    },
+    {
+      "key": "dec-interest",
+      "kind": "journal",
+      "date": "2026-12-31",
+      "posted_on": "2026-12-31",
+      "source": {"type":"journal_draft","id":101,"event":"posted"},
+      "memo": "Savings interest, October to December",
+      "what": "Interest earned on savings.",
+      "lines": [
+        {"account":"1020","amount":1521},
+        {"account":"8010","amount":-1521}
+      ]
+    },
+    {
+      "key": "dec-month-end",
+      "kind": "journal",
+      "date": "2026-12-31",
+      "posted_on": "2026-12-31",
+      "source": {"type":"journal_draft","id":102,"event":"posted"},
+      "memo": "Month end: insurance used and depreciation, December",
+      "what": "Insurance used and depreciation (the tools of the move-in $150.00, the press $40.00).",
+      "lines": [
+        {"account":"6020","amount":19000},
+        {"account":"1300","amount":-19000},
+        {"account":"6080","amount":19000},
+        {"account":"1510","amount":-19000}
+      ]
+    },
+    {
+      "key": "2027-jan-rent",
+      "kind": "journal",
+      "date": "2027-01-04",
+      "posted_on": "2027-01-13",
+      "source": {"type":"journal_draft","id":103,"event":"posted"},
+      "memo": "Workshop rent, January 2027",
+      "what": "The first entry of the new year.",
+      "lines": [
+        {"account":"6010","amount":85000,"contact":"cedar"},
+        {"account":"1010","amount":-85000}
+      ]
+    },
+    {
+      "key": "2027-jan-sales-tax",
+      "kind": "journal",
+      "date": "2027-01-20",
+      "posted_on": "2027-01-20",
+      "source": {"type":"journal_draft","id":104,"event":"posted"},
+      "memo": "Sales tax for October to December 2026",
+      "what": "The last quarter of 2026's sales tax is paid over in the new year.",
+      "lines": [
+        {"account":"2200","amount":5200},
+        {"account":"1010","amount":-5200}
+      ]
+    },
+    {
+      "key": "2026-dec-late-utilities",
+      "kind": "journal",
+      "date": "2026-12-31",
+      "posted_on": "2027-01-22",
+      "source": {"type":"journal_draft","id":105,"event":"posted"},
+      "memo": "Cedar Lane Properties: workshop utilities, July to December",
+      "what": "A late bill: it belongs to December 2026, which was closed, so the year is reopened with a reason, the bill is posted, and the year is closed again.",
+      "lines": [
+        {"account":"6065","amount":118735},
+        {"account":"2100","amount":-118735,"contact":"cedar"}
+      ]
+    }
+  ],
+  "lock_changes": [
+    {"key":"close-q1","after_entry":"mar-month-end","changed_on":"2026-04-14","kind":"close","closed_through":"2026-03-31","fiscal_year":null,"reason":null,"checklist":null},
+    {"key":"close-q2","after_entry":"jul-utilities-bill","changed_on":"2026-07-14","kind":"close","closed_through":"2026-06-30","fiscal_year":null,"reason":null,"checklist":null},
+    {"key":"close-q3","after_entry":"sep-month-end","changed_on":"2026-10-14","kind":"close","closed_through":"2026-09-30","fiscal_year":null,"reason":null,"checklist":null},
+    {
+      "key": "year-close-2026",
+      "after_entry": "dec-month-end",
+      "changed_on": "2027-01-12",
+      "kind": "year_close",
+      "closed_through": "2026-12-31",
+      "fiscal_year": 2026,
+      "reason": null,
+      "checklist": {"trial_balance_balances":true,"drafts_dated_in_year":0,"opening_entry_exists":true,"fingerprint_check_passes":true}
+    },
+    {
+      "key": "reopen-2026",
+      "after_entry": "2027-jan-sales-tax",
+      "changed_on": "2027-01-22",
+      "kind": "reopen",
+      "closed_through": "2026-11-30",
+      "fiscal_year": 2026,
+      "reason": "Cedar Lane Properties' utilities bill for July to December 2026 arrived after the year was closed.",
+      "checklist": null
+    },
+    {
+      "key": "year-close-2026-again",
+      "after_entry": "2026-dec-late-utilities",
+      "changed_on": "2027-01-22",
+      "kind": "year_close",
+      "closed_through": "2026-12-31",
+      "fiscal_year": 2026,
+      "reason": null,
+      "checklist": {"trial_balance_balances":true,"drafts_dated_in_year":0,"opening_entry_exists":true,"fingerprint_check_passes":true}
+    }
+  ],
+  "not_posted": [
+    {
+      "key": "before-start",
+      "after": "jan-sales-tax",
+      "attempted_on": "2026-01-20",
+      "action": "post",
+      "date": "2025-12-31",
+      "memo": "A December 2025 fuel charge found late",
+      "lines": [
+        {"account":"6030","amount":4130,"contact":"corliss"},
+        {"account":"2010","amount":-4130}
+      ],
+      "outcome": "refused",
+      "refused_because": ["before_books_start"],
+      "about": "Dated before the books' start date (the opening entry's date); only the opening entry may be."
+    },
+    {
+      "key": "reversal-before-original",
+      "after": "mar-press",
+      "attempted_on": "2026-03-10",
+      "action": "reverse",
+      "reverses": "mar-press",
+      "date": "2026-03-05",
+      "outcome": "refused",
+      "refused_because": ["reversal_before_original"],
+      "about": "A reversal is dated on or after the entry it reverses."
+    },
+    {
+      "key": "second-reversal",
+      "after": "feb-fuel-corrected",
+      "attempted_on": "2026-02-26",
+      "action": "reverse",
+      "reverses": "feb-fuel-mistake",
+      "date": "2026-02-26",
+      "outcome": "refused",
+      "refused_because": ["already_reversed"],
+      "about": "One reversal per entry."
+    },
+    {
+      "key": "on-the-lock-date",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-20",
+      "action": "post",
+      "date": "2026-03-31",
+      "memo": "Fuel, Corliss Fuel and Auto, found on the March statement late",
+      "lines": [
+        {"account":"6030","amount":3850,"contact":"corliss"},
+        {"account":"2010","amount":-3850}
+      ],
+      "outcome": "refused",
+      "refused_because": ["date_in_closed_books"],
+      "about": "Dated on the lock date itself (closed through March 31): on or before it is refused."
+    },
+    {
+      "key": "reverse-into-closed",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-20",
+      "action": "reverse",
+      "reverses": "feb-card",
+      "date": "2026-03-20",
+      "outcome": "refused",
+      "refused_because": ["date_in_closed_books"],
+      "about": "A reversal may not be dated in closed books."
+    },
+    {
+      "key": "reverse-opening-entry",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-20",
+      "action": "reverse",
+      "reverses": "opening",
+      "date": "2026-04-20",
+      "outcome": "refused",
+      "refused_because": ["opening_entry_locked"],
+      "about": "Once the start date is in closed books the opening entry is corrected by ordinary journal entries, never reversed."
+    },
+    {
+      "key": "unbalanced",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-21",
+      "action": "post",
+      "date": "2026-04-21",
+      "memo": "Printer ink",
+      "lines": [
+        {"account":"6050","amount":2500},
+        {"account":"2010","amount":-2400}
+      ],
+      "outcome": "refused",
+      "refused_because": ["unbalanced"],
+      "about": "Out of balance by $1.00."
+    },
+    {
+      "key": "one-line",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-21",
+      "action": "post",
+      "date": "2026-04-21",
+      "memo": "Printer ink",
+      "lines": [
+        {"account":"6050","amount":2500}
+      ],
+      "outcome": "refused",
+      "refused_because": ["fewer_than_two_lines","unbalanced"],
+      "about": "One line cannot balance."
+    },
+    {
+      "key": "zero-line",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-21",
+      "action": "post",
+      "date": "2026-04-21",
+      "memo": "Printer ink",
+      "lines": [
+        {"account":"6050","amount":2500},
+        {"account":"2010","amount":-2500},
+        {"account":"6040","amount":0}
+      ],
+      "outcome": "refused",
+      "refused_because": ["zero_amount"],
+      "about": "Balanced, but a line of $0.00."
+    },
+    {
+      "key": "unknown-account",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-21",
+      "action": "post",
+      "date": "2026-04-21",
+      "memo": "Printer ink",
+      "lines": [
+        {"account":"6999","amount":2500},
+        {"account":"2010","amount":-2500}
+      ],
+      "outcome": "refused",
+      "refused_because": ["unknown_account"],
+      "about": "Account 6999 is not in the chart."
+    },
+    {
+      "key": "retired-account",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-21",
+      "action": "post",
+      "date": "2026-04-21",
+      "memo": "Spring piano fair table",
+      "lines": [
+        {"account":"6110","amount":7500},
+        {"account":"2010","amount":-7500}
+      ],
+      "outcome": "refused",
+      "refused_because": ["retired_account"],
+      "about": "6110 Trade show fees was retired on February 1, 2026 with nothing posted to it."
+    },
+    {
+      "key": "repeated-source",
+      "after": "apr-sales-tax",
+      "attempted_on": "2026-04-21",
+      "action": "repost",
+      "source_of": "jan-westbrook",
+      "outcome": "returns_existing",
+      "refused_because": [],
+      "about": "The same source event (the draft of January 9's Westbrook invoice, posted) sent again, as a double click or a retried request would: the entry already posted is returned and nothing is written, no number taken."
+    },
+    {
+      "key": "close-mid-month",
+      "after": "may-month-end",
+      "attempted_on": "2026-06-02",
+      "action": "close",
+      "closed_through": "2026-05-15",
+      "outcome": "refused",
+      "refused_because": ["not_a_month_end"],
+      "about": "The books close through the end of a month only."
+    },
+    {
+      "key": "december-after-year-close",
+      "after": "2027-jan-sales-tax",
+      "attempted_on": "2027-01-21",
+      "action": "post",
+      "date": "2026-12-31",
+      "memo": "Cedar Lane Properties: workshop utilities, July to December",
+      "lines": [
+        {"account":"6065","amount":118735},
+        {"account":"2100","amount":-118735,"contact":"cedar"}
+      ],
+      "outcome": "refused",
+      "refused_because": ["date_in_closed_books"],
+      "about": "The year is closed through December 31, 2026: the late bill is refused until the year is reopened."
+    },
+    {
+      "key": "reopen-without-reason",
+      "after": "2027-jan-sales-tax",
+      "attempted_on": "2027-01-21",
+      "action": "reopen",
+      "closed_through": "2026-11-30",
+      "reason": "",
+      "outcome": "refused",
+      "refused_because": ["reason_required"],
+      "about": "Reopening needs a reason."
+    }
+  ],
+  "report_dates": {
+    "as_of": ["2026-01-01","2026-01-31","2026-02-28","2026-03-31","2026-04-30","2026-05-31","2026-06-30","2026-07-31","2026-08-31","2026-09-30","2026-10-31","2026-11-30","2026-12-31","2027-01-31"],
+    "periods": [
+      {"label":"2026-01","from":"2026-01-01","to":"2026-01-31"},
+      {"label":"2026-02","from":"2026-02-01","to":"2026-02-28"},
+      {"label":"2026-03","from":"2026-03-01","to":"2026-03-31"},
+      {"label":"2026-04","from":"2026-04-01","to":"2026-04-30"},
+      {"label":"2026-05","from":"2026-05-01","to":"2026-05-31"},
+      {"label":"2026-06","from":"2026-06-01","to":"2026-06-30"},
+      {"label":"2026-07","from":"2026-07-01","to":"2026-07-31"},
+      {"label":"2026-08","from":"2026-08-01","to":"2026-08-31"},
+      {"label":"2026-09","from":"2026-09-01","to":"2026-09-30"},
+      {"label":"2026-10","from":"2026-10-01","to":"2026-10-31"},
+      {"label":"2026-11","from":"2026-11-01","to":"2026-11-30"},
+      {"label":"2026-12","from":"2026-12-01","to":"2026-12-31"},
+      {"label":"2026-Q1","from":"2026-01-01","to":"2026-03-31"},
+      {"label":"2026-Q2","from":"2026-04-01","to":"2026-06-30"},
+      {"label":"2026-Q3","from":"2026-07-01","to":"2026-09-30"},
+      {"label":"2026-Q4","from":"2026-10-01","to":"2026-12-31"},
+      {"label":"2026","from":"2026-01-01","to":"2026-12-31"},
+      {"label":"2027-01","from":"2027-01-01","to":"2027-01-31"}
+    ],
+    "ledger_ranges": [
+      {"from":"2026-01-01","to":"2026-12-31"},
+      {"from":"2027-01-01","to":"2027-01-31"}
+    ],
+    "equation_days": {"from":"2026-01-01","to":"2027-01-31"}
+  }
+}
