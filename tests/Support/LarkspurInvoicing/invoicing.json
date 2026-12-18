@@ -1,0 +1,1252 @@
+{
+    "about": "SYNTHETIC. Larkspur Piano Service and every name, figure and event here are invented for Anvil Books' tests; nothing is taken from any real business or person. The input of the invoicing fixture (BOOKS_0.7_INVOICING_PLAN.md, section L): what Odile does in Anvil from February 1 to April 30, 2027, continuing the ledger fixture ../LarkspurYear, which is read and never changed. Money is whole cents in integers; quantities are strings with four decimal places. \"setup\" is what is entered on the invoicing start date; \"events\" are the documents and other actions in the order they are done, each with the date it carries; \"lock_changes\" are the closes, each placed after an event; \"not_posted\" are the attempts that must be refused (or, for a repeated form or issue, answered with the document already made), kept apart: each names in \"after\" the event (or lock change) it follows, and an attempt after an event comes before any lock change placed after that same event. \"conventions\" holds, in one place, every choice the plan left open. expectations.php beside it works out every expected figure (expected.json); WORKED.md shows the working by hand.",
+    "continues": {
+        "fixture": "LarkspurYear",
+        "entries_before": 112,
+        "last_entry_number": "J-0111",
+        "journal_drafts_before": 108,
+        "closed_through": "2026-12-31"
+    },
+    "conventions": {
+        "about": "Choices the invoicing plan leaves open, or where it is silent, assumed here and nowhere else. expectations.php reads what it can from here; each is said in WORKED.md with its key.",
+        "document_ids": "Each document table numbers its rows 1, 2, 3 ... in the order they are written; the four carried-in invoices are invoices 1 to 4, written at setup before any issued invoice, so INV-1045 is invoice 5. A refused attempt writes nothing and uses no id. (An engine may skip an auto-increment id after a rolled-back insert: tests should find documents by number or key, not by id.)",
+        "entry_numbers": "Every document's entry, every void's reversal and the journal entry take the ledger's entry sequence (J-), continuing after J-0111; entry ids continue after 112 (the invoicing plan's framework ask 5: J- means ledger entry, only the opening entry has its own).",
+        "sequence_for_kind": {
+            "invoice": "journal",
+            "credit_note": "journal",
+            "customer_payment": "journal",
+            "customer_refund": "journal",
+            "write_off": "journal",
+            "reversal": "journal",
+            "journal": "journal"
+        },
+        "document_sequences": "Invoices: prefix INV-, four digits, no yearly reset, set forward at setup to continue at 1045. Credit notes: prefix CN-, four digits, no yearly reset, from CN-0001. A number is taken only when a document is issued; a refused issue takes none.",
+        "sources": "Each document's entry has the source the plan's section G names (invoice / credit_note / customer_payment / customer_refund / write_off, the document's id, issued / received / paid / written_off). A void is the framework's reversal (ledger_entry, the reversed entry's id, reversed). The journal entry paying the sales tax is (journal_draft, 109, posted): the year's drafts were 1 to 108.",
+        "memos": {
+            "about": "An entry's memo is written by the document from these patterns; {ref} is the method and reference (\", check 2231\", \", cash\", \", bank transfer Transfer 0303\"). The plan gives no wording.",
+            "invoice": "Invoice {number}, {customer}",
+            "credit_note": "Credit note {number} on {invoice}, {customer}",
+            "customer_payment": "Payment from {customer}{ref}",
+            "customer_refund": "Refund to {customer}{ref}",
+            "write_off": "Write-off of {invoice}, {customer}",
+            "void": "Void of {document}: {reason}",
+            "payment_label": "payment {id} from {customer}"
+        },
+        "method_labels": {
+            "check": "check",
+            "cash": "cash",
+            "bank_transfer": "bank transfer",
+            "card": "card",
+            "other": "other"
+        },
+        "line_order": "An entry's lines are in the order of the plan's section G table: for an invoice, receivables, then each income account in code order, then sales tax; for a credit note, each income account in code order, sales tax, then receivables; a payment, the bank account then receivables; a refund, receivables then the bank account; a write-off, the expense then receivables. A reversal turns every line around in the same order.",
+        "contacts_on_document_lines": "Only the receivables line names the customer; the bank, income, sales tax and bad debts lines name none, as the year's payments and billing entries name none there.",
+        "item_copies": "A line made from an item keeps the item's account and taxable choice unchanged; its description and, for an item priced each time (unit price 0), its unit price are typed. The discount line is a free-text line (no item).",
+        "due_dates": "Due date = issue date + the customer's terms in calendar days; no customer has terms of its own, so every invoice is net 30 (the install's default). Carried-in invoices keep the due date they had (January 30, 2027).",
+        "overdue_and_aging": "An invoice is overdue from the day after its due date (due today is not overdue). Days past due = the date less the due date. Aging buckets: current (not past due), 1 to 30, 31 to 60, 61 to 90 and over 90 days past due, so an invoice exactly 90 days past due is in 61 to 90. A customer's unapplied credit is its own column (a minus), so the aging's total equals receivables.",
+        "status_order": "One status per invoice, the first that applies: void (voided on or before the date), written off (a standing write-off on or before the date), paid (open balance zero), overdue, part paid (something applied), open.",
+        "open_balance_on_a_date": "An invoice's open balance on a date is its total less every application dated on or before that date (payments, credit notes, write-offs, and releases as minus applications); from its void's date it is zero.",
+        "customer_credit": "A customer's credit on a date is, over its payments and credit notes not voided by then, each one's amount less what it has applied and less what refunds drew from it. Applying credit and refunds draw from the oldest credit first (by the date of the payment or credit note, then its id); the plan says oldest first for applying credit and nothing for refunds, so refunds follow the same rule.",
+        "credit_note_tax": "A credit note's tax is its taxable amount times the invoice's rate (its copy), rounded half up once, but never more than the invoice's tax not yet credited; when it takes the invoice's whole taxable amount not yet credited, its tax is exactly the tax not yet credited (section D). It is applied to its invoice at once, on its date, up to the invoice's open balance; any rest is the customer's credit.",
+        "exempt_sales": "For a tax-exempt customer, taxable lines are reported as exempt sales: the document's taxable amount is zero and its exempt amount is what those lines add up to. Lines not marked taxable are non-taxable sales.",
+        "tax_rates": "The 8% rate (starts January 1, 2026) is entered at setup; the 8.25% rate (starts April 1, 2027) is entered on March 30, 2027. An invoice takes the rate whose start date is the latest on or before its issue date, among the rates entered by the day it is issued.",
+        "void_and_copy": "\"Void and copy to a new draft\" voids first, then makes the draft; the copy is corrected and issued the same day.",
+        "applications_and_the_lock": "Applications (and releases) obey the lock date as postings do. A payment's applications carry its date; a credit note's, its date; an apply-credit, the date the person gives; a release, the void's date.",
+        "write_off_amount": "A write-off's amount is the invoice's open balance when it is recorded, not typed; its date is on or after the invoice's date and its last application.",
+        "carried_in": "Carried-in invoices have no lines, no tax and no entry; their old numbers (1041 to 1044) are kept as text. On the day before the invoicing start date each customer's carried-in invoices less carried-in credits (none) equal receivables by contact.",
+        "journal_to_receivables": "From the invoicing start date a journal entry with a line on the receivables account is refused, whatever its other lines; documents are not journal entries and post to receivables as section G says.",
+        "request_keys": "Every one-step form carries a request key; in this fixture the key is the event's own key (the app's are 32 lower-case hex characters). A form sent again with the same key returns the first document; a draft issued again returns the invoice it became.",
+        "drafts": "Invoice drafts are numbered 1, 2, 3 ... in the order they are made: drafts 1 to 10 become INV-1045 to INV-1054 (draft 7 was first tried with a closed date); draft 11, the zero-total invoice, is refused and then discarded.",
+        "statements": "A statement lists every document that moved the customer's balance between the two dates (invoices, voids, payments, payment voids, credit notes, refunds, write-offs), in date and then entry order, with the balance before and after. Applying credit moves no balance and is not a line.",
+        "sales_tax_summary": "For a period: invoices issued in it (by issue date), less credit notes dated in it, less voids dated in it (each void at the voided invoice's figures and rate, whatever the invoice's date). Each of taxable, exempt and non-taxable sales and the tax is shown that way, the tax by rate. The account check compares the net tax with the movement of 2200 from document entries in the period; any other movement (a journal entry) is named.",
+        "cash_basis": "The cash-basis figures (V17) come from the applications alone. Only applications from payments are cash; a credit note's or a write-off's application counts nothing. A payment's application to an invoice is split over the invoice's posted income and tax lines less the credit notes against it dated on or before the application, by largest remainder, ties to the earlier account in code order (section E). A release turns around the split of the application it releases. Applying credit later counts on the application's date. Payments received and kept as credit, and refunds, are customer deposits, not income. Receipts on carried-in invoices are shown on their own line, unsplit: those invoices have no lines.",
+        "tax_payment_journal": "The first quarter's sales tax is paid over by a journal entry (journal_draft 109) dated and posted April 20, 2027, as the year's fixture pays each quarter's tax.",
+        "new_account": "6090 Bad debts (expense, subtype expense, role bad_debts) is added to the chart at setup, February 1, 2027. The year's 33 accounts are unchanged.",
+        "order_of_the_closes": "The plan's table lists \"Close through February 28\" (March 12) after event 9, but events 10 to 13 are dated March 3 to 10: the close is placed where its date puts it, after the payment of March 10. The close through March 31 is on April 14, after the payments of April 10.",
+        "the_new_period_only": "The period holds the invoicing documents, the voids, the tax rate change, the two closes and the first quarter's sales tax payment, and nothing else of the business (no rent, bills or depreciation), so its net income is the documents' alone. Every report is drawn from the ledger as it finally stands, as in the year's fixture.",
+        "refusal_reasons": {
+            "date_in_closed_books": "The document, application, void or entry is dated on or before the lock date.",
+            "before_invoicing_start": "A document is dated before the invoicing start date.",
+            "no_lines": "The invoice or credit note has no line.",
+            "zero_line": "A line's amount is $0.00.",
+            "quantity_not_above_zero": "A line's quantity is zero or less.",
+            "account_not_income": "A line's account is not an income account in the chart.",
+            "total_not_above_zero": "The document's total is $0.00 or less.",
+            "taxable_below_zero": "The taxable amount is below zero.",
+            "due_before_issue": "The due date is before the issue date.",
+            "no_tax_rate": "A taxable line for a customer who is not exempt, and no sales tax rate in force on the issue date.",
+            "not_a_customer": "The contact is not a customer.",
+            "amount_not_above_zero": "The amount is $0.00 or less.",
+            "account_not_bank": "The money account is not of subtype bank.",
+            "invoice_other_customer": "An application names another customer's invoice.",
+            "invoice_void": "The invoice is void.",
+            "write_off_stands": "A write-off of the invoice stands: it takes no payment, credit or void until the write-off is undone.",
+            "application_over_open_balance": "More is applied to an invoice than its open balance.",
+            "applications_over_payment": "The amounts applied add up to more than the payment.",
+            "leftover_not_kept_as_credit": "The payment is more than what it applies and \"Keep as credit\" is not ticked.",
+            "application_before_document_date": "An application is dated before the invoice's date or before the date of the payment or credit note it comes from.",
+            "application_over_credit": "More credit is applied than the customer has, on the application's date or now.",
+            "credit_note_over_invoice": "The credit note's total, with the invoice's earlier credit notes, is more than the invoice's total.",
+            "refund_over_credit": "The refund is more than the customer's credit.",
+            "credit_note_names_invoice": "A credit note that is not void names the invoice: void the credit note first.",
+            "already_void": "The document is void already.",
+            "void_before_document_date": "The void is dated before the document.",
+            "credit_below_zero": "Voiding the payment would leave the customer's credit below zero (its credit was refunded or applied elsewhere).",
+            "write_off_date_too_early": "The write-off is dated before the invoice or its last application.",
+            "account_not_expense": "The write-off's account is not an expense account.",
+            "journal_to_receivables": "From the invoicing start date a journal entry may not post to the receivables account: \"Receivables move only through invoices, credit notes, payments, refunds and write-offs\".",
+            "fewer_than_two_lines": "The entry has fewer than two lines.",
+            "zero_amount": "A line is $0.00.",
+            "unbalanced": "The lines do not add up to zero.",
+            "unknown_account": "A line names an account that is not in the chart.",
+            "contact_required": "A line on receivables or payables names no contact."
+        },
+        "refusal_reasons_when_several_apply": "An attempt that breaks more than one rule lists every rule it breaks; the engine may give any one of them."
+    },
+    "setup": {
+        "date": "2027-02-01",
+        "invoicing_start_date": "2027-02-01",
+        "default_terms_days": 30,
+        "invoice_note": "Thank you. Please pay by the due date shown.",
+        "sequences": {
+            "invoice": {
+                "prefix": "INV-",
+                "padding": 4,
+                "yearly_reset": false,
+                "next_number": 1045
+            },
+            "credit_note": {
+                "prefix": "CN-",
+                "padding": 4,
+                "yearly_reset": false,
+                "next_number": 1
+            }
+        },
+        "new_accounts": [
+            {
+                "code": "6090",
+                "name": "Bad debts",
+                "type": "expense",
+                "subtype": "expense",
+                "contra": false,
+                "role": "bad_debts",
+                "added_on": "2027-02-01"
+            }
+        ],
+        "customers": [
+            {
+                "contact": "westbrook",
+                "terms_days": null,
+                "tax_exempt": false,
+                "tax_exempt_note": null
+            },
+            {
+                "contact": "hollis",
+                "terms_days": null,
+                "tax_exempt": true,
+                "tax_exempt_note": "Exemption certificate on file, January 2027"
+            },
+            {
+                "contact": "okafor",
+                "terms_days": null,
+                "tax_exempt": false,
+                "tax_exempt_note": null
+            },
+            {
+                "contact": "lindqvist",
+                "terms_days": null,
+                "tax_exempt": false,
+                "tax_exempt_note": null
+            },
+            {
+                "contact": "pinecrest",
+                "terms_days": null,
+                "tax_exempt": false,
+                "tax_exempt_note": null
+            }
+        ],
+        "items": [
+            {
+                "key": "tuning",
+                "name": "Tuning",
+                "description": "Piano tuning",
+                "unit_price": 16500,
+                "account": "4010",
+                "taxable": false
+            },
+            {
+                "key": "repair-labor",
+                "name": "Repair labor per hour",
+                "description": "Repair labor, per hour",
+                "unit_price": 8667,
+                "account": "4020",
+                "taxable": false
+            },
+            {
+                "key": "regulation",
+                "name": "Regulation",
+                "description": "Action regulation, priced each time",
+                "unit_price": 0,
+                "account": "4020",
+                "taxable": false
+            },
+            {
+                "key": "parts",
+                "name": "Parts",
+                "description": "Parts, priced each time",
+                "unit_price": 0,
+                "account": "4030",
+                "taxable": true
+            }
+        ],
+        "tax_rates": [
+            {
+                "id": 1,
+                "name": "Sales tax",
+                "rate_millionths": 80000,
+                "starts_on": "2026-01-01",
+                "entered_on": "2027-02-01"
+            }
+        ],
+        "carried_in": [
+            {
+                "key": "ci-1041",
+                "contact": "westbrook",
+                "old_number": "1041",
+                "issue_date": "2026-12-31",
+                "due_date": "2027-01-30",
+                "amount": 66000
+            },
+            {
+                "key": "ci-1042",
+                "contact": "hollis",
+                "old_number": "1042",
+                "issue_date": "2026-12-31",
+                "due_date": "2027-01-30",
+                "amount": 79980
+            },
+            {
+                "key": "ci-1043",
+                "contact": "okafor",
+                "old_number": "1043",
+                "issue_date": "2026-12-31",
+                "due_date": "2027-01-30",
+                "amount": 16500
+            },
+            {
+                "key": "ci-1044",
+                "contact": "pinecrest",
+                "old_number": "1044",
+                "issue_date": "2026-12-31",
+                "due_date": "2027-01-30",
+                "amount": 49500
+            }
+        ],
+        "carried_in_credits": [],
+        "what": "Odile starts invoicing in Anvil on February 1, 2027. She enters her four unpaid December invoices from the spreadsheet as carried-in items, sets the invoice numbers to continue at 1045, adds four items and the 8% sales tax rate, adds a Bad debts account, and marks Hollis Academy of Music tax-exempt."
+    },
+    "events": [
+        {
+            "key": "inv-1045",
+            "type": "invoice",
+            "done_on": "2027-02-03",
+            "date": "2027-02-03",
+            "draft": 1,
+            "contact": "westbrook",
+            "lines": [
+                {
+                    "item": "tuning",
+                    "description": "Piano tuning",
+                    "quantity": "2.0000",
+                    "unit_price": 16500,
+                    "account": "4010",
+                    "taxable": false
+                },
+                {
+                    "item": "parts",
+                    "description": "Key bushings",
+                    "quantity": "3.0000",
+                    "unit_price": 1245,
+                    "account": "4030",
+                    "taxable": true
+                }
+            ],
+            "what": "Two of the choir's pianos tuned and key bushings replaced. The tax on the bushings, 37.35 at 8%, is 2.988 and rounds up to 2.99."
+        },
+        {
+            "key": "pay-westbrook-feb",
+            "type": "payment",
+            "done_on": "2027-02-09",
+            "date": "2027-02-09",
+            "contact": "westbrook",
+            "amount": 103034,
+            "method": "check",
+            "reference": "2231",
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "ci-1041",
+                    "amount": 66000
+                },
+                {
+                    "invoice": "inv-1045",
+                    "amount": 37034
+                }
+            ],
+            "keep_credit": false,
+            "what": "One check pays December's carried-in invoice 1041 and INV-1045: one payment over two invoices, one of them carried in."
+        },
+        {
+            "key": "inv-1046",
+            "type": "invoice",
+            "done_on": "2027-02-10",
+            "date": "2027-02-10",
+            "draft": 2,
+            "contact": "hollis",
+            "lines": [
+                {
+                    "item": "tuning",
+                    "description": "Piano tuning",
+                    "quantity": "6.0000",
+                    "unit_price": 16500,
+                    "account": "4010",
+                    "taxable": false
+                },
+                {
+                    "item": "parts",
+                    "description": "Hammer felts",
+                    "quantity": "4.0000",
+                    "unit_price": 1875,
+                    "account": "4030",
+                    "taxable": true
+                }
+            ],
+            "what": "Six of the music school's pianos tuned and hammer felts replaced. The school is tax-exempt: the felts are exempt sales and no tax is charged."
+        },
+        {
+            "key": "inv-1047",
+            "type": "invoice",
+            "done_on": "2027-02-12",
+            "date": "2027-02-12",
+            "draft": 3,
+            "contact": "okafor",
+            "lines": [
+                {
+                    "item": "repair-labor",
+                    "description": "Repair labor, sticking keys",
+                    "quantity": "2.2500",
+                    "unit_price": 8667,
+                    "account": "4020",
+                    "taxable": false
+                },
+                {
+                    "item": "parts",
+                    "description": "Damper part",
+                    "quantity": "1.0000",
+                    "unit_price": 2380,
+                    "account": "4030",
+                    "taxable": true
+                }
+            ],
+            "what": "Two and a quarter hours of repair and a damper part. 2.25 hours at 86.67 is 195.0075, which rounds to 195.01; the tax on the part, 1.904, rounds to 1.90."
+        },
+        {
+            "key": "pay-okafor-feb",
+            "type": "payment",
+            "done_on": "2027-02-16",
+            "date": "2027-02-16",
+            "contact": "okafor",
+            "amount": 16500,
+            "method": "cash",
+            "reference": null,
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "ci-1043",
+                    "amount": 16500
+                }
+            ],
+            "keep_credit": false,
+            "what": "Tamsin Okafor pays December's carried-in invoice 1043 in cash, banked the same day."
+        },
+        {
+            "key": "inv-1048",
+            "type": "invoice",
+            "done_on": "2027-02-18",
+            "date": "2027-02-18",
+            "draft": 4,
+            "contact": "pinecrest",
+            "lines": [
+                {
+                    "item": "tuning",
+                    "description": "Piano tuning",
+                    "quantity": "2.0000",
+                    "unit_price": 16500,
+                    "account": "4010",
+                    "taxable": false
+                }
+            ],
+            "what": "Two of the care home's pianos tuned. (In March it turns out the visit was already billed: this invoice is voided then.)"
+        },
+        {
+            "key": "pay-pinecrest-feb",
+            "type": "payment",
+            "done_on": "2027-02-20",
+            "date": "2027-02-20",
+            "contact": "pinecrest",
+            "amount": 100000,
+            "method": "check",
+            "reference": "50817",
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "ci-1044",
+                    "amount": 49500
+                },
+                {
+                    "invoice": "inv-1048",
+                    "amount": 33000
+                }
+            ],
+            "keep_credit": true,
+            "what": "The care home sends a round $1,000.00: it pays carried-in 1044 and INV-1048, and Odile ticks \"Keep $175.00 as credit\" for the rest."
+        },
+        {
+            "key": "inv-1049",
+            "type": "invoice",
+            "done_on": "2027-02-22",
+            "date": "2027-02-22",
+            "draft": 5,
+            "contact": "lindqvist",
+            "lines": [
+                {
+                    "item": "tuning",
+                    "description": "Piano tuning",
+                    "quantity": "2.0000",
+                    "unit_price": 16500,
+                    "account": "4010",
+                    "taxable": false
+                },
+                {
+                    "item": "parts",
+                    "description": "Bass string",
+                    "quantity": "1.0000",
+                    "unit_price": 4000,
+                    "account": "4030",
+                    "taxable": true
+                }
+            ],
+            "what": "The Lindqvists' piano tuned and a bass string replaced, but the tuning is entered twice (2 instead of 1)."
+        },
+        {
+            "key": "void-inv-1049",
+            "type": "void",
+            "done_on": "2027-02-24",
+            "date": "2027-02-24",
+            "document": "inv-1049",
+            "reason": "Tuning entered twice; replaced by a corrected invoice.",
+            "copy_to_draft": 6,
+            "what": "The mistake is found two days later: \"Void and copy to a new draft\" voids INV-1049 by a reversal dated February 24, in open books, and makes draft 6 from it."
+        },
+        {
+            "key": "inv-1050",
+            "type": "invoice",
+            "done_on": "2027-02-24",
+            "date": "2027-02-24",
+            "draft": 6,
+            "copied_from": "inv-1049",
+            "contact": "lindqvist",
+            "lines": [
+                {
+                    "item": "tuning",
+                    "description": "Piano tuning",
+                    "quantity": "1.0000",
+                    "unit_price": 16500,
+                    "account": "4010",
+                    "taxable": false
+                },
+                {
+                    "item": "parts",
+                    "description": "Bass string",
+                    "quantity": "1.0000",
+                    "unit_price": 4000,
+                    "account": "4030",
+                    "taxable": true
+                }
+            ],
+            "what": "The copy, corrected to one tuning, is issued the same day and takes the next number."
+        },
+        {
+            "key": "pay-hollis-mar",
+            "type": "payment",
+            "done_on": "2027-03-03",
+            "date": "2027-03-03",
+            "contact": "hollis",
+            "amount": 50000,
+            "method": "bank_transfer",
+            "reference": "Transfer 0303",
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "ci-1042",
+                    "amount": 50000
+                }
+            ],
+            "keep_credit": false,
+            "what": "A part payment: the music school pays $500.00 of carried-in invoice 1042, leaving $299.80 open."
+        },
+        {
+            "key": "cn-okafor",
+            "type": "credit_note",
+            "done_on": "2027-03-05",
+            "date": "2027-03-05",
+            "invoice": "inv-1047",
+            "reason": "Damper part returned unused.",
+            "lines": [
+                {
+                    "item": "parts",
+                    "description": "Damper part, returned",
+                    "quantity": "1.0000",
+                    "unit_price": 2380,
+                    "account": "4030",
+                    "taxable": true
+                }
+            ],
+            "what": "The damper part is returned. The credit note takes the invoice's whole taxable amount, so its tax is exactly the invoice's tax, 1.90, at the invoice's 8%; it is applied to INV-1047 at once."
+        },
+        {
+            "key": "pay-okafor-mar",
+            "type": "payment",
+            "done_on": "2027-03-08",
+            "date": "2027-03-08",
+            "contact": "okafor",
+            "amount": 19501,
+            "method": "check",
+            "reference": "412",
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "inv-1047",
+                    "amount": 19501
+                }
+            ],
+            "keep_credit": false,
+            "what": "Tamsin Okafor pays what is left of INV-1047: paid by a credit note and a payment together."
+        },
+        {
+            "key": "pay-lindqvist-mar",
+            "type": "payment",
+            "done_on": "2027-03-10",
+            "date": "2027-03-10",
+            "contact": "lindqvist",
+            "amount": 20820,
+            "method": "check",
+            "reference": "1906",
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "inv-1050",
+                    "amount": 20820
+                }
+            ],
+            "keep_credit": false,
+            "what": "The Lindqvists pay the corrected invoice."
+        },
+        {
+            "key": "inv-1051",
+            "type": "invoice",
+            "done_on": "2027-03-14",
+            "date": "2027-03-14",
+            "draft": 7,
+            "contact": "westbrook",
+            "lines": [
+                {
+                    "item": "tuning",
+                    "description": "Piano tuning",
+                    "quantity": "4.0000",
+                    "unit_price": 16500,
+                    "account": "4010",
+                    "taxable": false
+                },
+                {
+                    "item": null,
+                    "description": "Concert discount",
+                    "quantity": "1.0000",
+                    "unit_price": -6000,
+                    "account": "4010",
+                    "taxable": false
+                }
+            ],
+            "what": "Four pianos tuned for the choir's spring concert, less a concert discount of $60.00 on a line of its own. Draft 7 was first given the date of the work, February 26, and refused: February is closed. Issued dated March 14, its two lines net into one line on 4010 Tuning."
+        },
+        {
+            "key": "void-inv-1048",
+            "type": "void",
+            "done_on": "2027-03-16",
+            "date": "2027-03-16",
+            "document": "inv-1048",
+            "reason": "Visit already billed; duplicate invoice.",
+            "what": "INV-1048, dated February 18 in closed books, is voided by a reversal dated March 16 in open books. The $330.00 the care home's February check had paid on it is released and becomes credit: $175.00 + $330.00 = $505.00."
+        },
+        {
+            "key": "pay-westbrook-mar",
+            "type": "payment",
+            "done_on": "2027-03-18",
+            "date": "2027-03-18",
+            "contact": "westbrook",
+            "amount": 60000,
+            "method": "check",
+            "reference": "2240",
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "inv-1051",
+                    "amount": 60000
+                }
+            ],
+            "keep_credit": false,
+            "what": "The choir pays INV-1051."
+        },
+        {
+            "key": "pay-westbrook-duplicate",
+            "type": "payment",
+            "done_on": "2027-03-19",
+            "date": "2027-03-19",
+            "contact": "westbrook",
+            "amount": 60000,
+            "method": "check",
+            "reference": "0388",
+            "account": "1010",
+            "applications": [],
+            "keep_credit": true,
+            "what": "The choir's other treasurer pays INV-1051 again. Nothing is open, so the whole $600.00 is kept as credit, ticked."
+        },
+        {
+            "key": "inv-1052",
+            "type": "invoice",
+            "done_on": "2027-03-20",
+            "date": "2027-03-20",
+            "draft": 8,
+            "contact": "pinecrest",
+            "lines": [
+                {
+                    "item": "tuning",
+                    "description": "Piano tuning",
+                    "quantity": "4.0000",
+                    "unit_price": 16500,
+                    "account": "4010",
+                    "taxable": false
+                }
+            ],
+            "what": "Four of the care home's pianos tuned."
+        },
+        {
+            "key": "apply-credit-pinecrest",
+            "type": "apply_credit",
+            "done_on": "2027-03-20",
+            "date": "2027-03-20",
+            "contact": "pinecrest",
+            "applications": [
+                {
+                    "invoice": "inv-1052",
+                    "amount": 50500
+                }
+            ],
+            "what": "The care home's $505.00 credit is applied to INV-1052 the same day, leaving $155.00 open. Nothing posts."
+        },
+        {
+            "key": "refund-westbrook",
+            "type": "refund",
+            "done_on": "2027-03-24",
+            "date": "2027-03-24",
+            "contact": "westbrook",
+            "amount": 60000,
+            "method": "check",
+            "reference": "1302",
+            "account": "1010",
+            "what": "The duplicate $600.00 is paid back to the choir by check, out of its credit."
+        },
+        {
+            "key": "inv-1053",
+            "type": "invoice",
+            "done_on": "2027-03-25",
+            "date": "2027-03-25",
+            "draft": 9,
+            "contact": "lindqvist",
+            "lines": [
+                {
+                    "item": "regulation",
+                    "description": "Action regulation, 2 hours",
+                    "quantity": "2.0000",
+                    "unit_price": 8667,
+                    "account": "4020",
+                    "taxable": false
+                },
+                {
+                    "item": "parts",
+                    "description": "Bridle straps",
+                    "quantity": "2.0000",
+                    "unit_price": 995,
+                    "account": "4030",
+                    "taxable": true
+                }
+            ],
+            "what": "Regulation of the Lindqvists' piano and two bridle straps. The tax on 19.90 at 8%, 1.592, rounds down to 1.59."
+        },
+        {
+            "key": "rate-825",
+            "type": "tax_rate",
+            "done_on": "2027-03-30",
+            "date": "2027-03-30",
+            "rate": {
+                "id": 2,
+                "name": "Sales tax",
+                "rate_millionths": 82500,
+                "starts_on": "2027-04-01"
+            },
+            "what": "The state's rate rises to 8.25% from April 1; Odile enters the new rate on March 30, and the same day starts draft 10 for Tamsin Okafor."
+        },
+        {
+            "key": "inv-1054",
+            "type": "invoice",
+            "done_on": "2027-04-02",
+            "date": "2027-04-02",
+            "draft": 10,
+            "drafted_on": "2027-03-30",
+            "contact": "okafor",
+            "lines": [
+                {
+                    "item": "tuning",
+                    "description": "Piano tuning",
+                    "quantity": "1.0000",
+                    "unit_price": 16500,
+                    "account": "4010",
+                    "taxable": false
+                },
+                {
+                    "item": "parts",
+                    "description": "Key leads",
+                    "quantity": "2.0000",
+                    "unit_price": 1550,
+                    "account": "4030",
+                    "taxable": true
+                }
+            ],
+            "what": "Drafted March 30, issued April 2: the rate in force on the issue date, 8.25%, applies. 31.00 at 8.25% is 2.5575, which rounds to 2.56."
+        },
+        {
+            "key": "pay-mistake-westbrook",
+            "type": "payment",
+            "done_on": "2027-04-09",
+            "date": "2027-04-09",
+            "contact": "westbrook",
+            "amount": 15500,
+            "method": "check",
+            "reference": "50902",
+            "account": "1010",
+            "applications": [],
+            "keep_credit": true,
+            "what": "The care home's check for $155.00 is recorded to the choir by mistake. The choir has nothing open, so it is kept as credit."
+        },
+        {
+            "key": "void-pay-mistake",
+            "type": "void",
+            "done_on": "2027-04-10",
+            "date": "2027-04-10",
+            "document": "pay-mistake-westbrook",
+            "reason": "Recorded to the wrong customer.",
+            "what": "The next day the mistake is found and the payment voided: its reversal takes the $155.00 off the choir's credit."
+        },
+        {
+            "key": "pay-pinecrest-apr",
+            "type": "payment",
+            "done_on": "2027-04-10",
+            "date": "2027-04-10",
+            "contact": "pinecrest",
+            "amount": 15500,
+            "method": "check",
+            "reference": "50902",
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "inv-1052",
+                    "amount": 15500
+                }
+            ],
+            "keep_credit": false,
+            "what": "The same check recorded again, to the care home, paying what was left of INV-1052."
+        },
+        {
+            "key": "journal-q1-sales-tax",
+            "type": "journal",
+            "done_on": "2027-04-20",
+            "date": "2027-04-20",
+            "draft": 109,
+            "memo": "Sales tax for January to March 2027",
+            "lines": [
+                {
+                    "account": "2200",
+                    "amount": 778
+                },
+                {
+                    "account": "1010",
+                    "amount": -778
+                }
+            ],
+            "what": "The first quarter's sales tax is paid over, by a journal entry as in 0.7: the tax charged less the tax on the credit note and the void, $7.78."
+        },
+        {
+            "key": "write-off-inv-1053",
+            "type": "write_off",
+            "done_on": "2027-04-28",
+            "date": "2027-04-28",
+            "invoice": "inv-1053",
+            "account": "6090",
+            "reason": "The Lindqvists moved away; letters returned.",
+            "what": "The Lindqvists have moved and letters come back: INV-1053's whole open balance, tax inside, is written off to 6090 Bad debts. The tax stays as charged and paid."
+        }
+    ],
+    "lock_changes": [
+        {
+            "key": "close-feb",
+            "after_event": "pay-lindqvist-mar",
+            "changed_on": "2027-03-12",
+            "kind": "close",
+            "closed_through": "2027-02-28",
+            "reason": null
+        },
+        {
+            "key": "close-mar",
+            "after_event": "pay-pinecrest-apr",
+            "changed_on": "2027-04-14",
+            "kind": "close",
+            "closed_through": "2027-03-31",
+            "reason": null
+        }
+    ],
+    "not_posted": [
+        {
+            "key": "issue-twice",
+            "after": "inv-1045",
+            "attempted_on": "2027-02-03",
+            "action": "repeat_issue",
+            "draft": 1,
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "about": "Draft 1 issued a second time (a double click): the invoice it became is returned; no number is taken, nothing posts."
+        },
+        {
+            "key": "payment-form-twice",
+            "after": "pay-westbrook-feb",
+            "attempted_on": "2027-02-09",
+            "action": "repeat_payment",
+            "request_key": "pay-westbrook-feb",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "about": "The payment form sent again with the same request key: the first payment is returned; nothing posts."
+        },
+        {
+            "key": "leftover-not-ticked",
+            "after": "inv-1048",
+            "attempted_on": "2027-02-20",
+            "action": "payment",
+            "payment": {
+                "date": "2027-02-20",
+                "contact": "pinecrest",
+                "amount": 100000,
+                "method": "check",
+                "reference": "50817",
+                "account": "1010",
+                "applications": [
+                    {
+                        "invoice": "ci-1044",
+                        "amount": 49500
+                    },
+                    {
+                        "invoice": "inv-1048",
+                        "amount": 33000
+                    }
+                ],
+                "keep_credit": false
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "leftover_not_kept_as_credit"
+            ],
+            "about": "The care home's $1,000.00 first entered without ticking \"Keep as credit\": the form says it is over by $175.00 and refuses."
+        },
+        {
+            "key": "journal-to-receivables",
+            "after": "inv-1050",
+            "attempted_on": "2027-03-01",
+            "action": "journal",
+            "journal": {
+                "date": "2027-03-01",
+                "memo": "Westbrook Community Choir: extra tuning",
+                "lines": [
+                    {
+                        "account": "1200",
+                        "amount": 16500,
+                        "contact": "westbrook"
+                    },
+                    {
+                        "account": "4010",
+                        "amount": -16500
+                    }
+                ]
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "journal_to_receivables"
+            ],
+            "about": "A journal entry billing a customer after the invoicing start date: receivables move only through documents."
+        },
+        {
+            "key": "credit-note-over-invoice",
+            "after": "pay-hollis-mar",
+            "attempted_on": "2027-03-05",
+            "action": "credit_note",
+            "credit_note": {
+                "date": "2027-03-05",
+                "invoice": "inv-1047",
+                "reason": "Repair labor credited",
+                "lines": [
+                    {
+                        "item": "repair-labor",
+                        "description": "Repair labor",
+                        "quantity": "3.0000",
+                        "unit_price": 8667,
+                        "account": "4020",
+                        "taxable": false
+                    }
+                ]
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "credit_note_over_invoice"
+            ],
+            "about": "A credit note of 3 hours at 86.67 = 260.01 against INV-1047, whose total is 220.71."
+        },
+        {
+            "key": "over-open-balance",
+            "after": "cn-okafor",
+            "attempted_on": "2027-03-08",
+            "action": "payment",
+            "payment": {
+                "date": "2027-03-08",
+                "contact": "okafor",
+                "amount": 22071,
+                "method": "check",
+                "reference": "412",
+                "account": "1010",
+                "applications": [
+                    {
+                        "invoice": "inv-1047",
+                        "amount": 22071
+                    }
+                ],
+                "keep_credit": false
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "application_over_open_balance"
+            ],
+            "about": "INV-1047's original total applied after the credit note lowered its open balance to 195.01: over by 25.70."
+        },
+        {
+            "key": "void-while-credit-note",
+            "after": "pay-okafor-mar",
+            "attempted_on": "2027-03-08",
+            "action": "void",
+            "document": "inv-1047",
+            "date": "2027-03-08",
+            "reason": "Wrong invoice",
+            "outcome": "refused",
+            "refused_because": [
+                "credit_note_names_invoice"
+            ],
+            "about": "INV-1047 cannot be voided while CN-0001 names it."
+        },
+        {
+            "key": "issue-into-closed",
+            "after": "close-feb",
+            "attempted_on": "2027-03-14",
+            "action": "invoice",
+            "invoice": {
+                "date": "2027-02-26",
+                "draft": 7,
+                "contact": "westbrook",
+                "lines": [
+                    {
+                        "item": "tuning",
+                        "description": "Piano tuning",
+                        "quantity": "4.0000",
+                        "unit_price": 16500,
+                        "account": "4010",
+                        "taxable": false
+                    },
+                    {
+                        "item": null,
+                        "description": "Concert discount",
+                        "quantity": "1.0000",
+                        "unit_price": -6000,
+                        "account": "4010",
+                        "taxable": false
+                    }
+                ]
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "date_in_closed_books"
+            ],
+            "about": "Draft 7 issued with the date of the work, February 26: the books are closed through February 28. No number is taken."
+        },
+        {
+            "key": "apply-credit-closed-date",
+            "after": "inv-1052",
+            "attempted_on": "2027-03-20",
+            "action": "apply_credit",
+            "apply_credit": {
+                "date": "2027-02-27",
+                "contact": "pinecrest",
+                "applications": [
+                    {
+                        "invoice": "inv-1052",
+                        "amount": 17500
+                    }
+                ]
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "date_in_closed_books",
+                "application_before_document_date"
+            ],
+            "about": "The care home's credit applied with the date February 27: February is closed, and INV-1052 is dated March 20."
+        },
+        {
+            "key": "refund-over-credit",
+            "after": "apply-credit-pinecrest",
+            "attempted_on": "2027-03-24",
+            "action": "refund",
+            "refund": {
+                "date": "2027-03-24",
+                "contact": "westbrook",
+                "amount": 70000,
+                "method": "check",
+                "reference": "1302",
+                "account": "1010"
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "refund_over_credit"
+            ],
+            "about": "A refund of $700.00 to the choir, whose credit is $600.00."
+        },
+        {
+            "key": "void-refunded-payment",
+            "after": "refund-westbrook",
+            "attempted_on": "2027-03-24",
+            "action": "void",
+            "document": "pay-westbrook-duplicate",
+            "date": "2027-03-24",
+            "reason": "Duplicate payment",
+            "outcome": "refused",
+            "refused_because": [
+                "credit_below_zero"
+            ],
+            "about": "The duplicate payment voided after its credit was refunded would leave the choir's credit at minus $600.00: void the refund first."
+        },
+        {
+            "key": "payment-into-closed",
+            "after": "close-mar",
+            "attempted_on": "2027-04-16",
+            "action": "payment",
+            "payment": {
+                "date": "2027-03-30",
+                "contact": "hollis",
+                "amount": 29980,
+                "method": "bank_transfer",
+                "reference": "Transfer 0330",
+                "account": "1010",
+                "applications": [
+                    {
+                        "invoice": "ci-1042",
+                        "amount": 29980
+                    }
+                ],
+                "keep_credit": false
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "date_in_closed_books"
+            ],
+            "about": "A payment dated March 30 entered on April 16, after March is closed."
+        },
+        {
+            "key": "void-while-written-off",
+            "after": "write-off-inv-1053",
+            "attempted_on": "2027-04-29",
+            "action": "void",
+            "document": "inv-1053",
+            "date": "2027-04-29",
+            "reason": "Customer moved",
+            "outcome": "refused",
+            "refused_because": [
+                "write_off_stands"
+            ],
+            "about": "INV-1053 cannot be voided while its write-off stands: undo the write-off first."
+        },
+        {
+            "key": "zero-total",
+            "after": "write-off-inv-1053",
+            "attempted_on": "2027-04-29",
+            "action": "invoice",
+            "invoice": {
+                "date": "2027-04-29",
+                "draft": 11,
+                "contact": "westbrook",
+                "lines": [
+                    {
+                        "item": "tuning",
+                        "description": "Piano tuning",
+                        "quantity": "1.0000",
+                        "unit_price": 16500,
+                        "account": "4010",
+                        "taxable": false
+                    },
+                    {
+                        "item": null,
+                        "description": "Free tuning",
+                        "quantity": "1.0000",
+                        "unit_price": -16500,
+                        "account": "4010",
+                        "taxable": false
+                    }
+                ]
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "total_not_above_zero"
+            ],
+            "about": "A tuning and a discount of the same amount: the total is $0.00. Draft 11 is then discarded."
+        }
+    ],
+    "report_dates": {
+        "month_ends": [
+            "2027-01-31",
+            "2027-02-28",
+            "2027-03-31",
+            "2027-04-30"
+        ],
+        "periods": [
+            {
+                "label": "2027-02",
+                "from": "2027-02-01",
+                "to": "2027-02-28"
+            },
+            {
+                "label": "2027-03",
+                "from": "2027-03-01",
+                "to": "2027-03-31"
+            },
+            {
+                "label": "2027-04",
+                "from": "2027-04-01",
+                "to": "2027-04-30"
+            },
+            {
+                "label": "2027-Q1",
+                "from": "2027-01-01",
+                "to": "2027-03-31"
+            },
+            {
+                "label": "2027-02-to-04",
+                "from": "2027-02-01",
+                "to": "2027-04-30"
+            }
+        ],
+        "tax_periods": [
+            {
+                "label": "2027-02",
+                "from": "2027-02-01",
+                "to": "2027-02-28"
+            },
+            {
+                "label": "2027-03",
+                "from": "2027-03-01",
+                "to": "2027-03-31"
+            },
+            {
+                "label": "2027-Q1",
+                "from": "2027-01-01",
+                "to": "2027-03-31"
+            },
+            {
+                "label": "2027-04",
+                "from": "2027-04-01",
+                "to": "2027-04-30"
+            }
+        ],
+        "cash_periods": [
+            {
+                "label": "2027-02",
+                "from": "2027-02-01",
+                "to": "2027-02-28"
+            },
+            {
+                "label": "2027-03",
+                "from": "2027-03-01",
+                "to": "2027-03-31"
+            },
+            {
+                "label": "2027-04",
+                "from": "2027-04-01",
+                "to": "2027-04-30"
+            },
+            {
+                "label": "2027-02-to-04",
+                "from": "2027-02-01",
+                "to": "2027-04-30"
+            }
+        ],
+        "statements": {
+            "from": "2027-02-01",
+            "to": "2027-04-30"
+        },
+        "ledger_range": {
+            "from": "2027-02-01",
+            "to": "2027-04-30"
+        },
+        "daily": {
+            "from": "2027-01-31",
+            "to": "2027-04-30"
+        },
+        "aging_buckets": [
+            {
+                "label": "current",
+                "from": null,
+                "to": 0
+            },
+            {
+                "label": "1-30",
+                "from": 1,
+                "to": 30
+            },
+            {
+                "label": "31-60",
+                "from": 31,
+                "to": 60
+            },
+            {
+                "label": "61-90",
+                "from": 61,
+                "to": 90
+            },
+            {
+                "label": "over-90",
+                "from": 91,
+                "to": null
+            }
+        ]
+    }
+}
