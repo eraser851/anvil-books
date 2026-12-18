@@ -38,21 +38,28 @@ class GuardsApplyCommandTest extends TestCase
         $this->assertStringContainsString('sqlite', $output);
     }
 
-    public function test_the_shipped_guard_folders_are_empty_for_now(): void
+    public function test_the_shipped_guard_folders_hold_the_same_files_for_both_engines(): void
     {
-        foreach (['mysql', 'mariadb'] as $engine) {
-            $sql = glob(database_path("guards/{$engine}/*.sql")) ?: [];
+        $names = [];
 
-            $this->assertSame([], $sql, "database/guards/{$engine} should hold no SQL yet.");
+        foreach (['mysql', 'mariadb'] as $engine) {
+            $names[$engine] = array_map('basename', glob(database_path("guards/{$engine}/*.sql")) ?: []);
+
+            $this->assertNotSame([], $names[$engine], "database/guards/{$engine} should hold the ledger's guard pack.");
             $this->assertFileExists(database_path("guards/{$engine}/README.md"));
         }
+
+        $this->assertSame($names['mysql'], $names['mariadb']);
     }
 
     public function test_it_reports_an_empty_pack_and_exits_zero(): void
     {
         $this->requireMysqlFamily();
 
-        [$exit, $output] = $this->artisanRun('anvil:guards:apply');
+        // An empty folder for this engine: the shipped pack is not empty.
+        $this->writeGuard("{$this->engine()}/README.md", 'No SQL here.');
+
+        [$exit, $output] = $this->artisanRun('anvil:guards:apply', ['--path' => $this->folder]);
 
         $this->assertSame(0, $exit);
         $this->assertStringContainsString('guard pack has no .sql files', $output);

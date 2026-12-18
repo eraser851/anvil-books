@@ -92,14 +92,14 @@ class BackupRoundTripTest extends TestCase
         $this->wipeInstall();
 
         // The new install is empty, and not yet installed.
-        $this->assertSame(['aa_test_entries' => 0, 'users' => 0, 'zz_test_accounts' => 0], array_map('count', $this->snapshot()));
+        $this->assertSame([], array_filter(array_map('count', $this->snapshot())), 'every table is empty');
         $this->assertFalse(app(InstallState::class)->isInstalled());
         $this->assertFileDoesNotExist(app(Branding::class)->logoPath());
 
         [$exit, $output] = $this->artisanRun('anvil:backup:restore', ['file' => $before['backup'], '--key-file' => $keyCopy]);
 
         $this->assertSame(0, $exit, $output);
-        $this->assertStringContainsString('Restored 17 rows into 3 tables.', $output);
+        $this->assertStringContainsString('Restored 17 rows into '.$this->exportedTableCount().' tables.', $output);
         $this->assertStringContainsString('Sign in with an account from the install it came from.', $output);
         $this->assertRestoredInFull($before);
     }
@@ -146,7 +146,7 @@ class BackupRoundTripTest extends TestCase
 
         $this->artisan('anvil:backup:restore', ['file' => $before['backup']])
             ->expectsQuestion('The passphrase this backup was made with (what you type is not shown)', self::BACKUP_PASSPHRASE)
-            ->expectsOutputToContain('Restored 17 rows into 3 tables.')
+            ->expectsOutputToContain('Restored 17 rows into '.$this->exportedTableCount().' tables.')
             ->assertExitCode(0);
 
         $this->assertRestoredInFull($before);

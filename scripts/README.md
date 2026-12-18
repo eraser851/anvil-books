@@ -243,6 +243,49 @@ When it is clean it prints `PASS: N files checked; no direct clock call outside 
 | 1 | At least one, or a problem with an allowance. |
 | 2 | Setup or usage error: unknown option, the folder cannot be found, or no code found to check. |
 
+## The ledger writes check
+
+`check-ledger-writes.php` checks that no product or package code changes or deletes a row of an insert-only table: `ledger_entries` and `ledger_lines` (a posted entry is corrected by a new entry that reverses it, never changed), `lock_changes` and `activity_history`. The tables and their models come from one list, `App\Ledger\InsertOnlyTables`, which the models' rule and the guard pack's test read too: a later table is added there, not here. The models of those tables refuse it themselves (`App\Models\Concerns\InsertOnly`), but a query written with `DB::table()` does not go through a model; this check covers those. On MySQL and MariaDB the guard pack's triggers refuse it a third time (see [Databases](../docs/databases.md#guard-packs)). Run it after you change PHP code that touches the ledger.
+
+### What it checks
+
+It reads the PHP files under `app/`, `routes/`, `resources/views/`, `database/migrations/`, `database/seeders/` and, for each package, `packages/NAME/src/`, `routes/` and `resources/views/`. Tests are not read: they write to these tables on purpose, to prove the rules hold. Comments are left out. It reads one statement at a time, however many lines it takes, and fails on:
+
+1. a statement that names one of the tables as a quoted name (`DB::table('ledger_lines')`, `->from('ledger_entries')`) and calls `update()`, `updateOrInsert()`, `upsert()`, `increment()`, `decrement()`, `incrementEach()`, `decrementEach()`, `delete()`, `forceDelete()`, `truncate()` or `touch()`;
+2. the same calls in a statement that names one of their models (`LedgerEntry`, `LedgerLine`, `LockChange`, `HistoryEntry`), and `destroy()`, `updateQuietly()`, `deleteQuietly()` and `forceDeleteQuietly()` there;
+3. SQL in a string that updates, deletes from, truncates or replaces into one of the tables (`"UPDATE ledger_entries ..."`, `"delete from ledger_lines ..."`).
+
+Creating a table, dropping it in a migration's `down()`, reading and inserting are not flagged. It does not run the code, so a table name or a model held in a variable (`$entry->update()`) is not found here; the models refuse those when they run.
+
+### Allowing one statement
+
+Put a comment with `ledger-write-ok:` and the reason on the line where the statement starts, or on the line above it. Each allowed statement is printed as a `NOTE:`. An allowance with no reason fails, and so does one that allows nothing. Today nothing in this repository needs one.
+
+### How to run it
+
+```
+php scripts/check-ledger-writes.php
+```
+
+Add `--root DIR` to check another folder.
+
+### What you see
+
+```
+app/Ledger/Example.php:12: delete() on ledger_lines, which is insert-only
+FAIL: 1 change or delete of an insert-only table, or allowance problem, in 280 files checked. Correct a posted entry by reversing it (see scripts/README.md).
+```
+
+When it is clean it prints `PASS: N files checked; no change or delete of ledger_entries, ledger_lines, lock_changes, activity_history (M allowed with a reason).`
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No change or delete of an insert-only table. |
+| 1 | At least one, or a problem with an allowance. |
+| 2 | Setup or usage error: unknown option, the folder cannot be found, or no code found to check. |
+
 ## The Omarchy theme check
 
 `check-omarchy-themes.php` checks that Follow Omarchy (the Linux desktop's theme that follows the Omarchy desktop's own) can read every theme an Omarchy release ships. Omarchy keeps the current theme as a copy of one of its theme folders, so the app's reader (`Anvil\Ui\Omarchy`) is run on each theme folder as it is: the six colors must be read (from `colors.toml`, or else `alacritty.toml`), and the theme worked out from them must pass every contrast check. A theme it cannot read fails, because a person who picks it would see the app fall back to the look for everyone.
@@ -328,7 +371,7 @@ It stops at the first step that fails.
 | 8 | schema fingerprint (fresh SQLite migrate, --check) | `php artisan migrate --force` on a new temporary SQLite file, then `php artisan anvil:schema:fingerprint --check` |
 | 9 | front-end build (npm run build) | `npm run build` |
 | 10 | palette contrast (anvil:contrast) | `php artisan anvil:contrast`: every theme's contrast pairs, and each accent kept apart from its theme's danger, warning and success colors |
-| 11 | Markdown links, build templates, notices, workflow actions, the clock and the docs | `php scripts/check-links.php`, `php scripts/check-templates.php`, `php scripts/bill-of-materials.php check-notices`, `php scripts/check-actions.php --report` (report only for now: see [the workflow actions check](#the-workflow-actions-check)), `php scripts/check-clock.php` ([the clock check](#the-clock-check)) and `php scripts/check-docs.php` ([the docs check](#the-docs-check)) |
+| 11 | Markdown links, build templates, notices, workflow actions, the clock, the ledger writes and the docs | `php scripts/check-links.php`, `php scripts/check-templates.php`, `php scripts/bill-of-materials.php check-notices`, `php scripts/check-actions.php --report` (report only for now: see [the workflow actions check](#the-workflow-actions-check)), `php scripts/check-clock.php` ([the clock check](#the-clock-check)), `php scripts/check-ledger-writes.php` ([the ledger writes check](#the-ledger-writes-check)) and `php scripts/check-docs.php` ([the docs check](#the-docs-check)) |
 | 12 | forbidden-content scan | the scan described above, with `-RequireDenylist` (`--require-denylist` in bash) only if the denylist file exists; otherwise it runs without that flag and prints a `NOTE:` line |
 | 13 | dependency audits (composer audit, npm audit) | `composer audit` and `npm audit --audit-level=high` |
 

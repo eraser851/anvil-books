@@ -220,6 +220,11 @@ jobs:
       - name: No direct clock calls outside the shared clock
         run: php scripts/check-clock.php
 
+      # The ledger's tables are insert-only. A query-builder update or delete on ledger_entries,
+      # ledger_lines, lock_changes or activity_history in product or package code fails here.
+      - name: No change or delete of the ledger's insert-only tables
+        run: php scripts/check-ledger-writes.php
+
       # The license texts of what the desktop program holds are gathered once per pinned FrankenPHP version:
       # the version the workflows pin must have its folder, whole.
       - name: Third-party notices for the pinned FrankenPHP (packages/platform/desktop/notices)

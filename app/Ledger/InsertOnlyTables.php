@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Ledger;
+
+/**
+ * The one list of insert-only tables: a row is added once and never changed
+ * or deleted. Read by the model rule (App\Models\Concerns\InsertOnly refuses a
+ * model whose table is not listed here), by scripts/check-ledger-writes.php
+ * (which loads this file on its own, so it must stay plain PHP with no other
+ * dependency), and by the guard pack's test (every table marked `guarded` has
+ * its triggers in database/guards, and the pack has triggers for no other).
+ *
+ * A later version adds an insert-only table by adding a line here, giving its
+ * model the InsertOnly trait and, when marked guarded, adding its triggers to
+ * the pack.
+ */
+final class InsertOnlyTables
+{
+    /**
+     * Table name => its model's class name (in App\Models) and whether the
+     * MySQL and MariaDB guard pack holds triggers for it (the framework plan's
+     * F14 puts the ledger's two tables in the pack).
+     *
+     * @var array<string, array{model: string, guarded: bool}>
+     */
+    public const TABLES = [
+        'ledger_entries' => ['model' => 'LedgerEntry', 'guarded' => true],
+        'ledger_lines' => ['model' => 'LedgerLine', 'guarded' => true],
+        'lock_changes' => ['model' => 'LockChange', 'guarded' => false],
+        'activity_history' => ['model' => 'HistoryEntry', 'guarded' => false],
+    ];
+
+    /** @return list<string> */
+    public static function names(): array
+    {
+        return array_keys(self::TABLES);
+    }
+
+    /** @return list<string> the models' class names, without their namespace */
+    public static function models(): array
+    {
+        return array_values(array_map(static fn (array $table): string => $table['model'], self::TABLES));
+    }
+
+    /** @return list<string> */
+    public static function guarded(): array
+    {
+        return array_keys(array_filter(self::TABLES, static fn (array $table): bool => $table['guarded']));
+    }
+
+    public static function contains(string $table): bool
+    {
+        return isset(self::TABLES[$table]);
+    }
+}

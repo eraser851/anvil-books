@@ -12,9 +12,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/core",
-                "reference": "42d515fc185474da7c4d9e880ce6ff696e81accd"
+                "reference": "3e0116c9c357be3f165af3cc442be7543cf510b6"
             },
             "require": {
+                "brick/math": "^1.0",
                 "illuminate/database": "^13.0",
                 "illuminate/support": "^13.0",
                 "php": "^8.3"

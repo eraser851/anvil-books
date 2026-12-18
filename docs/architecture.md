@@ -10,7 +10,7 @@ Most of what exists is shared with Anvil Keep, and lives in three Composer path 
 
 | Folder | What is in it |
 |---|---|
-| `packages/core` | `Anvil\Core`: the product definition, the version file, the shared clock (today, this month and shown times in the install's time zone), the schema fingerprint and the guard packs. Later: money, the ledger and the audit trail. |
+| `packages/core` | `Anvil\Core`: the product definition, the version file, the shared clock (today, this month and shown times in the install's time zone), the schema fingerprint, the guard packs, and money (`Money`, `Currency` and `AmountParser`: whole minor units, exact arithmetic with brick/math). Later: the ledger engine and the audit trail. |
 | `packages/ui` | `Anvil\Ui`: the design system (the stylesheets, the palettes and the Custom theme, the fonts, the theme scripts), the page layouts and Settings › Appearance. |
 | `packages/platform` | `Anvil\Platform`: setup, sign-in, Settings › Branding, Export, Backups and Updates, encrypted backups, export and import, the updater, the desktop scheduler, the health check, the secure headers, the data folder, and the desktop build (`packages/platform/desktop`). |
 | `app/` | Books' own code: the home page, the chart-of-accounts setup step (`App\Install\ChartStep`), the design page, the user model. |

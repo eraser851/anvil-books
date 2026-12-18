@@ -48,13 +48,13 @@ class TransferCommandsTest extends TestCase
         $this->assertMatchesRegularExpression('/^anvil-books-export-\d{8}-\d{6}\.zip$/', $files[0]);
 
         // What it says: the numbers, the place, and the warning about what the file holds.
-        $this->assertStringContainsString('Exported 17 rows from 3 tables', $output);
+        $this->assertStringContainsString('Exported 17 rows from '.$this->exportedTableCount().' tables', $output);
         $this->assertStringContainsString($this->exportsFolder().DIRECTORY_SEPARATOR.$files[0], $output);
         $this->assertStringContainsString('password hashes', $output);
 
         // The file is a good export.
         $archive = ExportArchive::open($this->exportsFolder().DIRECTORY_SEPARATOR.$files[0]);
-        $this->assertSame(['users', 'zz_test_accounts', 'aa_test_entries'], $archive->manifest()->tableNames());
+        $this->assertSame(['users', 'zz_test_accounts', 'aa_test_entries'], $this->filledTablesOnly($archive->manifest()->tableNames()));
         $archive->close();
     }
 
@@ -259,7 +259,7 @@ class TransferCommandsTest extends TestCase
         [$exit, $output] = $this->artisanRun('anvil:import', ['file' => $zip]);
 
         $this->assertSame(0, $exit, $output);
-        $this->assertStringContainsString('Imported 17 rows into 3 tables.', $output);
+        $this->assertStringContainsString('Imported 17 rows into '.$this->exportedTableCount().' tables.', $output);
         $this->assertStringContainsString('Sign in with an account from the install the export came from.', $output);
         $this->assertSame(3, DB::table('users')->count());
     }

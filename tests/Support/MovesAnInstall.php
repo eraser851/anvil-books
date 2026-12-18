@@ -6,6 +6,7 @@ use Anvil\Platform\Branding;
 use Anvil\Platform\LogoImage;
 use Anvil\Platform\SettingsStore;
 use Anvil\Platform\Transfer\Exporter;
+use Anvil\Platform\Transfer\TableCatalog;
 use FilesystemIterator;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +60,26 @@ trait MovesAnInstall
         $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', true);
 
         return LogoImage::isAvailable() ? LogoImage::reencodeBytes($png) : $png;
+    }
+
+    /**
+     * The names among these that fillInstall() fills (users and the two test
+     * tables), in the order given. Every other table an export carries (the
+     * ledger's, and whatever a later migration adds) is empty in these tests;
+     * the ledger's own round trip is tests/Feature/Ledger.
+     *
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    protected function filledTablesOnly(array $names): array
+    {
+        return array_values(array_filter($names, static fn (string $name): bool => in_array($name, ['users', 'zz_test_accounts', 'aa_test_entries'], true)));
+    }
+
+    /** How many tables an export carries now: the three fillInstall() fills and every table the migrations add. */
+    protected function exportedTableCount(): int
+    {
+        return count(TableCatalog::read(DB::connection())->names());
     }
 
     /** Create the two tables that only this test knows about. */

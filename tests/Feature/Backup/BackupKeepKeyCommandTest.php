@@ -83,7 +83,7 @@ class BackupKeepKeyCommandTest extends TestCase
         [$exit, $output] = $this->artisanRun('anvil:backup:restore', ['file' => $made['backup'], '--key-file' => $made['key'], '--keep-key' => true]);
 
         $this->assertSame(0, $exit, $output);
-        $this->assertStringContainsString('Restored 17 rows into 3 tables.', $output);
+        $this->assertStringContainsString('Restored 17 rows into '.$this->exportedTableCount().' tables.', $output);
         $this->assertStringContainsString('The key file was kept as the backup key of this install, so new backups are sealed with it.', $output);
         $this->assertStringContainsString('Keep your own copy of it somewhere other than this computer.', $output);
         $this->assertStringNotContainsString('has no backup key yet', $output);
@@ -221,7 +221,7 @@ class BackupKeepKeyCommandTest extends TestCase
         [$exit, $output] = $this->artisanRun('anvil:backup:restore', ['file' => $made['backup'], '--key-file' => $made['key'], '--keep-key' => true]);
 
         $this->assertSame(1, $exit, 'the exit code says the key was not kept');
-        $this->assertStringContainsString('Restored 17 rows into 3 tables.', $output);
+        $this->assertStringContainsString('Restored 17 rows into '.$this->exportedTableCount().' tables.', $output);
         $this->assertStringContainsString('The restore finished, but the key file was not kept', $output);
         $this->assertStringContainsString('anvil:backup:key', $output);
         $this->assertSame($made['rows'], $this->snapshot(), 'the books are restored');

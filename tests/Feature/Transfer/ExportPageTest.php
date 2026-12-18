@@ -127,7 +127,7 @@ class ExportPageTest extends TestCase
         file_put_contents($path, $bytes);
 
         $archive = ExportArchive::open($path);
-        $this->assertSame(['users', 'zz_test_accounts', 'aa_test_entries'], $archive->manifest()->tableNames());
+        $this->assertSame(['users', 'zz_test_accounts', 'aa_test_entries'], $this->filledTablesOnly($archive->manifest()->tableNames()));
         $this->assertSame(17, array_sum(array_column($archive->manifest()->tables, 'rows')));
         $this->assertStringNotContainsString(self::SOURCE_DATABASE_PASSWORD, (string) $archive->dataFile('data/settings.json'));
         $archive->close();

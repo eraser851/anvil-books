@@ -4,7 +4,7 @@ Status: partly built. The database scaffold exists. The whole test suite has pas
 
 Anvil Books runs on three databases. **SQLite** is the default: it is a single file on your computer and needs no server, and it suits one person on one machine. **MySQL 8** and **MariaDB 11.8** are database servers, and they are the recommended choice for web hosting and for several people using one install. Other databases are not part of the plan for the first full release.
 
-This page describes what exists today in the repository, and what has and has not been checked. There are no accounting tables yet. The only table Anvil adds is the one that records the schema fingerprint, described below.
+This page describes what exists today in the repository, and what has and has not been checked. The ledger's tables exist (see [the ledger's tables](#the-ledgers-tables)), but nothing posts to them yet: there is no posting, no screen and no report that uses them. Anvil's other table records the schema fingerprint, described below.
 
 ## What exists, and what has been checked
 
@@ -12,7 +12,8 @@ This page describes what exists today in the repository, and what has and has no
 |---|---|---|---|
 | Portable migrations | Laravel schema-builder migrations only, with a test that rejects raw SQL | Yes | No |
 | Schema fingerprint | A hash of the live database layout, an expected copy committed in the repository, and a command to compare them | Yes | No |
-| Guard packs | Folders for optional MySQL-only and MariaDB-only SQL, and a command to apply them. The folders are empty. | The command does nothing, as designed | No: the command has never run against a server |
+| Ledger tables | The tables of the ledger, its chart and contacts, journal drafts, the lock and the history, with a test that the whole sample year fits them and travels through a backup and an export | Yes | No: those tests are written for CI's nightly server legs and have never been run on a server |
+| Guard packs | Folders for optional MySQL-only and MariaDB-only SQL, and a command to apply them. Each holds the ledger's triggers and CHECK constraints. | The command does nothing, as designed | No: the pack has never been applied to a server; its tests skip until one is configured |
 | Three-engine test switch | `ANVIL_TEST_DB` chooses SQLite, MySQL or MariaDB for the test suite | Yes | No: those legs skip until a server is configured |
 | Local CI script | `scripts/ci-local.ps1` and `scripts/ci-local.sh` run every check in order | Yes | The MySQL and MariaDB legs skip until a server is configured |
 | Export and import | A ZIP of every table, found from the live schema, that an install of the same version imports in foreign-key order | Yes | No: those legs have not been run for this change |
@@ -48,7 +49,7 @@ The database layout is described by Laravel migrations in `database/migrations/`
 - Migrations use Laravel's schema builder only. They contain no raw SQL statements and do not branch on the database engine. A test (`tests/Feature/MigrationsArePortableTest.php`) fails if one does.
 - SQL that only one database accepts, such as a trigger, does not go in a migration. It goes in a guard pack (below).
 - Rules about the data, such as "a finalized invoice cannot change", belong in the application code. A guard pack can repeat them as a second line of defense on MySQL and MariaDB, but the application does not depend on it.
-- The migrations today are Laravel's defaults (users, cache, jobs, sessions) and one table of Anvil's own, `anvil_schema_fingerprint`.
+- The migrations today are Laravel's defaults (users, cache, jobs, sessions), `anvil_schema_fingerprint`, and the ledger's tables (below).
 
 ## Schema fingerprint
 
@@ -119,7 +120,7 @@ The same migrations produce the same fingerprint on SQLite, MySQL 8 and MariaDB 
 
 ## Guard packs
 
-A guard pack is a folder of optional SQL files that only one engine understands, such as triggers (rules the database enforces itself) and CHECK constraints. They are a second line of defense behind the application code. There is one folder for MySQL ([`database/guards/mysql/`](../database/guards/mysql/README.md)) and one for MariaDB ([`database/guards/mariadb/`](../database/guards/mariadb/README.md)). Both are empty for now.
+A guard pack is a folder of optional SQL files that only one engine understands, such as triggers (rules the database enforces itself) and CHECK constraints. They are a second line of defense behind the application code. There is one folder for MySQL ([`database/guards/mysql/`](../database/guards/mysql/README.md)) and one for MariaDB ([`database/guards/mariadb/`](../database/guards/mariadb/README.md)). Both hold the same two files: `0001_ledger_insert_only.sql` (triggers that refuse any change or delete of a row of `ledger_entries` and `ledger_lines`) and `0002_ledger_checks.sql` (CHECK constraints: a line's amount is never zero, an account's code is 3 to 6 digits). Each file can run again without harm. The triggers do not stop `TRUNCATE` or `DROP TABLE`, which only a database user with those rights can run; and creating a trigger can need extra rights on a host that keeps a binary log (see the folder's README).
 
 `php artisan anvil:guards:apply` applies the pack that matches the connection:
 
@@ -129,7 +130,28 @@ A guard pack is a folder of optional SQL files that only one engine understands,
 - `--pretend` lists the files without running them. `--database=` chooses another connection. `--path=` chooses another folder of packs (used by the tests).
 - Nothing applies a guard pack automatically. `php artisan migrate` never does.
 
-The file selection and the refusal to cross engines are tested without a server. Applying SQL to a real MySQL or MariaDB server has not been tried.
+The file selection and the refusal to cross engines are tested without a server. Applying the pack to a real MySQL or MariaDB server is tested (`tests/Feature/Ledger/LedgerGuardPackTest.php`), but those tests skip until a server is configured and have never been run on one.
+
+## The ledger's tables
+
+These tables hold the books. They exist and are migrated on all three engines; the posting engine that writes them, the screens and the reports do not exist yet. Amounts are whole cents (minor units) in signed 64-bit integers: a positive amount is a debit, a negative one a credit, and the code reads them with `Anvil\Core\Money` (brick/math), never as floating point.
+
+| Table | What it holds | Rule |
+|---|---|---|
+| `ledger_accounts` | The chart of accounts: a code of 3 to 6 digits, a name, a type and a subtype from fixed lists, whether it is a contra account, an optional role (receivables, payables and the like, one account each) and when it was retired | The code and the role are unique |
+| `contacts` | Customers and vendors (one table, with two flags) | |
+| `sequences` | The next number for each kind of number (`J-0001` and the like), per year when the numbers restart yearly | One row per key and year |
+| `ledger_entries` | One row per posted entry: its number, date, kind, the source and event that posted it, memo, the entry it reverses, who posted it and when, and its fingerprint | **Insert-only.** The number is unique; a source event posts once; an entry is reversed at most once |
+| `ledger_lines` | The lines of each entry: account, signed amount, optional contact and memo, and the entry's date | **Insert-only.** Line numbers are unique within an entry; never zero on MySQL and MariaDB (guard pack) |
+| `journal_drafts`, `journal_draft_lines` | A journal entry being written, and its lines. Once posted, a draft names its entry and no longer changes | Deleting a draft deletes its lines |
+| `lock_changes` | Every change of the date the books are closed through: closing, closing a year, reopening, with the reason and checklist | **Insert-only** |
+| `activity_history` | The history of every change that matters, one line per change | **Insert-only** |
+
+Nothing that a line names can be deleted: an account, a contact or an entry with lines is kept by a foreign key on every engine.
+
+**Insert-only** is held in three places. The models (`App\Models\Concerns\InsertOnly`) refuse every change and delete, including bulk queries through the model. `scripts/check-ledger-writes.php` fails the build on a change or delete written another way, such as with `DB::table()` (see [the ledger writes check](../scripts/README.md#the-ledger-writes-check)). On MySQL and MariaDB the guard pack's triggers refuse it in the database itself. A posted entry is corrected by a new entry that reverses it.
+
+The ledger's tables are part of every export and backup like any other table, in foreign-key order, and a restore or an import only inserts, so the triggers do not get in its way.
 
 ## Running the tests on each database
 

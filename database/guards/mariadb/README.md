@@ -1,6 +1,11 @@
 # MariaDB guard pack
 
-Status: empty. No guard files exist yet.
+Status: the ledger's guard pack. Its tests run on MariaDB in CI's nightly run.
+
+- `0001_ledger_insert_only.sql`: triggers that refuse any UPDATE or DELETE on `ledger_entries` and `ledger_lines`. Inserting is untouched, so the shared import and a backup restore still work. TRUNCATE and DROP TABLE fire no trigger, so they are not stopped; an application's database user should not have those privileges.
+- `0002_ledger_checks.sql`: two CHECK constraints, a ledger line's amount is never zero (`ledger_lines_amount_not_zero`) and an account's code is 3 to 6 digits (`ledger_accounts_code_digits`). Each is added only if the table does not have it yet.
+
+The application keeps every one of these rules itself and never depends on the pack. Creating triggers may need the `TRIGGER` privilege, and on a server with binary logging, `SUPER` or `log_bin_trust_function_creators`; a host that does not grant them can run without the pack.
 
 This folder is for optional safeguards that only MariaDB understands: SQL files with triggers (rules the database enforces itself) and CHECK constraints. They are a second line of defense behind the rules in the application code. Ordinary migrations never contain them, because ordinary migrations must work the same on SQLite, MySQL and MariaDB.
 

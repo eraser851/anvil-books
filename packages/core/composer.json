@@ -6,6 +6,7 @@
     "version": "0.1.0",
     "require": {
         "php": "^8.3",
+        "brick/math": "^1.0",
         "illuminate/database": "^13.0",
         "illuminate/support": "^13.0"
     },

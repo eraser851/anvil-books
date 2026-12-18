@@ -1,8 +1,84 @@
 {
-  "fingerprint": "dc1ab2016e3a69b5dcd7cee144d12b95c1d34f3c386947a33bc54492b2a1a495",
+  "fingerprint": "070392687947d01accd5024e618db4a55950388079e7b3b6458c873a14d143ee",
   "description": {
     "format": 1,
     "tables": [
+      {
+        "name": "activity_history",
+        "columns": [
+          {
+            "name": "action",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "batch",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "happened_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "new_values",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "old_values",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "subject_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "subject_type",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "user_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [
+          [
+            "batch"
+          ],
+          [
+            "happened_at"
+          ],
+          [
+            "subject_type",
+            "subject_id"
+          ]
+        ],
+        "foreign_keys": []
+      },
       {
         "name": "cache",
         "columns": [
@@ -65,6 +141,87 @@
         "indexes": [
           [
             "expiration"
+          ]
+        ],
+        "foreign_keys": []
+      },
+      {
+        "name": "contacts",
+        "columns": [
+          {
+            "name": "address",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "is_customer",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "is_vendor",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "note",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "phone",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "retired_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [
+          [
+            "name"
           ]
         ],
         "foreign_keys": []
@@ -261,6 +418,546 @@
         "foreign_keys": []
       },
       {
+        "name": "journal_draft_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "draft_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "draft_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "draft_id"
+            ],
+            "references": {
+              "table": "journal_drafts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "cascade"
+          }
+        ]
+      },
+      {
+        "name": "journal_drafts",
+        "columns": [
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "entry_date",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "posted_entry_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "version",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "posted_entry_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "posted_entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "ledger_accounts",
+        "columns": [
+          {
+            "name": "code",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contra",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "retired_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "subtype",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "code"
+          ],
+          [
+            "role"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": []
+      },
+      {
+        "name": "ledger_entries",
+        "columns": [
+          {
+            "name": "entry_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "fingerprint",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "posted_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "posted_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "reverses_entry_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "source_event",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "source_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "source_type",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "number"
+          ],
+          [
+            "reverses_entry_id"
+          ],
+          [
+            "source_type",
+            "source_id",
+            "source_event"
+          ]
+        ],
+        "indexes": [
+          [
+            "entry_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "reverses_entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "ledger_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "entry_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [
+          [
+            "account_id",
+            "entry_date"
+          ],
+          [
+            "contact_id",
+            "entry_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "lock_changes",
+        "columns": [
+          {
+            "name": "changed_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "changed_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "checklist",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "closed_through",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "fiscal_year",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [
+          [
+            "changed_at"
+          ]
+        ],
+        "foreign_keys": []
+      },
+      {
         "name": "password_reset_tokens",
         "columns": [
           {
@@ -286,6 +983,76 @@
           "email"
         ],
         "unique": [],
+        "indexes": [],
+        "foreign_keys": []
+      },
+      {
+        "name": "sequences",
+        "columns": [
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "next_number",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "padding",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "prefix",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "year",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "yearly",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "key",
+            "year"
+          ]
+        ],
         "indexes": [],
         "foreign_keys": []
       },

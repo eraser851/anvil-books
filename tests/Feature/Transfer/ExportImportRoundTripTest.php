@@ -57,7 +57,7 @@ class ExportImportRoundTripTest extends TestCase
         $this->wipeInstall();
 
         // The new install is empty, and a setup code is waiting for it.
-        $this->assertSame(['aa_test_entries' => 0, 'users' => 0, 'zz_test_accounts' => 0], array_map('count', $this->snapshot()));
+        $this->assertSame([], array_filter(array_map('count', $this->snapshot())), 'every table is empty');
         app(SetupCode::class)->current();
         $this->assertFileExists(app(SetupCode::class)->path());
         $this->assertFalse(app(InstallState::class)->isInstalled());
@@ -65,7 +65,7 @@ class ExportImportRoundTripTest extends TestCase
         [$exit, $output] = $this->artisanRun('anvil:import', ['file' => $zip]);
 
         $this->assertSame(0, $exit, $output);
-        $this->assertStringContainsString('Imported 17 rows into 3 tables.', $output);
+        $this->assertStringContainsString('Imported 17 rows into '.$this->exportedTableCount().' tables.', $output);
 
         // Every row of every table, compared as strings, in primary key order.
         $this->assertSame($rows, $this->snapshot());
@@ -134,8 +134,8 @@ class ExportImportRoundTripTest extends TestCase
 
         // The tables, in an order a table comes after the tables it points to,
         // with the number of rows each file holds.
-        $this->assertSame(['users', 'zz_test_accounts', 'aa_test_entries'], array_column($manifest['tables'], 'name'));
-        $this->assertSame([3, 4, 10], array_column($manifest['tables'], 'rows'));
+        $this->assertSame(['users', 'zz_test_accounts', 'aa_test_entries'], $this->filledTablesOnly(array_column($manifest['tables'], 'name')));
+        $this->assertSame(['users' => 3, 'zz_test_accounts' => 4, 'aa_test_entries' => 10], array_filter(array_column($manifest['tables'], 'rows', 'name')));
 
         foreach ($manifest['tables'] as $table) {
             $this->assertSame('tables/'.$table['name'].'.jsonl', $table['file']);
@@ -147,7 +147,7 @@ class ExportImportRoundTripTest extends TestCase
         sort($files);
         $this->assertSame(
             ['data/branding.json', 'data/branding/logo.png', 'data/settings.json', 'manifest.json', 'tables/aa_test_entries.jsonl', 'tables/users.jsonl', 'tables/zz_test_accounts.jsonl'],
-            $files
+            array_values(array_filter($files, static fn (string $file): bool => ! str_starts_with($file, 'tables/') || substr_count($entries[$file], "\n") > 0))
         );
 
         $listed = array_keys($manifest['files']);
@@ -199,11 +199,11 @@ class ExportImportRoundTripTest extends TestCase
         // The order the tables are filled in: the one with two foreign keys comes last,
         // although its name comes first in the alphabet.
         $entries = $this->zipEntries($zip);
-        $this->assertSame(['users', 'zz_test_accounts', 'aa_test_entries'], array_column($this->manifestOf($entries)['tables'], 'name'));
+        $this->assertSame(['users', 'zz_test_accounts', 'aa_test_entries'], $this->filledTablesOnly(array_column($this->manifestOf($entries)['tables'], 'name')));
 
         $summary = app(Importer::class)->importFile($zip, $this->ownDatabaseSection());
 
-        $this->assertSame(['users' => 3, 'zz_test_accounts' => 4, 'aa_test_entries' => 10], $summary->tables);
+        $this->assertSame(['users' => 3, 'zz_test_accounts' => 4, 'aa_test_entries' => 10], array_filter($summary->tables));
         $this->assertSame(17, $summary->rows());
         $this->assertSame(10, DB::table('aa_test_entries')->count());
 

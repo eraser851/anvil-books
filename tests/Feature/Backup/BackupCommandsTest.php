@@ -72,7 +72,7 @@ class BackupCommandsTest extends TestCase
 
         $this->assertStringContainsString('Backup made and checked', $output);
         $this->assertStringContainsString('anvil-books-backup-20261022-023005.anvilbak', $output);
-        $this->assertStringContainsString('17 in 3 tables', $output);
+        $this->assertStringContainsString('17 in '.$this->exportedTableCount().' tables', $output);
         $this->assertStringContainsString('a key file', $output);
         $this->assertStringContainsString('Keep a copy of the key somewhere other than this computer', $output);
         $this->assertStringContainsString($this->backupsFolder().DIRECTORY_SEPARATOR.'anvil-books-backup-20261022-023005.anvilbak', $output);
@@ -606,7 +606,7 @@ class BackupCommandsTest extends TestCase
         [$exit, $output] = $this->artisanRun('anvil:backup:verify', ['file' => $result->path]);
 
         $this->assertSame(0, $exit, $output);
-        $this->assertStringContainsString('This backup is whole and every checksum in it matches: 17 rows in 3 tables.', $output);
+        $this->assertStringContainsString('This backup is whole and every checksum in it matches: 17 rows in '.$this->exportedTableCount().' tables.', $output);
         $this->assertStringContainsString('aa_test_entries', $output);
         $this->assertStringContainsString('(none set)', $output);
         $this->assertStringNotContainsString('different version', $output);

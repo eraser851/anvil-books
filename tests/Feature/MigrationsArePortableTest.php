@@ -39,7 +39,7 @@ class MigrationsArePortableTest extends TestCase
         }
     }
 
-    public function test_the_only_table_anvil_adds_is_the_fingerprint_table(): void
+    public function test_the_tables_anvil_adds_are_the_fingerprint_table_and_the_ledger(): void
     {
         $created = [];
 
@@ -51,6 +51,19 @@ class MigrationsArePortableTest extends TestCase
             }
         }
 
-        $this->assertSame(['anvil_schema_fingerprint'], $created);
+        sort($created);
+
+        $this->assertSame([
+            'activity_history',
+            'anvil_schema_fingerprint',
+            'contacts',
+            'journal_draft_lines',
+            'journal_drafts',
+            'ledger_accounts',
+            'ledger_entries',
+            'ledger_lines',
+            'lock_changes',
+            'sequences',
+        ], $created);
     }
 }
