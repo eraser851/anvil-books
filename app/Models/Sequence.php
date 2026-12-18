@@ -34,9 +34,11 @@ class Sequence extends Model
         ];
     }
 
-    /** A number as this sequence writes it: "J-0042". */
+    /** A number as this sequence writes it: "J-0042", or "INV-2027-0042" for a sequence that restarts each year. */
     public function format(int $number): string
     {
-        return $this->prefix.str_pad((string) $number, $this->padding, '0', STR_PAD_LEFT);
+        $year = $this->yearly && $this->year > 0 ? $this->year.'-' : '';
+
+        return $this->prefix.$year.str_pad((string) $number, $this->padding, '0', STR_PAD_LEFT);
     }
 }

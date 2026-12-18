@@ -22,6 +22,7 @@ use LogicException;
  * @property int $version
  * @property int|null $posted_entry_id
  * @property int|null $created_by
+ * @property int|null $copied_from_entry_id the posted entry this draft was copied from, if any
  */
 #[Unguarded]
 #[Table(name: 'journal_drafts')]
@@ -48,6 +49,7 @@ class JournalDraft extends Model
             'version' => 'integer',
             'posted_entry_id' => 'integer',
             'created_by' => 'integer',
+            'copied_from_entry_id' => 'integer',
         ];
     }
 
@@ -60,6 +62,12 @@ class JournalDraft extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(JournalDraftLine::class, 'draft_id')->orderBy('line_no');
+    }
+
+    /** The posted entry this draft was copied from. @return BelongsTo<LedgerEntry, $this> */
+    public function copiedFrom(): BelongsTo
+    {
+        return $this->belongsTo(LedgerEntry::class, 'copied_from_entry_id');
     }
 
     /** @return BelongsTo<LedgerEntry, $this> */

@@ -134,7 +134,7 @@ The file selection and the refusal to cross engines are tested without a server.
 
 ## The ledger's tables
 
-These tables hold the books. They exist and are migrated on all three engines; the posting engine that writes them, the screens and the reports do not exist yet. Amounts are whole cents (minor units) in signed 64-bit integers: a positive amount is a debit, a negative one a credit, and the code reads them with `Anvil\Core\Money` (brick/math), never as floating point.
+These tables hold the books. They exist and are migrated on all three engines, and the posting engine writes them (see [What posts](#what-posts)); the screens and the reports do not exist yet. Amounts are whole cents (minor units) in signed 64-bit integers: a positive amount is a debit, a negative one a credit, and the code reads them with `Anvil\Core\Money` (brick/math), never as floating point.
 
 | Table | What it holds | Rule |
 |---|---|---|
@@ -143,7 +143,7 @@ These tables hold the books. They exist and are migrated on all three engines; t
 | `sequences` | The next number for each kind of number (`J-0001` and the like), per year when the numbers restart yearly | One row per key and year |
 | `ledger_entries` | One row per posted entry: its number, date, kind, the source and event that posted it, memo, the entry it reverses, who posted it and when, and its fingerprint | **Insert-only.** The number is unique; a source event posts once; an entry is reversed at most once |
 | `ledger_lines` | The lines of each entry: account, signed amount, optional contact and memo, and the entry's date | **Insert-only.** Line numbers are unique within an entry; never zero on MySQL and MariaDB (guard pack) |
-| `journal_drafts`, `journal_draft_lines` | A journal entry being written, and its lines. Once posted, a draft names its entry and no longer changes | Deleting a draft deletes its lines |
+| `journal_drafts`, `journal_draft_lines` | A journal entry being written, and its lines; a draft copied from a posted entry names it (`copied_from_entry_id`). Once posted, a draft names its entry and no longer changes | Deleting a draft deletes its lines |
 | `lock_changes` | Every change of the date the books are closed through: closing, closing a year, reopening, with the reason and checklist | **Insert-only** |
 | `activity_history` | The history of every change that matters, one line per change | **Insert-only** |
 
@@ -152,6 +152,26 @@ Nothing that a line names can be deleted: an account, a contact or an entry with
 **Insert-only** is held in three places. The models (`App\Models\Concerns\InsertOnly`) refuse every change and delete, including bulk queries through the model. `scripts/check-ledger-writes.php` fails the build on a change or delete written another way, such as with `DB::table()` (see [the ledger writes check](../scripts/README.md#the-ledger-writes-check)). On MySQL and MariaDB the guard pack's triggers refuse it in the database itself. A posted entry is corrected by a new entry that reverses it.
 
 The ledger's tables are part of every export and backup like any other table, in foreign-key order, and a restore or an import only inserts, so the triggers do not get in its way.
+
+## What posts
+
+The posting engine (December 18, 2026) is services and one command; there are no screens, routes or reports yet. Everything below is in `app/Ledger`, `app/Journal`, `app/Opening` and `app/History`.
+
+- **One way in.** `App\Ledger\Posting::post()` is the only thing that writes an entry. It takes the source (a type, an id and an event), the date, a memo, the kind and the lines (account, signed amount in cents, optional contact and memo). In one database transaction (the caller's, when one is open; it never commits on its own) it takes the next number, writes the entry and its lines, the entry's fingerprint and one history line.
+- **What it refuses**, writing nothing, with each reason's name and a plain sentence: fewer than two lines, a line of $0.00, lines that do not add up to zero, an account not in the chart, an account retired on or before the day of posting, a contact that does not exist, a line on receivables or payables with no contact (the opening entry included), a date on or before the lock date, and a date before the books' start date for anything but the opening entry. A later version adds a rule of its own by registering it (`App\Ledger\PostingChecks`).
+- **The same source event posts once.** Posting it again returns the entry already posted and takes no number, also when the unique key is what catches it.
+- **Numbers** (`App\Ledger\Numbering`, public for later documents) are gapless per sequence and never reused: `J-0001` for journal entries and reversals, `OB-0001` for the opening entry. A sequence may restart each fiscal year; its numbers then carry the year (`INV-2027-0001`). The journal sequence's row is the ledger's writer lock: every posting and lock change holds it, so they happen one at a time. Never take a number from an entry sequence without posting: that is a gap, and the check names it.
+- **Reversal** (`App\Ledger\Reversal`): a new entry with every line turned around, dated on or after the original and in open books, so an entry in closed books is reversed by one dated after the lock date. An entry is reversed once; asking again with the same date and memo returns the reversal already posted, and any other second reversal is refused. The opening entry cannot be reversed once its date is closed. `JournalDrafts::copyFromEntry()` copies a posted entry to a new draft, for "reverse and copy to a new draft".
+- **The lock date** (`App\Ledger\Lock`): close through a month end that has passed, later than the current lock; reopen to an earlier month end, or to nothing closed, with a reason. **The year close** (`App\Ledger\YearClose`) locks the fiscal year's last day after its checklist passes: the trial balance balances, no unposted draft is dated in the year, the opening entry exists, and the ledger check passes. A plain close through a year's last day is refused: the year close does that. Each change is a row of `lock_changes` and a history line; a year close's history line also keeps the entries posted, the last number, the trial balance totals and the year's net income. No closing entry is written.
+- **Fiscal year:** January to December until setup asks the first month (a later step). The first month may change only until the first entry posts (`App\Ledger\FiscalYear::startMayChange()`).
+- **History:** every posting, reversal, draft change and lock change adds one line to `activity_history`; posting a draft adds two in one batch (the entry's and the draft's).
+- **Gates:** `view-books`, `post-entries`, `manage-chart`, `close-books` and `manage-contacts` exist, owner-only; nothing uses them yet.
+
+`php artisan anvil:ledger:check` reads the stored rows and names every fault: an entry that does not balance or has fewer than two lines or a line of zero, a ledger that does not sum to zero, a line whose date differs from its entry's, a gap or repeat in a sequence's numbers, a broken fingerprint chain, an entry dated on or before the lock date that was posted while that lock was in force, and a reversal that does not mirror its original. It prints one line per fault and then `PASS` or `FAIL`, and exits 1 on a fault. It only reads.
+
+The fingerprint is a SHA-256 over the entry and its lines written by field name, with empty fields left out and a format version inside, chained to the previous entry's. A column a later version adds changes no earlier fingerprint.
+
+**Not built yet:** the chart's and contacts' services (adding, changing and retiring accounts, the starter chart, CSV import), the opening balances form and CSV, the reports, the screens, and showing the last check in Settings › About. Nothing posts from a screen.
 
 ## Running the tests on each database
 

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "070392687947d01accd5024e618db4a55950388079e7b3b6458c873a14d143ee",
+  "fingerprint": "eea30befc6584e9f2bf410407e4299bf38a58a83af7d00267cab55c126f64b9a",
   "description": {
     "format": 1,
     "tables": [
@@ -516,6 +516,12 @@
         "name": "journal_drafts",
         "columns": [
           {
+            "name": "copied_from_entry_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
             "name": "created_at",
             "type": "datetime",
             "nullable": true,
@@ -574,6 +580,18 @@
         ],
         "indexes": [],
         "foreign_keys": [
+          {
+            "columns": [
+              "copied_from_entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
           {
             "columns": [
               "posted_entry_id"

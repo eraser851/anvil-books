@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Ledger;
+
+use Anvil\Core\Clock;
+use App\Models\Sequence;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Gives numbers from a sequence (the framework plan's F12): gapless and never
+ * reused per sequence, optionally restarting each fiscal year. Public: the
+ * ledger numbers its entries here, and later documents (invoices, bills) will
+ * number themselves here too, inside their own database transaction.
+ *
+ * A number is taken inside a database transaction: the caller's, when one is
+ * open (a nested call is a savepoint, never a commit), otherwise its own. The
+ * sequence's row is locked first (lockForUpdate on MySQL and MariaDB; SQLite
+ * lets one writer in at a time), so two takers wait for each other, and if the
+ * transaction is rolled back the number goes back with it: no gap. The unique
+ * key on (key, year) stops a row being made twice, and the unique key on an
+ * entry's number stops a number being used twice whatever happens here.
+ */
+final class Numbering
+{
+    public function __construct(
+        private readonly Sequences $sequences,
+        private readonly FiscalYear $fiscalYear,
+    ) {}
+
+    /**
+     * Take the next number of a sequence. For a sequence that restarts each
+     * fiscal year, the year is the one $date falls in (today when no date is given).
+     */
+    public function next(string $key, ?string $date = null): string
+    {
+        return DB::transaction(function () use ($key, $date): string {
+            $sequence = $this->hold($key, $this->yearFor($key, $date));
+            $number = $sequence->next_number;
+
+            $sequence->next_number = $number + 1;
+            $sequence->updated_at = Clock::utc();
+            $sequence->save();
+
+            return $sequence->format($number);
+        });
+    }
+
+    /** The number the next call would give, without taking it (for a screen; never for posting). */
+    public function peek(string $key, ?string $date = null): string
+    {
+        $definition = $this->sequences->definition($key);
+        $year = $this->yearFor($key, $date);
+        $next = Sequence::query()->where('key', $key)->where('year', $year)->value('next_number');
+
+        return (new Sequence(['prefix' => $definition['prefix'], 'padding' => $definition['padding'], 'yearly' => $definition['yearly'], 'year' => $year]))->format((int) ($next ?? 1));
+    }
+
+    /**
+     * Lock the ledger for writing, until the open transaction ends: every
+     * posting, reversal and change of the lock date holds it first, so they
+     * happen one at a time and each sees the one before it (the fingerprint
+     * chain needs the previous entry; a close must not pass a posting dated in
+     * the month it closes). The lock is the journal sequence's row, which never
+     * restarts. Must be called inside a transaction.
+     *
+     * A document that also numbers itself takes its own number first and then
+     * posts, so every writer locks in the same order.
+     */
+    public function holdLedger(): void
+    {
+        $this->hold(Sequences::JOURNAL, 0);
+    }
+
+    /** The sequence's row for the year, locked; made when it is first used. */
+    private function hold(string $key, int $year): Sequence
+    {
+        $found = $this->locked($key, $year);
+
+        if ($found !== null) {
+            return $found;
+        }
+
+        $definition = $this->sequences->definition($key);
+
+        try {
+            // A savepoint, so a row made at the same moment by another writer leaves this transaction usable.
+            DB::transaction(static function () use ($key, $year, $definition): void {
+                Sequence::query()->create([
+                    'key' => $key,
+                    'prefix' => $definition['prefix'],
+                    'next_number' => 1,
+                    'padding' => $definition['padding'],
+                    'yearly' => $definition['yearly'],
+                    'year' => $year,
+                ]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Another writer made it first: use theirs.
+        }
+
+        return $this->locked($key, $year) ?? throw new \LogicException("The sequence {$key} ({$year}) could not be made.");
+    }
+
+    private function locked(string $key, int $year): ?Sequence
+    {
+        return Sequence::query()->where('key', $key)->where('year', $year)->lockForUpdate()->first();
+    }
+
+    private function yearFor(string $key, ?string $date): int
+    {
+        return $this->sequences->definition($key)['yearly'] ? $this->fiscalYear->of($date ?? Clock::date()) : 0;
+    }
+}

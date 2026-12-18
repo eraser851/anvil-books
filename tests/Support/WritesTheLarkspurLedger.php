@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Ledger\Fingerprint;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -11,10 +12,13 @@ use Illuminate\Support\Facades\DB;
  * included), a posted draft for every journal entry, the two sequences, the
  * lock changes and a history line for every entry.
  *
- * Nothing here is the posting engine, which does not exist yet: this proves
- * the tables hold the fixture, and gives the export, import and backup tests a
- * real ledger to carry. The fingerprints are a stand-in chain (SHA-256 over
- * the number and the previous fingerprint), not the engine's.
+ * This is not the posting engine (tests/Feature/Ledger/LarkspurReplayTest posts
+ * the same year through the services): it writes the rows as the engine would,
+ * quickly, so the table, guard pack, export, import and backup tests have a
+ * real ledger to carry. The fingerprints are the engine's own chain
+ * (App\Ledger\Fingerprint), and each posting and lock change has its own
+ * second on its day, in the fixture's order, so `anvil:ledger:check` passes
+ * on what is written here.
  */
 trait WritesTheLarkspurLedger
 {
@@ -31,11 +35,42 @@ trait WritesTheLarkspurLedger
     }
 
     /**
+     * When each posting and each lock change happened, in the fixture's order:
+     * noon on its day, plus a second for each one earlier that day, so no two
+     * share a moment and the ledger check can order them.
+     *
+     * @return array<string, string> the entry's or lock change's key => "2026-01-01 12:00:00"
+     */
+    protected static function larkspurTimes(): array
+    {
+        $year = self::larkspurYear();
+        $times = [];
+        $perDay = [];
+        $stamp = static function (string $day) use (&$perDay): string {
+            $second = $perDay[$day] = ($perDay[$day] ?? -1) + 1;
+
+            return sprintf('%s 12:%02d:%02d', $day, intdiv($second, 60), $second % 60);
+        };
+
+        foreach ($year['entries'] as $entry) {
+            $times[$entry['key']] = $stamp($entry['posted_on']);
+
+            foreach ($year['lock_changes'] as $change) {
+                if ($change['after_entry'] === $entry['key']) {
+                    $times[$change['key']] = $stamp($change['changed_on']);
+                }
+            }
+        }
+
+        return $times;
+    }
+
+    /**
      * Write the whole fixture. Returns how many rows went into each table.
      *
      * @return array<string, int>
      */
-    protected function writeTheLarkspurLedger(): array
+    protected function writeTheLarkspurLedger(bool $withLockChanges = true): array
     {
         $year = self::larkspurYear();
         $expected = self::larkspurExpected();
@@ -89,14 +124,13 @@ trait WritesTheLarkspurLedger
         $draftLines = [];
         $history = [];
         $entryIds = [];
-        $previous = str_repeat('0', 64);
+        $previous = Fingerprint::GENESIS;
         $counts = ['J-' => 0, 'OB-' => 0];
+        $times = self::larkspurTimes();
 
         foreach ($expected['entries'] as $entry) {
             // expected.json names the entry a reversal reverses by its number.
             $entryIds[$entry['number']] = $entry['id'];
-            $fingerprint = hash('sha256', $previous.'|'.$entry['number']);
-            $previous = $fingerprint;
             $counts[str_starts_with($entry['number'], 'OB-') ? 'OB-' : 'J-']++;
 
             $entries[] = [
@@ -109,13 +143,14 @@ trait WritesTheLarkspurLedger
                 'source_event' => $entry['source']['event'],
                 'memo' => $entry['memo'],
                 'reverses_entry_id' => $entry['reverses'] === null ? null : $entryIds[$entry['reverses']],
-                'posted_at' => $entry['posted_on'].' 12:00:00',
+                'posted_at' => $times[$entry['key']],
                 'posted_by' => 1,
-                'fingerprint' => $fingerprint,
             ];
 
+            $ownLines = [];
+
             foreach ($entry['lines'] as $line) {
-                $lines[] = [
+                $ownLines[] = [
                     'entry_id' => $entry['id'],
                     'line_no' => $line['line_no'],
                     'account_id' => $accountIds[$line['account']],
@@ -125,6 +160,11 @@ trait WritesTheLarkspurLedger
                     'entry_date' => $entry['date'],
                 ];
             }
+
+            // The engine's own fingerprint, chained to the entry before.
+            $last = array_key_last($entries);
+            $entries[$last]['fingerprint'] = $previous = Fingerprint::of($entries[$last], $ownLines, $previous);
+            array_push($lines, ...$ownLines);
 
             if ($entry['source']['type'] === 'journal_draft') {
                 $draftId = $entry['source']['id'];
@@ -152,7 +192,7 @@ trait WritesTheLarkspurLedger
             }
 
             $history[] = [
-                'happened_at' => $entry['posted_on'].' 12:00:00',
+                'happened_at' => $times[$entry['key']],
                 'user_id' => 1,
                 'action' => 'ledger_entry.posted',
                 'subject_type' => 'ledger_entry',
@@ -165,7 +205,7 @@ trait WritesTheLarkspurLedger
 
         $locks = [];
 
-        foreach ($year['lock_changes'] as $change) {
+        foreach ($withLockChanges ? $year['lock_changes'] : [] as $change) {
             $locks[] = [
                 'closed_through' => $change['closed_through'],
                 'kind' => $change['kind'],
@@ -173,7 +213,7 @@ trait WritesTheLarkspurLedger
                 'reason' => $change['reason'],
                 'checklist' => $change['checklist'] === null ? null : json_encode($change['checklist'], JSON_THROW_ON_ERROR),
                 'changed_by' => 1,
-                'changed_at' => $change['changed_on'].' 12:00:00',
+                'changed_at' => $times[$change['key']],
             ];
         }
 
