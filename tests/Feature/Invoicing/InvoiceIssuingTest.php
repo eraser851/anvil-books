@@ -709,7 +709,7 @@ class InvoiceIssuingTest extends TestCase
         file_put_contents($path, $bytes);
         [$exit, $output] = $this->artisanRun('anvil:documents:check');
         $this->assertSame(0, $exit, $output);
-        $this->assertSame("PASS: 1 invoice and 0 credit notes checked; every stored PDF is there and matches its SHA-256, and every invoice's totals match its lines.", trim($output));
+        $this->assertSame("PASS: 1 invoice and 0 credit notes checked; every stored PDF is there and matches its SHA-256, and every invoice's and credit note's totals match its lines.", trim($output));
     }
 
     public function test_the_documents_check_names_totals_that_do_not_match_the_lines(): void

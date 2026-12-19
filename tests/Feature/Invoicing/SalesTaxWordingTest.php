@@ -39,6 +39,7 @@ class SalesTaxWordingTest extends TestCase
         $files = $this->files();
         $this->assertNotSame([], $files, 'the gate reads something');
         $this->assertContains('resources/views/invoicing/pdf/invoice.blade.php', $files, 'the invoice PDF template is read');
+        $this->assertContains('resources/views/invoicing/pdf/credit-note.blade.php', $files, 'the credit note PDF template is read');
 
         foreach ($files as $file) {
             $found = self::forbiddenIn((string) file_get_contents(base_path($file)));

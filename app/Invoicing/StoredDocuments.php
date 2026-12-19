@@ -3,6 +3,7 @@
 namespace App\Invoicing;
 
 use Anvil\Platform\Files\FileStore;
+use App\Models\CreditNote;
 use App\Models\Invoice;
 
 /**
@@ -21,6 +22,16 @@ final class StoredDocuments
     public function invoicePdf(Invoice $invoice): string
     {
         return $this->read($invoice->pdf_sha256, $invoice->number);
+    }
+
+    /**
+     * An issued credit note's PDF.
+     *
+     * @throws StoredDocumentFault
+     */
+    public function creditNotePdf(CreditNote $creditNote): string
+    {
+        return $this->read($creditNote->pdf_sha256, $creditNote->number);
     }
 
     /**

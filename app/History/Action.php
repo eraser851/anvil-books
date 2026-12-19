@@ -129,4 +129,17 @@ final class Action
 
     /** An invoice was issued from a draft. The subject is the invoice; its entry's own line shares the batch. */
     public const INVOICE_ISSUED = 'invoice.issued';
+
+    // Voids and credit notes (the invoicing plan's order step 8).
+
+    public const SUBJECT_CREDIT_NOTE = 'credit_note';
+
+    /** An invoice was voided. The subject is the invoice; the values hold the void, its reversal and what was released. The reversal's own line shares the batch. */
+    public const INVOICE_VOIDED = 'invoice.voided';
+
+    /** A credit note was issued against an invoice. The values hold its number, totals, entry and what it applied. Its entry's own line shares the batch. */
+    public const CREDIT_NOTE_ISSUED = 'credit_note.issued';
+
+    /** A credit note was voided. The subject is the credit note; the values hold the void, its reversal and what was released. */
+    public const CREDIT_NOTE_VOIDED = 'credit_note.voided';
 }

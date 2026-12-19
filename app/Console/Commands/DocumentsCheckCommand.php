@@ -7,8 +7,8 @@ use Illuminate\Console\Command;
 
 /**
  * php artisan anvil:documents:check: checks every issued document's stored
- * PDF against the SHA-256 it keeps, and every issued invoice's totals against
- * its lines (see App\Invoicing\DocumentsCheck). Plain lines, one per fault,
+ * PDF against the SHA-256 it keeps, and every issued invoice's and credit note's totals against
+ * their lines (see App\Invoicing\DocumentsCheck). Plain lines, one per fault,
  * then "PASS: ..." or "FAIL: ...". Exit 0 when every document is whole, 1
  * when a fault is found. It only reads and never makes a PDF again, so it is
  * safe to run at any time, for example after a restore.
@@ -17,7 +17,7 @@ final class DocumentsCheckCommand extends Command
 {
     protected $signature = 'anvil:documents:check';
 
-    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF is there and unchanged, and that every invoice\'s totals match its lines';
+    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF is there and unchanged, and that every invoice\'s and credit note\'s totals match its lines';
 
     public function handle(DocumentsCheck $check): int
     {
@@ -35,7 +35,7 @@ final class DocumentsCheckCommand extends Command
             return self::FAILURE;
         }
 
-        $this->line("PASS: {$checked} checked; every stored PDF is there and matches its SHA-256, and every invoice's totals match its lines.");
+        $this->line("PASS: {$checked} checked; every stored PDF is there and matches its SHA-256, and every invoice's and credit note's totals match its lines.");
 
         return self::SUCCESS;
     }

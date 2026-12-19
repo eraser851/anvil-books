@@ -1,6 +1,7 @@
 /*
  * The print styles of invoicing's PDFs (US Letter, portrait). Drawn to the
- * 0.7 mockups (pdf-invoice, pdf-invoice-exempt, pdf-draft-preview). Every
+ * 0.7 mockups (pdf-invoice, pdf-invoice-exempt, pdf-draft-preview,
+ * pdf-credit-note); the invoice and the credit note share it. Every
  * colour and size is here, so the look can change in this one file. Fixed
  * paper colours, not the app's theme. dompdf reads
  * tables and positioned boxes, not flex or grid, so the layout is tables.

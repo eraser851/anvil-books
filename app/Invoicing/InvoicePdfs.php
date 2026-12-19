@@ -7,14 +7,16 @@ use Anvil\Platform\Branding;
 use Anvil\Platform\Pdf\PdfException;
 use Anvil\Platform\Pdf\PdfRenderer;
 use App\Ledger\Dates;
+use App\Models\CreditNote;
+use App\Models\CreditNoteLine;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
 use Carbon\CarbonInterface;
 
 /**
  * Makes invoicing's PDFs (the invoicing plan's section H) with the shared
- * PdfRenderer, from the print template resources/views/invoicing/pdf and
- * its styles, resources/pdf/invoice.css: US
+ * PdfRenderer, from the print templates in resources/views/invoicing/pdf
+ * (invoice, credit-note) and their one stylesheet, resources/pdf/invoice.css: US
  * Letter portrait, a real text layer, the title and the document language
  * (the template's lang, and /Lang in the PDF, which PdfLanguage adds),
  * the logo as a data: URI when there is one, and "Page 1 of N" on every page.
@@ -24,6 +26,8 @@ use Carbon\CarbonInterface;
  *    else calls it: an issued invoice's PDF is never made again.
  *  - preview(): a draft, made on request and never stored, marked "Draft,
  *    not issued" in a band and across every page, with no number.
+ *  - creditNote(): an issued credit note, from its rows, made once by
+ *    CreditNotes::issue() inside its transaction and stored, as an invoice's.
  *
  * The page count is printed in the footer: the page is made once as "of 1",
  * and made again with the real count only when it runs to more pages.
@@ -188,15 +192,73 @@ class InvoicePdfs
     }
 
     /**
+     * An issued credit note's PDF (the approved pdf-credit-note sheet), from
+     * the credit note and its lines as they are about to be written, the
+     * invoice it is on, and what it applies to that invoice. Made once, by
+     * CreditNotes::issue(), and stored; never made again.
+     *
+     * @param  iterable<CreditNoteLine>  $lines
+     *
+     * @throws PdfException
+     */
+    public function creditNote(CreditNote $creditNote, iterable $lines, Invoice $invoice, int $appliedMinor): string
+    {
+        $printed = [];
+
+        foreach ($lines as $line) {
+            $printed[] = [
+                'description' => $line->description,
+                'quantity' => $line->quantity,
+                'unit_price_minor' => $line->unit_price_minor,
+                'amount_minor' => $line->amount_minor,
+                'taxable' => (bool) $line->taxable,
+            ];
+        }
+
+        $document = $this->document(
+            draft: false,
+            number: $creditNote->number,
+            seller: ['name' => $creditNote->seller_name, 'address' => $creditNote->seller_address],
+            billTo: ['name' => $creditNote->bill_to_name, 'address' => $creditNote->bill_to_address, 'email' => $creditNote->bill_to_email],
+            issueDate: Dates::plain((string) $creditNote->credit_date),
+            dueDate: null,
+            termsDays: null,
+            lines: $printed,
+            subtotal: $creditNote->subtotal_minor,
+            taxable: $creditNote->taxable_minor,
+            tax: $creditNote->tax_minor,
+            rateMillionths: $creditNote->tax_rate_millionths,
+            exempt: (bool) $creditNote->tax_exempt,
+            exemptNote: $creditNote->tax_exempt_note,
+            total: $creditNote->total_minor,
+            note: null,
+        );
+
+        $total = Money::ofMinor($creditNote->total_minor)->format();
+        $rest = $creditNote->total_minor - $appliedMinor;
+
+        $document['title'] = "Credit note {$creditNote->number}";
+        $document['on_invoice'] = sprintf('%s, %s', $invoice->number, Dates::words(Dates::plain((string) $invoice->issue_date)));
+        $document['reason'] = $creditNote->reason;
+        $document['applied'] = match (true) {
+            $rest === 0 => "Applied to invoice {$invoice->number}: what is owed on it is lowered by {$total}.",
+            $appliedMinor === 0 => "Nothing was owed on invoice {$invoice->number} on this date, so the whole {$total} is kept as the customer's credit.",
+            default => sprintf('Applied to invoice %s: what is owed on it is lowered by %s. The rest, %s, is kept as the customer\'s credit.', $invoice->number, Money::ofMinor($appliedMinor)->format(), Money::ofMinor($rest)->format()),
+        };
+
+        return $this->make($document, $creditNote->issued_at, 'invoicing.pdf.credit-note');
+    }
+
+    /**
      * The template made into a PDF.
      *
      * @param  array<string, mixed>  $document
      *
      * @throws PdfException
      */
-    private function make(array $document, CarbonInterface $at): string
+    private function make(array $document, CarbonInterface $at, string $view = 'invoicing.pdf.invoice'): string
     {
-        $html = view('invoicing.pdf.invoice', ['doc' => $document])->render();
+        $html = view($view, ['doc' => $document])->render();
         $pdf = $this->render($html, self::styles(1), $at);
         $pages = self::pageCount($pdf);
 

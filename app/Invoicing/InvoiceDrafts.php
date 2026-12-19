@@ -14,7 +14,6 @@ use App\Models\Contact;
 use App\Models\Invoice;
 use App\Models\InvoiceDraft;
 use App\Models\InvoiceDraftLine;
-use App\Models\Item;
 use App\Models\LedgerAccount;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -55,16 +54,16 @@ use InvalidArgumentException;
  */
 final class InvoiceDrafts
 {
-    public const MAX_LINES = 200;
+    public const MAX_LINES = DocumentLines::MAX_LINES;
 
-    public const DESCRIPTION_LIMIT = 2000;
+    public const DESCRIPTION_LIMIT = DocumentLines::DESCRIPTION_LIMIT;
 
     public const NOTE_LIMIT = 2000;
 
     public const MEMO_LIMIT = 500;
 
     /** The largest unit price either way, in cents ($999,999,999.99). */
-    public const MAX_PRICE_MINOR = 99999999999;
+    public const MAX_PRICE_MINOR = DocumentLines::MAX_PRICE_MINOR;
 
     public function __construct(
         private readonly Customers $customers,
@@ -202,10 +201,7 @@ final class InvoiceDrafts
         ])->all();
 
         $figures = InvoiceArithmetic::figures($lines, (bool) $contact?->tax_exempt, $rate?->rate_millionths === null ? null : (int) $rate->rate_millionths);
-
-        foreach ($lines as $index => $line) {
-            $lines[$index]['amount_minor'] = $figures->lineAmounts[$index];
-        }
+        $lines = DocumentLines::withAmounts($lines, $figures);
 
         return new DraftView(
             draft: $draft,
@@ -290,40 +286,7 @@ final class InvoiceDrafts
             }
         }
 
-        if ($lines === []) {
-            $refusals[] = Refusal::of(Reasons::NO_LINES);
-        }
-
-        $accountIds = array_values(array_unique(array_filter(array_column($lines, 'account_id'), static fn (mixed $id): bool => $id !== null)));
-        $accounts = $accountIds === [] ? [] : LedgerAccount::query()->whereIn('id', $accountIds)->get()->keyBy('id')->all();
-
-        foreach ($lines as $index => $line) {
-            $no = $index + 1;
-
-            if ($line['description'] === null || trim($line['description']) === '') {
-                $refusals[] = Refusal::of(Reasons::DESCRIPTION_REQUIRED, "Line {$no} needs a description.", $no);
-            }
-
-            if ($line['quantity'] === null) {
-                $refusals[] = Refusal::of(Reasons::QUANTITY_NOT_ABOVE_ZERO, "Line {$no} has no quantity.", $no);
-            } elseif (Quantity::decimal($line['quantity'])->isNegativeOrZero()) {
-                $refusals[] = Refusal::of(Reasons::QUANTITY_NOT_ABOVE_ZERO, "Line {$no}'s quantity must be above zero.", $no);
-            }
-
-            if ($line['unit_price_minor'] === null) {
-                $refusals[] = Refusal::of(Reasons::ZERO_LINE, "Line {$no} has no unit price.", $no);
-            } elseif ($line['amount_minor'] === 0 && ! $figures->tooLarge) {
-                $refusals[] = Refusal::of(Reasons::ZERO_LINE, "Line {$no} is \$0.00. Give it a quantity and a price, or remove it.", $no);
-            }
-
-            $account = $line['account_id'] === null ? null : ($accounts[$line['account_id']] ?? null);
-
-            if ($account === null || $account->type !== 'income' || $account->isRetired()) {
-                $refusals[] = Refusal::of(Reasons::ACCOUNT_NOT_INCOME, $account === null
-                    ? "Line {$no} names no income account."
-                    : "Line {$no} names {$account->code} {$account->name}. Choose an income account that is not retired.", $no);
-            }
-        }
+        array_push($refusals, ...DocumentLines::refusals($lines, $figures, Reasons::sentence(Reasons::NO_LINES)));
 
         if ($figures->tooLarge) {
             $refusals[] = Refusal::of(Reasons::AMOUNT_TOO_LARGE);
@@ -421,72 +384,7 @@ final class InvoiceDrafts
             $refusals[] = Refusal::of(Reasons::TOO_LONG, 'The private memo is at most '.self::MEMO_LIMIT.' characters.');
         }
 
-        $given = array_values($fields['lines'] ?? []);
-
-        if (count($given) > self::MAX_LINES) {
-            $refusals[] = Refusal::of(Reasons::TOO_LONG, 'An invoice has at most '.self::MAX_LINES.' lines.');
-            $given = [];
-        }
-
-        $lines = [];
-
-        foreach ($given as $index => $line) {
-            $no = $index + 1;
-            $item = null;
-
-            if (($line['item_id'] ?? null) !== null) {
-                $item = is_int($line['item_id']) ? Item::query()->find($line['item_id']) : null;
-
-                if ($item === null) {
-                    $refusals[] = Refusal::of(Reasons::UNKNOWN_ITEM, "Line {$no} names an item that is not in the items list.", $no);
-                }
-            }
-
-            // What the line leaves out comes from its item.
-            if ($item !== null) {
-                $line += [
-                    'description' => $item->description ?? $item->name,
-                    'unit_price_minor' => $item->unit_price_minor,
-                    'account_id' => $item->account_id,
-                    'taxable' => (bool) $item->taxable,
-                ];
-            }
-
-            $kept = [
-                'item_id' => $item?->id,
-                'description' => $text($line['description'] ?? null),
-                'quantity' => null,
-                'unit_price_minor' => $line['unit_price_minor'] ?? null,
-                'account_id' => $line['account_id'] ?? null,
-                'taxable' => (bool) ($line['taxable'] ?? false),
-            ];
-
-            $quantity = $text($line['quantity'] ?? null);
-
-            if ($quantity !== null) {
-                try {
-                    $kept['quantity'] = Quantity::normalise($quantity);
-                } catch (InvalidArgumentException) {
-                    $refusals[] = Refusal::of(Reasons::QUANTITY_INVALID, "Line {$no}'s quantity is not a number with at most 10 digits before the point and 4 after.", $no);
-                }
-            }
-
-            if ($kept['description'] !== null && mb_strlen($kept['description']) > self::DESCRIPTION_LIMIT) {
-                $refusals[] = Refusal::of(Reasons::TOO_LONG, "Line {$no}'s description is at most ".self::DESCRIPTION_LIMIT.' characters.', $no);
-            }
-
-            $price = $kept['unit_price_minor'];
-
-            if ($price !== null && (! is_int($price) || abs($price) > self::MAX_PRICE_MINOR)) {
-                $refusals[] = Refusal::of(Reasons::PRICE_INVALID, "Line {$no}'s unit price must be less than \$1,000,000,000.00 either way.", $no);
-            }
-
-            if ($kept['account_id'] !== null && (! is_int($kept['account_id']) || ! LedgerAccount::query()->whereKey($kept['account_id'])->exists())) {
-                $refusals[] = Refusal::of(Reasons::UNKNOWN_ACCOUNT, "Line {$no} names an account that is not in the chart.", $no);
-            }
-
-            $lines[] = $kept;
-        }
+        $lines = DocumentLines::kept($fields['lines'] ?? [], $refusals, 'An invoice');
 
         if ($refusals !== []) {
             throw new Refused($refusals);

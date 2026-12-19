@@ -259,6 +259,38 @@ final class Reasons
     /** The PDF could not be made, so nothing was issued. */
     public const PDF_FAILED = 'pdf_failed';
 
+    // Voids and credit notes (the invoicing plan's order step 8). The fixture's names where it has them.
+
+    /** The credit note's total, with the invoice's other credit notes, is more than the invoice's total, on its date or a later one. (The fixture's name.) */
+    public const CREDIT_NOTE_OVER_INVOICE = 'credit_note_over_invoice';
+
+    /** A credit note that is not void names the invoice: void the credit note first. (The fixture's name.) */
+    public const CREDIT_NOTE_NAMES_INVOICE = 'credit_note_names_invoice';
+
+    /** A write-off of the invoice stands. (The fixture's name.) */
+    public const WRITE_OFF_STANDS = 'write_off_stands';
+
+    /** The invoice is void. (The fixture's name.) */
+    public const INVOICE_VOID = 'invoice_void';
+
+    /** The document is void already, by another void. (The fixture's name.) */
+    public const ALREADY_VOID = 'already_void';
+
+    /** The void is dated before the document. (The fixture's name.) */
+    public const VOID_BEFORE_DOCUMENT_DATE = 'void_before_document_date';
+
+    /** The void would leave the customer's credit below zero on its date or a later one. (The fixture's name.) */
+    public const CREDIT_BELOW_ZERO = 'credit_below_zero';
+
+    /** The void is dated before something applied to or from the document, which it would release. */
+    public const VOID_BEFORE_APPLICATION = 'void_before_application';
+
+    /** The credit note is dated before the invoice it is on. */
+    public const CREDIT_NOTE_BEFORE_INVOICE = 'credit_note_before_invoice';
+
+    /** A carried-in invoice or credit has no lines and no entry in Anvil: it takes no credit note and no void. */
+    public const CARRIED_IN_ITEM = 'carried_in_item';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -343,6 +375,16 @@ final class Reasons
         self::NO_SALES_TAX_ACCOUNT => 'No account holds the sales tax payable role, so the invoice has nowhere to post its sales tax.',
         self::DRAFT_ISSUED => 'The draft is issued: it is the source of its invoice and does not change.',
         self::PDF_FAILED => 'The invoice\'s PDF could not be made, so the invoice was not issued and no number was used.',
+        self::CREDIT_NOTE_OVER_INVOICE => 'A credit note, with any earlier ones on the invoice, can be at most the invoice\'s total.',
+        self::CREDIT_NOTE_NAMES_INVOICE => 'A credit note names the invoice. Void the credit note first, then void the invoice.',
+        self::WRITE_OFF_STANDS => 'A write-off of the invoice stands. Undo the write-off first.',
+        self::INVOICE_VOID => 'The invoice is void.',
+        self::ALREADY_VOID => 'It is void already; a document is voided once.',
+        self::VOID_BEFORE_DOCUMENT_DATE => 'A void is dated on or after the document it voids.',
+        self::CREDIT_BELOW_ZERO => 'The void would leave the customer\'s credit below zero.',
+        self::VOID_BEFORE_APPLICATION => 'Something applied is dated after the void. Date the void on or after it.',
+        self::CREDIT_NOTE_BEFORE_INVOICE => 'A credit note is dated on or after the invoice it is on.',
+        self::CARRIED_IN_ITEM => 'A carried-in item has no lines and no entry in Anvil: it takes payments, credit and a write-off, not a credit note or a void.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

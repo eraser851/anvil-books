@@ -50,6 +50,33 @@ final class InvoiceArithmetic
             ->toBigInteger();
     }
 
+    /**
+     * A credit note's tax (the invoicing plan's section D): its taxable amount
+     * at the invoice's kept rate, rounded once, half away from zero, but never
+     * more than the invoice's tax not yet credited; and when it takes the
+     * invoice's whole taxable amount not yet credited (or more), exactly the
+     * tax not yet credited, so a full credit returns the exact tax.
+     *
+     * @param  int  $taxableMinor  the credit note's taxable amount (zero for an exempt customer)
+     * @param  int|null  $rateMillionths  the invoice's kept rate
+     * @param  int  $taxableLeftMinor  the invoice's taxable amount less its other credit notes'
+     * @param  int  $taxLeftMinor  the invoice's tax less its other credit notes'
+     */
+    public static function creditNoteTax(int $taxableMinor, ?int $rateMillionths, int $taxableLeftMinor, int $taxLeftMinor): int
+    {
+        if ($taxableMinor <= 0 || $rateMillionths === null) {
+            return 0;
+        }
+
+        $taxLeft = max(0, $taxLeftMinor);
+
+        if ($taxableMinor >= $taxableLeftMinor) {
+            return $taxLeft;
+        }
+
+        return min(self::tax($taxableMinor, $rateMillionths)->toInt(), $taxLeft);
+    }
+
     /** A rate in millionths as a person reads it: 80000 is "8", 82500 is "8.25", 88750 is "8.875". */
     public static function percent(int $rateMillionths): string
     {
