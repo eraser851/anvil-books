@@ -91,20 +91,10 @@ final class CreditApplications
                     }
 
                     array_push($refusals, ...$this->forms->applications($contact->id, $date, $rows, $invoices));
+                    [$over, $draws] = $this->overCredit($contact, $date, $rows);
 
-                    $wanted = array_sum(array_map(static fn (array $row): int => max(0, (int) $row[1]), $rows));
-                    $credit = $this->settlements->lowestCreditFrom($contact->id, $date);
-                    [$draws, $uncovered] = $this->settlements->planDraws($contact->id, $date, array_map(static fn (array $row): array => [(int) $row[0], max(0, (int) $row[1])], $rows));
-
-                    if ($wanted > $credit || $uncovered > 0) {
-                        $refusals[] = Refusal::of(Reasons::APPLICATION_OVER_CREDIT, sprintf(
-                            '%s\'s credit is %s on %s or later. %s is %s more.',
-                            $contact->name,
-                            Money::ofMinor(min($credit, $wanted - $uncovered))->format(),
-                            Dates::words($date),
-                            Money::ofMinor($wanted)->format(),
-                            Money::ofMinor(max($wanted - $credit, $uncovered))->format(),
-                        ));
+                    if ($over !== null) {
+                        $refusals[] = $over;
                     }
                 }
 
@@ -118,6 +108,35 @@ final class CreditApplications
         } catch (UniqueConstraintViolationException $collision) {
             return $this->byRequestKey($requestKey) ?? throw $collision;
         }
+    }
+
+    /**
+     * The refusal of applying more than the customer's credit on the date or
+     * any later date (null when it fits), and the credit each row would be
+     * drawn from. Reads only; a page asks it to say why Apply credit is not
+     * offered.
+     *
+     * @param  list<array{0: int|null, 1: int|null}>  $rows  [invoice id, amount]
+     * @return array{0: Refusal|null, 1: list<array{for: int|string, type: string, id: int, amount: int}>}
+     */
+    public function overCredit(Contact $contact, string $date, array $rows): array
+    {
+        $wanted = array_sum(array_map(static fn (array $row): int => max(0, (int) $row[1]), $rows));
+        $credit = $this->settlements->lowestCreditFrom($contact->id, $date);
+        [$draws, $uncovered] = $this->settlements->planDraws($contact->id, $date, array_map(static fn (array $row): array => [(int) $row[0], max(0, (int) $row[1])], $rows));
+
+        if ($wanted > $credit || $uncovered > 0) {
+            return [Refusal::of(Reasons::APPLICATION_OVER_CREDIT, sprintf(
+                '%s\'s credit is %s on %s or later. %s is %s more.',
+                $contact->name,
+                Money::ofMinor(min($credit, $wanted - $uncovered))->format(),
+                Dates::words($date),
+                Money::ofMinor($wanted)->format(),
+                Money::ofMinor(max($wanted - $credit, $uncovered))->format(),
+            )), $draws];
+        }
+
+        return [null, $draws];
     }
 
     /** The form a request key applied, if any (a locking read). */

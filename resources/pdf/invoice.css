@@ -1,7 +1,9 @@
 /*
  * The print styles of invoicing's PDFs (US Letter, portrait). Drawn to the
  * 0.7 mockups (pdf-invoice, pdf-invoice-exempt, pdf-draft-preview,
- * pdf-credit-note); the invoice and the credit note share it. Every
+ * pdf-credit-note, pdf-statement, pdf-receipt); every invoicing PDF shares
+ * it. A table of lines repeats its heading on each page and keeps each line
+ * whole, so a long statement breaks between lines. Every
  * colour and size is here, so the look can change in this one file. Fixed
  * paper colours, not the app's theme. dompdf reads
  * tables and positioned boxes, not flex or grid, so the layout is tables.
@@ -37,6 +39,11 @@ h1, h2, p { margin: 0; }
 .p-lines th { padding: 5pt 6pt; border-bottom: 1.2pt solid #1b1b1b; color: #333333; font-size: 8pt; font-weight: bold; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; }
 .p-lines td { padding: 6pt; border-bottom: 0.75pt solid #d6d6d6; vertical-align: top; }
 .num, .p-lines th.num { text-align: right; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+.p-lines thead { display: table-header-group; }
+.p-lines tr { page-break-inside: avoid; }
+.p-section { margin: 20pt 0 4pt; color: #4d4d4d; font-size: 8pt; font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; }
+.p-void { margin-bottom: 16pt; padding: 8pt 10pt; border: 1pt solid #8a1c1c; color: #7a1818; font-weight: bold; }
 .p-small { color: #4d4d4d; font-size: 8.5pt; }
 .p-totals { width: 230pt; margin: 10pt 0 0 auto; border-collapse: collapse; }
 .p-totals td { padding: 3pt 6pt; }

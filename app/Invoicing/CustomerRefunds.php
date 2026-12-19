@@ -105,16 +105,10 @@ final class CustomerRefunds
                 $draws = [];
 
                 if ($contact !== null && $amount !== null && $amount > 0) {
-                    $credit = $this->settlements->lowestCreditFrom($contact->id, $date);
-                    [$draws, $uncovered] = $this->settlements->planDraws($contact->id, $date, [['refund', $amount]]);
+                    [$over, $draws] = $this->overCredit($contact, $date, $amount);
 
-                    if ($amount > $credit || $uncovered > 0) {
-                        $refusals[] = Refusal::of(Reasons::REFUND_OVER_CREDIT, sprintf(
-                            '%s\'s credit is %s on %s or later. A refund can be at most the credit.',
-                            $contact->name,
-                            Money::ofMinor(max(0, min($credit, $amount - $uncovered)))->format(),
-                            Dates::words($date),
-                        ));
+                    if ($over !== null) {
+                        $refusals[] = $over;
                     }
                 }
 
@@ -130,6 +124,30 @@ final class CustomerRefunds
         } catch (UniqueConstraintViolationException $collision) {
             return $this->byRequestKey($requestKey) ?? throw $collision;
         }
+    }
+
+    /**
+     * The refusal of a refund of more than the customer's credit on the date
+     * or any later date (null when it fits), and the credits it would draw
+     * from. Reads only; a page asks it to say why Refund is not offered.
+     *
+     * @return array{0: Refusal|null, 1: list<array{for: int|string, type: string, id: int, amount: int}>}
+     */
+    public function overCredit(Contact $contact, string $date, int $amount): array
+    {
+        $credit = $this->settlements->lowestCreditFrom($contact->id, $date);
+        [$draws, $uncovered] = $this->settlements->planDraws($contact->id, $date, [['refund', $amount]]);
+
+        if ($amount > $credit || $uncovered > 0) {
+            return [Refusal::of(Reasons::REFUND_OVER_CREDIT, sprintf(
+                '%s\'s credit is %s on %s or later. A refund can be at most the credit.',
+                $contact->name,
+                Money::ofMinor(max(0, min($credit, $amount - $uncovered)))->format(),
+                Dates::words($date),
+            )), $draws];
+        }
+
+        return [null, $draws];
     }
 
     /** The refund a form paid, if any (a locking read). */

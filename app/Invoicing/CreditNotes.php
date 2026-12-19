@@ -293,6 +293,38 @@ final class CreditNotes
      */
     private function refusals(Invoice $invoice, string $date, string $reason, array $lines, InvoiceFigures $figures, int $tax, int $total, array $others): array
     {
+        $refusals = $this->refusalsOn($invoice, $date);
+
+        if ($reason === '') {
+            $refusals[] = Refusal::of(Reasons::REASON_REQUIRED, 'Give the reason for the credit note. It is printed on it.');
+        }
+
+        array_push($refusals, ...DocumentLines::refusals($lines, $figures, 'The credit note has no lines. Add at least one.'));
+
+        if ($figures->tooLarge) {
+            $refusals[] = Refusal::of(Reasons::AMOUNT_TOO_LARGE);
+        } elseif ($figures->taxableLinesMinor < 0) {
+            $refusals[] = Refusal::of(Reasons::TAXABLE_BELOW_ZERO);
+        }
+
+        if ($figures->rateMissing) {
+            $refusals[] = Refusal::of(Reasons::NO_TAX_RATE, sprintf('A line is taxable, and %s charged no sales tax rate. Mark the line not taxable.', $invoice->number));
+        }
+
+        return [...$refusals, ...$this->totalRefusals($invoice, $date, $lines, $figures, $tax, $total, $others)];
+    }
+
+    /**
+     * Why a credit note on the invoice, dated $date, would be refused whatever
+     * its lines and reason, as issuing would say it, without writing or
+     * locking anything: a carried-in or void invoice, a write-off that
+     * stands, a date in closed books or before the invoice. Empty when a
+     * credit note could be issued.
+     *
+     * @return list<Refusal>
+     */
+    public function refusalsOn(Invoice $invoice, string $date): array
+    {
         $refusals = [];
         $invoiceDate = Dates::plain((string) $invoice->issue_date);
 
@@ -322,21 +354,19 @@ final class CreditNotes
             $refusals[] = Refusal::of(Reasons::CREDIT_NOTE_BEFORE_INVOICE, sprintf('%s is dated %s. Date the credit note on or after it.', $invoice->number, Dates::words($invoiceDate)));
         }
 
-        if ($reason === '') {
-            $refusals[] = Refusal::of(Reasons::REASON_REQUIRED, 'Give the reason for the credit note. It is printed on it.');
-        }
+        return $refusals;
+    }
 
-        array_push($refusals, ...DocumentLines::refusals($lines, $figures, 'The credit note has no lines. Add at least one.'));
-
-        if ($figures->tooLarge) {
-            $refusals[] = Refusal::of(Reasons::AMOUNT_TOO_LARGE);
-        } elseif ($figures->taxableLinesMinor < 0) {
-            $refusals[] = Refusal::of(Reasons::TAXABLE_BELOW_ZERO);
-        }
-
-        if ($figures->rateMissing) {
-            $refusals[] = Refusal::of(Reasons::NO_TAX_RATE, sprintf('A line is taxable, and %s charged no sales tax rate. Mark the line not taxable.', $invoice->number));
-        }
+    /**
+     * The refusals of the credit note's total and the accounts it posts to.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  list<CreditNote>  $others
+     * @return list<Refusal>
+     */
+    private function totalRefusals(Invoice $invoice, string $date, array $lines, InvoiceFigures $figures, int $tax, int $total, array $others): array
+    {
+        $refusals = [];
 
         if ($lines !== [] && $figures->complete && ! $figures->tooLarge && $total <= 0) {
             $refusals[] = Refusal::of(Reasons::TOTAL_NOT_ABOVE_ZERO, 'The credit note\'s total is $0.00 or less. A credit note gives back more than nothing.');

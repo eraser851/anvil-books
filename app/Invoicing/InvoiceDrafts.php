@@ -266,15 +266,7 @@ final class InvoiceDrafts
      */
     private function refusals(?Contact $contact, array $lines, ?string $issueDate, ?string $dueDate, InvoiceFigures $figures): array
     {
-        $refusals = [];
-
-        if ($contact === null) {
-            $refusals[] = Refusal::of(Reasons::CUSTOMER_REQUIRED);
-        } elseif (! $contact->is_customer) {
-            $refusals[] = Refusal::of(Reasons::NOT_A_CUSTOMER, "{$contact->name} is not marked a customer.");
-        } elseif ($contact->retired_at !== null) {
-            $refusals[] = Refusal::of(Reasons::CUSTOMER_RETIRED, "{$contact->name} is retired, so it takes no new invoice. Restore the customer first.");
-        }
+        $refusals = self::customerRefusals($contact);
 
         if ($issueDate === null) {
             $refusals[] = Refusal::of(Reasons::DATE_REQUIRED, 'The invoice needs an issue date.');
@@ -311,6 +303,30 @@ final class InvoiceDrafts
         }
 
         return $refusals;
+    }
+
+    /**
+     * Why an invoice to the contact would not be issued, whatever else it
+     * holds: none chosen, not a customer, or retired. A page asks it to say
+     * why New invoice is not offered.
+     *
+     * @return list<Refusal>
+     */
+    public static function customerRefusals(?Contact $contact): array
+    {
+        if ($contact === null) {
+            return [Refusal::of(Reasons::CUSTOMER_REQUIRED)];
+        }
+
+        if (! $contact->is_customer) {
+            return [Refusal::of(Reasons::NOT_A_CUSTOMER, "{$contact->name} is not marked a customer.")];
+        }
+
+        if ($contact->retired_at !== null) {
+            return [Refusal::of(Reasons::CUSTOMER_RETIRED, "{$contact->name} is retired, so it takes no new invoice. Restore the customer first.")];
+        }
+
+        return [];
     }
 
     /** @return list<Refusal> the lock date, the books' start and the invoicing start date */

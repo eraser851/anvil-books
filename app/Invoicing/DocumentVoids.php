@@ -140,22 +140,7 @@ final class DocumentVoids
                     return $first;
                 }
 
-                $refusals = $this->common(self::INVOICE, $invoice->id, $invoice->number, $invoice->kind !== Invoice::KIND_INVOICE, Dates::plain((string) $invoice->issue_date), $date, $reason, $this->settlements->lastApplicationTo($invoice->id));
-
-                foreach ($this->settlements->creditNotesOn($invoice->id) as $note) {
-                    $refusals[] = Refusal::of(Reasons::CREDIT_NOTE_NAMES_INVOICE, "Credit note {$note->number} names {$invoice->number}. Void the credit note first, then void the invoice.");
-                }
-
-                $writeOff = $this->settlements->standingWriteOff($invoice->id);
-
-                if ($writeOff !== null) {
-                    $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf(
-                        'A write-off of %s stands (%s, %s). Undo the write-off first, then void the invoice.',
-                        $invoice->number,
-                        Dates::words(Dates::plain((string) $writeOff->write_off_date)),
-                        LedgerEntry::query()->whereKey($writeOff->entry_id)->value('number'),
-                    ));
-                }
+                $refusals = $this->invoiceRefusals($invoice, $date, $reason);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -238,32 +223,7 @@ final class DocumentVoids
                     return $first;
                 }
 
-                $carriedIn = $note->kind !== CreditNote::KIND_CREDIT_NOTE;
-                $noteDate = Dates::plain((string) $note->credit_date);
-                $refusals = $this->common(self::CREDIT_NOTE, $note->id, $note->number, $carriedIn, $noteDate, $date, $reason, $this->settlements->lastApplicationFrom(InvoiceApplication::FROM_CREDIT_NOTE, $note->id));
-
-                if (! $carriedIn && $note->invoice_id !== null) {
-                    $writeOff = $this->settlements->standingWriteOff($note->invoice_id);
-
-                    if ($writeOff !== null) {
-                        $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf(
-                            'A write-off of %s stands (%s). Undo the write-off first, then void the credit note.',
-                            Invoice::query()->whereKey($note->invoice_id)->value('number'),
-                            Dates::words(Dates::plain((string) $writeOff->write_off_date)),
-                        ));
-                    }
-                }
-
-                // From the void's date the credit note's credit is gone: what it had not applied comes off the customer's credit.
-                $lowest = $this->settlements->lowestCreditFrom($note->contact_id, max($date, $noteDate), fn (string $on): int => $this->settlements->appliedFrom(InvoiceApplication::FROM_CREDIT_NOTE, $note->id, $on) - $note->total_minor);
-
-                if ($lowest < 0) {
-                    $refusals[] = Refusal::of(Reasons::CREDIT_BELOW_ZERO, sprintf(
-                        'Voiding it would leave %s\'s credit at %s: the credit it gave was refunded or applied elsewhere. Void that first.',
-                        Contact::query()->whereKey($note->contact_id)->value('name'),
-                        Money::ofMinor($lowest)->format(),
-                    ));
-                }
+                $refusals = $this->creditNoteRefusals($note, $date, $reason);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -308,30 +268,9 @@ final class DocumentVoids
                     return $first;
                 }
 
-                $paymentDate = Dates::plain((string) $payment->payment_date);
                 $label = "Payment {$payment->id}";
                 $customer = (string) Contact::query()->whereKey($payment->contact_id)->value('name');
-                $refusals = $this->common(self::CUSTOMER_PAYMENT, $payment->id, $label, false, $paymentDate, $date, $reason, $this->settlements->lastApplicationFrom(InvoiceApplication::FROM_PAYMENT, $payment->id));
-
-                foreach ($invoiceIds as $invoiceId) {
-                    $writeOff = $this->settlements->standingWriteOff($invoiceId);
-
-                    if ($writeOff !== null) {
-                        $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf(
-                            'A write-off of %s stands (%s), and %s paid it. Undo the write-off first, then void the payment.',
-                            Invoice::query()->whereKey($invoiceId)->value('number'),
-                            Dates::words(Dates::plain((string) $writeOff->write_off_date)),
-                            $label,
-                        ));
-                    }
-                }
-
-                // From the void's date the payment's credit is gone: what it had not applied comes off the customer's credit.
-                $lowest = $this->settlements->lowestCreditFrom($payment->contact_id, max($date, $paymentDate), fn (string $on): int => $this->settlements->appliedFrom(InvoiceApplication::FROM_PAYMENT, $payment->id, $on) - $payment->amount_minor);
-
-                if ($lowest < 0) {
-                    $refusals[] = Refusal::of(Reasons::CREDIT_BELOW_ZERO, sprintf('Voiding it would leave %s\'s credit at %s: %s', $customer, Money::ofMinor($lowest)->format(), $this->whereTheCreditWent($payment)));
-                }
+                $refusals = $this->paymentRefusals($payment, $invoiceIds, $date, $reason);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -371,7 +310,7 @@ final class DocumentVoids
                 }
 
                 $label = "Refund {$refund->id}";
-                $refusals = $this->common(self::CUSTOMER_REFUND, $refund->id, $label, false, Dates::plain((string) $refund->refund_date), $date, $reason, null);
+                $refusals = $this->refundRefusals($refund, $date, $reason);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -425,7 +364,7 @@ final class DocumentVoids
 
                 $number = (string) Invoice::query()->whereKey($writeOff->invoice_id)->value('number');
                 $label = "the write-off of {$number}";
-                $refusals = $this->common(self::WRITE_OFF, $writeOff->id, ucfirst($label), false, Dates::plain((string) $writeOff->write_off_date), $date, $reason, $this->settlements->lastApplicationFrom(InvoiceApplication::FROM_WRITE_OFF, $writeOff->id));
+                $refusals = $this->writeOffRefusals($writeOff, $date, $reason);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -475,17 +414,175 @@ final class DocumentVoids
             return $first;
         }
 
+        throw self::alreadyVoid($first);
+    }
+
+    /** The refusal of a second, different void of a document already void, carrying the first void's reversal. */
+    private static function alreadyVoid(DocumentVoid $first): Refused
+    {
         $reversal = LedgerEntry::query()->find($first->reversal_entry_id);
 
-        throw Refused::because(Reasons::ALREADY_VOID, sprintf('It was voided already, on %s by %s; a document is voided once.', Dates::words(Dates::plain((string) $first->void_date)), $reversal?->number), $reversal);
+        return Refused::because(Reasons::ALREADY_VOID, sprintf('It was voided already, on %s by %s; a document is voided once.', Dates::words(Dates::plain((string) $first->void_date)), $reversal?->number), $reversal);
     }
 
     /**
-     * The rules every void shares.
+     * Why a void of a document dated $date would be refused now, as the void
+     * itself would say it, without the reason the form asks for, and without
+     * writing or locking anything: for a page to say why Void (or Undo) is
+     * not offered. An empty list when the void would go through. A document
+     * already void gives already_void alone.
+     *
+     * @param  string  $documentType  one of DocumentVoid::DOCUMENT_TYPES
+     * @return list<Refusal>
+     */
+    public function refusals(string $documentType, int $documentId, string $date): array
+    {
+        Dates::require($date);
+        $first = $this->settlements->voidOf($documentType, $documentId);
+
+        if ($first !== null) {
+            return self::alreadyVoid($first)->refusals();
+        }
+
+        return match ($documentType) {
+            self::INVOICE => $this->invoiceRefusals(Invoice::query()->findOrFail($documentId), $date, null),
+            self::CREDIT_NOTE => $this->creditNoteRefusals(CreditNote::query()->findOrFail($documentId), $date, null),
+            self::CUSTOMER_PAYMENT => $this->paymentRefusals(
+                CustomerPayment::query()->findOrFail($documentId),
+                InvoiceApplication::query()->where('from_type', InvoiceApplication::FROM_PAYMENT)->where('from_id', $documentId)->distinct()->orderBy('invoice_id')->pluck('invoice_id')->map(static fn (mixed $id): int => (int) $id)->all(),
+                $date,
+                null,
+            ),
+            self::CUSTOMER_REFUND => $this->refundRefusals(CustomerRefund::query()->findOrFail($documentId), $date, null),
+            self::WRITE_OFF => $this->writeOffRefusals(WriteOff::query()->findOrFail($documentId), $date, null),
+            default => throw new InvalidArgumentException("There is no void of a {$documentType}."),
+        };
+    }
+
+    /**
+     * An invoice's void: the rules every void keeps, a credit note that names
+     * it, a write-off that stands. A null reason is not checked.
      *
      * @return list<Refusal>
      */
-    private function common(string $documentType, int $documentId, string $number, bool $carriedIn, string $documentDate, string $date, string $reason, ?string $lastApplication): array
+    private function invoiceRefusals(Invoice $invoice, string $date, ?string $reason): array
+    {
+        $refusals = $this->common(self::INVOICE, $invoice->id, $invoice->number, $invoice->kind !== Invoice::KIND_INVOICE, Dates::plain((string) $invoice->issue_date), $date, $reason, $this->settlements->lastApplicationTo($invoice->id));
+
+        foreach ($this->settlements->creditNotesOn($invoice->id) as $note) {
+            $refusals[] = Refusal::of(Reasons::CREDIT_NOTE_NAMES_INVOICE, "Credit note {$note->number} names {$invoice->number}. Void the credit note first, then void the invoice.");
+        }
+
+        $writeOff = $this->settlements->standingWriteOff($invoice->id);
+
+        if ($writeOff !== null) {
+            $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf(
+                'A write-off of %s stands (%s, %s). Undo the write-off first, then void the invoice.',
+                $invoice->number,
+                Dates::words(Dates::plain((string) $writeOff->write_off_date)),
+                LedgerEntry::query()->whereKey($writeOff->entry_id)->value('number'),
+            ));
+        }
+
+        return $refusals;
+    }
+
+    /**
+     * A credit note's void: the rules every void keeps, a write-off of its
+     * invoice that stands, and the customer's credit below zero.
+     *
+     * @return list<Refusal>
+     */
+    private function creditNoteRefusals(CreditNote $note, string $date, ?string $reason): array
+    {
+        $carriedIn = $note->kind !== CreditNote::KIND_CREDIT_NOTE;
+        $noteDate = Dates::plain((string) $note->credit_date);
+        $refusals = $this->common(self::CREDIT_NOTE, $note->id, $note->number, $carriedIn, $noteDate, $date, $reason, $this->settlements->lastApplicationFrom(InvoiceApplication::FROM_CREDIT_NOTE, $note->id));
+
+        if (! $carriedIn && $note->invoice_id !== null) {
+            $writeOff = $this->settlements->standingWriteOff($note->invoice_id);
+
+            if ($writeOff !== null) {
+                $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf(
+                    'A write-off of %s stands (%s). Undo the write-off first, then void the credit note.',
+                    Invoice::query()->whereKey($note->invoice_id)->value('number'),
+                    Dates::words(Dates::plain((string) $writeOff->write_off_date)),
+                ));
+            }
+        }
+
+        // From the void's date the credit note's credit is gone: what it had not applied comes off the customer's credit.
+        $lowest = $this->settlements->lowestCreditFrom($note->contact_id, max($date, $noteDate), fn (string $on): int => $this->settlements->appliedFrom(InvoiceApplication::FROM_CREDIT_NOTE, $note->id, $on) - $note->total_minor);
+
+        if ($lowest < 0) {
+            $refusals[] = Refusal::of(Reasons::CREDIT_BELOW_ZERO, sprintf(
+                'Voiding it would leave %s\'s credit at %s: the credit it gave was refunded or applied elsewhere. Void that first.',
+                Contact::query()->whereKey($note->contact_id)->value('name'),
+                Money::ofMinor($lowest)->format(),
+            ));
+        }
+
+        return $refusals;
+    }
+
+    /**
+     * A payment's void: the rules every void keeps, a write-off that stands
+     * on an invoice it paid, and the customer's credit below zero.
+     *
+     * @param  list<int>  $invoiceIds  the invoices it paid, in id order
+     * @return list<Refusal>
+     */
+    private function paymentRefusals(CustomerPayment $payment, array $invoiceIds, string $date, ?string $reason): array
+    {
+        $paymentDate = Dates::plain((string) $payment->payment_date);
+        $label = "Payment {$payment->id}";
+        $refusals = $this->common(self::CUSTOMER_PAYMENT, $payment->id, $label, false, $paymentDate, $date, $reason, $this->settlements->lastApplicationFrom(InvoiceApplication::FROM_PAYMENT, $payment->id));
+
+        foreach ($invoiceIds as $invoiceId) {
+            $writeOff = $this->settlements->standingWriteOff($invoiceId);
+
+            if ($writeOff !== null) {
+                $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf(
+                    'A write-off of %s stands (%s), and %s paid it. Undo the write-off first, then void the payment.',
+                    Invoice::query()->whereKey($invoiceId)->value('number'),
+                    Dates::words(Dates::plain((string) $writeOff->write_off_date)),
+                    $label,
+                ));
+            }
+        }
+
+        // From the void's date the payment's credit is gone: what it had not applied comes off the customer's credit.
+        $lowest = $this->settlements->lowestCreditFrom($payment->contact_id, max($date, $paymentDate), fn (string $on): int => $this->settlements->appliedFrom(InvoiceApplication::FROM_PAYMENT, $payment->id, $on) - $payment->amount_minor);
+
+        if ($lowest < 0) {
+            $customer = (string) Contact::query()->whereKey($payment->contact_id)->value('name');
+            $refusals[] = Refusal::of(Reasons::CREDIT_BELOW_ZERO, sprintf('Voiding it would leave %s\'s credit at %s: %s', $customer, Money::ofMinor($lowest)->format(), $this->whereTheCreditWent($payment)));
+        }
+
+        return $refusals;
+    }
+
+    /** @return list<Refusal> a refund's void: the rules every void keeps */
+    private function refundRefusals(CustomerRefund $refund, string $date, ?string $reason): array
+    {
+        return $this->common(self::CUSTOMER_REFUND, $refund->id, "Refund {$refund->id}", false, Dates::plain((string) $refund->refund_date), $date, $reason, null);
+    }
+
+    /** @return list<Refusal> a write-off's undo: the rules every void keeps */
+    private function writeOffRefusals(WriteOff $writeOff, string $date, ?string $reason): array
+    {
+        $number = (string) Invoice::query()->whereKey($writeOff->invoice_id)->value('number');
+
+        return $this->common(self::WRITE_OFF, $writeOff->id, ucfirst("the write-off of {$number}"), false, Dates::plain((string) $writeOff->write_off_date), $date, $reason, $this->settlements->lastApplicationFrom(InvoiceApplication::FROM_WRITE_OFF, $writeOff->id));
+    }
+
+    /**
+     * The rules every void shares. A null reason is not checked (a page
+     * asking whether the void is possible before the reason is typed).
+     *
+     * @return list<Refusal>
+     */
+    private function common(string $documentType, int $documentId, string $number, bool $carriedIn, string $documentDate, string $date, ?string $reason, ?string $lastApplication): array
     {
         $refusals = [];
 
@@ -495,7 +592,7 @@ final class DocumentVoids
 
         if ($reason === '') {
             $refusals[] = Refusal::of(Reasons::REASON_REQUIRED, 'Give the reason for the void.');
-        } elseif (mb_strlen($reason) > self::REASON_LIMIT) {
+        } elseif ($reason !== null && mb_strlen($reason) > self::REASON_LIMIT) {
             $refusals[] = Refusal::of(Reasons::TOO_LONG, 'The reason is at most '.self::REASON_LIMIT.' characters.');
         }
 

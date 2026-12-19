@@ -2,6 +2,7 @@
 
 namespace App\Invoicing;
 
+use Anvil\Core\Clock;
 use Anvil\Core\Money;
 use Anvil\Platform\Branding;
 use Anvil\Platform\Pdf\PdfException;
@@ -28,6 +29,10 @@ use Carbon\CarbonInterface;
  *    not issued" in a band and across every page, with no number.
  *  - creditNote(): an issued credit note, from its rows, made once by
  *    CreditNotes::issue() inside its transaction and stored, as an invoice's.
+ *  - statement() and receipt(): a customer's statement and a payment's
+ *    receipt, from what Statements and PaymentReceipts give, made each time
+ *    they are asked for and never stored (no file, no fingerprint), with
+ *    "Made on" and the date in the footer.
  *
  * The page count is printed in the footer: the page is made once as "of 1",
  * and made again with the real count only when it runs to more pages.
@@ -247,6 +252,112 @@ class InvoicePdfs
         };
 
         return $this->make($document, $creditNote->issued_at, 'invoicing.pdf.credit-note');
+    }
+
+    /**
+     * A customer's statement (the approved pdf-statement sheet), from what
+     * Statements::for() gives, made when asked and never stored. Its lines
+     * run over as many pages as they need: the table's heading is printed
+     * again on each page, and no line is split between two.
+     *
+     * @param  array<string, mixed>  $statement  as Statements::for() gives it
+     *
+     * @throws PdfException
+     */
+    public function statement(array $statement, CarbonInterface $at): string
+    {
+        $seller = Seller::now();
+        $before = Dates::addDays($statement['from'], -1);
+        $rows = [[
+            'date' => self::short($before),
+            'document' => 'Balance brought forward',
+            'charges' => '',
+            'credits' => '',
+            'balance' => self::bracketed($statement['balance_before_minor']),
+        ]];
+
+        foreach ($statement['lines'] as $line) {
+            $rows[] = [
+                'date' => self::short($line['date']),
+                'document' => "{$line['what']}: {$line['document']}",
+                'charges' => $line['charges_minor'] === 0 ? '' : Money::ofMinor($line['charges_minor'])->plain(),
+                'credits' => $line['credits_minor'] === 0 ? '' : Money::ofMinor($line['credits_minor'])->plain(),
+                'balance' => self::bracketed($line['balance_minor']),
+            ];
+        }
+
+        $after = $statement['balance_after_minor'];
+        $logo = $this->branding->logoContents();
+        $document = [
+            'title' => sprintf('Statement, %s, %s to %s', $statement['customer']['name'], Dates::words($statement['from']), Dates::words($statement['to'])),
+            'logo' => $logo === null ? null : 'data:image/png;base64,'.base64_encode($logo),
+            'seller' => ['name' => (string) $seller['name'], 'address' => self::blankToNull($seller['address'])],
+            'bill_to' => ['name' => $statement['customer']['name'], 'address' => $statement['customer']['address']],
+            'from' => Dates::words($statement['from']),
+            'to' => Dates::words($statement['to']),
+            'balances' => [
+                ['on' => Dates::words($before), 'amount' => self::bracketed($statement['balance_before_minor'])],
+                ['on' => Dates::words($statement['to']), 'amount' => self::bracketed($after)],
+            ],
+            'rows' => $rows,
+            'amount_due' => Money::ofMinor(max($after, 0))->format(),
+            'credit_held' => $after < 0 ? Money::ofMinor(-$after)->format() : null,
+            'open_heading' => 'Open invoices on '.Dates::words($statement['to']),
+            'open' => array_map(static fn (array $invoice): array => [
+                'invoice' => $invoice['carried_in'] ? "Invoice {$invoice['number']}" : $invoice['number'],
+                'due' => self::short($invoice['due_date']),
+                'days' => $invoice['days_past_due'] === 0 ? 'Not yet due' : (string) $invoice['days_past_due'],
+                'open' => Money::ofMinor($invoice['open_minor'])->plain(),
+            ], $statement['open_invoices']),
+            'made_on' => Dates::words(Clock::local($at)->format('Y-m-d')),
+        ];
+
+        return $this->make($document, $at, 'invoicing.pdf.statement');
+    }
+
+    /**
+     * A payment's receipt (the approved pdf-receipt sheet), from what
+     * PaymentReceipts::for() gives, made when asked and never stored. A void
+     * payment's receipt says it is void, when, and why.
+     *
+     * @param  array<string, mixed>  $receipt  as PaymentReceipts::for() gives it
+     *
+     * @throws PdfException
+     */
+    public function receipt(array $receipt, CarbonInterface $at): string
+    {
+        $seller = Seller::now();
+        $logo = $this->branding->logoContents();
+        $document = [
+            'title' => "Receipt, {$receipt['label']}",
+            'label' => $receipt['label'],
+            'logo' => $logo === null ? null : 'data:image/png;base64,'.base64_encode($logo),
+            'seller' => ['name' => (string) $seller['name'], 'address' => self::blankToNull($seller['address'])],
+            'from' => ['name' => $receipt['customer']['name'], 'address' => $receipt['customer']['address']],
+            'date' => Dates::words($receipt['date']),
+            'method' => $receipt['method_and_reference'],
+            'amount' => Money::ofMinor($receipt['amount_minor'])->format(),
+            'applied' => array_map(static fn (array $row): array => ['invoice' => $row['label'], 'amount' => Money::ofMinor($row['amount_minor'])->plain()], $receipt['applied']),
+            'kept_as_credit' => $receipt['kept_as_credit_minor'] === 0 ? null : Money::ofMinor($receipt['kept_as_credit_minor'])->format(),
+            'void' => $receipt['void'] === null ? null : sprintf('Void. This payment was voided on %s: %s', Dates::words($receipt['void']['date']), rtrim($receipt['void']['reason'], '.').'. It paid nothing and holds no credit from that date.'),
+            'made_on' => Dates::words(Clock::local($at)->format('Y-m-d')),
+        ];
+
+        return $this->make($document, $at, 'invoicing.pdf.receipt');
+    }
+
+    /** "Feb 3, 2027": a date in a statement's column. */
+    private static function short(string $date): string
+    {
+        return Dates::parse($date)->format('M j, Y');
+    }
+
+    /** "1,030.34", or "(600.00)" for a balance below zero (credit held). */
+    private static function bracketed(int $minor): string
+    {
+        $plain = Money::ofMinor(abs($minor))->plain();
+
+        return $minor < 0 ? "({$plain})" : $plain;
     }
 
     /**

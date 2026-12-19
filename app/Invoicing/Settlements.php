@@ -3,6 +3,7 @@
 namespace App\Invoicing;
 
 use Anvil\Core\Clock;
+use Anvil\Core\Money;
 use App\Ledger\Dates;
 use App\Models\CreditNote;
 use App\Models\CustomerPayment;
@@ -12,6 +13,8 @@ use App\Models\Invoice;
 use App\Models\InvoiceApplication;
 use App\Models\RefundDraw;
 use App\Models\WriteOff;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -31,6 +34,10 @@ use InvalidArgumentException;
  *  - what is left of each of those credits: its amount less what it has
  *    applied and less what refunds not void by then drew from it
  *    (refund_draws), from its own date until its void's date.
+ *
+ * openBalances() and creditsOn() give the first two for many invoices or
+ * customers at once, by the same rules, in a few grouped queries, for the
+ * reading side (Receivables, Statements, CustomerPage).
  *
  * Credit is drawn oldest first (approved December 19, 2026): by the credit's
  * date, then the one recorded first: the earlier recorded_at (a payment) or
@@ -64,6 +71,101 @@ final class Settlements
         }
 
         return $invoice->total_minor - $this->appliedTo($invoice->id, $date);
+    }
+
+    /**
+     * Many invoices' open balances on a date, by invoice id, by the same rule
+     * as openBalance() and in a fixed number of queries whatever their number
+     * (the reading side: aging, statements, a customer's page).
+     *
+     * @param  iterable<Invoice>  $invoices
+     * @return array<int, int>
+     */
+    public function openBalances(iterable $invoices, string $date): array
+    {
+        Dates::require($date);
+        $totals = [];
+
+        foreach ($invoices as $invoice) {
+            $totals[$invoice->id] = $invoice->total_minor;
+        }
+
+        $applied = [];
+        $void = [];
+
+        foreach (array_chunk(array_keys($totals), 500) as $ids) {
+            $sums = InvoiceApplication::query()->toBase()->whereIn('invoice_id', $ids)->where('applied_date', '<=', $date)
+                ->groupBy('invoice_id')->select('invoice_id', DB::raw('SUM(amount_minor) AS total'))->get();
+
+            foreach ($sums as $row) {
+                $applied[(int) $row->invoice_id] = Money::ofMinor((string) $row->total)->minor();
+            }
+
+            foreach (DocumentVoid::query()->where('document_type', 'invoice')->whereIn('document_id', $ids)->where('void_date', '<=', $date)->pluck('document_id') as $id) {
+                $void[(int) $id] = true;
+            }
+        }
+
+        $open = [];
+
+        foreach ($totals as $id => $total) {
+            $open[$id] = isset($void[$id]) ? 0 : $total - ($applied[$id] ?? 0);
+        }
+
+        return $open;
+    }
+
+    /**
+     * Customers' credit on a date, by contact id (only those with credit other
+     * than zero), by the same rule as creditOn() and in a fixed number of
+     * queries: every customer's, or only the ids given.
+     *
+     * @param  list<int>|null  $contactIds
+     * @return array<int, int>
+     */
+    public function creditsOn(string $date, ?array $contactIds = null): array
+    {
+        Dates::require($date);
+        $only = static fn (Builder $query): Builder => $contactIds === null ? $query : $query->whereIn('contact_id', $contactIds === [] ? [0] : $contactIds);
+        $voids = [];
+
+        foreach (DocumentVoid::query()->whereIn('document_type', ['customer_payment', 'credit_note', 'customer_refund'])->where('void_date', '<=', $date)->get(['document_type', 'document_id']) as $void) {
+            $voids[$void->document_type][$void->document_id] = true;
+        }
+
+        $applied = [];
+        $sums = InvoiceApplication::query()->toBase()->whereIn('from_type', [InvoiceApplication::FROM_PAYMENT, InvoiceApplication::FROM_CREDIT_NOTE])->where('applied_date', '<=', $date)
+            ->groupBy('from_type', 'from_id')->select('from_type', 'from_id', DB::raw('SUM(amount_minor) AS total'))->get();
+
+        foreach ($sums as $row) {
+            $applied[$row->from_type][(int) $row->from_id] = Money::ofMinor((string) $row->total)->minor();
+        }
+
+        $credit = [];
+        $sources = [
+            [InvoiceApplication::FROM_PAYMENT, 'customer_payment', $only(DB::table('customer_payments'))->where('payment_date', '<=', $date)->get(['id', 'contact_id', 'amount_minor AS amount'])],
+            [InvoiceApplication::FROM_CREDIT_NOTE, 'credit_note', $only(DB::table('credit_notes'))->where('credit_date', '<=', $date)->get(['id', 'contact_id', 'total_minor AS amount'])],
+        ];
+
+        foreach ($sources as [$fromType, $voidType, $rows]) {
+            foreach ($rows as $row) {
+                if (! isset($voids[$voidType][(int) $row->id])) {
+                    $contact = (int) $row->contact_id;
+                    $credit[$contact] = ($credit[$contact] ?? 0) + Money::ofMinor((string) $row->amount)->minor() - ($applied[$fromType][(int) $row->id] ?? 0);
+                }
+            }
+        }
+
+        foreach ($only(DB::table('customer_refunds'))->where('refund_date', '<=', $date)->get(['id', 'contact_id', 'amount_minor']) as $refund) {
+            if (! isset($voids['customer_refund'][(int) $refund->id])) {
+                $contact = (int) $refund->contact_id;
+                $credit[$contact] = ($credit[$contact] ?? 0) - Money::ofMinor((string) $refund->amount_minor)->minor();
+            }
+        }
+
+        ksort($credit);
+
+        return array_filter($credit, static fn (int $amount): bool => $amount !== 0);
     }
 
     /** The lowest open balance an invoice has on a date or any later date. */

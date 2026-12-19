@@ -19,6 +19,7 @@ class SalesTaxWordingTest extends TestCase
         'resources/views/invoicing',
         'resources/pdf',
         'docs/sales-tax.md',
+        'app/Invoicing/SalesTaxSummary.php',
     ];
 
     public const FORBIDDEN = [

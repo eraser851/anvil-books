@@ -157,11 +157,24 @@ final class WriteOffs
     }
 
     /**
-     * Every refusal, and the amount that would be written off.
+     * Why a write-off of the invoice dated $date would be refused whatever
+     * account and reason the form gives, as the write-off would say it,
+     * without writing or locking anything. Empty when it could be written off.
+     *
+     * @return list<Refusal>
+     */
+    public function refusalsOn(Invoice $invoice, string $date): array
+    {
+        return $this->refusals($invoice, $date, null, null, false)[0];
+    }
+
+    /**
+     * Every refusal, and the amount that would be written off. Without
+     * $fields, the account and the reason are not checked.
      *
      * @return array{0: list<Refusal>, 1: int}
      */
-    private function refusals(Invoice $invoice, string $date, ?LedgerAccount $account, string $reason): array
+    private function refusals(Invoice $invoice, string $date, ?LedgerAccount $account, ?string $reason, bool $fields = true): array
     {
         $refusals = $this->forms->dates($date, 'a write-off');
         $void = $this->settlements->voidOf('invoice', $invoice->id);
@@ -189,15 +202,15 @@ final class WriteOffs
             $refusals[] = Refusal::of(Reasons::WRITE_OFF_DATE_TOO_EARLY, sprintf('Something was applied to %s on %s. Date the write-off on or after it.', $invoice->number, Dates::words($last)));
         }
 
-        if ($account === null || $account->type !== 'expense' || $account->retired_at !== null) {
+        if ($fields && ($account === null || $account->type !== 'expense' || $account->retired_at !== null)) {
             $refusals[] = Refusal::of(Reasons::ACCOUNT_NOT_EXPENSE, $account === null && $this->defaultAccount() === null
                 ? 'Choose an expense account: no account holds the bad debts role.'
                 : null);
         }
 
-        if ($reason === '') {
+        if ($fields && $reason === '') {
             $refusals[] = Refusal::of(Reasons::REASON_REQUIRED, 'Give the reason for the write-off.');
-        } elseif (mb_strlen($reason) > self::REASON_LIMIT) {
+        } elseif ($fields && mb_strlen((string) $reason) > self::REASON_LIMIT) {
             $refusals[] = Refusal::of(Reasons::TOO_LONG, 'The reason is at most '.self::REASON_LIMIT.' characters.');
         }
 
