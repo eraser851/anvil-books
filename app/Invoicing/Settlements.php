@@ -10,6 +10,7 @@ use App\Models\CustomerRefund;
 use App\Models\DocumentVoid;
 use App\Models\Invoice;
 use App\Models\InvoiceApplication;
+use App\Models\RefundDraw;
 use App\Models\WriteOff;
 use InvalidArgumentException;
 
@@ -26,7 +27,17 @@ use InvalidArgumentException;
  *    before the date, and zero from its void's date;
  *  - a customer's credit: over its payments, credit notes and carried-in
  *    credits not void by then, each one's amount less what it has applied,
- *    less its refunds not void by then (conventions, customer_credit).
+ *    less its refunds not void by then (conventions, customer_credit);
+ *  - what is left of each of those credits: its amount less what it has
+ *    applied and less what refunds not void by then drew from it
+ *    (refund_draws), from its own date until its void's date.
+ *
+ * Credit is drawn oldest first (approved December 19, 2026): by the credit's
+ * date, then the one recorded first: the earlier recorded_at (a payment) or
+ * issued_at (a credit note of either kind), then a credit note before a
+ * payment, then the lower id. planDraws() works out which credit an amount is
+ * drawn from, each credit giving at most the least it has left on the date
+ * and on every later date, so no credit is spent twice on any day.
  *
  * "Over the open balance" and "credit below zero" are measured on the date
  * of the change and on every later date on which anything is already
@@ -36,8 +47,10 @@ use InvalidArgumentException;
  * the lowest of them is the lowest on any later day.
  *
  * The writers (apply(), the releases) join the caller's transaction. The
- * caller holds the locks that make the reads it based them on still true
- * (the invoice's row, and the ledger's writer lock its posting takes).
+ * caller holds the locks that make the reads it based them on still true, in
+ * the order every invoicing writer keeps: the customer's contact row (every
+ * writer that lowers a customer's credit holds it), the invoices in id order,
+ * the document's own row, a document sequence, the ledger's writer lock.
  */
 final class Settlements
 {
@@ -109,9 +122,9 @@ final class Settlements
     {
         $credit = 0;
 
-        foreach ($this->sources($contactId) as [$fromType, $id, $sourceDate, $amount, $voidDate]) {
-            if ($sourceDate <= $date && ($voidDate === null || $voidDate > $date)) {
-                $credit += $amount - $this->appliedFrom($fromType, $id, $date);
+        foreach ($this->creditSources($contactId) as $source) {
+            if ($source['date'] <= $date && ($source['void'] === null || $source['void'] > $date)) {
+                $credit += $source['amount'] - $this->appliedFrom($source['type'], $source['id'], $date);
             }
         }
 
@@ -134,30 +147,106 @@ final class Settlements
      */
     public function lowestCreditFrom(int $contactId, string $date, ?\Closure $change = null): int
     {
-        $dates = [$date];
+        return min(array_map(fn (string $on): int => $this->creditOn($contactId, $on) + ($change === null ? 0 : $change($on)), self::onOrAfter([$date, ...$this->creditDates($contactId)], $date)));
+    }
 
-        foreach ($this->sources($contactId) as [$fromType, $id, $sourceDate, , $voidDate]) {
-            $dates[] = $sourceDate;
+    /**
+     * A customer's credits, oldest first: its payments and its credit notes of
+     * either kind (a carried-in credit is one), void or not.
+     *
+     * @return list<array{type: string, id: int, date: string, amount: int, void: string|null, recorded: string}>
+     */
+    public function creditSources(int $contactId): array
+    {
+        $sources = [];
 
-            if ($voidDate !== null) {
-                $dates[] = $voidDate;
-            }
-
-            foreach ($this->applicationsFrom($fromType, $id) as $application) {
-                $dates[] = Dates::plain((string) $application->applied_date);
-            }
+        foreach (CustomerPayment::query()->where('contact_id', $contactId)->orderBy('id')->get() as $payment) {
+            $sources[] = ['type' => InvoiceApplication::FROM_PAYMENT, 'id' => $payment->id, 'date' => Dates::plain((string) $payment->payment_date), 'amount' => $payment->amount_minor,
+                'void' => $this->voidDate('customer_payment', $payment->id), 'recorded' => $payment->recorded_at->format('Y-m-d H:i:s'), 'rank' => 1];
         }
 
-        foreach (CustomerRefund::query()->where('contact_id', $contactId)->get() as $refund) {
-            $dates[] = Dates::plain((string) $refund->refund_date);
+        foreach (CreditNote::query()->where('contact_id', $contactId)->orderBy('id')->get() as $note) {
+            $sources[] = ['type' => InvoiceApplication::FROM_CREDIT_NOTE, 'id' => $note->id, 'date' => Dates::plain((string) $note->credit_date), 'amount' => $note->total_minor,
+                'void' => $this->voidDate('credit_note', $note->id), 'recorded' => $note->issued_at->format('Y-m-d H:i:s'), 'rank' => 0];
+        }
+
+        usort($sources, static fn (array $a, array $b): int => [$a['date'], $a['recorded'], $a['rank'], $a['id']] <=> [$b['date'], $b['recorded'], $b['rank'], $b['id']]);
+
+        return array_map(static fn (array $source): array => array_diff_key($source, ['rank' => true]), $sources);
+    }
+
+    /** What refunds not void by a date, dated on or before it, drew from a payment or credit note. */
+    public function drawnFrom(string $fromType, int $fromId, string $date): int
+    {
+        $drawn = 0;
+
+        foreach (RefundDraw::query()->where('from_type', $fromType)->where('from_id', $fromId)->orderBy('id')->get() as $draw) {
+            $refund = CustomerRefund::query()->findOrFail($draw->refund_id);
             $voidDate = $this->voidDate('customer_refund', $refund->id);
 
-            if ($voidDate !== null) {
-                $dates[] = $voidDate;
+            if (Dates::plain((string) $refund->refund_date) <= $date && ($voidDate === null || $voidDate > $date)) {
+                $drawn += $draw->amount_minor;
             }
         }
 
-        return min(array_map(fn (string $on): int => $this->creditOn($contactId, $on) + ($change === null ? 0 : $change($on)), self::onOrAfter($dates, $date)));
+        return $drawn;
+    }
+
+    /**
+     * What is left of one credit on a date: nothing before its date or from
+     * its void's date; otherwise its amount less what it has applied and less
+     * what refunds drew from it.
+     *
+     * @param  array{type: string, id: int, date: string, amount: int, void: string|null}  $source
+     */
+    public function leftOn(array $source, string $date): int
+    {
+        if ($source['date'] > $date || ($source['void'] !== null && $source['void'] <= $date)) {
+            return 0;
+        }
+
+        return $source['amount'] - $this->appliedFrom($source['type'], $source['id'], $date) - $this->drawnFrom($source['type'], $source['id'], $date);
+    }
+
+    /**
+     * Which of a customer's credits each amount is drawn from, oldest first, on
+     * a date: each credit gives at most the least it has left on that date and
+     * on every later date, less what the amounts before took from it.
+     *
+     * @param  list<array{0: int|string, 1: int}>  $amounts  [what it is for, amount above zero], in order
+     * @return array{0: list<array{for: int|string, type: string, id: int, amount: int}>, 1: int} the draws, and what no credit covered
+     */
+    public function planDraws(int $contactId, string $date, array $amounts): array
+    {
+        $dates = self::onOrAfter([$date, ...$this->creditDates($contactId)], $date);
+        $pool = [];
+
+        foreach ($this->creditSources($contactId) as $source) {
+            $left = min(array_map(fn (string $on): int => $this->leftOn($source, $on), $dates));
+
+            if ($left > 0) {
+                $pool[] = $source + ['left' => $left];
+            }
+        }
+
+        $draws = [];
+        $uncovered = 0;
+
+        foreach ($amounts as [$for, $amount]) {
+            foreach ($pool as $index => $source) {
+                $take = min($source['left'], $amount);
+
+                if ($take > 0) {
+                    $draws[] = ['for' => $for, 'type' => $source['type'], 'id' => $source['id'], 'amount' => $take];
+                    $pool[$index]['left'] -= $take;
+                    $amount -= $take;
+                }
+            }
+
+            $uncovered += $amount;
+        }
+
+        return [$draws, $uncovered];
     }
 
     /** The void of a document, if it has one. */
@@ -308,23 +397,38 @@ final class Settlements
     }
 
     /**
-     * A customer's sources of credit: [from_type, id, date, amount, void date or null].
+     * Every date on which a customer's credit, or what is left of one of its
+     * credits, can move: each credit's date and void date, each application
+     * from it (releases included), each refund's date and void date.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3: int, 4: string|null}>
+     * @return list<string>
      */
-    private function sources(int $contactId): array
+    private function creditDates(int $contactId): array
     {
-        $sources = [];
+        $dates = [];
 
-        foreach (CustomerPayment::query()->where('contact_id', $contactId)->orderBy('id')->get() as $payment) {
-            $sources[] = [InvoiceApplication::FROM_PAYMENT, $payment->id, Dates::plain((string) $payment->payment_date), $payment->amount_minor, $this->voidDate('customer_payment', $payment->id)];
+        foreach ($this->creditSources($contactId) as $source) {
+            $dates[] = $source['date'];
+
+            if ($source['void'] !== null) {
+                $dates[] = $source['void'];
+            }
+
+            foreach ($this->applicationsFrom($source['type'], $source['id']) as $application) {
+                $dates[] = Dates::plain((string) $application->applied_date);
+            }
         }
 
-        foreach (CreditNote::query()->where('contact_id', $contactId)->orderBy('id')->get() as $note) {
-            $sources[] = [InvoiceApplication::FROM_CREDIT_NOTE, $note->id, Dates::plain((string) $note->credit_date), $note->total_minor, $this->voidDate('credit_note', $note->id)];
+        foreach (CustomerRefund::query()->where('contact_id', $contactId)->get() as $refund) {
+            $dates[] = Dates::plain((string) $refund->refund_date);
+            $voidDate = $this->voidDate('customer_refund', $refund->id);
+
+            if ($voidDate !== null) {
+                $dates[] = $voidDate;
+            }
         }
 
-        return $sources;
+        return $dates;
     }
 
     private function voidDate(string $documentType, int $documentId): ?string

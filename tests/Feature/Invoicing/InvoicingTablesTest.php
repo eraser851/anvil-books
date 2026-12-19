@@ -36,6 +36,7 @@ class InvoicingTablesTest extends TestCase
     private const TABLES = [
         'items', 'sales_tax_rates', 'invoicing_settings', 'invoices', 'invoice_lines', 'invoice_drafts', 'invoice_draft_lines',
         'credit_notes', 'credit_note_lines', 'customer_payments', 'customer_refunds', 'write_offs', 'applications', 'voids',
+        'credit_applications', 'refund_draws',
     ];
 
     /**
@@ -200,6 +201,13 @@ class InvoicingTablesTest extends TestCase
         $release = (array) DB::table('applications')->whereNotNull('releases_application_id')->first();
         $this->assertRefused(fn () => DB::table('applications')->insert($copy($release, [])));
 
+        // An "Apply credit" form's key once; a refund draws from each credit once.
+        $form = (array) DB::table('credit_applications')->first();
+        $this->assertRefused(fn () => DB::table('credit_applications')->insert($copy($form, ['applied_date' => '2027-02-12'])));
+        $draw = (array) DB::table('refund_draws')->first();
+        $this->assertRefused(fn () => DB::table('refund_draws')->insert($copy($draw, ['amount_minor' => 1])));
+        $this->assertRefused(fn () => DB::table('refund_draws')->insert($copy($draw, ['refund_id' => 999999])), 'a refund that does not exist');
+
         // Many rows may leave each of these empty.
         DB::table('invoice_drafts')->insert(['contact_id' => null, 'issue_date' => null, 'due_date' => null, 'terms_days' => null, 'note' => null, 'memo' => null, 'copied_from_invoice_id' => null, 'version' => 1, 'issued_invoice_id' => null, 'form_key' => null, 'created_by' => null, 'created_at' => '2027-02-15 12:00:00', 'updated_at' => '2027-02-15 12:00:00']);
         $this->assertSame(2, DB::table('invoice_drafts')->whereNull('form_key')->whereNull('issued_invoice_id')->count());
@@ -244,6 +252,8 @@ class InvoicingTablesTest extends TestCase
         $this->assertTrue($before('credit_notes', 'credit_note_lines'));
         $this->assertTrue($before('invoices', 'applications'));
         $this->assertTrue($before('ledger_entries', 'voids'));
+        $this->assertTrue($before('contacts', 'credit_applications'));
+        $this->assertTrue($before('customer_refunds', 'refund_draws'));
     }
 
     private function bareEntry(string $number): int

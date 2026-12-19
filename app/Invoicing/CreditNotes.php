@@ -43,8 +43,9 @@ use LogicException;
  *  1. A credit note already issued with this request key is returned: the
  *     same form sent twice gives one credit note (the unique request key; a
  *     second request at the same moment waits on it and then reads it).
- *  2. The invoice's row is locked, so two credit notes or a credit note and
- *     a void of one invoice never cross.
+ *  2. The customer's row and then the invoice's are locked (the order every
+ *     invoicing writer keeps), so two credit notes or a credit note and a
+ *     void of one invoice never cross.
  *  3. Every refusal is named at once and nothing is written: a carried-in
  *     invoice (carried_in_item), a void invoice (invoice_void), a write-off
  *     standing (write_off_stands); a date in closed books or before the
@@ -104,13 +105,21 @@ final class CreditNotes
     public function issue(Invoice|int $invoice, array $fields, string $requestKey): CreditNote
     {
         RequestKeys::require($requestKey);
+        $invoiceId = $invoice instanceof Invoice ? $invoice->id : $invoice;
+        // The customer's id is read before the transaction (it never changes), so every read after the locks is the newest.
+        $contactId = Invoice::query()->whereKey($invoiceId)->value('contact_id');
 
         try {
-            return DB::transaction(function () use ($invoice, $fields, $requestKey): CreditNote {
-                // The invoice's row first, then the key: a second request with the same form waits here and then
-                // reads the credit note the first one wrote. (Reading the key first would hold a lock on the gap
-                // the first request's row goes into, and the two would stop each other on MySQL and MariaDB.)
-                $invoice = Invoice::query()->whereKey($invoice instanceof Invoice ? $invoice->id : $invoice)->lockForUpdate()->firstOrFail();
+            return DB::transaction(function () use ($invoiceId, $contactId, $fields, $requestKey): CreditNote {
+                // The customer's row, then the invoice's, then the key: a second request with the same form waits
+                // here and then reads the credit note the first one wrote. (Reading the key first would hold a lock
+                // on the gap the first request's row goes into, and the two would stop each other on MySQL and
+                // MariaDB.) The customer's row comes first in every invoicing writer (DocumentVoids, CustomerPayments).
+                if ($contactId !== null) {
+                    Contact::query()->whereKey((int) $contactId)->lockForUpdate()->first();
+                }
+
+                $invoice = Invoice::query()->whereKey($invoiceId)->lockForUpdate()->firstOrFail();
                 $existing = $this->byRequestKey($requestKey);
 
                 if ($existing !== null) {

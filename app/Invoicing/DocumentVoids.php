@@ -8,24 +8,29 @@ use App\History\Action;
 use App\History\History;
 use App\Ledger\Dates;
 use App\Ledger\Lock;
+use App\Ledger\Numbering;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Models\Contact;
 use App\Models\CreditNote;
+use App\Models\CustomerPayment;
+use App\Models\CustomerRefund;
 use App\Models\DocumentVoid;
 use App\Models\Invoice;
 use App\Models\InvoiceApplication;
 use App\Models\InvoiceLine;
 use App\Models\LedgerEntry;
+use App\Models\RefundDraw;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Voiding an issued invoice or credit note (the invoicing plan's sections C,
- * D, G and I), and "Void and copy to a new draft".
+ * Voiding an issued invoice, credit note, customer payment or refund (the
+ * invoicing plan's sections C, D, G and I), and "Void and copy to a new
+ * draft".
  *
  * A void is dated by the person (on or after the document's date, after the
  * lock date) and has a reason. It posts the framework's Reversal of the
@@ -46,15 +51,31 @@ use InvalidArgumentException;
  * or a write-off of it stands (write_off_stands). A credit note also while a
  * write-off of its invoice stands, and when the void would leave the
  * customer's credit below zero on its date or any later date
- * (credit_below_zero: its credit was refunded or applied elsewhere).
+ * (credit_below_zero: its credit was refunded or applied elsewhere). A
+ * payment also while a write-off stands on an invoice it paid
+ * (write_off_stands), and when taking its credit back would leave the
+ * customer's credit below zero on its date or any later date
+ * (credit_below_zero: void the refund that drew on it first); what it paid
+ * is released on the void's date and owed again. A refund's void releases
+ * nothing: from its date the credit it drew from is the customer's again.
+ *
+ * The locks, always in the order every invoicing writer keeps: the
+ * customer's contact row (read from the document before the transaction:
+ * the column never changes), then the invoices in id order (the invoice
+ * voided, a credit note's invoice, the invoices a payment paid), then the
+ * document's own row, then the ledger's writer lock; only then are the
+ * request key and the document's void read. A credit note's or a payment's
+ * void lowers the customer's credit, so it must not cross a refund or an
+ * application of the same credit, which hold the customer's row too.
  *
  * Once only. The form's request key and the document are each a unique key
- * of voids, and the document's row is locked first: the same form sent again
- * returns the first void, and so does a second void of the same document
- * with the same date and reason (a retried request with a fresh key), as
- * issuing twice returns the first invoice. A different void of a document
- * already void is refused (already_void), carrying the first void's
- * reversal. Each method joins the caller's transaction when one is open.
+ * of voids: the same form sent again returns the first void, and so does a
+ * second void of the same document with the same date and reason (a retried
+ * request with a fresh key), as issuing twice returns the first invoice. A
+ * different void of a document already void is refused (already_void),
+ * carrying the first void's reversal. Each method joins the caller's
+ * transaction when one is open; a caller that opens one reads nothing before
+ * calling, so what is read after the locks is the newest.
  */
 final class DocumentVoids
 {
@@ -68,11 +89,18 @@ final class DocumentVoids
 
     public const RELEASED_CREDIT_NOTE_VOIDED = 'credit note voided';
 
+    public const CUSTOMER_PAYMENT = 'customer_payment';
+
+    public const CUSTOMER_REFUND = 'customer_refund';
+
+    public const RELEASED_PAYMENT_VOIDED = 'payment voided';
+
     public function __construct(
         private readonly Reversal $reversal,
         private readonly Lock $lock,
         private readonly Settlements $settlements,
         private readonly InvoiceDrafts $drafts,
+        private readonly Numbering $numbering,
     ) {}
 
     /**
@@ -83,12 +111,21 @@ final class DocumentVoids
      */
     public function voidInvoice(Invoice|int $invoice, string $date, string $reason, string $requestKey): DocumentVoid
     {
-        [$date, $reason] = $this->checked($date, $reason, $requestKey);
         $invoiceId = $invoice instanceof Invoice ? $invoice->id : $invoice;
 
+        return $this->voidInvoiceOf($invoiceId, Invoice::query()->whereKey($invoiceId)->value('contact_id'), $date, $reason, $requestKey);
+    }
+
+    /** voidInvoice(), the customer's id read already, before any transaction. */
+    private function voidInvoiceOf(int $invoiceId, mixed $contactId, string $date, string $reason, string $requestKey): DocumentVoid
+    {
+        [$date, $reason] = $this->checked($date, $reason, $requestKey);
+
         try {
-            return DB::transaction(function () use ($invoiceId, $date, $reason, $requestKey): DocumentVoid {
+            return DB::transaction(function () use ($invoiceId, $contactId, $date, $reason, $requestKey): DocumentVoid {
+                self::lockCustomer($contactId);
                 $invoice = Invoice::query()->whereKey($invoiceId)->lockForUpdate()->firstOrFail();
+                $this->numbering->holdLedger();
                 $first = $this->repeatOf(self::INVOICE, $invoice->id, $date, $reason, $requestKey);
 
                 if ($first !== null) {
@@ -138,9 +175,11 @@ final class DocumentVoids
     public function voidAndCopy(Invoice|int $invoice, string $date, string $reason, string $requestKey): VoidedAndCopied
     {
         RequestKeys::require($requestKey);
+        $invoiceId = $invoice instanceof Invoice ? $invoice->id : $invoice;
+        $contactId = Invoice::query()->whereKey($invoiceId)->value('contact_id');
 
-        return DB::transaction(function () use ($invoice, $date, $reason, $requestKey): VoidedAndCopied {
-            $void = $this->voidInvoice($invoice, $date, $reason, $requestKey);
+        return DB::transaction(function () use ($invoiceId, $contactId, $date, $reason, $requestKey): VoidedAndCopied {
+            $void = $this->voidInvoiceOf($invoiceId, $contactId, $date, $reason, $requestKey);
             $invoice = Invoice::query()->findOrFail($void->document_id);
 
             $draft = $this->drafts->create([
@@ -172,17 +211,19 @@ final class DocumentVoids
     {
         [$date, $reason] = $this->checked($date, $reason, $requestKey);
         $creditNoteId = $creditNote instanceof CreditNote ? $creditNote->id : $creditNote;
+        $named = CreditNote::query()->whereKey($creditNoteId)->first(['contact_id', 'invoice_id']);
 
         try {
-            return DB::transaction(function () use ($creditNoteId, $date, $reason, $requestKey): DocumentVoid {
-                // Its invoice's row first, as issuing a credit note and voiding an invoice lock it.
-                $invoiceId = CreditNote::query()->whereKey($creditNoteId)->value('invoice_id');
+            return DB::transaction(function () use ($creditNoteId, $named, $date, $reason, $requestKey): DocumentVoid {
+                // The customer's row, then its invoice's, as issuing a credit note and voiding an invoice lock them.
+                self::lockCustomer($named?->contact_id);
 
-                if ($invoiceId !== null) {
-                    Invoice::query()->whereKey($invoiceId)->lockForUpdate()->first();
+                if ($named?->invoice_id !== null) {
+                    Invoice::query()->whereKey($named->invoice_id)->lockForUpdate()->first();
                 }
 
                 $note = CreditNote::query()->whereKey($creditNoteId)->lockForUpdate()->firstOrFail();
+                $this->numbering->holdLedger();
                 $first = $this->repeatOf(self::CREDIT_NOTE, $note->id, $date, $reason, $requestKey);
 
                 if ($first !== null) {
@@ -225,6 +266,116 @@ final class DocumentVoids
             });
         } catch (UniqueConstraintViolationException $collision) {
             return $this->repeatOf(self::CREDIT_NOTE, $creditNoteId, $date, $reason, $requestKey) ?? throw $collision;
+        }
+    }
+
+    /**
+     * Void a customer payment, or return the void this request (or the same
+     * void asked for again) already made. What it paid is released on the
+     * void's date.
+     *
+     * @throws Refused nothing was written
+     */
+    public function voidPayment(CustomerPayment|int $payment, string $date, string $reason, string $requestKey): DocumentVoid
+    {
+        [$date, $reason] = $this->checked($date, $reason, $requestKey);
+        $paymentId = $payment instanceof CustomerPayment ? $payment->id : $payment;
+        $contactId = CustomerPayment::query()->whereKey($paymentId)->value('contact_id');
+
+        try {
+            return DB::transaction(function () use ($paymentId, $contactId, $date, $reason, $requestKey): DocumentVoid {
+                self::lockCustomer($contactId);
+                // The invoices it paid, read after the customer's row (which every application from it holds), in id order.
+                $invoiceIds = InvoiceApplication::query()->where('from_type', InvoiceApplication::FROM_PAYMENT)->where('from_id', $paymentId)->distinct()->orderBy('invoice_id')->pluck('invoice_id')->map(static fn (mixed $id): int => (int) $id)->all();
+
+                if ($invoiceIds !== []) {
+                    Invoice::query()->whereIn('id', $invoiceIds)->orderBy('id')->lockForUpdate()->get();
+                }
+
+                $payment = CustomerPayment::query()->whereKey($paymentId)->lockForUpdate()->firstOrFail();
+                $this->numbering->holdLedger();
+                $first = $this->repeatOf(self::CUSTOMER_PAYMENT, $payment->id, $date, $reason, $requestKey);
+
+                if ($first !== null) {
+                    return $first;
+                }
+
+                $paymentDate = Dates::plain((string) $payment->payment_date);
+                $label = "Payment {$payment->id}";
+                $customer = (string) Contact::query()->whereKey($payment->contact_id)->value('name');
+                $refusals = $this->common(self::CUSTOMER_PAYMENT, $payment->id, $label, false, $paymentDate, $date, $reason, $this->settlements->lastApplicationFrom(InvoiceApplication::FROM_PAYMENT, $payment->id));
+
+                foreach ($invoiceIds as $invoiceId) {
+                    $writeOff = $this->settlements->standingWriteOff($invoiceId);
+
+                    if ($writeOff !== null) {
+                        $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf(
+                            'A write-off of %s stands (%s), and %s paid it. Undo the write-off first, then void the payment.',
+                            Invoice::query()->whereKey($invoiceId)->value('number'),
+                            Dates::words(Dates::plain((string) $writeOff->write_off_date)),
+                            $label,
+                        ));
+                    }
+                }
+
+                // From the void's date the payment's credit is gone: what it had not applied comes off the customer's credit.
+                $lowest = $this->settlements->lowestCreditFrom($payment->contact_id, max($date, $paymentDate), fn (string $on): int => $this->settlements->appliedFrom(InvoiceApplication::FROM_PAYMENT, $payment->id, $on) - $payment->amount_minor);
+
+                if ($lowest < 0) {
+                    $refusals[] = Refusal::of(Reasons::CREDIT_BELOW_ZERO, sprintf('Voiding it would leave %s\'s credit at %s: %s', $customer, Money::ofMinor($lowest)->format(), $this->whereTheCreditWent($payment)));
+                }
+
+                if ($refusals !== []) {
+                    throw new Refused($refusals);
+                }
+
+                return $this->write(self::CUSTOMER_PAYMENT, $payment->id, $label, (int) $payment->entry_id, $date, $reason, $requestKey, Action::PAYMENT_VOIDED, Action::SUBJECT_CUSTOMER_PAYMENT,
+                    fn (): array => $this->settlements->releaseAllFrom(InvoiceApplication::FROM_PAYMENT, $payment->id, $date, self::RELEASED_PAYMENT_VOIDED, $requestKey),
+                    "payment {$payment->id} from {$customer}");
+            });
+        } catch (UniqueConstraintViolationException $collision) {
+            return $this->repeatOf(self::CUSTOMER_PAYMENT, $paymentId, $date, $reason, $requestKey) ?? throw $collision;
+        }
+    }
+
+    /**
+     * Void a refund, or return the void this request (or the same void asked
+     * for again) already made. From the void's date the credit it drew from is
+     * the customer's again; nothing is released.
+     *
+     * @throws Refused nothing was written
+     */
+    public function voidRefund(CustomerRefund|int $refund, string $date, string $reason, string $requestKey): DocumentVoid
+    {
+        [$date, $reason] = $this->checked($date, $reason, $requestKey);
+        $refundId = $refund instanceof CustomerRefund ? $refund->id : $refund;
+        $contactId = CustomerRefund::query()->whereKey($refundId)->value('contact_id');
+
+        try {
+            return DB::transaction(function () use ($refundId, $contactId, $date, $reason, $requestKey): DocumentVoid {
+                self::lockCustomer($contactId);
+                $refund = CustomerRefund::query()->whereKey($refundId)->lockForUpdate()->firstOrFail();
+                $this->numbering->holdLedger();
+                $first = $this->repeatOf(self::CUSTOMER_REFUND, $refund->id, $date, $reason, $requestKey);
+
+                if ($first !== null) {
+                    return $first;
+                }
+
+                $label = "Refund {$refund->id}";
+                $refusals = $this->common(self::CUSTOMER_REFUND, $refund->id, $label, false, Dates::plain((string) $refund->refund_date), $date, $reason, null);
+
+                if ($refusals !== []) {
+                    throw new Refused($refusals);
+                }
+
+                $customer = (string) Contact::query()->whereKey($refund->contact_id)->value('name');
+
+                return $this->write(self::CUSTOMER_REFUND, $refund->id, $label, (int) $refund->entry_id, $date, $reason, $requestKey, Action::REFUND_VOIDED, Action::SUBJECT_CUSTOMER_REFUND,
+                    static fn (): array => [], "refund {$refund->id} to {$customer}");
+            });
+        } catch (UniqueConstraintViolationException $collision) {
+            return $this->repeatOf(self::CUSTOMER_REFUND, $refundId, $date, $reason, $requestKey) ?? throw $collision;
         }
     }
 
@@ -307,10 +458,11 @@ final class DocumentVoids
      *
      * @param  \Closure(): list<InvoiceApplication>  $release
      */
-    private function write(string $documentType, int $documentId, string $number, int $entryId, string $date, string $reason, string $requestKey, string $action, string $subject, \Closure $release): DocumentVoid
+    private function write(string $documentType, int $documentId, string $number, int $entryId, string $date, string $reason, string $requestKey, string $action, string $subject, \Closure $release, ?string $memoLabel = null): DocumentVoid
     {
         $batch = History::batch();
-        $reversal = $this->reversal->reverse($entryId, $date, mb_substr("Void of {$number}: {$reason}", 0, 500), $batch);
+        $memoLabel ??= $number;
+        $reversal = $this->reversal->reverse($entryId, $date, mb_substr("Void of {$memoLabel}: {$reason}", 0, 500), $batch);
 
         $void = DocumentVoid::query()->create([
             'document_type' => $documentType,
@@ -360,5 +512,31 @@ final class DocumentVoids
         }
 
         return [$date, trim($reason)];
+    }
+
+    /** The customer's row, locked first (see the class). */
+    private static function lockCustomer(mixed $contactId): void
+    {
+        if ($contactId !== null) {
+            Contact::query()->whereKey((int) $contactId)->lockForUpdate()->first();
+        }
+    }
+
+    /** Why a payment's void would leave the credit below zero: the refunds that drew on it, or its credit applied elsewhere. */
+    private function whereTheCreditWent(CustomerPayment $payment): string
+    {
+        $refunds = [];
+
+        foreach (RefundDraw::query()->where('from_type', InvoiceApplication::FROM_PAYMENT)->where('from_id', $payment->id)->orderBy('id')->get() as $draw) {
+            $refund = CustomerRefund::query()->findOrFail($draw->refund_id);
+
+            if ($this->settlements->voidOf(self::CUSTOMER_REFUND, $refund->id) === null) {
+                $refunds[] = sprintf('%s of it was refunded on %s (refund %d, %s)', Money::ofMinor($draw->amount_minor)->format(), Dates::words(Dates::plain((string) $refund->refund_date)), $refund->id, LedgerEntry::query()->whereKey($refund->entry_id)->value('number'));
+            }
+        }
+
+        return $refunds === []
+            ? 'its credit was refunded or applied elsewhere. Void that first.'
+            : implode('; ', $refunds).'. Void the refund first.';
     }
 }

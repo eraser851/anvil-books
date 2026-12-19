@@ -6,6 +6,7 @@ Status: the ledger's and invoicing's guard pack, optional. Its tests are written
 - `0002_ledger_checks.sql`: two CHECK constraints, a ledger line's amount is never zero (`ledger_lines_amount_not_zero`) and an account's code is 3 to 6 digits (`ledger_accounts_code_digits`). Each is added only if the table does not have it yet.
 - `0003_invoicing_insert_only.sql`: the same triggers on the nine tables of issued documents: `invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines`, `customer_payments`, `customer_refunds`, `write_offs`, `applications` and `voids`. An issued document is voided by a new row, never changed or deleted.
 - `0004_invoicing_checks.sql`: four CHECK constraints, a sales tax rate is from 1 to 999,999 millionths (`sales_tax_rates_rate_range`), an issued invoice's or credit note's line is never zero (`invoice_lines_amount_not_zero`, `credit_note_lines_amount_not_zero`) and a customer payment is above zero (`customer_payments_amount_above_zero`). Each is added only if the table does not have it yet.
+- `0005_settlement_records_insert_only.sql`: the same triggers on the two settlement records added with payments: `credit_applications` (one row per "Apply credit" form) and `refund_draws` (the credit a refund drew from).
 
 The application keeps every one of these rules itself and never depends on the pack. Creating triggers may need the `TRIGGER` privilege, and on a server with binary logging, `SUPER` or `log_bin_trust_function_creators`; a host that does not grant them can run without the pack.
 

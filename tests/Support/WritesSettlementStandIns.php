@@ -11,12 +11,14 @@ use App\Models\LedgerEntry;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Stand-ins for the documents whose services are later invoicing steps
- * (payments, refunds and applying credit in step 9, write-offs in step 10):
- * each posts its entry through the ledger's Posting, as section G says it
- * will, and writes its row and its applications straight into their tables,
- * shaped as section K says. They let the voids and credit notes, which are
- * built, be tested against what those documents leave behind.
+ * Documents written straight into their tables, without their services:
+ * the write-off, whose service is step 10's, and payments, refunds, their
+ * voids and applications made without the checks of CustomerPayments,
+ * CustomerRefunds, CreditApplications and DocumentVoids, for tests that need
+ * the rows those leave behind and not the services themselves. Each posts its
+ * entry through the ledger's Posting, as section G says, and writes its row
+ * and its applications shaped as section K says. A refund written here draws
+ * on no credit (no row of refund_draws).
  */
 trait WritesSettlementStandIns
 {

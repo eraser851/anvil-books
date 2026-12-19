@@ -1156,7 +1156,7 @@
         {
             "id": 3,
             "key": "void-pay-mistake",
-            "document_type": "payment",
+            "document_type": "customer_payment",
             "document": "payment 9 from Westbrook Community Choir",
             "date": "2027-04-10",
             "reason": "Recorded to the wrong customer.",

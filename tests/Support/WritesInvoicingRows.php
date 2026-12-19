@@ -10,12 +10,13 @@ use Illuminate\Support\Facades\DB;
  * a sales tax rate, the invoicing settings, a customer's invoicing fields, a
  * carried-in invoice and an issued one with two lines, a draft issued as that
  * invoice and one still being written, a credit note with a line, a payment,
- * a refund, a write-off, three applications (one of them a release) and a
- * void. The documents' entries are bare rows (no lines), dated in February
- * 2027 after the fixture's last entry.
+ * a refund and the credit it drew from, a write-off, an "Apply credit" form,
+ * four applications (one of them a release) and a void. The documents'
+ * entries are bare rows (no lines), dated in February 2027 after the
+ * fixture's last entry.
  *
- * This is not the invoicing services (most are not built yet): it is rows
- * shaped as section K of the invoicing plan says, so the insert-only, guard
+ * This is not the invoicing services: it is rows shaped as section K of the
+ * invoicing plan says, so the insert-only, guard
  * pack, export, import and backup tests have something in every table.
  */
 trait WritesInvoicingRows
@@ -92,10 +93,11 @@ trait WritesInvoicingRows
         ]);
 
         $paid = $entry('J-9104', '2027-02-10', 'customer_refund', 'customer_refund', 1, 'paid');
-        DB::table('customer_refunds')->insert([
+        $refund = DB::table('customer_refunds')->insertGetId([
             'contact_id' => $contact, 'refund_date' => '2027-02-10', 'amount_minor' => 1000, 'account_id' => $account('1010'), 'method' => 'check',
             'reference' => '1302', 'memo' => null, 'entry_id' => $paid, 'request_key' => str_repeat('3', 32), 'recorded_at' => $at, 'recorded_by' => 1,
         ]);
+        DB::table('refund_draws')->insert(['refund_id' => $refund, 'from_type' => 'payment', 'from_id' => $payment, 'amount_minor' => 1000]);
 
         $written = $entry('J-9105', '2027-02-11', 'write_off', 'write_off', 1, 'written_off');
         $writeOff = DB::table('write_offs')->insertGetId([
@@ -112,6 +114,10 @@ trait WritesInvoicingRows
             ['invoice_id' => $invoice, 'from_type' => 'write_off', 'from_id' => $writeOff, 'amount_minor' => 1793, 'applied_date' => '2027-02-11', 'reason' => null, 'releases_application_id' => null, 'request_key' => str_repeat('4', 32), 'recorded_at' => $at, 'recorded_by' => 1],
         ]);
 
+        DB::table('credit_applications')->insert([
+            'contact_id' => $contact, 'applied_date' => '2027-02-11', 'request_key' => str_repeat('6', 32), 'recorded_at' => $at, 'recorded_by' => 1,
+        ]);
+
         $reversal = $entry('J-9106', '2027-02-12', 'reversal', 'ledger_entry', $received, 'reversed', $received);
         DB::table('voids')->insert([
             'document_type' => 'customer_payment', 'document_id' => $payment, 'void_date' => '2027-02-12', 'reason' => 'Recorded to the wrong customer',
@@ -125,7 +131,7 @@ trait WritesInvoicingRows
         return [
             'items' => 1, 'sales_tax_rates' => 1, 'invoicing_settings' => 1, 'invoices' => 2, 'invoice_lines' => 2, 'invoice_drafts' => 2,
             'invoice_draft_lines' => 2, 'credit_notes' => 1, 'credit_note_lines' => 1, 'customer_payments' => 1, 'customer_refunds' => 1,
-            'write_offs' => 1, 'applications' => 4, 'voids' => 1,
+            'write_offs' => 1, 'applications' => 4, 'voids' => 1, 'credit_applications' => 1, 'refund_draws' => 1,
         ];
     }
 }

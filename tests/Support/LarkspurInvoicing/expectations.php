@@ -906,7 +906,8 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         [$type, $doc] = $docOf($ev['document']);
         $label = $docLabel($ev['document']);
         $entry = $post('reversal', $ev['date'], $ev['done_on'], ['type' => 'ledger_entry', 'id' => $doc['entry'], 'event' => 'reversed'], $memo('void', ['document' => $label, 'reason' => $ev['reason']]), null, $doc['entry'], $ev['key'], null);
-        $S['voids'][$ev['key']] = ['id' => ++$S['ids']['voids'], 'key' => $ev['key'], 'document_type' => $type, 'document' => $ev['document'], 'date' => $ev['date'], 'reason' => $ev['reason'], 'reversal_entry' => $entry];
+        // The voids table's name for the document's type: a payment's void is a customer_payment's, a refund's a customer_refund's.
+        $S['voids'][$ev['key']] = ['id' => ++$S['ids']['voids'], 'key' => $ev['key'], 'document_type' => ['payment' => 'customer_payment', 'refund' => 'customer_refund'][$type] ?? $type, 'document' => $ev['document'], 'date' => $ev['date'], 'reason' => $ev['reason'], 'reversal_entry' => $entry];
         // Release what it applied, or what was applied to it, on the void's date.
         $released = [];
         foreach ($S['apps'] as $a) {

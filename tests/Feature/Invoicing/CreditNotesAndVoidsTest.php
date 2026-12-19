@@ -41,8 +41,9 @@ use Tests\TestCase;
  * Voids, "Void and copy to a new draft" and credit notes (the invoicing
  * plan's order step 8; sections C, D, G, H and I), through
  * App\Invoicing\DocumentVoids and App\Invoicing\CreditNotes, on the invoicing
- * fixture's start. Payments, refunds and write-offs, whose services are later
- * steps, are stand-ins (WritesSettlementStandIns).
+ * fixture's start. The payments, refunds and write-offs these need are
+ * written as rows (WritesSettlementStandIns); their own services are tested
+ * in CustomerSettlementsTest.
  */
 class CreditNotesAndVoidsTest extends TestCase
 {

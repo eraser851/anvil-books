@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Invoicing;
 
+use App\Invoicing\CreditApplications;
 use App\Invoicing\CreditNotes;
+use App\Invoicing\CustomerPayments;
+use App\Invoicing\CustomerRefunds;
 use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
@@ -15,6 +18,8 @@ use App\Ledger\Refused;
 use App\Models\Contact;
 use App\Models\CreditNote;
 use App\Models\CreditNoteLine;
+use App\Models\CustomerPayment;
+use App\Models\CustomerRefund;
 use App\Models\DocumentVoid;
 use App\Models\Invoice;
 use App\Models\InvoiceApplication;
@@ -22,6 +27,7 @@ use App\Models\InvoiceDraft;
 use App\Models\InvoiceLine;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
+use App\Models\RefundDraw;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\SetsUpLarkspurInvoicing;
@@ -31,41 +37,45 @@ use Tests\TestCase;
 /**
  * The invoicing fixture (tests/Support/LarkspurInvoicing) replayed through
  * the services built so far, in the fixture's order, and compared with
- * expected.json as far as order step 8 reaches.
+ * expected.json as far as order step 9 reaches.
  *
  * Through the services: every invoice (drafted, then issued on its day, the
  * 8.25% rate entered through SalesTaxRates on March 30); the void of INV-1049
  * with its copy (DocumentVoids::voidAndCopy(), draft 6, then corrected and
  * issued); the void of INV-1048 from closed books, which releases the
  * carried-in credit applied to it (DocumentVoids::voidInvoice()); CN-0001 and
- * its application to INV-1047 (CreditNotes::issue()); the sales tax journal
- * entry (through JournalDrafts, draft 109); the two closes (through Lock);
- * and six of the fixture's attempts: issuing draft 1 again, the credit note
- * larger than its invoice, voiding INV-1047 while CN-0001 names it, issuing
- * draft 7 into closed books, voiding INV-1053 while its write-off stands, and
- * draft 11's zero total.
+ * its application to INV-1047 (CreditNotes::issue()); the twelve payments
+ * and their applications (CustomerPayments::record()); the three credit
+ * applications, drawn oldest first (CreditApplications::apply()); the refund
+ * and what it drew from (CustomerRefunds::pay()); the void of payment 9
+ * (DocumentVoids::voidPayment()); the sales tax journal entry (through
+ * JournalDrafts, draft 109); the two closes (through Lock); and fifteen of
+ * the fixture's sixteen attempts, each refused with the fixture's reasons in
+ * its order and writing nothing, or (the forms sent twice) returning the
+ * first document.
  *
- * Stand-ins, because their services are later steps (WritesSettlementStandIns):
- * the carried-in invoices and the carried-in credit are written as rows at
- * setup; each payment, the refund and the write-off post the entry
- * expected.json gives them through Posting and write their rows; their
- * applications and the two credit applications are written as the rows
- * expected.json gives (ids, dates, sources, amounts); the void of payment 9 is
- * the framework's Reversal and a row of voids. The other ten attempts (the
- * payment, refund, apply-credit and journal ones) are not replayed.
+ * Still written as rows (WritesSettlementStandIns, SetsUpLarkspurInvoicing),
+ * because their services are step 10's: the carried-in invoices and the
+ * carried-in credit, at setup; the write-off of INV-1053, whose entry posts
+ * through Posting and whose row and application are written straight in.
+ * The attempt journal-to-receivables is not made: the journal's refusal of a
+ * line to receivables is step 10's too.
  *
  * Compared: every issued invoice's row and lines (id, number, customer, dates,
  * terms, rate copy, exempt flag and note, the kept copies, totals, the draft
  * it came from and the invoice that draft was copied from), its void, and its
  * open balance on every date expected.json lists; every invoice's open amount
  * and, for a void one, its status at each month end; the carried-in invoices'
- * and the carried-in credit's kept copies; CN-0001's row, lines, totals, tax,
- * copies and entry; the three voids rows; the eighteen applications with
- * their ids and order; each customer's credit on the dates expected.json
- * gives; every entry's number, id, kind, date, source, memo, reversed entry
- * and lines; the receivables by customer after every event; the trial balance
- * at each month end; the counts and the numbering; anvil:ledger:check and
- * anvil:documents:check at the end.
+ * and the carried-in credit's kept copies, and what is left of the carried-in
+ * credit on each date expected.json gives; CN-0001's row, lines, totals,
+ * tax, copies and entry; the payments' rows; the refund's row and what it drew
+ * from; the three voids rows; the eighteen applications with their ids and
+ * order; the tie case's draws; each customer's credit on the dates
+ * expected.json gives and, after every event, as its open invoices less its
+ * receivables; every entry's number, id, kind, date, source, memo, reversed
+ * entry and lines; the receivables by customer after every event; the trial
+ * balance at each month end; the counts and the numbering;
+ * anvil:ledger:check and anvil:documents:check at the end.
  */
 class InvoicingFixtureReplayTest extends TestCase
 {
@@ -82,13 +92,16 @@ class InvoicingFixtureReplayTest extends TestCase
     /** @var array<string, int> payment event key => customer_payments id */
     private array $paymentByKey = [];
 
+    /** @var array<string, int> refund event key => customer_refunds id */
+    private array $refundByKey = [];
+
     /** @var list<array<string, mixed>> expected.json's applications, in id order */
     private array $expectedApplications = [];
 
     /** The index in expectedApplications of the next row to be written. */
     private int $nextApplication = 0;
 
-    /** @var list<string> the credit note and void attempts made */
+    /** @var list<string> the attempts made that are refused */
     private array $madeAttempts = [];
 
     /** @var array<string, int> event key => entry id, for the stand-ins a void reverses */
@@ -130,6 +143,7 @@ class InvoicingFixtureReplayTest extends TestCase
 
             $this->assertEquals($receivables[$event['key']]['by_customer'], $this->receivablesByCustomer(), "receivables after {$event['key']}");
             $this->assertSame($receivables[$event['key']]['total'], array_sum($this->receivablesByCustomer()), "receivables total after {$event['key']}");
+            $this->assertCreditIsOpenLessReceivables($event['done_on'], $event['key']);
             $compared++;
 
             foreach ($fixture['lock_changes'] as $change) {
@@ -145,7 +159,10 @@ class InvoicingFixtureReplayTest extends TestCase
 
         $this->assertSame(count($expected['receivables_after_each_event']), $compared);
         $this->assertSame(count($this->expectedApplications), $this->nextApplication, 'every application was written');
-        $this->assertSame(['credit-note-over-invoice', 'void-while-credit-note', 'void-while-written-off'], $this->madeAttempts);
+        $this->assertSame([
+            'leftover-not-ticked', 'credit-note-over-invoice', 'over-open-balance', 'payment-before-the-credit-note', 'void-while-credit-note', 'apply-credit-closed-date',
+            'refund-over-credit', 'void-refunded-payment', 'void-payment-before-its-refund', 'payment-into-closed', 'void-while-written-off',
+        ], $this->madeAttempts);
 
         // CN-0001: its row, lines, totals, tax, copies and entry.
         foreach ($expected['credit_notes'] as $want) {
@@ -159,13 +176,30 @@ class InvoicingFixtureReplayTest extends TestCase
         $this->assertSame($expected['voids'], DocumentVoid::query()->orderBy('id')->get()->map(fn (DocumentVoid $void): array => [
             'id' => $void->id,
             'key' => $voidKeys[$void->request_key] ?? $void->request_key,
-            // The fixture names a payment's void "payment"; the voids table's document type for it is customer_payment (DocumentVoid::DOCUMENT_TYPES).
-            'document_type' => $void->document_type === 'customer_payment' ? 'payment' : $void->document_type,
+            'document_type' => $void->document_type,
             'document' => $this->documentLabel($void->document_type, $void->document_id),
             'date' => substr((string) $void->void_date, 0, 10),
             'reason' => $void->reason,
             'reversal_entry' => LedgerEntry::query()->whereKey($void->reversal_entry_id)->value('number'),
         ])->all());
+
+        // The payments and the refund, row by row; what the refund drew from.
+        $this->assertSame($expected['payments'], CustomerPayment::query()->orderBy('id')->get()->map(fn (CustomerPayment $payment): array => $this->paymentAsExpected($payment))->all());
+        $this->assertSame($expected['refunds'], CustomerRefund::query()->orderBy('id')->get()->map(fn (CustomerRefund $refund): array => $this->refundAsExpected($refund))->all());
+
+        // The tie case: the credit drawn by the rule (by date, then the one recorded first).
+        foreach ($expected['tie_cases'] as $tie) {
+            $this->assertSame(
+                array_map(static fn (array $draw): array => array_intersect_key($draw, array_flip(['from', 'from_date', 'for', 'amount'])), $tie['by_the_rule']['drawn']),
+                InvoiceApplication::query()->where('request_key', md5($tie['event']))->orderBy('id')->get()->map(fn (InvoiceApplication $row): array => [
+                    'from' => $this->fromLabel($row->from_type, $row->from_id),
+                    'from_date' => (string) CustomerPayment::query()->whereKey($row->from_id)->value('payment_date'),
+                    'for' => (string) Invoice::query()->whereKey($row->invoice_id)->value('number'),
+                    'amount' => $row->amount_minor,
+                ])->all(),
+                "the tie case of {$tie['event']}",
+            );
+        }
 
         // The applications and releases, with their ids and order.
         $this->assertSame($expected['applications'], InvoiceApplication::query()->orderBy('id')->get()->map(fn (InvoiceApplication $row): array => [
@@ -234,6 +268,11 @@ class InvoicingFixtureReplayTest extends TestCase
                 $want['number'],
             );
             $this->assertNull($row['entry_id']);
+
+            $source = collect(app(Settlements::class)->creditSources((int) $row['contact_id']))->firstWhere('id', (int) $row['id']);
+            foreach ($want['unapplied_from'] as $date => $left) {
+                $this->assertSame($left, app(Settlements::class)->leftOn($source, (string) $date), "{$want['number']} left on {$date}");
+            }
         }
         $this->assertSame(count($expected['carried_in_credits']), DB::table('credit_notes')->where('kind', 'carried_in')->count());
 
@@ -280,9 +319,11 @@ class InvoicingFixtureReplayTest extends TestCase
         $this->assertSame(1055, (int) DB::table('sequences')->where('key', 'invoice')->value('next_number'), 'INV-1054 was the last');
         $this->assertSame(141, (int) DB::table('sequences')->where('key', 'journal')->value('next_number'), 'J-0140 was the last');
         $this->assertSame(2, (int) DB::table('sequences')->where('key', 'credit_note')->value('next_number'), 'CN-0001 was the last');
-        $this->assertSame([$counts['credit_notes'], $counts['carried_in_credits'], $counts['voids'], $counts['applications']], [
+        $this->assertSame([$counts['credit_notes'], $counts['carried_in_credits'], $counts['voids'], $counts['applications'], $counts['payments'], $counts['refunds']], [
             CreditNote::query()->where('kind', 'credit_note')->count(), CreditNote::query()->where('kind', 'carried_in')->count(), DocumentVoid::query()->count(), InvoiceApplication::query()->count(),
+            CustomerPayment::query()->count(), CustomerRefund::query()->count(),
         ]);
+        $this->assertSame(3, DB::table('credit_applications')->count(), 'the three credit applications');
         $this->assertSame(10, InvoiceDraft::query()->count(), 'drafts 1 to 10, issued; draft 11 discarded');
         $this->assertSame(0, InvoiceDraft::query()->whereNull('issued_invoice_id')->count());
 
@@ -321,17 +362,17 @@ class InvoicingFixtureReplayTest extends TestCase
 
             case 'void':
                 $this->day($event['done_on']);
-                $want = $this->expectedEntries[$event['key']];
+                $voids = app(DocumentVoids::class);
 
                 if (isset($this->paymentByKey[$event['document']])) {
-                    // A payment's void is step 9's: the Reversal and a row of voids, as a stand-in.
-                    $reversal = $this->voidStandIn('customer_payment', $this->paymentByKey[$event['document']], $event['date'], $event['reason'], $want['memo'], md5($event['key']));
-                    $this->entryIds[$event['key']] = $reversal->id;
+                    $void = $voids->voidPayment($this->paymentByKey[$event['document']], $event['date'], $event['reason'], md5($event['key']));
+                    $this->assertTrue($void->wasRecentlyCreated, $event['key']);
+                    $this->entryIds[$event['key']] = $void->reversal_entry_id;
+                    $this->wroteApplications(InvoiceApplication::query()->where('request_key', md5($event['key']))->count(), $event['key']);
 
                     return;
                 }
 
-                $voids = app(DocumentVoids::class);
                 $invoiceId = $this->invoiceIds[$event['document']];
 
                 if (isset($event['copy_to_draft'])) {
@@ -377,27 +418,33 @@ class InvoicingFixtureReplayTest extends TestCase
 
             case 'apply_credit':
                 $this->day($event['done_on']);
-                $this->standInApplications($event);
+                $form = app(CreditApplications::class)->apply($this->customerIds[$event['contact']], $this->creditFields($event), md5($event['key']));
+                $this->assertTrue($form->wasRecentlyCreated, $event['key']);
+                $this->wroteApplications(InvoiceApplication::query()->where('request_key', md5($event['key']))->count(), $event['key']);
 
                 return;
 
             case 'payment':
                 $this->day($event['done_on']);
                 $want = $this->expectedEntries[$event['key']];
-                $id = $this->paymentStandIn($this->customerIds[$event['contact']], $event['date'], $event['amount'], [], $want['memo'], $event['method'], $event['reference']);
-                $this->assertSame($want['source']['id'], $id, $event['key']);
-                $this->paymentIds[count($this->paymentIds) + 1] = $id;
-                $this->paymentByKey[$event['key']] = $id;
-                $this->entryIds[$event['key']] = (int) DB::table('customer_payments')->where('id', $id)->value('entry_id');
-                $this->standInApplications($event, count($this->paymentIds));
+                $payment = app(CustomerPayments::class)->record($this->paymentFields($event), md5($event['key']));
+                $this->assertTrue($payment->wasRecentlyCreated, $event['key']);
+                $this->assertSame($want['source']['id'], $payment->id, $event['key']);
+                $this->paymentIds[count($this->paymentIds) + 1] = $payment->id;
+                $this->paymentByKey[$event['key']] = $payment->id;
+                $this->entryIds[$event['key']] = (int) $payment->entry_id;
+                $this->wroteApplications(InvoiceApplication::query()->where('request_key', md5($event['key']))->count(), $event['key']);
 
                 return;
 
             case 'refund':
                 $this->day($event['done_on']);
                 $want = $this->expectedEntries[$event['key']];
-                $id = $this->refundStandIn($this->customerIds[$event['contact']], $event['date'], $event['amount'], $want['memo'], $event['method'], $event['reference']);
-                $this->assertSame($want['source']['id'], $id, $event['key']);
+                $refund = app(CustomerRefunds::class)->pay($this->customerIds[$event['contact']], $this->refundFields($event), md5($event['key']));
+                $this->assertTrue($refund->wasRecentlyCreated, $event['key']);
+                $this->assertSame($want['source']['id'], $refund->id, $event['key']);
+                $this->refundByKey[$event['key']] = $refund->id;
+                $this->entryIds[$event['key']] = (int) $refund->entry_id;
 
                 return;
 
@@ -417,37 +464,6 @@ class InvoicingFixtureReplayTest extends TestCase
         }
     }
 
-    /**
-     * The stand-in applications an event writes: the rows of expected.json's
-     * applications that come next, dated the event's date, until they add up
-     * to what the event applies (a payment's from the payment alone; applying
-     * credit from whichever credit expected.json names, oldest first).
-     *
-     * @param  array<string, mixed>  $event
-     */
-    private function standInApplications(array $event, ?int $paymentNumber = null): void
-    {
-        $left = array_sum(array_column($event['applications'], 'amount'));
-
-        while ($left > 0) {
-            $want = $this->expectedApplications[$this->nextApplication];
-            $this->assertSame($event['date'], $want['date'], "{$event['key']}: application {$want['id']}");
-            $this->assertNull($want['releases']);
-
-            if ($paymentNumber !== null) {
-                $this->assertSame("payment {$paymentNumber}", $want['from'], "{$event['key']}: application {$want['id']}");
-            }
-
-            $invoiceId = (int) Invoice::query()->where('number', $want['invoice'])->value('id');
-            $id = $this->applicationStandIn($invoiceId, $want['from_type'], $this->fromId($want['from']), $want['amount'], $event['date'], md5($event['key']));
-            $this->assertSame($want['id'], $id, "{$event['key']}: application {$want['id']}");
-            $this->nextApplication++;
-            $left -= $want['amount'];
-        }
-
-        $this->assertSame(0, $left, "{$event['key']}: the applications add up");
-    }
-
     /** A built service wrote the next $count applications of expected.json. */
     private function wroteApplications(int $count, string $key): void
     {
@@ -459,18 +475,132 @@ class InvoicingFixtureReplayTest extends TestCase
         $this->nextApplication += $count;
     }
 
-    /** The row an application's source names in expected.json ("payment 3", "CI-0001", "CN-0001", "write-off 1"). */
-    private function fromId(string $from): int
+    /** An invoice the fixture names by key, issued here or carried in. */
+    private function invoiceIdOf(string $key): int
     {
-        if (preg_match('/^payment (\d+)$/', $from, $match) === 1) {
-            return $this->paymentIds[(int) $match[1]];
-        }
+        return $this->invoiceIds[$key] ?? $this->carriedInIds[$key];
+    }
 
-        if (preg_match('/^write-off (\d+)$/', $from, $match) === 1) {
-            return (int) $match[1];
-        }
+    /**
+     * A payment event or attempt as CustomerPayments::record() takes it.
+     *
+     * @param  array<string, mixed>  $payment
+     * @return array<string, mixed>
+     */
+    private function paymentFields(array $payment): array
+    {
+        return [
+            'contact_id' => $this->customerIds[$payment['contact']],
+            'payment_date' => $payment['date'],
+            'amount_minor' => $payment['amount'],
+            'method' => $payment['method'],
+            'reference' => $payment['reference'],
+            'account_id' => $this->accountId($payment['account']),
+            'applications' => $this->applicationRows($payment['applications']),
+            'keep_credit' => $payment['keep_credit'],
+        ];
+    }
 
-        return (int) CreditNote::query()->where('number', $from)->value('id');
+    /**
+     * @param  array<string, mixed>  $applying
+     * @return array<string, mixed>
+     */
+    private function creditFields(array $applying): array
+    {
+        return ['applied_date' => $applying['date'], 'applications' => $this->applicationRows($applying['applications'])];
+    }
+
+    /**
+     * @param  array<string, mixed>  $refund
+     * @return array<string, mixed>
+     */
+    private function refundFields(array $refund): array
+    {
+        return ['refund_date' => $refund['date'], 'amount_minor' => $refund['amount'], 'account_id' => $this->accountId($refund['account']), 'method' => $refund['method'], 'reference' => $refund['reference']];
+    }
+
+    /**
+     * @param  list<array{invoice: string, amount: int}>  $applications
+     * @return list<array{invoice_id: int, amount_minor: int}>
+     */
+    private function applicationRows(array $applications): array
+    {
+        return array_map(fn (array $row): array => ['invoice_id' => $this->invoiceIdOf($row['invoice']), 'amount_minor' => $row['amount']], $applications);
+    }
+
+    /**
+     * Each customer's credit on a date is what its open invoices come to less
+     * what it owes on receivables (V9), customer by customer.
+     */
+    private function assertCreditIsOpenLessReceivables(string $date, string $key): void
+    {
+        $settlements = app(Settlements::class);
+        $receivables = $this->receivablesByCustomer();
+
+        foreach ($this->customerIds as $id) {
+            $name = (string) Contact::query()->whereKey($id)->value('name');
+            $open = 0;
+
+            foreach (Invoice::query()->where('contact_id', $id)->where('issue_date', '<=', $date)->get() as $invoice) {
+                $open += $settlements->openBalance($invoice, $date);
+            }
+
+            $this->assertSame($open - ($receivables[$name] ?? 0), $settlements->creditOn($id, $date), "{$name}'s credit after {$key}");
+        }
+    }
+
+    /**
+     * A payment in expected.json's shape.
+     *
+     * @return array<string, mixed>
+     */
+    private function paymentAsExpected(CustomerPayment $payment): array
+    {
+        $keys = array_flip($this->paymentByKey);
+        $void = app(Settlements::class)->voidOf('customer_payment', $payment->id);
+        $applied = (int) InvoiceApplication::query()->where('from_type', 'payment')->where('from_id', $payment->id)->where('request_key', $payment->request_key)->sum('amount_minor');
+
+        return [
+            'id' => $payment->id,
+            'key' => $payment->request_key === md5($keys[$payment->id]) ? $keys[$payment->id] : $payment->request_key,
+            'customer' => (string) Contact::query()->whereKey($payment->contact_id)->value('name'),
+            'date' => substr((string) $payment->payment_date, 0, 10),
+            'amount' => $payment->amount_minor,
+            'method' => $payment->method,
+            'reference' => $payment->reference,
+            'account' => (string) LedgerAccount::query()->whereKey($payment->account_id)->value('code'),
+            'kept_as_credit' => $applied < $payment->amount_minor,
+            'entry' => LedgerEntry::query()->whereKey($payment->entry_id)->value('number'),
+            'void' => $void === null ? null : [
+                'date' => substr((string) $void->void_date, 0, 10),
+                'entry' => LedgerEntry::query()->whereKey($void->reversal_entry_id)->value('number'),
+                'reason' => $void->reason,
+            ],
+        ];
+    }
+
+    /**
+     * A refund in expected.json's shape, with what it drew from.
+     *
+     * @return array<string, mixed>
+     */
+    private function refundAsExpected(CustomerRefund $refund): array
+    {
+        $keys = array_flip($this->refundByKey);
+
+        return [
+            'id' => $refund->id,
+            'key' => $refund->request_key === md5($keys[$refund->id]) ? $keys[$refund->id] : $refund->request_key,
+            'customer' => (string) Contact::query()->whereKey($refund->contact_id)->value('name'),
+            'date' => substr((string) $refund->refund_date, 0, 10),
+            'amount' => $refund->amount_minor,
+            'method' => $refund->method,
+            'reference' => $refund->reference,
+            'account' => (string) LedgerAccount::query()->whereKey($refund->account_id)->value('code'),
+            'entry' => LedgerEntry::query()->whereKey($refund->entry_id)->value('number'),
+            'drawn_from' => RefundDraw::query()->where('refund_id', $refund->id)->orderBy('id')->get()
+                ->map(fn (RefundDraw $draw): array => ['from' => $this->fromLabel($draw->from_type, $draw->from_id), 'amount' => $draw->amount_minor])->all(),
+        ];
     }
 
     /** An application's source as expected.json names it. */
@@ -581,6 +711,39 @@ class InvoicingFixtureReplayTest extends TestCase
                 }
             }
 
+            if ($attempt['action'] === 'repeat_payment') {
+                $this->day($attempt['attempted_on']);
+                $before = $this->footprint();
+                $event = collect(self::invoicingFixture()['events'])->firstWhere('key', $attempt['request_key']);
+                $again = app(CustomerPayments::class)->record($this->paymentFields($event), md5($attempt['request_key']));
+                $this->assertSame([false, $this->paymentByKey[$attempt['request_key']]], [$again->wasRecentlyCreated, $again->id], $attempt['key']);
+                $this->assertSame($before, $this->footprint(), "{$attempt['key']}: nothing new recorded");
+            }
+
+            if (in_array($attempt['action'], ['payment', 'apply_credit', 'refund'], true) || ($attempt['action'] === 'void' && isset($this->paymentByKey[$attempt['document']]))) {
+                $this->day($attempt['attempted_on']);
+                $before = $this->footprint();
+
+                try {
+                    match ($attempt['action']) {
+                        'payment' => app(CustomerPayments::class)->record($this->paymentFields($attempt['payment']), md5($attempt['key'])),
+                        'apply_credit' => app(CreditApplications::class)->apply($this->customerIds[$attempt['apply_credit']['contact']], $this->creditFields($attempt['apply_credit']), md5($attempt['key'])),
+                        'refund' => app(CustomerRefunds::class)->pay($this->customerIds[$attempt['refund']['contact']], $this->refundFields($attempt['refund']), md5($attempt['key'])),
+                        default => app(DocumentVoids::class)->voidPayment($this->paymentByKey[$attempt['document']], $attempt['date'], $attempt['reason'], md5($attempt['key'])),
+                    };
+                    $this->fail("{$attempt['key']} is refused.");
+                } catch (Refused $refused) {
+                    $this->assertSame($attempt['refused_because'], $refused->reasons(), $attempt['key']);
+                }
+
+                $this->assertSame($before, $this->footprint(), "{$attempt['key']}: nothing written, no number taken");
+                $this->madeAttempts[] = $attempt['key'];
+
+                if ($attempt['refused_only_on_later_dates'] ?? false) {
+                    $this->assertFitsOnItsDateAlone($attempt);
+                }
+            }
+
             if ($attempt['action'] === 'credit_note' || ($attempt['action'] === 'void' && isset($this->invoiceIds[$attempt['document']]))) {
                 $this->day($attempt['attempted_on']);
                 $tables = ['credit_notes', 'credit_note_lines', 'voids', 'applications', 'ledger_entries', 'activity_history', 'invoice_drafts'];
@@ -606,6 +769,44 @@ class InvoicingFixtureReplayTest extends TestCase
                 $this->madeAttempts[] = $attempt['key'];
             }
         }
+    }
+
+    /**
+     * What a refused attempt would leave behind: the count of every invoicing
+     * and ledger table, and every sequence.
+     *
+     * @return array{0: list<int>, 1: array<string, mixed>}
+     */
+    private function footprint(): array
+    {
+        $tables = ['customer_payments', 'customer_refunds', 'credit_applications', 'refund_draws', 'credit_notes', 'voids', 'applications', 'ledger_entries', 'ledger_lines', 'activity_history'];
+
+        return [array_map(static fn (string $table): int => DB::table($table)->count(), $tables), DB::table('sequences')->orderBy('key')->pluck('next_number', 'key')->all()];
+    }
+
+    /**
+     * An attempt the fixture refuses only because of a later date would pass
+     * on its own date: the payment fits the open balance that day, the void
+     * leaves the credit at zero or more that day.
+     *
+     * @param  array<string, mixed>  $attempt
+     */
+    private function assertFitsOnItsDateAlone(array $attempt): void
+    {
+        $settlements = app(Settlements::class);
+
+        if ($attempt['action'] === 'payment') {
+            foreach ($attempt['payment']['applications'] as $row) {
+                $invoice = Invoice::query()->findOrFail($this->invoiceIdOf($row['invoice']));
+                $this->assertGreaterThanOrEqual($row['amount'], $settlements->openBalance($invoice, $attempt['payment']['date']), "{$attempt['key']}: fits on its date");
+            }
+
+            return;
+        }
+
+        $payment = CustomerPayment::query()->findOrFail($this->paymentByKey[$attempt['document']]);
+        $left = $payment->amount_minor - $settlements->appliedFrom('payment', $payment->id, $attempt['date']);
+        $this->assertGreaterThanOrEqual(0, $settlements->creditOn($payment->contact_id, $attempt['date']) - $left, "{$attempt['key']}: fits on its date");
     }
 
     /** @return array<string, int> receivables by customer name, from every line posted so far; customers at zero left out */

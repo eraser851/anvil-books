@@ -5,6 +5,7 @@ namespace Tests\Feature\Ledger;
 use App\Ledger\InsertOnlyTables;
 use App\Models\Concerns\InsertOnly;
 use App\Models\Concerns\InsertOnlyException;
+use App\Models\CreditApplication;
 use App\Models\CreditNote;
 use App\Models\CreditNoteLine;
 use App\Models\CustomerPayment;
@@ -19,6 +20,7 @@ use App\Models\JournalDraftLine;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
 use App\Models\LockChange;
+use App\Models\RefundDraw;
 use App\Models\WriteOff;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -31,9 +33,10 @@ use Tests\TestCase;
 
 /**
  * The insert-only rule at the model level: a row of any table of the one
- * list (the ledger's, the lock changes, the history and invoicing's nine
- * document tables) can be added through its model and never changed or
- * deleted, whichever way Eloquent offers, events or no events. Every attempt
+ * list (the ledger's, the lock changes, the history, invoicing's nine
+ * document tables and its two settlement records) can be added through its
+ * model and never changed or deleted, whichever way Eloquent offers, events
+ * or no events. Every attempt
  * throws and leaves every row as it was.
  */
 class InsertOnlyModelsTest extends TestCase
@@ -59,6 +62,8 @@ class InsertOnlyModelsTest extends TestCase
             'write-offs' => [WriteOff::class, 'write_offs', 'reason'],
             'applications' => [InvoiceApplication::class, 'applications', 'amount_minor'],
             'voids' => [DocumentVoid::class, 'voids', 'reason'],
+            'credit applications' => [CreditApplication::class, 'credit_applications', 'applied_date'],
+            'refund draws' => [RefundDraw::class, 'refund_draws', 'amount_minor'],
         ];
     }
 

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "0926d469dd50f1f5a52f5ab75145fe5eea67c9c73c594cf9d776684acd227655",
+  "fingerprint": "13b21a1f46075c782daea6de7966322e9dcf14b303f4fd2e12eceb05f3f3f6e6",
   "description": {
     "format": 1,
     "tables": [
@@ -358,6 +358,70 @@
           ]
         ],
         "foreign_keys": []
+      },
+      {
+        "name": "credit_applications",
+        "columns": [
+          {
+            "name": "applied_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
       },
       {
         "name": "credit_note_lines",
@@ -2410,6 +2474,71 @@
         "unique": [],
         "indexes": [],
         "foreign_keys": []
+      },
+      {
+        "name": "refund_draws",
+        "columns": [
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "from_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "from_type",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "refund_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "refund_id",
+            "from_type",
+            "from_id"
+          ]
+        ],
+        "indexes": [
+          [
+            "from_type",
+            "from_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "refund_id"
+            ],
+            "references": {
+              "table": "customer_refunds",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
       },
       {
         "name": "sales_tax_rates",

@@ -20,7 +20,9 @@ final class InsertOnlyTables
      * Table name => its model's class name (in App\Models) and whether the
      * MySQL and MariaDB guard pack holds triggers for it (the framework plan's
      * F14 puts the ledger's two tables in the pack; the invoicing plan's
-     * section K puts its nine document tables there too).
+     * section K puts its nine document tables there too, and its order step 9
+     * the two settlement records that section D's apply-credit form and
+     * refunds need).
      *
      * @var array<string, array{model: string, guarded: bool}>
      */
@@ -39,6 +41,8 @@ final class InsertOnlyTables
         'write_offs' => ['model' => 'WriteOff', 'guarded' => true],
         'applications' => ['model' => 'InvoiceApplication', 'guarded' => true],
         'voids' => ['model' => 'DocumentVoid', 'guarded' => true],
+        'credit_applications' => ['model' => 'CreditApplication', 'guarded' => true],
+        'refund_draws' => ['model' => 'RefundDraw', 'guarded' => true],
     ];
 
     /** @return list<string> */

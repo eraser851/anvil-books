@@ -291,6 +291,41 @@ final class Reasons
     /** A carried-in invoice or credit has no lines and no entry in Anvil: it takes no credit note and no void. */
     public const CARRIED_IN_ITEM = 'carried_in_item';
 
+    // Payments, credit and refunds (the invoicing plan's order step 9). The fixture's names where it has them.
+
+    /** The amount is $0.00 or less. (The fixture's name.) */
+    public const AMOUNT_NOT_ABOVE_ZERO = 'amount_not_above_zero';
+
+    /** The money account is not of subtype bank. (The fixture's name.) */
+    public const ACCOUNT_NOT_BANK = 'account_not_bank';
+
+    /** An application names another customer's invoice, or one that does not exist. (The fixture's name.) */
+    public const INVOICE_OTHER_CUSTOMER = 'invoice_other_customer';
+
+    /** More is applied to an invoice than its open balance, on the application's date or a later one. (The fixture's name.) */
+    public const APPLICATION_OVER_OPEN_BALANCE = 'application_over_open_balance';
+
+    /** The amounts applied add up to more than the payment. (The fixture's name.) */
+    public const APPLICATIONS_OVER_PAYMENT = 'applications_over_payment';
+
+    /** The payment is more than it applies and "Keep as credit" is not ticked. (The fixture's name.) */
+    public const LEFTOVER_NOT_KEPT_AS_CREDIT = 'leftover_not_kept_as_credit';
+
+    /** An application is dated before the invoice or before the credit it comes from. (The fixture's name.) */
+    public const APPLICATION_BEFORE_DOCUMENT_DATE = 'application_before_document_date';
+
+    /** More credit is applied than the customer has, on the date or a later one. (The fixture's name.) */
+    public const APPLICATION_OVER_CREDIT = 'application_over_credit';
+
+    /** The refund is more than the customer's credit, on its date or a later one. (The fixture's name.) */
+    public const REFUND_OVER_CREDIT = 'refund_over_credit';
+
+    /** Not one of the payment methods. */
+    public const METHOD_INVALID = 'method_invalid';
+
+    /** An "Apply credit" form that applies nothing. */
+    public const NOTHING_APPLIED = 'nothing_applied';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -385,6 +420,17 @@ final class Reasons
         self::VOID_BEFORE_APPLICATION => 'Something applied is dated after the void. Date the void on or after it.',
         self::CREDIT_NOTE_BEFORE_INVOICE => 'A credit note is dated on or after the invoice it is on.',
         self::CARRIED_IN_ITEM => 'A carried-in item has no lines and no entry in Anvil: it takes payments, credit and a write-off, not a credit note or a void.',
+        self::AMOUNT_NOT_ABOVE_ZERO => 'The amount must be above $0.00.',
+        self::ACCOUNT_NOT_BANK => 'Choose a bank-type account: the money goes into or comes out of a bank account or a cash box kept as one.',
+        self::INVOICE_OTHER_CUSTOMER => 'An invoice chosen is not one of this customer\'s.',
+        self::APPLICATION_OVER_OPEN_BALANCE => 'More is applied to an invoice than its open balance.',
+        self::APPLICATIONS_OVER_PAYMENT => 'The amounts applied add up to more than the payment.',
+        self::LEFTOVER_NOT_KEPT_AS_CREDIT => 'The payment is more than the invoices it applies to. Tick "Keep as credit", or change the amounts.',
+        self::APPLICATION_BEFORE_DOCUMENT_DATE => 'Credit is applied on or after the invoice\'s date and the date of the payment or credit it comes from.',
+        self::APPLICATION_OVER_CREDIT => 'More credit is applied than the customer has.',
+        self::REFUND_OVER_CREDIT => 'A refund can be at most the customer\'s credit.',
+        self::METHOD_INVALID => 'The method is check, cash, card, bank transfer or other.',
+        self::NOTHING_APPLIED => 'Give an amount to apply to at least one invoice.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

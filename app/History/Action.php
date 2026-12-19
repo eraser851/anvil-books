@@ -142,4 +142,27 @@ final class Action
 
     /** A credit note was voided. The subject is the credit note; the values hold the void, its reversal and what was released. */
     public const CREDIT_NOTE_VOIDED = 'credit_note.voided';
+
+    // Payments, credit and refunds (the invoicing plan's order step 9).
+
+    public const SUBJECT_CUSTOMER_PAYMENT = 'customer_payment';
+
+    public const SUBJECT_CUSTOMER_REFUND = 'customer_refund';
+
+    public const SUBJECT_CREDIT_APPLICATION = 'credit_application';
+
+    /** A customer payment was recorded. The values hold its amount, account, entry, what it applied and what it kept as credit. Its entry's own line shares the batch. */
+    public const PAYMENT_RECORDED = 'customer_payment.recorded';
+
+    /** A customer's credit was applied to invoices ("Apply credit"). The values hold each application and the credit it was drawn from. Nothing posts. */
+    public const CREDIT_APPLIED = 'credit_application.applied';
+
+    /** A customer's credit was paid back. The values hold its amount, account, entry and the credit it drew from. Its entry's own line shares the batch. */
+    public const REFUND_PAID = 'customer_refund.paid';
+
+    /** A customer payment was voided. The values hold the void, its reversal and what was released. The reversal's own line shares the batch. */
+    public const PAYMENT_VOIDED = 'customer_payment.voided';
+
+    /** A refund was voided. The values hold the void and its reversal; the credit it drew from is the customer's again. */
+    public const REFUND_VOIDED = 'customer_refund.voided';
 }
