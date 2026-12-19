@@ -236,6 +236,9 @@ final class LedgerCheck
 
             if ($before !== null) {
                 $candidates[] = $before;
+            } elseif ($candidates !== []) {
+                // Before the first lock change nothing was closed, and the posting may have come first.
+                continue;
             }
 
             if ($candidates === [] || in_array(null, array_column($candidates, 'through'), true)) {

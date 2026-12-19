@@ -61,6 +61,11 @@ class CloseController extends Controller
     {
         $through = (string) $request->input('through', '');
 
+        // A form sent without a date (or with one that is not a date) is refused, not a server error.
+        if (! Dates::isDate($through)) {
+            return redirect()->route('close')->with('refused', ['Choose the month end to close the books through.']);
+        }
+
         try {
             $this->lock->close($through);
         } catch (Refused $refused) {
@@ -128,6 +133,11 @@ class CloseController extends Controller
         $through = (string) $request->input('through', '');
         $through = $through === 'nothing' ? null : $through;
         $reason = (string) $request->input('reason', '');
+
+        // A form sent without a date (or with one that is not a date) is refused, not a server error.
+        if ($through !== null && ! Dates::isDate($through)) {
+            return $this->reopenPage((new Problems)->add('Choose the date to reopen the books to.', 'ro-to'), null, $reason, 422);
+        }
 
         try {
             $this->lock->reopen($through, $reason);

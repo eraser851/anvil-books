@@ -201,6 +201,8 @@ If a required value is missing, every test is skipped with a message that names 
 
 Tests that need a migrated database use the trait `Tests\Concerns\RunsOnEngines`. It runs `migrate:fresh` before each test, which **drops every table** in `DB_DATABASE` on MySQL and MariaDB. For that reason it refuses to run unless the database name contains `test` or `ANVIL_TEST_DB_ALLOW_WIPE=1` is set. Use a database that exists only for testing. The same trait has helpers that skip a test on SQLite when it needs MySQL or MariaDB.
 
+The ledger's stress test (`tests/Feature/Ledger/LedgerStressTest.php`) makes random books from eight fixed seeds, 160 steps each. Two shell variables make it longer, for a nightly run: `ANVIL_STRESS_SEEDS` (a comma-separated list of seeds that replaces the fixed list) and `ANVIL_STRESS_STEPS` (steps for each seed). A failure prints its seed, so `ANVIL_STRESS_SEEDS=<seed>` runs it again.
+
 `scripts/ci-local.ps1` and `scripts/ci-local.sh` run the suite on SQLite, and on MySQL and MariaDB when you set `ANVIL_CI_MYSQL_*` and `ANVIL_CI_MARIADB_*` variables. See [the local CI scripts](../scripts/README.md#local-ci-scripts).
 
 ## See also
