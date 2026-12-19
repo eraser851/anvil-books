@@ -1,5 +1,5 @@
 {
-  "fingerprint": "f0f98f7e8cd4945b497cc3f5ba80cdfb448e519758a188ec23c433fa13e6f3ef",
+  "fingerprint": "0926d469dd50f1f5a52f5ab75145fe5eea67c9c73c594cf9d776684acd227655",
   "description": {
     "format": 1,
     "tables": [
@@ -78,6 +78,121 @@
           ]
         ],
         "foreign_keys": []
+      },
+      {
+        "name": "applications",
+        "columns": [
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "applied_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "from_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "from_type",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "invoice_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "releases_application_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "releases_application_id"
+          ]
+        ],
+        "indexes": [
+          [
+            "from_type",
+            "from_id"
+          ],
+          [
+            "invoice_id",
+            "applied_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "invoice_id"
+            ],
+            "references": {
+              "table": "invoices",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "releases_application_id"
+            ],
+            "references": {
+              "table": "applications",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
       },
       {
         "name": "cache",
@@ -209,6 +324,24 @@
             "default": null
           },
           {
+            "name": "tax_exempt",
+            "type": "boolean",
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "tax_exempt_note",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "terms_days",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
             "name": "updated_at",
             "type": "datetime",
             "nullable": true,
@@ -225,6 +358,581 @@
           ]
         ],
         "foreign_keys": []
+      },
+      {
+        "name": "credit_note_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "credit_note_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "item_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "quantity",
+            "type": "decimal",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "taxable",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "unit_price_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "credit_note_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "credit_note_id"
+            ],
+            "references": {
+              "table": "credit_notes",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "credit_notes",
+        "columns": [
+          {
+            "name": "bill_to_address",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "bill_to_email",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "bill_to_name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "credit_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "exempt_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "invoice_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "issued_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "issued_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "pdf_sha256",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "seller_address",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "seller_name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "subtotal_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_exempt",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_exempt_note",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "tax_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_rate_millionths",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "tax_rate_name",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "taxable_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "total_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "kind",
+            "number"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "invoice_id"
+            ],
+            "references": {
+              "table": "invoices",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "customer_payments",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "payment_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "reference",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "contact_id",
+            "payment_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "customer_refunds",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "reference",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "refund_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
       },
       {
         "name": "failed_jobs",
@@ -288,6 +996,696 @@
           ]
         ],
         "foreign_keys": []
+      },
+      {
+        "name": "invoice_draft_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "draft_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "item_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "quantity",
+            "type": "decimal",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "taxable",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "unit_price_minor",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "draft_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "draft_id"
+            ],
+            "references": {
+              "table": "invoice_drafts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "cascade"
+          },
+          {
+            "columns": [
+              "item_id"
+            ],
+            "references": {
+              "table": "items",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "invoice_drafts",
+        "columns": [
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "copied_from_invoice_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "due_date",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "form_key",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "issue_date",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "issued_invoice_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "note",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "terms_days",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "version",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "form_key"
+          ],
+          [
+            "issued_invoice_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "copied_from_invoice_id"
+            ],
+            "references": {
+              "table": "invoices",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "issued_invoice_id"
+            ],
+            "references": {
+              "table": "invoices",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "invoice_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "invoice_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "item_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "quantity",
+            "type": "decimal",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "taxable",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "unit_price_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "invoice_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "invoice_id"
+            ],
+            "references": {
+              "table": "invoices",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "invoices",
+        "columns": [
+          {
+            "name": "bill_to_address",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "bill_to_email",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "bill_to_name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "due_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "exempt_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "issue_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "issued_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "issued_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "note",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "pdf_sha256",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "seller_address",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "seller_name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "subtotal_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_exempt",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_exempt_note",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "tax_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_rate_millionths",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "tax_rate_name",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "taxable_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "terms_days",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "total_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "kind",
+            "number"
+          ]
+        ],
+        "indexes": [
+          [
+            "contact_id",
+            "issue_date"
+          ],
+          [
+            "due_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "invoicing_settings",
+        "columns": [
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "note",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "start_date",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "terms_days",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [],
+        "foreign_keys": []
+      },
+      {
+        "name": "items",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "retired_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "taxable",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "unit_price_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [
+          [
+            "name"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
       },
       {
         "name": "job_batches",
@@ -1014,6 +2412,57 @@
         "foreign_keys": []
       },
       {
+        "name": "sales_tax_rates",
+        "columns": [
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "rate_millionths",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "starts_on",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "starts_on"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": []
+      },
+      {
         "name": "sequences",
         "columns": [
           {
@@ -1199,6 +2648,210 @@
         ],
         "indexes": [],
         "foreign_keys": []
+      },
+      {
+        "name": "voids",
+        "columns": [
+          {
+            "name": "document_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "document_type",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reversal_entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "void_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "voided_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "voided_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "document_type",
+            "document_id"
+          ],
+          [
+            "request_key"
+          ],
+          [
+            "reversal_entry_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "reversal_entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "write_offs",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "invoice_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "write_off_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "invoice_id"
+            ],
+            "references": {
+              "table": "invoices",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
       }
     ]
   }

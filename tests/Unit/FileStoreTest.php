@@ -155,9 +155,10 @@ class FileStoreTest extends TestCase
         $this->assertNull(FileStores::find('other'));
     }
 
-    public function test_books_registers_no_store(): void
+    public function test_books_registers_the_documents_store_alone(): void
     {
-        $this->assertSame([], FileStores::all());
+        $this->assertSame(['documents'], array_keys(FileStores::all()));
+        $this->assertSame(10485760, FileStores::find('documents')?->maxBytes);
     }
 
     /** @return array<string, array{0: mixed}> */

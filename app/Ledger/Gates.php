@@ -21,6 +21,8 @@ final class Gates
         'manage-chart' => 'Add, change and retire accounts, and import a chart.',
         'close-books' => 'Close the books, close a year and reopen.',
         'manage-contacts' => 'Add and change customers and vendors.',
+        // Invoicing (the invoicing plan's V19). Payments and write-offs get their own gates with their services.
+        'manage-sales' => 'Change customers\' terms and exemptions, the items list, sales tax rates and the invoicing settings and numbering; later, write, issue, credit and void invoices.',
     ];
 
     public static function define(): void

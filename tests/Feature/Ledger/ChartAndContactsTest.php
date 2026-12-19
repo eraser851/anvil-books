@@ -180,7 +180,7 @@ class ChartAndContactsTest extends TestCase
         $this->assertCount(count(StarterChart::STANDARD), $added);
         $this->assertSame(1, HistoryEntry::query()->where('action', Action::CHART_ADDED)->count());
         $this->assertSame(1, HistoryEntry::query()->whereIn('action', [Action::ACCOUNT_CREATED, Action::CHART_ADDED])->distinct()->count('batch'), 'one batch');
-        $this->assertSame(['1050', '1060', '1200', '2100', '2200', '3800', '3900'], LedgerAccount::query()->whereNotNull('role')->orderBy('code')->pluck('code')->map('strval')->all());
+        $this->assertSame(['1050', '1060', '1200', '2100', '2200', '3800', '3900', '6090'], LedgerAccount::query()->whereNotNull('role')->orderBy('code')->pluck('code')->map('strval')->all());
         $this->assertTrue($this->account('1510')->contra);
         $this->assertTrue($this->account('3020')->contra);
         $this->assertSame(2, LedgerAccount::query()->where('contra', true)->count() - 1, 'accumulated depreciation twice and owner\'s draws');

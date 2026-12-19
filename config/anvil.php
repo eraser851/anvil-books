@@ -157,10 +157,19 @@ return [
     | "excluded_tables": tables of this product's own that an export and a
     | backup leave out, each with the reason. Every other table travels.
     |
+    | "file_stores": the stores of files kept by their SHA-256 in the data
+    | folder (Anvil\Platform\Files\FileStores), each carried by every export
+    | and backup. "documents" holds every issued invoice's and credit note's
+    | PDF, stored once at issue and never made again; the issued row keeps the
+    | file's SHA-256. 10 MB per file.
+    |
     */
 
     'transfer' => [
         'excluded_tables' => $product->excludedTables,
+        'file_stores' => [
+            'documents' => ['max_bytes' => 10485760],
+        ],
     ],
 
     /*

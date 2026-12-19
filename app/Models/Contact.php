@@ -21,6 +21,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $address
  * @property string|null $note
  * @property CarbonImmutable|null $retired_at
+ * @property int|null $terms_days a customer's payment terms in days (NULL: the install's default; 0: due on receipt)
+ * @property bool $tax_exempt
+ * @property string|null $tax_exempt_note printed on every invoice to an exempt customer
  */
 #[Unguarded]
 #[Table(name: 'contacts')]
@@ -32,6 +35,8 @@ class Contact extends Model
             'is_customer' => 'boolean',
             'is_vendor' => 'boolean',
             'retired_at' => 'immutable_datetime',
+            'terms_days' => 'integer',
+            'tax_exempt' => 'boolean',
         ];
     }
 

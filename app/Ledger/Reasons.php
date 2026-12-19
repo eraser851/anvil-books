@@ -161,6 +161,48 @@ final class Reasons
     /** No account has the opening balance equity role, so the difference has nowhere to go. */
     public const NO_OPENING_BALANCE_EQUITY = 'no_opening_balance_equity';
 
+    // Invoicing's lists and settings (the invoicing plan's order step 6). Where the invoicing fixture names a
+    // reason (tests/Support/LarkspurInvoicing/invoicing.json, conventions.refusal_reasons), the name is its own.
+
+    /** The contact is not a customer. (The fixture's name.) */
+    public const NOT_A_CUSTOMER = 'not_a_customer';
+
+    /** The account is not an income account in the chart. (The fixture's name.) */
+    public const ACCOUNT_NOT_INCOME = 'account_not_income';
+
+    /** Payment terms that are not a whole number of days from 0 to 365. */
+    public const TERMS_INVALID = 'terms_invalid';
+
+    /** An exemption note on a customer that is not tax-exempt. */
+    public const NOTE_WITHOUT_EXEMPTION = 'note_without_exemption';
+
+    /** An item's unit price below zero or too large. */
+    public const PRICE_INVALID = 'price_invalid';
+
+    /** An item that a draft or a document names cannot be deleted. */
+    public const ITEM_IN_USE = 'item_in_use';
+
+    /** A sales tax rate that is not from 1 to 999,999 millionths. */
+    public const RATE_INVALID = 'rate_invalid';
+
+    /** Another sales tax rate starts on that date. */
+    public const RATE_DATE_TAKEN = 'rate_date_taken';
+
+    /** The change would alter the rate in force on a date an invoice was issued. */
+    public const RATE_USED = 'rate_used';
+
+    /** A sequence's next number is set forward only. */
+    public const NEXT_NUMBER_NOT_FORWARD = 'next_number_not_forward';
+
+    /** The ledger's entry sequences are never set: their numbers have no gaps. */
+    public const SEQUENCE_NOT_SETTABLE = 'sequence_not_settable';
+
+    /** The invoicing start date is fixed once a document is issued or recorded. */
+    public const START_DATE_FIXED = 'start_date_fixed';
+
+    /** The invoicing start date must be after every line already on receivables that is not the opening entry's. */
+    public const START_DATE_BEFORE_RECEIVABLES = 'start_date_before_receivables';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -214,6 +256,19 @@ final class Reasons
         self::ENTRIES_BEFORE_START => 'An entry is dated before that start date. The start date must be on or before the first entry.',
         self::DIFFERENCE_CHANGED => 'The difference has changed since it was put in opening balance equity. Check the lines and choose again.',
         self::NO_OPENING_BALANCE_EQUITY => 'No account holds the opening balance equity role, so the difference can\'t go there. Correct the lines.',
+        self::NOT_A_CUSTOMER => 'The contact is not a customer.',
+        self::ACCOUNT_NOT_INCOME => 'Choose an income account that is in the chart and not retired.',
+        self::TERMS_INVALID => 'Payment terms are a whole number of days from 0 (due on receipt) to 365.',
+        self::NOTE_WITHOUT_EXEMPTION => 'An exemption note is kept only for a customer marked tax-exempt.',
+        self::PRICE_INVALID => 'A unit price is $0.00 or more, and less than $1,000,000,000.00.',
+        self::ITEM_IN_USE => 'The item is on a draft or an invoice, so it can\'t be deleted. Retire it instead.',
+        self::RATE_INVALID => 'A sales tax rate is above 0% and below 100%, to four places (8.875% is 8.875).',
+        self::RATE_DATE_TAKEN => 'Another sales tax rate starts on that date. One rate is in force at a time.',
+        self::RATE_USED => 'An invoice was issued at the rate in force on that date, so it can\'t change. Add a new rate from a later date instead.',
+        self::NEXT_NUMBER_NOT_FORWARD => 'The next number can only move forward, past every number already given.',
+        self::SEQUENCE_NOT_SETTABLE => 'The ledger\'s entry numbers have no gaps, so their next number is never set.',
+        self::START_DATE_FIXED => 'The invoicing start date is fixed once an invoice, credit note, payment, refund or write-off exists.',
+        self::START_DATE_BEFORE_RECEIVABLES => 'A journal entry on receivables is dated on or after that date. From the invoicing start date receivables move only through invoices and payments, so start invoicing after it.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

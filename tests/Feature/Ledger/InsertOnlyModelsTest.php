@@ -5,29 +5,41 @@ namespace Tests\Feature\Ledger;
 use App\Ledger\InsertOnlyTables;
 use App\Models\Concerns\InsertOnly;
 use App\Models\Concerns\InsertOnlyException;
+use App\Models\CreditNote;
+use App\Models\CreditNoteLine;
+use App\Models\CustomerPayment;
+use App\Models\CustomerRefund;
+use App\Models\DocumentVoid;
 use App\Models\HistoryEntry;
+use App\Models\Invoice;
+use App\Models\InvoiceApplication;
+use App\Models\InvoiceLine;
 use App\Models\JournalDraft;
 use App\Models\JournalDraftLine;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
 use App\Models\LockChange;
+use App\Models\WriteOff;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\WritesInvoicingRows;
 use Tests\Support\WritesTheLarkspurLedger;
 use Tests\TestCase;
 
 /**
- * The insert-only rule at the model level: a row of ledger_entries,
- * ledger_lines, lock_changes or activity_history can be added through its
- * model and never changed or deleted, whichever way Eloquent offers, events or
- * no events. Every attempt throws and leaves every row as it was.
+ * The insert-only rule at the model level: a row of any table of the one
+ * list (the ledger's, the lock changes, the history and invoicing's nine
+ * document tables) can be added through its model and never changed or
+ * deleted, whichever way Eloquent offers, events or no events. Every attempt
+ * throws and leaves every row as it was.
  */
 class InsertOnlyModelsTest extends TestCase
 {
     use RunsOnEngines;
+    use WritesInvoicingRows;
     use WritesTheLarkspurLedger;
 
     /** @return array<string, array{class-string<Model>, string, string}> model, table, a column to change */
@@ -38,6 +50,15 @@ class InsertOnlyModelsTest extends TestCase
             'ledger lines' => [LedgerLine::class, 'ledger_lines', 'amount_minor'],
             'lock changes' => [LockChange::class, 'lock_changes', 'reason'],
             'history' => [HistoryEntry::class, 'activity_history', 'action'],
+            'invoices' => [Invoice::class, 'invoices', 'memo'],
+            'invoice lines' => [InvoiceLine::class, 'invoice_lines', 'amount_minor'],
+            'credit notes' => [CreditNote::class, 'credit_notes', 'reason'],
+            'credit note lines' => [CreditNoteLine::class, 'credit_note_lines', 'description'],
+            'customer payments' => [CustomerPayment::class, 'customer_payments', 'amount_minor'],
+            'customer refunds' => [CustomerRefund::class, 'customer_refunds', 'memo'],
+            'write-offs' => [WriteOff::class, 'write_offs', 'reason'],
+            'applications' => [InvoiceApplication::class, 'applications', 'amount_minor'],
+            'voids' => [DocumentVoid::class, 'voids', 'reason'],
         ];
     }
 
@@ -89,6 +110,7 @@ class InsertOnlyModelsTest extends TestCase
     public function test_every_way_to_change_or_delete_a_row_throws_and_changes_nothing(string $class, string $table, string $column): void
     {
         $this->writeTheLarkspurLedger();
+        $this->writeInvoicingRows();
         $before = $this->rowsOf($table);
 
         foreach (self::attempts() as $name => $attempt) {

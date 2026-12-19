@@ -57,6 +57,8 @@ final class Chart
         'opening_balance_equity' => 'equity',
         'card_processor_clearing' => 'asset',
         'undeposited_funds' => 'asset',
+        // Invoicing writes a bad debt off to this account by default (any expense account may be chosen).
+        'bad_debts' => 'expense',
     ];
 
     /** The roles whose account's every line must name a contact. */
@@ -106,6 +108,7 @@ final class Chart
         'opening_balance_equity' => 'Opening balance equity',
         'card_processor_clearing' => 'Card processor clearing',
         'undeposited_funds' => 'Undeposited funds',
+        'bad_debts' => 'Bad debts',
     ];
 
     /**

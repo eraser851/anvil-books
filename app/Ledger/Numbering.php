@@ -3,6 +3,8 @@
 namespace App\Ledger;
 
 use Anvil\Core\Clock;
+use App\History\Action;
+use App\History\History;
 use App\Models\Sequence;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +45,55 @@ final class Numbering
             $sequence->save();
 
             return $sequence->format($number);
+        });
+    }
+
+    /** The largest next number a sequence can be set to. */
+    public const MAX_NEXT = 999999999;
+
+    /**
+     * Set the next number of a document's sequence forward (the invoicing
+     * plan's section C): a business moving in continues its own numbers. Only
+     * forward, past every number already given, so a number is never used
+     * twice; setting the number it already has changes nothing and writes
+     * nothing. Refused for the sequences that number ledger entries (their
+     * numbers have no gaps, and the ledger check says so). One history line.
+     * Joins the caller's transaction when one is open. For a sequence that
+     * restarts each fiscal year, the year is the one $date falls in.
+     *
+     * @throws Refused nothing was written
+     */
+    public function setNext(string $key, int $next, ?string $date = null): Sequence
+    {
+        $this->sequences->definition($key);
+
+        if (in_array($key, $this->sequences->forEntries(), true)) {
+            throw Refused::because(Reasons::SEQUENCE_NOT_SETTABLE);
+        }
+
+        return DB::transaction(function () use ($key, $next, $date): Sequence {
+            $sequence = $this->hold($key, $this->yearFor($key, $date));
+            $before = $sequence->next_number;
+
+            if ($next === $before) {
+                return $sequence;
+            }
+
+            if ($next < $before || $next > self::MAX_NEXT) {
+                throw Refused::because(Reasons::NEXT_NUMBER_NOT_FORWARD, $next > self::MAX_NEXT
+                    ? sprintf('The next number is at most %s.', number_format(self::MAX_NEXT))
+                    : sprintf('The next number can only move forward: %s is the next one now, and every number before it may have been given.', $sequence->format($before)));
+            }
+
+            $sequence->next_number = $next;
+            $sequence->updated_at = Clock::utc();
+            $sequence->save();
+
+            History::record(Action::SEQUENCE_NEXT_SET, Action::SUBJECT_SEQUENCE, $sequence->id,
+                ['key' => $key, 'year' => $sequence->year, 'next' => $sequence->format($before)],
+                ['key' => $key, 'year' => $sequence->year, 'next' => $sequence->format($next)]);
+
+            return $sequence;
         });
     }
 

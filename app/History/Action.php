@@ -75,4 +75,42 @@ final class Action
     public const SUBJECT_LEDGER = 'ledger';
 
     public const LEDGER_CHECKED = 'ledger.checked';
+
+    // Invoicing's lists and settings (the invoicing plan's order step 6).
+
+    /** A customer's terms, exemption or exemption note changed. The subject is the contact; the values hold only what changed. */
+    public const CUSTOMER_CHANGED = 'customer.changed';
+
+    public const SUBJECT_ITEM = 'item';
+
+    public const ITEM_CREATED = 'item.created';
+
+    /** An item's name, description, unit price, account or taxable choice changed; the values hold only what changed. */
+    public const ITEM_CHANGED = 'item.changed';
+
+    public const ITEM_RETIRED = 'item.retired';
+
+    public const ITEM_RESTORED = 'item.restored';
+
+    /** An item that no line named was deleted; the old values hold what it was. */
+    public const ITEM_DELETED = 'item.deleted';
+
+    public const SUBJECT_TAX_RATE = 'sales_tax_rate';
+
+    public const TAX_RATE_ADDED = 'sales_tax_rate.added';
+
+    public const TAX_RATE_CHANGED = 'sales_tax_rate.changed';
+
+    /** A rate no invoice used was removed; the old values hold what it was. */
+    public const TAX_RATE_REMOVED = 'sales_tax_rate.removed';
+
+    public const SUBJECT_INVOICING = 'invoicing_settings';
+
+    /** The install's invoicing defaults changed (terms, note, start date); the values hold only what changed. */
+    public const INVOICING_SETTINGS_CHANGED = 'invoicing_settings.changed';
+
+    public const SUBJECT_SEQUENCE = 'sequence';
+
+    /** A document sequence's next number was set forward (the values hold the sequence and both numbers). */
+    public const SEQUENCE_NEXT_SET = 'sequence.next_set';
 }

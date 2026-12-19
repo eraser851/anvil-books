@@ -39,7 +39,7 @@ class MigrationsArePortableTest extends TestCase
         }
     }
 
-    public function test_the_tables_anvil_adds_are_the_fingerprint_table_and_the_ledger(): void
+    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_and_invoicing(): void
     {
         $created = [];
 
@@ -56,14 +56,28 @@ class MigrationsArePortableTest extends TestCase
         $this->assertSame([
             'activity_history',
             'anvil_schema_fingerprint',
+            'applications',
             'contacts',
+            'credit_note_lines',
+            'credit_notes',
+            'customer_payments',
+            'customer_refunds',
+            'invoice_draft_lines',
+            'invoice_drafts',
+            'invoice_lines',
+            'invoices',
+            'invoicing_settings',
+            'items',
             'journal_draft_lines',
             'journal_drafts',
             'ledger_accounts',
             'ledger_entries',
             'ledger_lines',
             'lock_changes',
+            'sales_tax_rates',
             'sequences',
+            'voids',
+            'write_offs',
         ], $created);
     }
 }

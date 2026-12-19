@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Anvil\Core\Currency;
 use App\Console\Commands\LedgerCheckCommand;
+use App\Invoicing\DocumentNumbers;
 use App\Ledger\FiscalYear;
 use App\Ledger\Gates;
 use App\Ledger\PostingChecks;
@@ -21,7 +22,13 @@ class AppServiceProvider extends ServiceProvider
     {
         // The ledger's registries: one of each, which a later version extends from its own provider
         // (a sequence and the kind it numbers, a posting rule, a year close checklist item).
-        $this->app->singleton(Sequences::class);
+        $this->app->singleton(Sequences::class, static function (): Sequences {
+            $sequences = new Sequences;
+            // Invoicing's own: INV- and CN-, given when a document is issued.
+            DocumentNumbers::define($sequences);
+
+            return $sequences;
+        });
         $this->app->singleton(PostingChecks::class);
         $this->app->singleton(YearCloseChecks::class);
         // The fiscal year from the month setup saved (January when none was saved). Made on each

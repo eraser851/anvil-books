@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\DB;
  *
  * The standard chart is drawn up here for the owner to read; it is not the
  * fixture's chart. It holds a Bad debts expense (6090) so invoicing can write
- * a debt off without editing the chart; the bad-debts role itself is a later
- * version's.
+ * a debt off without editing the chart; it holds the bad_debts role, the
+ * account a write-off goes to by default.
  *
  * A chart is started only on an empty chart of accounts (chart_not_empty).
  * Starting the same chart again when it is already there exactly is a retry:
@@ -69,7 +69,7 @@ final class StarterChart
         '6065' => ['Utilities', 'expense', 'expense', null],
         '6070' => ['Advertising', 'expense', 'expense', null],
         '6080' => ['Depreciation', 'expense', 'expense', null],
-        '6090' => ['Bad debts', 'expense', 'expense', null],
+        '6090' => ['Bad debts', 'expense', 'expense', 'bad_debts'],
         '6100' => ['Professional fees', 'expense', 'expense', null],
         '6110' => ['Software and subscriptions', 'expense', 'expense', null],
         '6120' => ['Repairs and maintenance', 'expense', 'expense', null],

@@ -17,8 +17,8 @@ use Tests\TestCase;
 
 /**
  * Stored files in an export and a backup (the export format's version 2): a
- * product registers a store (Books registers none; these tests register one
- * that exists only here), its files travel as files/<store>/<sha256>, and an
+ * product registers a store (these tests register one that exists only here,
+ * in place of Books' own), its files travel as files/<store>/<sha256>, and an
  * import or a restore puts every one back byte for byte, checked against its
  * name, refusing any that does not match. An archive in version 1 still
  * imports and restores.

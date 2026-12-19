@@ -78,7 +78,7 @@ A product that keeps files besides its tables (Keep's receipts) registers a **st
 - `Anvil\Platform\Files\FileStore` keeps the bytes: `put()`, `putFile()` and `putStream()` store a file under the SHA-256 of its bytes and return it (the same bytes are stored once), `read()`, `has()`, `matches()` (still the bytes its name says), `delete()` and `hashes()`. Files are written whole under a temporary name and renamed, private to the owner. `FileStores::find('attachments')` gives a registered store.
 - **What a file is, which rows use it, when it may be deleted** (a file no row uses), the types it accepts and any re-encoding are the product's own. The platform only keeps bytes and carries them.
 - An export and a backup carry every file of every registered store, and an import or a restore puts each back and checks it against its name (see [stored files](backup-restore.md#stored-files)). An install refuses an archive with files of a store it does not register.
-- Books registers none; its tests register one that exists only in the tests.
+- Books registers one, `documents`, for issued invoices' and credit notes' PDFs (see [databases](databases.md#invoicings-tables)); the platform's own tests register one that exists only in the tests.
 
 ## Secrets in a backup
 

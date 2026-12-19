@@ -19,7 +19,8 @@ final class InsertOnlyTables
     /**
      * Table name => its model's class name (in App\Models) and whether the
      * MySQL and MariaDB guard pack holds triggers for it (the framework plan's
-     * F14 puts the ledger's two tables in the pack).
+     * F14 puts the ledger's two tables in the pack; the invoicing plan's
+     * section K puts its nine document tables there too).
      *
      * @var array<string, array{model: string, guarded: bool}>
      */
@@ -28,6 +29,16 @@ final class InsertOnlyTables
         'ledger_lines' => ['model' => 'LedgerLine', 'guarded' => true],
         'lock_changes' => ['model' => 'LockChange', 'guarded' => false],
         'activity_history' => ['model' => 'HistoryEntry', 'guarded' => false],
+        // Invoicing: issued documents, and everything that happens to them afterwards.
+        'invoices' => ['model' => 'Invoice', 'guarded' => true],
+        'invoice_lines' => ['model' => 'InvoiceLine', 'guarded' => true],
+        'credit_notes' => ['model' => 'CreditNote', 'guarded' => true],
+        'credit_note_lines' => ['model' => 'CreditNoteLine', 'guarded' => true],
+        'customer_payments' => ['model' => 'CustomerPayment', 'guarded' => true],
+        'customer_refunds' => ['model' => 'CustomerRefund', 'guarded' => true],
+        'write_offs' => ['model' => 'WriteOff', 'guarded' => true],
+        'applications' => ['model' => 'InvoiceApplication', 'guarded' => true],
+        'voids' => ['model' => 'DocumentVoid', 'guarded' => true],
     ];
 
     /** @return list<string> */

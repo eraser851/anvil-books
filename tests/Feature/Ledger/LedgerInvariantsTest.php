@@ -129,6 +129,7 @@ class LedgerInvariantsTest extends TestCase
         // A document's own sequence: a number taken from an entry sequence without posting would be a gap.
         app(Sequences::class)->define('test_document', 'TD-', 4, false);
         $call(Numbering::class, 'next', static fn () => app(Numbering::class)->next('test_document'));
+        $call(Numbering::class, 'setNext', static fn () => app(Numbering::class)->setNext('test_document', 50));
         $call(Numbering::class, 'peek', static fn () => app(Numbering::class)->peek('journal'));
         $call(Numbering::class, 'holdLedger', static fn () => DB::transaction(static fn () => app(Numbering::class)->holdLedger()));
         $call(Lock::class, 'closedThrough', static fn () => app(Lock::class)->closedThrough());
