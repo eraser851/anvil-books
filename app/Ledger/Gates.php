@@ -22,7 +22,7 @@ final class Gates
         'close-books' => 'Close the books, close a year and reopen.',
         'manage-contacts' => 'Add and change customers and vendors.',
         // Invoicing (the invoicing plan's V19). Payments and write-offs get their own gates with their services.
-        'manage-sales' => 'Change customers\' terms and exemptions, the items list, sales tax rates and the invoicing settings and numbering; later, write, issue, credit and void invoices.',
+        'manage-sales' => 'Change customers\' terms and exemptions, the items list, sales tax rates and the invoicing settings and numbering; write and issue invoices; later, credit and void them.',
     ];
 
     public static function define(): void

@@ -57,7 +57,7 @@ class PdfRendererTest extends TestCase
     private function text(string $pdf): string
     {
         $text = '';
-        preg_match_all('~stream\r?\n(.*?)\r?\nendstream~s', $pdf, $streams);
+        preg_match_all('~stream\r?\n(.*?)\nendstream~s', $pdf, $streams);
 
         foreach ($streams[1] as $stream) {
             $content = @gzuncompress($stream);

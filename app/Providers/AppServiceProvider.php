@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Anvil\Core\Currency;
+use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Invoicing\DocumentNumbers;
 use App\Ledger\FiscalYear;
@@ -47,7 +48,7 @@ class AppServiceProvider extends ServiceProvider
         Currency::currencyFrom(static fn (): string => (new BooksSettings)->currency());
 
         if ($this->app->runningInConsole()) {
-            $this->commands([LedgerCheckCommand::class]);
+            $this->commands([LedgerCheckCommand::class, DocumentsCheckCommand::class]);
         }
     }
 }

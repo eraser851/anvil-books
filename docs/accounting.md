@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger and its pages are built in the repository for version 0.6, which is unreleased. They have been tested on SQLite only, not on MySQL or MariaDB. Invoicing is next and is not built; nor are payments, bills, bank statements and taxes.
+Status: partly built. The ledger and its pages are built in the repository for version 0.6, which is unreleased. They have been tested on SQLite only, not on MySQL or MariaDB. Invoicing is next: invoice drafts and issuing exist as services, with no pages yet (see [databases](databases.md#invoicings-tables)); payments, bills, bank statements and taxes are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -70,7 +70,7 @@ If the last ledger check found a problem, every report says so first, names the 
 The lock date, every close and reopen with its reason, closing through a month end, the year close, and reopening. A month end can be closed once it has passed. The page offers only the month ends up to the end of the first fiscal year that is not closed. The last day of a fiscal year is closed only by the **year close**, and years close in order, the earliest first. The year close runs a checklist first:
 
 1. the trial balance balances on the year's last day;
-2. no draft is dated in the year;
+2. no draft is dated in the year: no journal draft that is not posted, and no invoice draft that is not issued;
 3. the opening entry exists;
 4. the ledger check passes.
 

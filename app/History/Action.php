@@ -113,4 +113,20 @@ final class Action
 
     /** A document sequence's next number was set forward (the values hold the sequence and both numbers). */
     public const SEQUENCE_NEXT_SET = 'sequence.next_set';
+
+    // Invoice drafts and issuing (the invoicing plan's order step 7).
+
+    public const SUBJECT_INVOICE_DRAFT = 'invoice_draft';
+
+    public const SUBJECT_INVOICE = 'invoice';
+
+    public const INVOICE_DRAFT_CREATED = 'invoice_draft.created';
+
+    public const INVOICE_DRAFT_CHANGED = 'invoice_draft.changed';
+
+    /** A draft was discarded (deleted); the old values hold what it was. */
+    public const INVOICE_DRAFT_DISCARDED = 'invoice_draft.discarded';
+
+    /** An invoice was issued from a draft. The subject is the invoice; its entry's own line shares the batch. */
+    public const INVOICE_ISSUED = 'invoice.issued';
 }

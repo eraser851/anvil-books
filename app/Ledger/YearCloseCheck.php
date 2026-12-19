@@ -6,8 +6,9 @@ namespace App\Ledger;
  * One item of the year close checklist (the framework plan's section F). Each
  * gives a value, kept in the lock change's checklist under its key, and
  * whether it passes; a year close is refused unless every item passes. A later
- * version adds its own item (for example "no invoice draft dated in the year")
- * by registering it with YearCloseChecks.
+ * version adds its own item by registering it with YearCloseChecks. (Invoice
+ * drafts count in the drafts item, NoDraftDatedInYear, so the checklist's keys
+ * stay as they are.)
  */
 interface YearCloseCheck
 {

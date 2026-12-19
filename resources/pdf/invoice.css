@@ -1,0 +1,48 @@
+/*
+ * The print styles of invoicing's PDFs (US Letter, portrait). Drawn to the
+ * 0.7 mockups (pdf-invoice, pdf-invoice-exempt, pdf-draft-preview). Every
+ * colour and size is here, so the look can change in this one file. Fixed
+ * paper colours, not the app's theme. dompdf reads
+ * tables and positioned boxes, not flex or grid, so the layout is tables.
+ *
+ * InvoicePdfs reads this file, puts the page count where {pages} is, and
+ * hands it to the renderer with the page (a view may hold no <style>).
+ *
+ * The page's margins are given for odd and even pages, not in a plain @page
+ * rule: the renderer's library reads its own default sheet (a 1.2cm margin)
+ * after these styles and lets it win over a plain @page, but not over these.
+ * The footer and the draft band sit in the margins, so they depend on it.
+ */
+@page :odd { margin: 0.75in 0.75in 0.95in 0.75in; }
+@page :even { margin: 0.75in 0.75in 0.95in 0.75in; }
+body { margin: 0; color: #1b1b1b; font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; line-height: 1.4; }
+h1, h2, p { margin: 0; }
+.layout { width: 100%; border-collapse: collapse; }
+.layout td { padding: 0; vertical-align: top; }
+.p-head { margin-bottom: 20pt; border-bottom: 2.5pt solid #23507a; }
+.p-head td { padding-bottom: 10pt; }
+.p-logo { display: block; max-height: 48pt; max-width: 180pt; margin-bottom: 6pt; }
+.p-seller-name { color: #23507a; font-size: 15pt; font-weight: bold; }
+.p-address { margin-top: 2pt; white-space: pre-line; }
+.p-title { text-align: right; }
+.p-title h1 { font-size: 18pt; font-weight: bold; }
+.p-title p { margin-top: 2pt; font-size: 11pt; font-weight: bold; }
+.p-grid { margin-bottom: 18pt; }
+.p-grid h2 { margin-bottom: 3pt; color: #4d4d4d; font-size: 8pt; font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; }
+.p-facts td { padding: 1pt 10pt 1pt 0; }
+.p-facts .fact { color: #4d4d4d; }
+.p-facts .value { font-weight: bold; }
+.p-lines { width: 100%; border-collapse: collapse; }
+.p-lines th { padding: 5pt 6pt; border-bottom: 1.2pt solid #1b1b1b; color: #333333; font-size: 8pt; font-weight: bold; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; }
+.p-lines td { padding: 6pt; border-bottom: 0.75pt solid #d6d6d6; vertical-align: top; }
+.num, .p-lines th.num { text-align: right; white-space: nowrap; }
+.p-small { color: #4d4d4d; font-size: 8.5pt; }
+.p-totals { width: 230pt; margin: 10pt 0 0 auto; border-collapse: collapse; }
+.p-totals td { padding: 3pt 6pt; }
+.p-totals .p-due td { padding: 6pt; border-top: 1.2pt solid #1b1b1b; background: #eef3f8; font-size: 11.5pt; font-weight: bold; }
+.p-note { margin-top: 18pt; padding: 9pt 10pt; border-left: 2.5pt solid #23507a; background: #f4f6f8; white-space: pre-line; }
+.p-foot { position: fixed; bottom: -0.55in; left: 0; right: 0; height: 0.25in; padding-top: 6pt; border-top: 0.75pt solid #d6d6d6; color: #4d4d4d; font-size: 8.5pt; }
+.p-foot .p-page { text-align: right; }
+.p-foot .p-page span:after { content: "Page " counter(page) " of {pages}"; }
+.draft-band { position: fixed; top: -0.5in; left: 0; right: 0; padding: 5pt 8pt; border: 1pt solid #8a1c1c; color: #7a1818; font-weight: bold; }
+.draft-mark { position: fixed; top: 3.6in; left: -0.4in; width: 8in; color: #8a1c1c; opacity: 0.14; font-size: 54pt; font-weight: bold; text-align: center; transform: rotate(-30deg); }

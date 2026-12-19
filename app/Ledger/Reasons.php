@@ -203,6 +203,62 @@ final class Reasons
     /** The invoicing start date must be after every line already on receivables that is not the opening entry's. */
     public const START_DATE_BEFORE_RECEIVABLES = 'start_date_before_receivables';
 
+    // Invoice drafts and issuing (the invoicing plan's order step 7). The fixture's names where it has them.
+
+    /** The draft names no customer. */
+    public const CUSTOMER_REQUIRED = 'customer_required';
+
+    /** The customer is retired: it takes no new invoice. */
+    public const CUSTOMER_RETIRED = 'customer_retired';
+
+    /** The invoice has no line. (The fixture's name.) */
+    public const NO_LINES = 'no_lines';
+
+    /** A line's amount is $0.00, or it has no unit price. (The fixture's name.) */
+    public const ZERO_LINE = 'zero_line';
+
+    /** A line's quantity is zero or less, or missing. (The fixture's name.) */
+    public const QUANTITY_NOT_ABOVE_ZERO = 'quantity_not_above_zero';
+
+    /** A quantity that is not a number of at most 10 digits before the point and 4 after. */
+    public const QUANTITY_INVALID = 'quantity_invalid';
+
+    /** A line has no description. */
+    public const DESCRIPTION_REQUIRED = 'description_required';
+
+    /** A line names an item that does not exist. */
+    public const UNKNOWN_ITEM = 'unknown_item';
+
+    /** The invoice's total is $0.00 or less. (The fixture's name.) */
+    public const TOTAL_NOT_ABOVE_ZERO = 'total_not_above_zero';
+
+    /** The taxable lines add up to less than zero. (The fixture's name.) */
+    public const TAXABLE_BELOW_ZERO = 'taxable_below_zero';
+
+    /** A line amount or a total too large to keep. */
+    public const AMOUNT_TOO_LARGE = 'amount_too_large';
+
+    /** The due date is before the issue date. (The fixture's name.) */
+    public const DUE_BEFORE_ISSUE = 'due_before_issue';
+
+    /** A taxable line for a customer who is not exempt, and no sales tax rate in force on the issue date. (The fixture's name.) */
+    public const NO_TAX_RATE = 'no_tax_rate';
+
+    /** The invoice is dated before the invoicing start date. (The fixture's name.) */
+    public const BEFORE_INVOICING_START = 'before_invoicing_start';
+
+    /** No account holds the receivables role. */
+    public const NO_RECEIVABLES_ACCOUNT = 'no_receivables_account';
+
+    /** The invoice charges sales tax and no account holds the sales tax payable role. */
+    public const NO_SALES_TAX_ACCOUNT = 'no_sales_tax_account';
+
+    /** An issued draft cannot be changed or discarded. */
+    public const DRAFT_ISSUED = 'draft_issued';
+
+    /** The PDF could not be made, so nothing was issued. */
+    public const PDF_FAILED = 'pdf_failed';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -269,6 +325,24 @@ final class Reasons
         self::SEQUENCE_NOT_SETTABLE => 'The ledger\'s entry numbers have no gaps, so their next number is never set.',
         self::START_DATE_FIXED => 'The invoicing start date is fixed once an invoice, credit note, payment, refund or write-off exists.',
         self::START_DATE_BEFORE_RECEIVABLES => 'A journal entry on receivables is dated on or after that date. From the invoicing start date receivables move only through invoices and payments, so start invoicing after it.',
+        self::CUSTOMER_REQUIRED => 'Choose the customer.',
+        self::CUSTOMER_RETIRED => 'The customer is retired, so it takes no new invoice. Restore the customer first.',
+        self::NO_LINES => 'The invoice has no lines. Add at least one.',
+        self::ZERO_LINE => 'A line is $0.00. Give it a quantity and a price, or remove it.',
+        self::QUANTITY_NOT_ABOVE_ZERO => 'A line\'s quantity must be above zero.',
+        self::QUANTITY_INVALID => 'A quantity is a number with at most 10 digits before the point and 4 after.',
+        self::DESCRIPTION_REQUIRED => 'Every line needs a description.',
+        self::UNKNOWN_ITEM => 'A line names an item that is not in the items list.',
+        self::TOTAL_NOT_ABOVE_ZERO => 'The invoice\'s total is $0.00 or less. An invoice asks for more than nothing.',
+        self::TAXABLE_BELOW_ZERO => 'The taxable lines add up to less than zero.',
+        self::AMOUNT_TOO_LARGE => 'An amount is too large: a line or a total is at most $999,999,999,999.99.',
+        self::DUE_BEFORE_ISSUE => 'The due date is before the issue date.',
+        self::NO_TAX_RATE => 'A line is taxable and no sales tax rate is in force on the issue date. Add a rate in Settings, or mark the line not taxable.',
+        self::BEFORE_INVOICING_START => 'The invoice is dated before the invoicing start date.',
+        self::NO_RECEIVABLES_ACCOUNT => 'No account holds the receivables role, so the invoice has nowhere to post what is owed.',
+        self::NO_SALES_TAX_ACCOUNT => 'No account holds the sales tax payable role, so the invoice has nowhere to post its sales tax.',
+        self::DRAFT_ISSUED => 'The draft is issued: it is the source of its invoice and does not change.',
+        self::PDF_FAILED => 'The invoice\'s PDF could not be made, so the invoice was not issued and no number was used.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

@@ -40,6 +40,16 @@ final class DocumentNumbers
         }
     }
 
+    /**
+     * Take the next number of a document sequence ("INV-1045"), inside the
+     * caller's transaction: the sequence's row stays locked until it ends, and
+     * the number goes back if it is rolled back. Only issuing calls this.
+     */
+    public function next(string $key): string
+    {
+        return $this->numbering->next(self::known($key));
+    }
+
     /** The number the next invoice or credit note would take, without taking it (for a screen). */
     public function peek(string $key): string
     {
