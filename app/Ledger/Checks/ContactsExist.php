@@ -16,7 +16,7 @@ final class ContactsExist implements PostingCheck
 
         foreach ($context->entry->lines as $index => $line) {
             if ($line->contactId !== null && ! isset($context->contacts[$line->contactId])) {
-                $refusals[] = Refusal::of(Reasons::UNKNOWN_CONTACT, sprintf('Line %d names a contact that does not exist.', PostingContext::lineNo($index)));
+                $refusals[] = Refusal::of(Reasons::UNKNOWN_CONTACT, sprintf('Line %d names a contact that does not exist.', PostingContext::lineNo($index)), PostingContext::lineNo($index));
             }
         }
 

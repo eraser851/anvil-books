@@ -32,7 +32,6 @@
     --look-hover: color-mix(in srgb, var(--ink) 5%, transparent);
     background: var(--surface);
     line-height: 1.5;
-    font-variant-numeric: tabular-nums;
   }
 
   /* Dark: cards lift on a lighter hairline instead of a shadow. */
@@ -359,6 +358,15 @@
 
   .app-shell .on-this-page a {
     font-weight: 600;
+  }
+
+  /* The page you are on: a heavier word and a thick underline, so it is marked without colour. */
+  .app-shell .on-this-page a[aria-current="page"] {
+    color: var(--heading);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
   }
 
   /* ===== Empty states ===== */

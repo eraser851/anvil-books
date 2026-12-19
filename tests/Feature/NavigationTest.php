@@ -3,17 +3,17 @@
 namespace Tests\Feature;
 
 use App\Support\Navigation;
-use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 /**
  * The rail (F25 mockups): Home, Journal, Accounts, Contacts, Reports, Close the
- * books, then Settings at its foot. A destination is listed only once its page
- * exists, so the rail never links to a page that is not built.
+ * books, then Settings at its foot. The ledger's destinations are listed only to
+ * someone its gate lets in (the owner).
  */
 class NavigationTest extends TestCase
 {
-    public function test_today_the_rail_lists_home_and_settings_only(): void
+    public function test_someone_who_may_not_see_the_books_gets_home_and_settings_only(): void
     {
         $this->assertSame(['Home'], array_column((new Navigation)->destinations(), 'label'));
         $this->assertSame('Settings', (new Navigation)->settings()['label']);
@@ -27,14 +27,13 @@ class NavigationTest extends TestCase
         $this->assertMatchesRegularExpression('~<a href="'.preg_quote(url('/'), '~').'"\s+aria-current="page"~', $html);
     }
 
-    public function test_a_destination_appears_once_its_page_exists_in_the_mockups_order(): void
+    public function test_the_owner_sees_every_destination_in_the_mockups_order(): void
     {
-        Route::get('/_test/reports', fn () => 'reports')->name('reports');
-        Route::get('/_test/journal', fn () => 'journal')->name('journal');
-        Route::getRoutes()->refreshNameLookups();
+        // The ledger's gates are the owner's; here every gate allows.
+        Gate::before(static fn (): bool => true);
 
-        $this->assertSame(['Home', 'Journal', 'Reports'], array_column((new Navigation)->destinations(), 'label'));
-        $this->get('/')->assertOk()->assertSeeInOrder(['>Home<', '>Journal<', '>Reports<', '>Settings<'], false);
+        $this->assertSame(['Home', 'Journal', 'Accounts', 'Contacts', 'Reports', 'Close the books'], array_column((new Navigation)->destinations(), 'label'));
+        $this->get('/')->assertOk()->assertSeeInOrder(['>Home<', '>Journal<', '>Accounts<', '>Contacts<', '>Reports<', '>Close the books<', '>Settings<'], false);
     }
 
     public function test_settings_is_current_on_every_settings_page_and_lists_its_pages(): void

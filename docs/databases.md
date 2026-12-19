@@ -4,7 +4,7 @@ Status: partly built. The database scaffold exists. The whole test suite has pas
 
 Anvil Books runs on three databases. **SQLite** is the default: it is a single file on your computer and needs no server, and it suits one person on one machine. **MySQL 8** and **MariaDB 11.8** are database servers, and they are the recommended choice for web hosting and for several people using one install. Other databases are not part of the plan for the first full release.
 
-This page describes what exists today in the repository, and what has and has not been checked. The ledger's tables exist (see [the ledger's tables](#the-ledgers-tables)); services post to them and report from them, but there is no screen yet, so nothing posts from a page. Anvil's other table records the schema fingerprint, described below.
+This page describes what exists today in the repository, and what has and has not been checked. The ledger's tables exist (see [the ledger's tables](#the-ledgers-tables)); services post to them and report from them, and the ledger's pages (December 2026, unreleased) post through those services: see [accounting](accounting.md). The pages have been tested on SQLite only, not on MySQL or MariaDB. Anvil's other table records the schema fingerprint, described below.
 
 ## What exists, and what has been checked
 
@@ -134,7 +134,7 @@ The file selection and the refusal to cross engines are tested without a server.
 
 ## The ledger's tables
 
-These tables hold the books. They exist and are migrated on all three engines, and the posting engine writes them (see [What posts](#what-posts)) and the report services read them (see [The chart, contacts, opening balances and reports](#the-chart-contacts-opening-balances-and-reports)); the screens do not exist yet. Amounts are whole cents (minor units) in signed 64-bit integers: a positive amount is a debit, a negative one a credit, and the code reads them with `Anvil\Core\Money` (brick/math), never as floating point.
+These tables hold the books. They exist and are migrated on all three engines, and the posting engine writes them (see [What posts](#what-posts)) and the report services read them (see [The chart, contacts, opening balances and reports](#the-chart-contacts-opening-balances-and-reports)); the ledger's pages use those services (see [accounting](accounting.md)). Amounts are whole cents (minor units) in signed 64-bit integers: a positive amount is a debit, a negative one a credit, and the code reads them with `Anvil\Core\Money` (brick/math), never as floating point.
 
 | Table | What it holds | Rule |
 |---|---|---|
@@ -143,7 +143,7 @@ These tables hold the books. They exist and are migrated on all three engines, a
 | `sequences` | The next number for each kind of number (`J-0001` and the like), per year when the numbers restart yearly | One row per key and year |
 | `ledger_entries` | One row per posted entry: its number, date, kind, the source and event that posted it, memo, the entry it reverses, who posted it and when, and its fingerprint | **Insert-only.** The number is unique; a source event posts once; an entry is reversed at most once |
 | `ledger_lines` | The lines of each entry: account, signed amount, optional contact and memo, and the entry's date | **Insert-only.** Line numbers are unique within an entry; never zero on MySQL and MariaDB (guard pack) |
-| `journal_drafts`, `journal_draft_lines` | A journal entry being written, and its lines; a draft copied from a posted entry names it (`copied_from_entry_id`). Once posted, a draft names its entry and no longer changes | Deleting a draft deletes its lines |
+| `journal_drafts`, `journal_draft_lines` | A journal entry being written, and its lines; a draft copied from a posted entry names it (`copied_from_entry_id`); a draft made by the new-entry form keeps the form's key (`form_key`, unique), so the same form sent twice makes one draft. Once posted, a draft names its entry and no longer changes | Deleting a draft deletes its lines |
 | `lock_changes` | Every change of the date the books are closed through: closing, closing a year, reopening, with the reason and checklist | **Insert-only** |
 | `activity_history` | The history of every change that matters, one line per change | **Insert-only** |
 
@@ -155,7 +155,7 @@ The ledger's tables are part of every export and backup like any other table, in
 
 ## What posts
 
-The posting engine (December 18, 2026) is services and one command; there are no screens, routes or reports yet. Everything below is in `app/Ledger`, `app/Journal`, `app/Opening` and `app/History`.
+The posting engine (December 18, 2026) is services and one command; the ledger's pages (below, and [accounting](accounting.md)) use them and add no rule of their own. Everything below is in `app/Ledger`, `app/Journal`, `app/Opening` and `app/History`.
 
 - **One way in.** `App\Ledger\Posting::post()` is the only thing that writes an entry. It takes the source (a type, an id and an event), the date, a memo, the kind and the lines (account, signed amount in cents, optional contact and memo). In one database transaction (the caller's, when one is open; it never commits on its own) it takes the next number, writes the entry and its lines, the entry's fingerprint and one history line.
 - **What it refuses**, writing nothing, with each reason's name and a plain sentence: fewer than two lines, a line of $0.00, lines that do not add up to zero, an account not in the chart, an account retired on or before the day of posting, a contact that does not exist, a line on receivables or payables with no contact (the opening entry included), a date on or before the lock date, and a date before the books' start date for anything but the opening entry. A later version adds a rule of its own by registering it (`App\Ledger\PostingChecks`).
@@ -165,17 +165,17 @@ The posting engine (December 18, 2026) is services and one command; there are no
 - **The lock date** (`App\Ledger\Lock`): close through a month end that has passed, later than the current lock; reopen to an earlier month end, or to nothing closed, with a reason. **The year close** (`App\Ledger\YearClose`) locks the fiscal year's last day after its checklist passes: the trial balance balances, no unposted draft is dated in the year, the opening entry exists, and the ledger check passes. A plain close through a year's last day is refused: the year close does that. Each change is a row of `lock_changes` and a history line; a year close's history line also keeps the entries posted, the last number, the trial balance totals and the year's net income. No closing entry is written.
 - **Fiscal year:** January to December until setup asks the first month (a later step). The first month may change only until the first entry posts (`App\Ledger\FiscalYear::startMayChange()`).
 - **History:** every posting, reversal, draft change and lock change adds one line to `activity_history` (and so does every change to an account or a contact, below); posting a draft adds two in one batch (the entry's and the draft's).
-- **Gates:** `view-books`, `post-entries`, `manage-chart`, `close-books` and `manage-contacts` exist, owner-only; nothing uses them yet.
+- **Gates:** `view-books`, `post-entries`, `manage-chart`, `close-books` and `manage-contacts`, owner-only; every page and change of the ledger names one, and anyone else gets a 403.
 
 `php artisan anvil:ledger:check` reads the stored rows and names every fault: an entry that does not balance or has fewer than two lines or a line of zero, a ledger that does not sum to zero, a line whose date differs from its entry's, a gap or repeat in a sequence's numbers, a broken fingerprint chain, an entry dated on or before the lock date that was posted while that lock was in force, and a reversal that does not mirror its original. It prints one line per fault and then `PASS` or `FAIL`, and exits 1 on a fault. It only reads.
 
 The fingerprint is a SHA-256 over the entry and its lines written by field name, with empty fields left out and a format version inside, chained to the previous entry's. A column a later version adds changes no earlier fingerprint.
 
-**Not built yet:** the screens (Accounts, Contacts, Opening balances, Reports), setup's chart step adding the chart it offers (the service is there, `App\Ledger\StarterChart`; setup does not call it yet), and showing the last check in Settings › About. Nothing posts from a screen.
+**The pages** (order step 11, unreleased): the journal, accounts, contacts, opening balances, reports and close the books, described in [accounting](accounting.md). "Check the ledger now" in Settings › About runs the same check and keeps its result in the activity history (`ledger.checked`); the command itself still only reads. When the chart is empty, the Accounts page offers the standard chart (`App\Ledger\StarterChart`, which setup also uses) or a CSV import.
 
 ## The chart, contacts, opening balances and reports
 
-Services, with no screens yet (December 18, 2026). Each write is one transaction and one history line, and each refusal writes nothing and names its reason with a plain sentence, in the words of the approved mockups where they give them.
+Services (December 18, 2026), which the ledger's pages use (see [accounting](accounting.md)). Each write is one transaction and one history line, and each refusal writes nothing and names its reason with a plain sentence, in the words of the approved mockups where they give them.
 
 - **Chart of accounts** (`App\Ledger\ChartOfAccounts`): add an account; change its code, name, subtype, role or description; retire and restore it. Codes are 3 to 6 digits and unique. The type, and whether the account counts down, cannot change once any line names the account. A role is held by one account: giving it to another moves it (two history lines in one batch), it is never simply dropped, and receivables or payables move only to an account with no lines. Retiring is refused while the account holds a role or has a balance (on the later of today and its last line's date; income and expense accounts count from that fiscal year's start).
 - **Starter charts** (`App\Ledger\StarterChart`): the standard chart of 40 accounts, or only retained earnings and opening balance equity, added once to an empty chart; "import later" adds nothing.

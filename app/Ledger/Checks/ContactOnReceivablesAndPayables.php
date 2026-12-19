@@ -29,7 +29,7 @@ final class ContactOnReceivablesAndPayables implements PostingCheck
                     $account->code,
                     $account->name,
                     $account->role === 'receivables' ? 'customer' : 'vendor',
-                ));
+                ), PostingContext::lineNo($index));
             }
         }
 

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "eea30befc6584e9f2bf410407e4299bf38a58a83af7d00267cab55c126f64b9a",
+  "fingerprint": "f0f98f7e8cd4945b497cc3f5ba80cdfb448e519758a188ec23c433fa13e6f3ef",
   "description": {
     "format": 1,
     "tables": [
@@ -540,6 +540,12 @@
             "default": null
           },
           {
+            "name": "form_key",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
             "name": "id",
             "type": "integer",
             "nullable": false,
@@ -574,6 +580,9 @@
           "id"
         ],
         "unique": [
+          [
+            "form_key"
+          ],
           [
             "posted_entry_id"
           ]

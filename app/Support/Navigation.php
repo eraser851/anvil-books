@@ -14,7 +14,11 @@ use Illuminate\Support\Facades\Route;
  * when a route of its name is registered, so there is never a link to a page
  * that is not built yet. The ledger's screens take these route names for their
  * first pages: "journal", "accounts", "contacts", "reports" and "close" (each
- * link is current on its own route and on every "<name>.*" route under it).
+ * link is current on its own route and on every "<name>.*" route under it;
+ * Accounts also on the opening balances, "opening" and "opening.*"). The
+ * ledger's destinations are listed only for someone who may see the books
+ * (the "view-books" gate; the owner, today), so no one is shown a link that
+ * answers 403.
  *
  * Settings has no page of its own: the rail's Settings link opens About (as the
  * mockups draw it; About is for everyone), and every Settings page shows the
@@ -31,6 +35,9 @@ final class Navigation
         'reports' => ['Reports', 'reports'],
         'close' => ['Close the books', 'lock'],
     ];
+
+    /** Other routes a destination is current on: the opening balances are a tab of Accounts. */
+    private const ALSO_CURRENT = ['accounts' => ['opening']];
 
     /**
      * The Settings pages in the order the mockups list them: route name => [words, gate or null].
@@ -58,11 +65,12 @@ final class Navigation
         $items = [];
 
         foreach (self::DESTINATIONS as $route => [$label, $icon]) {
-            if (! Route::has($route)) {
+            if (! Route::has($route) || ($route !== 'home' && Gate::denies('view-books'))) {
                 continue;
             }
 
-            $items[] = ['route' => $route, 'label' => $label, 'icon' => $icon, 'current' => request()->routeIs($route, $route.'.*')];
+            $also = array_merge(...array_map(static fn (string $name): array => [$name, $name.'.*'], self::ALSO_CURRENT[$route] ?? []));
+            $items[] = ['route' => $route, 'label' => $label, 'icon' => $icon, 'current' => request()->routeIs($route, $route.'.*', ...$also)];
         }
 
         return $items;

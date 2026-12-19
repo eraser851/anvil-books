@@ -4,14 +4,14 @@ namespace Tests\Feature;
 
 use Anvil\Platform\SettingsStore;
 use App\Ledger\StarterChart;
-use Illuminate\Support\Facades\Route;
+use App\Models\User;
 use Tests\Concerns\RunsOnEngines;
 use Tests\TestCase;
 
 /**
  * Home, the first page after signing in, as the approved 0.6 mockups draw it for a
- * new install: where the books stand, then three first steps. A step's button shows
- * only once its page exists.
+ * new install: where the books stand, then three first steps, each with its page's
+ * button. Home with figures, once entries are posted, is in Books\HomeFiguresTest.
  */
 class HomePageTest extends TestCase
 {
@@ -47,29 +47,27 @@ class HomePageTest extends TestCase
         $this->get('/')->assertOk()->assertSeeInOrder(['Chart of accounts', (string) count(StarterChart::STANDARD), 'accounts, ready to use']);
     }
 
-    public function test_no_step_links_to_a_page_that_does_not_exist_yet(): void
+    public function test_each_step_links_to_its_page_and_the_pre_release_notice_is_gone(): void
     {
-        foreach (['opening', 'contacts', 'journal.create'] as $route) {
-            $this->assertFalse(Route::has($route), "{$route} exists now: Home should link to it");
-        }
+        // The ledger's pages are the owner's: the owner is the first person saved.
+        $this->actingAs(User::query()->forceCreate(['id' => 1, 'name' => 'Owner', 'email' => 'owner@example.test', 'password' => 'not-a-real-hash']));
 
         $this->get('/')
             ->assertOk()
-            ->assertDontSee('>Opening balances</a>', false)
-            ->assertDontSee('>Contacts</a>', false)
-            ->assertDontSee('>New journal entry</a>', false)
-            ->assertSee('Each step gets its button when its page is ready.');
+            ->assertSee('href="'.route('opening').'">Opening balances</a>', false)
+            ->assertSee('href="'.route('contacts').'">Contacts</a>', false)
+            ->assertSee('href="'.route('journal.create').'">New journal entry</a>', false)
+            ->assertDontSee('Each step gets its button when its page is ready.')
+            ->assertDontSee('Pre-release');
     }
 
-    public function test_a_step_gets_its_button_once_its_page_exists(): void
+    public function test_someone_who_is_not_the_owner_sees_the_steps_without_their_buttons(): void
     {
-        Route::get('/_test/contacts', fn () => 'contacts')->name('contacts');
-        Route::getRoutes()->refreshNameLookups();
-
         $this->get('/')
             ->assertOk()
-            ->assertSee('href="'.url('/_test/contacts').'">Contacts</a>', false)
-            ->assertDontSee('>Opening balances</a>', false);
+            ->assertSee('Enter your opening balances')
+            ->assertDontSee('>Opening balances</a>', false)
+            ->assertDontSee('>New journal entry</a>', false);
     }
 
     public function test_the_business_name_from_setup_is_in_the_top_line(): void

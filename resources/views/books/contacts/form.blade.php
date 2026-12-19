@@ -1,0 +1,109 @@
+@extends('anvil-ui::layouts.app')
+
+{{--
+    A contact's page, or a new contact (ContactsController; mockups/books-0.6, contact and
+    contact-errors).
+      contact   App\Models\Contact, or null for a new one
+      values    name, is_customer, is_vendor, email, phone, address, note
+      problems  App\Http\Books\Problems
+      today     the balances' date
+      owes      what the contact owes you today (Money), or null
+      owed      what you owe the contact today (Money), or null
+      lines     the newest lines that name the contact (with number, entry_memo, account)
+--}}
+
+@use('Anvil\Core\Clock')
+@use('Anvil\Core\Money')
+@use('App\Http\Books\Figures')
+@use('App\Ledger\Dates')
+
+@php
+    $heading = $contact === null ? 'Add a contact' : $contact->name;
+    $editable = auth()->user()?->can('manage-contacts') ?? false;
+@endphp
+
+@section('title', $heading)
+@section('eyebrow', 'Contacts')
+@section('heading', $heading)
+
+@section('content')
+    <div class="stack-lg">
+        @include('books.partials.problems', ['title' => 'The contact wasn\'t saved.'])
+        @if (session('status'))
+            <div class="notice success" role="status"><strong>{{ session('status') }}</strong></div>
+        @endif
+
+        <form method="post" action="{{ $contact === null ? route('contacts.store') : route('contacts.update', $contact) }}" class="panel" novalidate aria-label="The contact">
+            @csrf
+            <div class="form-grid">
+                <div class="field span-all"><label for="ct-name">Name</label><input id="ct-name" name="name" maxlength="200" value="{{ $values['name'] }}" {!! $problems->attributes('ct-name') !!}>@include('books.partials.field-error', ['id' => 'ct-name'])</div>
+                <fieldset class="field span-all" @if ($problems->field('ct-kind') !== null) aria-describedby="ct-kind-error" @endif><legend class="field-label">Kind</legend>
+                    <div class="choice-row"><label class="choice"><input type="checkbox" id="ct-customer" name="customer" value="1" @checked($values['is_customer'])> Customer</label><label class="choice"><input type="checkbox" id="ct-vendor" name="vendor" value="1" @checked($values['is_vendor'])> Vendor</label></div>
+                    @if ($problems->field('ct-kind') === null)<p class="help">A customer, a vendor, or both.</p>@endif
+                    @include('books.partials.field-error', ['id' => 'ct-kind'])
+                </fieldset>
+                <div class="field"><label for="ct-email">Email</label><input type="email" id="ct-email" name="email" maxlength="255" value="{{ $values['email'] }}" {!! $problems->attributes('ct-email') !!}>@include('books.partials.field-error', ['id' => 'ct-email'])</div>
+                <div class="field"><label for="ct-phone">Phone</label><input type="tel" id="ct-phone" name="phone" maxlength="40" value="{{ $values['phone'] }}" {!! $problems->attributes('ct-phone') !!}>@include('books.partials.field-error', ['id' => 'ct-phone'])</div>
+                <div class="field span-all"><label for="ct-address">Address</label><textarea id="ct-address" name="address" rows="3" {!! $problems->attributes('ct-address') !!}>{{ $values['address'] }}</textarea>@include('books.partials.field-error', ['id' => 'ct-address'])</div>
+                <div class="field span-all"><label for="ct-note">Note</label><textarea id="ct-note" name="note" rows="2" {!! $problems->attributes('ct-note') !!}>{{ $values['note'] }}</textarea>@include('books.partials.field-error', ['id' => 'ct-note'])</div>
+            </div>
+            @if ($editable)
+                <div class="cluster form-actions"><button type="submit" class="button primary">Save</button><a class="button secondary" href="{{ route('contacts') }}">Cancel</a></div>
+            @endif
+        </form>
+
+        @if ($contact !== null)
+            @if ($owes !== null || $contact->is_customer)
+                <section class="panel" aria-labelledby="ct-owes">
+                    <div class="panel-heading"><div><p class="eyebrow">Receivables</p><h2 id="ct-owes">Owes you</h2></div></div>
+                    <dl class="figure-rows"><div><dt>On {{ Figures::words($today) }}</dt><dd>{{ Figures::money($owes ?? Money::zero()) }}</dd></div></dl>
+                </section>
+            @endif
+            @if ($owed !== null || $contact->is_vendor)
+                <section class="panel" aria-labelledby="ct-owed">
+                    <div class="panel-heading"><div><p class="eyebrow">Payables</p><h2 id="ct-owed">You owe</h2></div></div>
+                    <dl class="figure-rows"><div><dt>On {{ Figures::words($today) }}</dt><dd>{{ Figures::money($owed ?? Money::zero()) }}</dd></div></dl>
+                </section>
+            @endif
+
+            <section class="panel" aria-labelledby="ct-lines">
+                <div class="panel-heading"><div><p class="eyebrow">Newest first</p><h2 id="ct-lines">Lines that name {{ $contact->name }}</h2></div></div>
+                @if ($lines->isEmpty())
+                    <p>No line names {{ $contact->name }} yet.</p>
+                @else
+                    <table class="amount-table rtable dense">
+                        <caption class="visually-hidden">Lines that name {{ $contact->name }}</caption>
+                        <thead><tr><th scope="col">Number</th><th scope="col">Date</th><th scope="col">Account</th><th scope="col">Memo</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th></tr></thead>
+                        <tbody>
+                            @foreach ($lines as $line)
+                                @php($amount = $line->amount())
+                                <tr>
+                                    <td class="lead"><a class="entry-no" href="{{ route('journal.entry', $line->entry_id) }}">{{ $line->number }}</a></td>
+                                    <td data-label="Date"><time datetime="{{ Dates::plain($line->entry_date) }}">{{ Figures::short(Dates::plain($line->entry_date)) }}</time></td>
+                                    <td data-label="Account">{{ $line->account?->code }} {{ $line->account?->name }}</td>
+                                    <td class="full" data-label="Memo">{{ $line->memo ?? $line->entry_memo }}</td>
+                                    <td class="num" data-label="Debit">{{ $amount->isPositive() ? $amount->plain() : '' }}</td>
+                                    <td class="num" data-label="Credit">{{ $amount->isNegative() ? $amount->plain() : '' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </section>
+
+            @if ($editable)
+                <section class="panel" aria-labelledby="ct-retire">
+                    @if ($contact->retired_at !== null)
+                        <div class="panel-heading"><div><p class="eyebrow">Retired</p><h2 id="ct-retire">Retired on {{ Figures::words(Clock::local($contact->retired_at)->format('Y-m-d')) }}</h2></div></div>
+                        <p>A retired contact stays on every line and report that names it, and is not offered for new lines. Bring it back to offer it again.</p>
+                        <form method="post" action="{{ route('contacts.restore', $contact) }}" class="cluster">@csrf<button type="submit" class="button secondary">Bring back {{ $contact->name }}</button></form>
+                    @else
+                        <div class="panel-heading"><div><p class="eyebrow">Retiring</p><h2 id="ct-retire">Retire this contact</h2></div></div>
+                        <p>A retired contact stays on every line and report that names it, and is not offered for new lines. Nothing about it is deleted.</p>
+                        <form method="post" action="{{ route('contacts.retire', $contact) }}" class="cluster">@csrf<button type="submit" class="button secondary">Retire {{ $contact->name }}</button></form>
+                    @endif
+                </section>
+            @endif
+        @endif
+    </div>
+@endsection

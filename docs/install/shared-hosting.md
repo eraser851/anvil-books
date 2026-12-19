@@ -6,7 +6,7 @@ This page will explain how to run Anvil Books on ordinary shared web hosting. Th
 
 ## The setup wizard
 
-What exists today is the wizard at `/install` and signing in afterwards. There are no accounting features behind them yet. There is no ZIP to upload, and nothing to do in the books after you sign in, so nothing is installable yet.
+What exists today is the wizard at `/install` and signing in afterwards. Behind them is the ledger (journal entries, the chart of accounts, contacts, opening balances, reports and closing the books; see [accounting](../accounting.md)), unreleased and tested on SQLite only, not yet on MySQL or MariaDB. There is no ZIP to upload, so nothing is installable yet.
 
 Until setup has finished, every page of the site goes to `/install`. After it has finished, `/install` and every step go to the sign-in page instead. The health check at `/up` and the built assets work in both states.
 

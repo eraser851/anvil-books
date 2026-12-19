@@ -86,7 +86,9 @@ final class Lock
     /**
      * Close the books through the last day of a month. Refused: a date that is
      * not a month end, a date that does not move the lock later, a date after
-     * today, and the last day of a fiscal year (that is a year close).
+     * today, the last day of a fiscal year (that is a year close), and a date
+     * after the last day of a fiscal year that is not closed (the year close
+     * comes first).
      *
      * @throws Refused
      */
@@ -102,6 +104,8 @@ final class Lock
 
             if ($this->fiscalYear->isYearEnd($through)) {
                 $refusals[] = Refusal::of(Reasons::YEAR_END_NEEDS_YEAR_CLOSE, sprintf('%s is the last day of fiscal year %d: close the year, which runs its checklist first.', $through, $this->fiscalYear->of($through)));
+            } elseif (($open = $this->openYear($before)) !== null && $through > $this->fiscalYear->end($open)) {
+                $refusals[] = Refusal::of(Reasons::YEAR_END_NEEDS_YEAR_CLOSE, sprintf('%s is after the last day of fiscal year %d, which is not closed: close the year first, which runs its checklist.', $through, $open));
             }
 
             if ($refusals !== []) {
@@ -212,6 +216,19 @@ final class Lock
         ], static fn (mixed $value): bool => $value !== null) + ['closed_through' => $through]);
 
         return $change;
+    }
+
+    /**
+     * The first fiscal year that is not closed: the year of the day after the
+     * lock date, or, when nothing is closed, the year of the books' start
+     * (null when there is no opening entry either). A plain close never passes
+     * over that year's last day: the year close does, with its checklist.
+     */
+    public function openYear(?string $closedThrough): ?int
+    {
+        $from = $closedThrough !== null ? Dates::addDays($closedThrough, 1) : $this->booksStart();
+
+        return $from === null ? null : $this->fiscalYear->of($from);
     }
 
     /** The latest fiscal year whose last day the lock passes back over, if that year was closed; otherwise null. */

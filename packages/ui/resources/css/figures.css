@@ -24,7 +24,7 @@
  *   .steps-list        numbered first steps, each with its button
  *   .stat-strip strong.word, .stat-note   a stat card that holds a word, and its note
  *   .figure-rows       label at the left, figure at the right; .total-fig
- *   .rtable            any wide table: up to 700 px each row is a small labelled block
+ *   .rtable            any wide table: up to 900 px each row is a small labelled block
  *                      (data-label; .lead is the row's title, .full spans the row,
  *                      .hide-phone is left out); .rtable.dense packs the rows tighter
  *   .csv-sample        a CSV file's first lines, as they are
@@ -1053,7 +1053,11 @@
     .app-shell .statement td.num {
       width: 6.6rem;
     }
+  }
 
+  /* Wide tables become small labelled blocks up to 900 px: from 761 px the rail takes
+     its room beside them, so at 768 px the page is narrower than a phone's. */
+  @media (max-width: 900px) {
     /* .rtable: each row a block; its first cell the title, the rest labelled. */
     .app-shell .rtable,
     .app-shell .rtable tbody,
@@ -1170,7 +1174,9 @@
       display: inline;
       font-size: 0.75rem;
     }
+  }
 
+  @media (max-width: 700px) {
     .app-shell .lines-actions .button {
       flex: 1 1 auto;
     }
@@ -1200,6 +1206,77 @@
     }
   }
 
+  /* A form's buttons: a little room above them, after the lines' totals too. */
+  .app-shell .form-actions {
+    gap: 10px 12px;
+  }
+
+  .app-shell form > .form-actions,
+  .app-shell p + .form-actions,
+  .app-shell .balance-bar + .form-actions {
+    margin-top: 18px;
+  }
+
+  /* The opening entry's difference choice, under the totals, and the buttons after it. */
+  .app-shell .balance-bar + fieldset,
+  .app-shell fieldset + .form-actions {
+    margin-top: 18px;
+  }
+
+  /* A page's own row of tabs under its lead (Accounts, Reports, the journal). */
+  .app-shell .subnav {
+    margin-bottom: 18px;
+  }
+
+  /* Short definitions in a help panel: one per line, the term in strong. */
+  .app-shell .defs {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--look-muted-strong);
+    font-size: 14px;
+  }
+
+  .app-shell .defs strong {
+    color: var(--ink);
+  }
+
+  /* Radio choices stacked, each with its help under the label (the opening balance difference). */
+  .app-shell .choice-stack {
+    display: grid;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .app-shell .choice-stack .help {
+    display: block;
+    font-weight: 400;
+  }
+
+  /* The cell that leads a row (an entry's number) */
+  .app-shell .lead-cell {
+    font-weight: 600;
+  }
+
+  @media (max-width: 760px) {
+    .app-shell .subnav {
+      width: 100%;
+    }
+
+    /* Three tabs a row on a phone: a long name ("Chart of accounts") takes two lines rather than leaving its tab. */
+    .app-shell .subnav .tabs a {
+      text-align: center;
+      white-space: normal;
+    }
+
+    /* Two tabs (Accounts, the journal) share the row half and half, as the mockups draw them. */
+    .app-shell .subnav .tabs:has(> li:nth-child(2):last-child) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   /* The narrowest phones (320 to 360 px): a little less padding, so lists and amounts keep their words
      and nothing reaches past the page's edge (the mockups' opening form was cut by 1 px here). */
   @media (max-width: 360px) {
@@ -1214,6 +1291,15 @@
 
     .app-shell .balance-bar {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* A trial balance's two amount columns a little narrower, and an account name may break, so the table fits. */
+    .app-shell .amount-table :is(th, td).num {
+      width: 5.6rem;
+    }
+
+    .app-shell .amount-table :is(th, td):first-child {
+      overflow-wrap: anywhere;
     }
 
     .app-shell .stat-strip strong {

@@ -135,6 +135,7 @@ class LedgerInvariantsTest extends TestCase
         $call(Lock::class, 'isOpen', static fn () => app(Lock::class)->isOpen('2026-12-31'));
         $call(Lock::class, 'firstOpenDate', static fn () => app(Lock::class)->firstOpenDate());
         $call(Lock::class, 'booksStart', static fn () => app(Lock::class)->booksStart());
+        $call(Lock::class, 'openYear', static fn () => app(Lock::class)->openYear(app(Lock::class)->closedThrough()));
         $call(Lock::class, 'closingRefusals', static fn () => app(Lock::class)->closingRefusals('2027-01-31', '2026-12-31'));
         $call(Lock::class, 'close', static fn () => app(Lock::class)->close('2027-01-31'));
         $call(Lock::class, 'reopen', static fn () => app(Lock::class)->reopen('2026-12-31', 'To post a late January bill'));
@@ -145,6 +146,7 @@ class LedgerInvariantsTest extends TestCase
         $call(JournalDrafts::class, 'update', static fn () => $drafts->update(1, 1, '2026-01-02', 'Changed', []));
         $call(JournalDrafts::class, 'discard', static fn () => $drafts->discard(1));
         $call(JournalDrafts::class, 'copyFromEntry', static fn () => $drafts->copyFromEntry(5));
+        $call(JournalDrafts::class, 'byFormKey', static fn () => $drafts->byFormKey('00000000-0000-4000-8000-000000000000'));
         $call(JournalDrafts::class, 'create', static fn () => $drafts->post($drafts->create('2027-02-01', 'Rent', [['account_id' => $rent, 'amount_minor' => 85000, 'contact_id' => $cedar], ['account_id' => $cash, 'amount_minor' => -85000]])));
         $call(OpeningEntry::class, 'enter', static fn () => app(OpeningEntry::class)->enter('2026-01-01', []));
         $call(OpeningEntry::class, 'current', static fn () => app(OpeningEntry::class)->current());

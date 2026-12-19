@@ -41,8 +41,9 @@
 // folder under the system's temporary folder (see app.cjs). It needs the front-end
 // build (npm run build), PHP with pdo_sqlite, and Chrome. Nothing is downloaded.
 // The run walks the setup wizard (checking each step on the way), finishes setup,
-// signs in as the owner, then as a second person who is not the owner, and last puts
-// the app in maintenance mode for the 503 page.
+// signs in as the owner (the ledger's pages empty, then with the ledger fixture posted up
+// to today by tests/browser/helper.php), then as a second person who is not the owner,
+// and last puts the app in maintenance mode for the 503 page.
 
 'use strict';
 
@@ -219,8 +220,8 @@ async function check(w, name, cell, prepare) {
     else add({ ...where, rule: 'request-failed', source: 'network', target: f.text, detail: `${f.text}; asked for once more: ${again}` });
   }
   for (const { text: e, url } of w.log.console) {
-    // The browser reports the HTTP status of an error page as a console error; that is the page under test, not a fault.
-    if (/^Failed to load resource: the server responded with a status of (403|404|419|503)/.test(e) && status >= 400) continue;
+    // The browser reports the HTTP status of an error page (or of a form refused with 422) as a console error; that is the page under test, not a fault.
+    if (/^Failed to load resource: the server responded with a status of (403|404|409|419|422|503)/.test(e) && status >= 400) continue;
     // The browser's own line about a request that failed once and worked when asked for again (above).
     if (/^Failed to load resource/.test(e) && passedAgain.has(url)) continue;
     add({ ...where, rule: 'console-error', source: 'console', target: e.slice(0, 120), detail: e });
@@ -259,6 +260,21 @@ async function submit(page, label, fields = {}) {
     page.locator('main button[type="submit"]:not([tabindex="-1"])', { hasText: label }).first().click(),
   ]);
   return res ? res.status() : 0;
+}
+
+/**
+ * The entry form's lines: one amount per line (a debit, or a credit when it starts with a
+ * minus), each on the next account of the list, as a person would choose them.
+ */
+async function fillLines(page, amounts) {
+  for (const [i, amount] of amounts.entries()) {
+    const n = i + 1;
+    const account = page.locator(`main select[name="lines[${n}][account]"]`);
+    const value = await account.evaluate((el, k) => [...el.options].filter((o) => o.value !== '')[k].value, i);
+    await account.selectOption(value);
+    const credit = amount.startsWith('-');
+    await page.locator(`main [name="lines[${n}][${credit ? 'credit' : 'debit'}]"]`).fill(credit ? amount.slice(1) : amount);
+  }
 }
 
 async function expectPath(page, wantedPath, what) {
@@ -377,7 +393,8 @@ async function worker(w, sync, app) {
     return submit(pg, 'Continue');
   });
   await go(page, '/install/chart');
-  await submit(page, 'Continue', { chart: 'template' });
+  // No chart yet, so the ledger's empty pages can be seen; the fixture's chart comes later.
+  await submit(page, 'Continue', { chart: 'import-later' });
   await expectPath(page, '/install/done', 'the chart step');
   await each(w, 'setup: review and finish', cells, at('/install/done'));
   await sync();
@@ -473,6 +490,76 @@ async function worker(w, sync, app) {
   await each(w, 'settings: updates', cells, at('/settings/updates'));
   await each(w, 'error 404', cells, at('/no-such-page'));
   await each(w, 'error 419', cells, post419);
+  await sync();
+
+  // The ledger, before anything is in it: no chart, no contacts, no entries.
+  await each(w, 'ledger empty: journal', cells, at('/journal'));
+  await each(w, 'ledger empty: accounts', cells, at('/accounts'));
+  await each(w, 'ledger empty: opening balances', cells, at('/accounts/opening'));
+  await each(w, 'ledger empty: contacts', cells, at('/contacts'));
+  await each(w, 'ledger empty: reports', cells, at('/reports'));
+  await each(w, 'ledger empty: close the books', cells, at('/close'));
+  await sync();
+
+  // The ledger fixture, posted through the services up to today; then a draft, saved from the form.
+  const ledger = wanted('ledger: ') || wanted('home, with figures');
+  if (w.index === 0 && ledger) {
+    App.helper(app.env, ['replay-year', 'today']);
+    await go(page, '/journal/new');
+    await fillLines(page, ['25.00', '-25.00']);
+    await submit(page, 'Save draft', { memo: 'Printer paper' });
+  }
+  await sync();
+  const firstHref = async (pg, from, selector, hasText) => { await go(pg, from); return pg.locator(selector, hasText ? { hasText } : {}).first().getAttribute('href'); };
+  const startOfYear = `${new Date().getFullYear()}-01-01`;
+  await each(w, 'home, with figures', cells, at('/'));
+  await each(w, 'ledger: journal', cells, at('/journal'));
+  await each(w, 'ledger: journal, drafts', cells, at('/journal/drafts'));
+  await each(w, 'ledger: journal, a draft', cells, async (pg) => go(pg, await firstHref(pg, '/journal/drafts', 'main a[href*="/journal/drafts/"]')));
+  await each(w, 'ledger: journal, new entry', cells, at('/journal/new'));
+  await each(w, 'ledger: journal, new entry with errors', cells, async (pg) => {
+    await go(pg, '/journal/new');
+    await fillLines(pg, ['25.00', '-24.00']);
+    return submit(pg, 'Post', { memo: 'Not balanced' });
+  });
+  await each(w, 'ledger: journal, a posted entry', cells, async (pg) => go(pg, await firstHref(pg, `/journal?from=${startOfYear}`, 'main a[href*="/journal/entries/"]', 'J-')));
+  await each(w, 'ledger: journal, reverse', cells, async (pg) => go(pg, `${await firstHref(pg, `/journal?from=${startOfYear}`, 'main a[href*="/journal/entries/"]', 'J-')}/reverse`));
+  await each(w, 'ledger: journal, reverse with errors', cells, async (pg) => {
+    await go(pg, `${await firstHref(pg, `/journal?from=${startOfYear}`, 'main a[href*="/journal/entries/"]', 'J-')}/reverse`);
+    // The first entry of the year is in closed books, and so is its own date.
+    const date = await pg.locator('main [name="date"]').getAttribute('min') || startOfYear;
+    return submit(pg, 'Reverse', { date });
+  });
+  await each(w, 'ledger: accounts', cells, at('/accounts'));
+  await each(w, 'ledger: accounts, new account', cells, at('/accounts/new'));
+  await each(w, 'ledger: accounts, new account with errors', cells, async (pg) => { await go(pg, '/accounts/new'); return submit(pg, 'Save', { code: '1010', name: '' }); });
+  await each(w, 'ledger: accounts, an account', cells, async (pg) => go(pg, await firstHref(pg, '/accounts', 'main a[href*="/accounts/"]:not([href$="/new"]):not([href$="/import"]):not([href$="/export"]):not([href*="/opening"])')));
+  await each(w, 'ledger: accounts, retire refused', cells, async (pg) => {
+    await go(pg, await firstHref(pg, '/accounts', 'main a[href*="/accounts/"]:not([href$="/new"]):not([href$="/import"]):not([href$="/export"]):not([href*="/opening"])'));
+    return submit(pg, 'Retire');
+  });
+  await each(w, 'ledger: accounts, import a chart', cells, at('/accounts/import'));
+  await each(w, 'ledger: opening balances, posted', cells, at('/accounts/opening'));
+  await each(w, 'ledger: opening balances, import', cells, at('/accounts/opening/import'));
+  await each(w, 'ledger: contacts', cells, at('/contacts'));
+  await each(w, 'ledger: contacts, a contact', cells, async (pg) => go(pg, await firstHref(pg, '/contacts', 'main a[href*="/contacts/"]:not([href$="/new"])')));
+  await each(w, 'ledger: contacts, new contact with errors', cells, async (pg) => { await go(pg, '/contacts/new'); return submit(pg, 'Save', { name: '' }); });
+  await each(w, 'ledger: reports, trial balance', cells, at('/reports'));
+  await each(w, 'ledger: reports, general ledger', cells, at('/reports/general-ledger'));
+  await each(w, 'ledger: reports, balance sheet', cells, at('/reports/balance-sheet'));
+  await each(w, 'ledger: reports, income statement', cells, at(`/reports/income-statement?from=${startOfYear}`));
+  await each(w, 'ledger: reports, by contact', cells, at('/reports/by-contact'));
+  await each(w, 'ledger: close the books', cells, at('/close'));
+  await each(w, 'ledger: close the books, the year', cells, at(`/close/year/${new Date().getFullYear()}`));
+  await each(w, 'ledger: close the books, reopen', cells, at('/close/reopen'));
+  await each(w, 'ledger: close the books, reopen with errors', cells, async (pg) => { await go(pg, '/close/reopen'); return submit(pg, 'Reopen', { reason: '' }); });
+  if (w.index === 0 && wanted('ledger: settings')) {
+    await go(page, '/settings/about');
+    await submit(page, 'Check the ledger now');
+  }
+  await sync();
+  await each(w, 'ledger: settings, about with the ledger check', cells, at('/settings/about'));
+  await each(w, 'ledger: settings, general with the start date', cells, at('/settings/general'));
   await sync();
 
   // Backups once there is a key and a backup.

@@ -7,12 +7,15 @@
 --}}
 @use('App\Install\CurrencyStep')
 @use('App\Install\FiscalYearStep')
+@use('App\Http\Books\Figures')
 @inject('books', 'App\Support\BooksSettings')
 @php
     $startMonth = $books->fiscalYearStartMonth();
     $monthMayChange = $books->fiscalYearMayChange();
     $booksErrors = $errors->getBag('books');
     $chosenMonth = (int) old('fiscal_year_start_month', $startMonth);
+    $opening = \App\Models\LedgerEntry::query()->where('kind', 'opening')->first();
+    $openingDate = $opening === null ? null : \App\Ledger\Dates::plain($opening->entry_date);
 @endphp
 <div class="stack-lg books-general">
     @if (session('books-status'))
@@ -61,6 +64,9 @@
             <dl class="figure-rows">
                 <div><dt>Currency</dt><dd>{{ CurrencyStep::label($books->currency()) }}</dd></div>
                 <div><dt>Fiscal year starts</dt><dd>{{ FiscalYearStep::MONTHS[$startMonth] }}</dd></div>
+                @if ($opening !== null)
+                    <div><dt>Books' start date</dt><dd><time datetime="{{ $openingDate }}">{{ Figures::words($openingDate) }}</time>, the opening entry (<a class="entry-no" href="{{ route('opening') }}">{{ $opening->number }}</a>)</dd></div>
+                @endif
             </dl>
         @endif
 

@@ -19,6 +19,10 @@
 //     up (the browser's clock moved on), focus starts in the password field; without
 //     JavaScript the next click finds the lock, and the right password goes back to
 //     the page asked for.
+//   - the ledger's entry form adds and removes lines and keeps the totals in the
+//     page, and without JavaScript does the same through the server, saving nothing;
+//     a double click on Post posts once; the reopen button names the date chosen;
+//     and at 320 px no ledger page scrolls sideways.
 //
 //   npm run test:behaviours
 //   options: --port=48190   the server's port
@@ -430,6 +434,95 @@ function printedPage() {
       await submit(page, 'Save');
       await go(page, '/');
       check('app lock: off again, "Lock now" is gone', (await page.locator('form[action$="/lock/now"]').count()) === 0);
+    });
+
+    // ---------- The ledger's entry form, the reopen button, and phones ----------
+    await group('ledger', async () => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const rows = (pg) => pg.locator('main [data-entry-lines] [data-line]').count();
+      const say = (pg) => pg.locator('main [data-balance-bar]').textContent().then((t) => t.replace(/\s+/g, ' ').trim());
+      const pick = async (pg, n, k) => {
+        const account = pg.locator(`main select[name="lines[${n}][account]"]`);
+        await account.selectOption(await account.evaluate((el, i) => [...el.options].filter((o) => o.value !== '')[i].value, k));
+      };
+
+      await go(page, '/journal/new');
+      const before = await rows(page);
+      check('ledger: with JavaScript "Update totals" is hidden', await page.locator('main [data-update-totals]').isHidden());
+      await page.locator('main [data-add-line]').click();
+      check('ledger: "Add a line" adds a line in the page, with no trip to the server', (await rows(page)) === before + 1 && pathOf(page) === '/journal/new', `${before} then ${await rows(page)}`);
+      const third = await page.locator('main [data-entry-lines] [data-line]').nth(2).locator('[data-line-name]').textContent();
+      check('ledger: the new line is numbered', third.trim() === 'Line 3', third.trim());
+
+      await pick(page, 1, 0);
+      await pick(page, 2, 1);
+      await page.locator('main [name="lines[1][debit]"]').fill('25.00');
+      await page.locator('main [name="lines[2][credit]"]').fill('24.00');
+      const off = await say(page);
+      check('ledger: the totals follow the typing, and say by how much and which side', off.includes('Out of balance by $1.00: debits are more than credits.'), off.slice(0, 120));
+      await page.locator('main [name="lines[2][credit]"]').fill('25.00');
+      const even = await say(page);
+      check('ledger: balanced lines say so', even.includes('Balanced: debits equal credits.'), even.slice(0, 120));
+
+      await page.locator('main [data-entry-lines] [data-line]').nth(2).locator('[data-remove-line]').click();
+      check('ledger: "Remove line" takes the line away in the page', (await rows(page)) === before && pathOf(page) === '/journal/new');
+      const lastRemove = await page.locator('main [data-entry-lines] [data-line]').last().locator('[data-remove-name]').textContent();
+      check('ledger: the lines are numbered again', lastRemove.trim() === `Remove line ${before}`, lastRemove.trim());
+
+      // Pressed twice in a row, Post posts once.
+      await page.locator('main [name="memo"]').fill('Paper, posted twice');
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: 'load' }),
+        page.locator('main button[name="action"][value="post"]').dblclick(),
+      ]);
+      await go(page, '/journal?from=2000-01-01&to=2099-12-31');
+      const posted = await page.locator('main a[href*="/journal/entries/"]', { hasText: 'J-' }).count();
+      check('ledger: a double click on Post posts one entry', posted === 1, `${posted} entries`);
+
+      // Without JavaScript the same buttons send the form back, and nothing is saved.
+      await go(plain, '/journal/new');
+      const plainBefore = await plain.locator('main [data-entry-lines] [data-line]').count();
+      check('ledger: without JavaScript "Update totals" is shown', await plain.locator('main [data-update-totals]').isVisible());
+      await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.locator('main [data-add-line]').click()]);
+      check('ledger: without JavaScript "Add a line" draws the form again with one more line', (await plain.locator('main [data-entry-lines] [data-line]').count()) === plainBefore + 1);
+      await go(plain, '/journal/drafts');
+      check('ledger: without JavaScript adding a line saves nothing', (await plain.locator('main a[href*="/journal/drafts/"]').count()) === 0);
+
+      // Reopen: the button names the date chosen. The books start with an opening entry,
+      // and a month end that has passed is closed first.
+      await go(page, '/accounts/opening/form');
+      await page.locator('main [name="date"]').fill(`${new Date().getFullYear()}-01-01`);
+      await pick(page, 1, 0);
+      await pick(page, 2, 1);
+      await page.locator('main [name="lines[1][debit]"]').fill('100.00');
+      await page.locator('main [name="lines[2][credit]"]').fill('100.00');
+      await submit(page, 'Post the opening entry');
+      check('ledger: the opening entry posts from its form', pathOf(page) === '/accounts/opening', pathOf(page));
+      await go(page, '/close');
+      if ((await page.locator('main select[name="through"]').count()) === 1) await submit(page, 'Close');
+      await go(page, '/close/reopen');
+      const select = page.locator('main select[data-reopen-to]');
+      await select.selectOption('nothing');
+      check('ledger: choosing "Nothing closed" names the button "Reopen every date"', (await page.locator('main [data-reopen-button]').textContent()).trim() === 'Reopen every date');
+      const options = await select.evaluate((el) => [...el.options].filter((o) => o.value !== 'nothing').map((o) => [o.value, o.text]));
+      if (options.length) {
+        await select.selectOption(options[0][0]);
+        const label = (await page.locator('main [data-reopen-button]').textContent()).trim();
+        check('ledger: choosing a date names it on the button', label === `Reopen to ${options[0][1]}`, label);
+      } else {
+        check('ledger: choosing a date names it on the button', false, 'no earlier month end was offered');
+      }
+
+      // At 320 px no ledger page scrolls sideways.
+      await page.setViewportSize({ width: 320, height: 800 });
+      const wide = [];
+      for (const url of ['/journal', '/journal/new', '/accounts', '/contacts', '/accounts/opening', '/reports', '/reports/general-ledger', '/reports/balance-sheet', '/reports/income-statement', '/reports/by-contact', '/close', '/close/reopen']) {
+        await go(page, url);
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (over > 0) wide.push(`${url} ${over} px`);
+      }
+      check('ledger: at 320 px no ledger page scrolls sideways', wide.length === 0, wide.join(', '));
+      await page.setViewportSize({ width: 1280, height: 900 });
     });
 
     check('no script errors on the way', errors.length === 0, errors.slice(0, 3).join(' | '));

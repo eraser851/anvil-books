@@ -70,4 +70,9 @@ final class Action
     public const CONTACT_RETIRED = 'contact.retired';
 
     public const CONTACT_RESTORED = 'contact.restored';
+
+    /** The whole ledger was checked from Settings › About. No subject; the values hold the result. */
+    public const SUBJECT_LEDGER = 'ledger';
+
+    public const LEDGER_CHECKED = 'ledger.checked';
 }

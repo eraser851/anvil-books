@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Ledger;
 
+use App\History\Action;
 use App\Ledger\LedgerCheck;
+use App\Ledger\LedgerCheckRecord;
+use App\Models\HistoryEntry;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
@@ -30,6 +33,32 @@ class LedgerCheckTest extends TestCase
 
         $this->assertSame(0, $exit, $output);
         $this->assertSame("PASS: 112 entries and 467 lines checked; every entry balances, the ledger sums to zero, numbers have no gap, the fingerprint chain verifies, nothing was posted into closed books, and every reversal mirrors its original.\n", $output);
+    }
+
+    public function test_the_check_from_the_screens_keeps_its_last_result(): void
+    {
+        $record = app(LedgerCheckRecord::class);
+        $this->assertNull($record->last(), 'never run here');
+
+        $this->writeTheLarkspurLedger();
+        $passed = $record->run();
+        $this->assertSame([true, 112, 467, []], [$passed['passed'], $passed['entries'], $passed['lines'], $passed['faults']]);
+        $this->assertTrue($passed['debits']->equals($passed['credits']));
+        $this->assertTrue($passed['debits']->isPositive());
+        $this->assertSame(1, HistoryEntry::query()->where('action', Action::LEDGER_CHECKED)->count());
+        $this->assertNull($record->lastFailed());
+
+        // ledger-write-ok: a test corrupts a copy of the ledger
+        DB::table('ledger_entries')->where('id', 5)->update(['memo' => 'Something else']);
+        $this->assertTrue($record->last()['passed'], 'the kept result stays until the check runs again');
+
+        $failed = $record->run();
+        $this->assertFalse($failed['passed']);
+        $last = $record->lastFailed();
+        $this->assertNotNull($last);
+        $this->assertSame(LedgerCheck::CHAIN_BROKEN, $last['faults'][0]['code']);
+        $this->assertStringContainsString('J-0004 does not match its fingerprint', $last['faults'][0]['sentence']);
+        $this->assertTrue($last['debits']->equals($passed['debits']));
     }
 
     public function test_an_empty_ledger_passes(): void

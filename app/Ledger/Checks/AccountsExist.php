@@ -20,7 +20,7 @@ final class AccountsExist implements PostingCheck
                     'Line %d names %s, which is not in the chart.',
                     PostingContext::lineNo($index),
                     is_string($line->account) ? "account {$line->account}" : 'an account',
-                ));
+                ), PostingContext::lineNo($index));
             }
         }
 

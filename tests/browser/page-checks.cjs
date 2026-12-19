@@ -153,7 +153,8 @@ function focusState() {
 
 /**
  * What axe cannot see (plan R8, step 4):
- *  - every error message tied to its field: a visible .error has an id that a control
+ *  - every error message tied to its field: a visible .error (or .cell-error, a line's own
+ *    message in the entry form) has an id that a control
  *    or its fieldset names in aria-describedby, a control marked aria-invalid names a
  *    visible error, and a control's own error is announced with it;
  *  - error summaries link to their fields (BM18): each message in a danger notice's
@@ -176,7 +177,7 @@ function gaps() {
   const untied = [];
   const describers = [...document.querySelectorAll('[aria-describedby]')];
 
-  for (const error of document.querySelectorAll('.error')) {
+  for (const error of document.querySelectorAll('.error, .cell-error')) {
     if (!visible(error)) continue;
     const text = error.textContent.replace(/\s+/g, ' ').trim().slice(0, 50);
     if (!error.id) { untied.push(`.error "${text}" has no id`); continue; }
@@ -191,7 +192,7 @@ function gaps() {
 
   for (const control of document.querySelectorAll('[aria-invalid="true"]')) {
     if (!visible(control)) continue;
-    const named = ids(control, 'aria-describedby').map((id) => document.getElementById(id)).filter((el) => el && el.matches('.error') && visible(el));
+    const named = ids(control, 'aria-describedby').map((id) => document.getElementById(id)).filter((el) => el && el.matches('.error, .cell-error') && visible(el));
     if (named.length === 0) untied.push(`${desc(control)} is aria-invalid but names no visible error`);
   }
 

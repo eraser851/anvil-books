@@ -101,6 +101,24 @@ class LockAndYearCloseTest extends TestCase
         $this->assertSame([Reasons::YEAR_END_NEEDS_YEAR_CLOSE], $this->refusedFor(static fn () => $lock->close('2026-12-31')));
     }
 
+    public function test_a_close_never_passes_over_the_last_day_of_a_year_that_is_not_closed(): void
+    {
+        $lock = app(Lock::class);
+        $this->open();
+        $this->stepOn('2027-03-02');
+
+        $this->assertSame(2026, $lock->openYear(null), 'nothing closed: the year of the books\' start');
+        $this->assertSame([Reasons::YEAR_END_NEEDS_YEAR_CLOSE], $this->refusedFor(static fn () => $lock->close('2027-01-31')));
+
+        $lock->close('2026-11-30');
+        $this->assertSame(2026, $lock->openYear('2026-11-30'));
+        $this->assertSame([Reasons::YEAR_END_NEEDS_YEAR_CLOSE], $this->refusedFor(static fn () => $lock->close('2027-02-28')));
+
+        app(YearClose::class)->close(2026);
+        $this->assertSame(2027, $lock->openYear($lock->closedThrough()));
+        $this->assertSame('2027-01-31', $lock->close('2027-01-31')->closed_through, 'once the year is closed, the next year\'s months close');
+    }
+
     public function test_a_reopen_needs_a_reason_and_an_earlier_month_end_and_names_a_year_it_passes_back_over(): void
     {
         $lock = app(Lock::class);

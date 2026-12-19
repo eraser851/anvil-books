@@ -19,14 +19,24 @@
  *   php tests/browser/helper.php failed-backup
  *       A failed backup in the run log, as the newest run, so the sidebar's backup
  *       line is the one that asks for attention ("Backup failed ...").
+ *
+ *   php tests/browser/helper.php replay-year <YYYY-MM-DD | today>
+ *       The ledger fixture (tests/Support/LarkspurYear) posted through the services
+ *       up to and including that day, for the ledger's pages with figures. Needs a
+ *       database with no entries, and either no chart (setup's "Import my own chart")
+ *       or the fixture's chart from an earlier run (a day before the opening entry
+ *       loads the chart and the contacts only).
  */
 
 use Anvil\Core\Clock;
 use Anvil\Platform\Backup\BackupRuns;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Foundation\Testing\Concerns\InteractsWithAuthentication;
+use Illuminate\Foundation\Testing\Concerns\InteractsWithTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Tests\Support\ReplaysTheLarkspurYear;
 
 require __DIR__.'/../../vendor/autoload.php';
 
@@ -71,5 +81,72 @@ if ($command === 'failed-backup') {
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup\n");
+if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $argv[2]) === 1)) {
+    // The ledger fixture's chart, contacts, entries and lock changes, posted through the
+    // services on their own days (the clock moved for each step, as the PHP tests do),
+    // up to and including the day given, so nothing is dated after the server's today.
+    $through = $argv[2] === 'today' ? Clock::date() : $argv[2];
+    $replay = new class($app)
+    {
+        use InteractsWithAuthentication;
+        use InteractsWithTime;
+        use ReplaysTheLarkspurYear;
+
+        public function __construct(public $app) {}
+
+        public function run(string $through): int
+        {
+            $year = self::larkspurYear();
+            $byKey = array_column($year['entries'], null, 'key');
+            $this->signInTheOwner();
+
+            if (DB::table('ledger_entries')->exists()) {
+                fwrite(STDERR, "The ledger already has entries; replay-year starts before the first one.\n");
+                exit(2);
+            }
+
+            if (DB::table('ledger_accounts')->exists()) {
+                // A second run (the first one stopped before the opening entry): the
+                // fixture's chart and contacts are there already.
+                $this->accountIds = DB::table('ledger_accounts')->pluck('id', 'code')->map(fn ($id) => (int) $id)->all();
+                $byName = DB::table('contacts')->pluck('id', 'name');
+                foreach ($year['contacts'] as $contact) {
+                    $this->contactIds[$contact['key']] = (int) $byName[$contact['name']];
+                }
+            } else {
+                $this->loadTheLarkspurChart();
+            }
+            $ids = [];
+
+            foreach ($year['entries'] as $entry) {
+                if ($entry['posted_on'] > $through) {
+                    break;
+                }
+                $this->stepOn($entry['posted_on']);
+                $ids[$entry['key']] = $this->postLarkspurEntry($entry, $ids)->id;
+
+                foreach ($year['not_posted'] as $index => $attempt) {
+                    if ($attempt['after'] === $entry['key'] && $attempt['attempted_on'] <= $through) {
+                        $this->stepOn($attempt['attempted_on']);
+                        $this->attemptLarkspurCase($attempt, $ids, $byKey, $index + 1);
+                    }
+                }
+
+                foreach ($year['lock_changes'] as $change) {
+                    if ($change['after_entry'] === $entry['key'] && $change['changed_on'] <= $through) {
+                        $this->stepOn($change['changed_on']);
+                        $this->makeLarkspurLockChange($change);
+                    }
+                }
+            }
+            $this->travelBack();
+
+            return count($ids);
+        }
+    };
+    echo $replay->run($through)." entries\n";
+    exit(0);
+}
+
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today>\n");
 exit(2);

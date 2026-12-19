@@ -6,18 +6,18 @@ Anvil Books is not affiliated with any other product or company named Anvil.
 
 > **Pre-release. Nothing is installable yet.**
 >
-> This repository holds the starting structure of the project and its documentation. There is no download and no release. The first public release will offer two formats: the Windows installer and the Linux tarball. Those two, and the formats that are not yet released (a portable ZIP for Windows and Linux, an AUR package and a Docker image), can be built by the project's own workflows as previews, and nothing has been published. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; settings for how the app looks (themes and fonts, your business name, logo and accent color); and export and import, which together move an install's data to another install of the same version; and encrypted backups, which can be made by hand or every day, checked, and restored. There is nothing to do in the books yet. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
+> This repository holds the starting structure of the project and its documentation. There is no download and no release. The first public release will offer two formats: the Windows installer and the Linux tarball. Those two, and the formats that are not yet released (a portable ZIP for Windows and Linux, an AUR package and a Docker image), can be built by the project's own workflows as previews, and nothing has been published. What works so far is first-run setup (locked by a setup code) and signing in, on SQLite, MySQL and MariaDB; settings for how the app looks (themes and fonts, your business name, logo and accent color); and export and import, which together move an install's data to another install of the same version; and encrypted backups, which can be made by hand or every day, checked, and restored. The ledger now works, unreleased: journal entries with drafts and reversals, a chart of accounts, contacts, opening balances, the trial balance, general ledger, balance sheet, income statement and receivables and payables by contact, and closing the books (see [accounting](docs/accounting.md)). It has been tested on SQLite only, not yet on MySQL or MariaDB; invoicing and the rest are not built. Everything on this page marked "planned" is a plan, not a feature. Do not use it to keep real books.
 >
 > Version numbers will start at 0.1.0, and everything before 1.0 is pre-release: it may change without notice.
 
 ## What it is meant to do
 
-All of this is planned. None of it is built or verified.
+All of this is planned. Only the ledger (the double-entry accounting below) is built, unreleased and tested on SQLite only; the rest is not built or verified.
 
 - Invoices and proposals, with PDFs on US Letter paper.
 - Payments, credits, expenses and vendor bills.
 - Importing bank statements and matching them to your records (reconciliation).
-- Double-entry accounting: a chart of accounts, journal entries and the standard financial reports.
+- Double-entry accounting: a chart of accounts, journal entries and the standard financial reports. (The ledger works now, unreleased and tested on SQLite only: see [accounting](docs/accounting.md).)
 - Recurring invoices and payment reminders.
 - Time tracking, loans, equipment and year-end preparation.
 - Backups of your whole install. (Encrypted backups, a daily schedule with a catch-up for a missed day, saving a copy of the key, checking a backup and restoring one, on the command line or on the setup pages, already work, as do a full export and an import of it into another install of the same version: see [backup and restore](docs/backup-restore.md).)

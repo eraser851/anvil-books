@@ -214,6 +214,7 @@ class PostingTest extends TestCase
         } catch (Refused $refused) {
             $this->assertSame([Reasons::UNBALANCED, Reasons::CONTACT_REQUIRED], $refused->reasons());
             $this->assertSame('The lines do not add up to zero: the credits are $1.00 more than the debits. Line 1 is on 2100 Accounts payable and names no vendor.', $refused->getMessage());
+            $this->assertSame([null, 1], array_map(static fn ($refusal) => $refusal->line, $refused->refusals()), 'a refusal about one line names it, for the screen to mark');
         }
 
         $this->assertSame(0, DB::table('ledger_entries')->count());

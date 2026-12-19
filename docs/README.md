@@ -2,7 +2,7 @@
 
 Status: partly built. Each page starts with its own status; the AI pages are planned.
 
-This is the index of the Anvil Books documentation. Anvil Books is a pre-release: nothing is released, and the bookkeeping itself is not built. Every page below is a stub, except the Databases page, which also describes the database scaffold that exists so far, the Shared hosting and Configuration pages, which also describe the setup wizard skeleton and the data folder, the Branding and themes page, which describes the settings that work today, the Backup and restore page, which describes backups, restores, export and import, the Updates page, which describes the desktop updater and the portable packages, the Windows, Linux and Docker pages, which describe the install paths as built and record the trials, and the Release process page, which describes how a release is built and signed. A stub says what the finished page will cover, and nothing more. When a page says "planned", the feature it describes is not built.
+This is the index of the Anvil Books documentation. Anvil Books is a pre-release: nothing is released, and of the bookkeeping only the ledger is built (unreleased, tested on SQLite only). Every page below is a stub, except the Databases page, which also describes the database scaffold that exists so far, the Shared hosting and Configuration pages, which also describe the setup wizard skeleton and the data folder, the Branding and themes page, which describes the settings that work today, the Backup and restore page, which describes backups, restores, export and import, the Updates page, which describes the desktop updater and the portable packages, the Windows, Linux and Docker pages, which describe the install paths as built and record the trials, and the Release process page, which describes how a release is built and signed. A stub says what the finished page will cover, and nothing more. When a page says "planned", the feature it describes is not built.
 
 ## Installing
 
@@ -17,6 +17,7 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 - [Upgrading](upgrade.md): moving to a newer version safely.
 - [Updates](updates.md): installing an update in the desktop app (built, and run on real desktop builds on GitHub): the checks, the backup first, the swap, the automatic rollback, and the signed package format.
 - [Backup and restore](backup-restore.md): encrypted and scheduled backups (with a catch-up for a missed day), saving a copy of the key, checking and restoring them (also on the setup pages), keeping the right number, and export and import (all built), with both file formats.
+- [Accounting](accounting.md): the ledger (built, unreleased): what it does, each page, each rule and refusal in plain words, and what it does not do.
 - [Databases](databases.md): SQLite, MySQL 8 and MariaDB 11.8, which to choose, why a SQLite database belongs on the computer's own disk, and what the database scaffold does so far.
 - [Configuration](configuration.md): the settings you can change, the data folder and the install's time zone.
 - [Branding and themes](branding-theming.md): your business name, logo and accent color; the eight themes, Terminal and Hearth, Custom, following Omarchy, fonts, the look for everyone and the accent ramp; the app's icon.

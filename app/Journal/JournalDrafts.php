@@ -14,6 +14,7 @@ use App\Ledger\Source;
 use App\Models\JournalDraft;
 use App\Models\JournalDraftLine;
 use App\Models\LedgerEntry;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,8 +27,13 @@ use Illuminate\Support\Facades\DB;
  *
  * Every change writes one history line; posting writes two in one batch, one
  * for the entry (Posting's) and one for the draft. Each method joins the
- * caller's transaction when one is open and never commits on its own. There
- * are no screens yet.
+ * caller's transaction when one is open and never commits on its own.
+ *
+ * A draft started from the new-entry form keeps the form's key (form_key,
+ * unique): the same form sent twice, even by two requests at once, makes one
+ * draft. Posting a draft twice gives one entry: post() locks the draft's row
+ * (MySQL and MariaDB; SQLite lets one writer in at a time), and Posting is
+ * idempotent by the draft's source.
  *
  * A line is given as ['account_id' => ?int, 'amount_minor' => ?int,
  * 'contact_id' => ?int, 'memo' => ?string]; any part may be missing.
@@ -43,26 +49,50 @@ final class JournalDrafts
     public function __construct(private readonly Posting $posting) {}
 
     /**
-     * Start a draft.
+     * Start a draft; with a form key, or return the draft that form already made.
      *
      * @param  list<array{account_id?: int|null, amount_minor?: int|null, contact_id?: int|null, memo?: string|null}>  $lines
      */
-    public function create(?string $date, ?string $memo, array $lines): JournalDraft
+    public function create(?string $date, ?string $memo, array $lines, ?string $formKey = null): JournalDraft
     {
-        return DB::transaction(function () use ($date, $memo, $lines): JournalDraft {
-            $draft = JournalDraft::query()->create([
-                'entry_date' => $date,
-                'memo' => $memo,
-                'version' => 1,
-                'posted_entry_id' => null,
-                'created_by' => auth()->id(),
-            ]);
+        // The same form sent again (a double click, a retried request): the draft it made already.
+        if ($formKey !== null && ($existing = $this->byFormKey($formKey)) !== null) {
+            return $existing;
+        }
 
-            $this->writeLines($draft, $lines);
-            History::record(Action::DRAFT_CREATED, Action::SUBJECT_DRAFT, $draft->id, null, $this->describe($draft));
+        try {
+            // Its own transaction, or a savepoint inside the caller's: a refused insert is rolled
+            // back on its own, so the caller's transaction stays usable on every engine.
+            return DB::transaction(function () use ($date, $memo, $lines, $formKey): JournalDraft {
+                $draft = JournalDraft::query()->create([
+                    'entry_date' => $date,
+                    'memo' => $memo,
+                    'version' => 1,
+                    'posted_entry_id' => null,
+                    'created_by' => auth()->id(),
+                    'form_key' => $formKey,
+                ]);
 
-            return $draft;
-        });
+                $this->writeLines($draft, $lines);
+                History::record(Action::DRAFT_CREATED, Action::SUBJECT_DRAFT, $draft->id, null, $this->describe($draft));
+
+                return $draft;
+            });
+        } catch (UniqueConstraintViolationException $collision) {
+            // Two requests with the same form at the same moment: the other one's insert won, and its draft
+            // is the answer. Nothing of this one was written.
+            return ($formKey !== null ? $this->byFormKey($formKey) : null) ?? throw $collision;
+        }
+    }
+
+    /**
+     * The draft a new-entry form made, if any. A locking read, so on MySQL and
+     * MariaDB it sees a row another request has just committed, even inside an
+     * older transaction.
+     */
+    public function byFormKey(string $formKey): ?JournalDraft
+    {
+        return JournalDraft::query()->where('form_key', $formKey)->sharedLock()->first();
     }
 
     /**
@@ -180,11 +210,11 @@ final class JournalDrafts
 
             foreach ($draft->lines()->get() as $index => $line) {
                 if ($line->account_id === null) {
-                    $refusals[] = Refusal::of(Reasons::UNKNOWN_ACCOUNT, sprintf('Line %d names no account.', $index + 1));
+                    $refusals[] = Refusal::of(Reasons::UNKNOWN_ACCOUNT, sprintf('Line %d names no account.', $index + 1), $index + 1);
                 }
 
                 if ($line->amount_minor === null) {
-                    $refusals[] = Refusal::of(Reasons::ZERO_AMOUNT, sprintf('Line %d has no amount.', $index + 1));
+                    $refusals[] = Refusal::of(Reasons::ZERO_AMOUNT, sprintf('Line %d has no amount.', $index + 1), $index + 1);
                 }
 
                 $lines[] = new LineInput($line->account_id ?? 0, $line->amount_minor ?? 0, $line->contact_id, $line->memo);

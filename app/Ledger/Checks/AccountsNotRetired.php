@@ -36,7 +36,7 @@ final class AccountsNotRetired implements PostingCheck
                     $account->code,
                     $account->name,
                     $retiredOn,
-                ));
+                ), PostingContext::lineNo($index));
             }
         }
 

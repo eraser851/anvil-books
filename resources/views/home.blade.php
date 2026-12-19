@@ -1,13 +1,12 @@
 @extends('anvil-ui::layouts.app')
 
 {{--
-    Home (HomeController): where the books stand, then the first steps. The business's
+    Home (HomeController) before anything is posted: where the books stand, then the first steps. The business's
     name is in the top line, so the title is the page's own name, as the mockups draw it.
       entries        how many entries are posted
       accounts       how many accounts the chart has
       closedThrough  the date the books are closed through (YYYY-MM-DD), or null
-      steps          the first steps: title, text, route, button, exists (whether its page does)
-      stepsWaiting   whether a step's page is not built yet
+      steps          the first steps: title, text, route, button, exists (whether this person may open its page)
 --}}
 
 @use('Anvil\Ui\Icon')
@@ -88,12 +87,6 @@
                     </li>
                 @endforeach
             </ol>
-            @if ($stepsWaiting)
-                <div class="notice info card-foot" role="status">
-                    <strong>Pre-release</strong>
-                    The pages for these steps (the journal, accounts, contacts and reports) come in the next versions. Each step gets its button when its page is ready. Setup, sign-in and Settings work now.
-                </div>
-            @endif
         </section>
     </div>
 @endsection

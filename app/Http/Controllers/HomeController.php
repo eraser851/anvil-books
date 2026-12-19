@@ -2,27 +2,34 @@
 
 namespace App\Http\Controllers;
 
+use Anvil\Core\Clock;
+use Anvil\Core\Money;
 use Anvil\Platform\Backup\KeyCopy;
+use App\Ledger\Balances;
+use App\Ledger\FiscalYear;
+use App\Ledger\LedgerCheckRecord;
 use App\Ledger\Lock;
+use App\Ledger\Reports\ByContact;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
+use App\Models\LockChange;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Route;
 
 /**
- * The first page after signing in: Home, as the approved 0.6 mockups draw it for a
- * new install (mockups/books-0.6, home-new). Three small cards say where the books
- * stand (the entries posted, the accounts in the chart, the date the books are closed
- * through), then the three first steps.
+ * The first page after signing in: Home, as the approved 0.6 mockups draw it.
  *
- * A step's button shows only once its page exists, so Home never links to a page
- * that is not built: the ledger's screens give these route names to their pages,
- * "opening" (the opening balances), "contacts" and "journal.create" (a new journal
- * entry). Until then the step is listed without a button, and a notice says the
- * pages are on their way.
+ * Before anything is posted (mockups/books-0.6, home-new): three small cards
+ * say where the books stand (the entries posted, the accounts in the chart, the
+ * date the books are closed through), then the three first steps, each with
+ * the button of its page when this person may use it.
+ *
+ * Once entries are posted, to someone who may see the books (home): the lock
+ * date, the entries dated this month, the first bank account's balance, the
+ * ledger check's last result, who owes the business and whom it owes, and
+ * the latest entries. Every figure is read from the ledger's own services.
  *
  * The owner (and no one else) is reminded here about backups until they are
  * set up: no backup key yet, or a key file whose copy has not been confirmed
@@ -31,40 +38,85 @@ use Illuminate\Support\Facades\Route;
  */
 class HomeController extends Controller
 {
-    /** The first steps, in order: words, and the route and button of its page. */
+    /** The first steps, in order: words, the route and button of its page, and the gate that opens it. */
     private const FIRST_STEPS = [
         [
             'title' => 'Enter your opening balances',
             'text' => 'Your books start on the date of the opening entry, usually the first day of your fiscal year. Every balance you bring from before goes into that one entry.',
             'route' => 'opening',
             'button' => 'Opening balances',
+            'gate' => 'view-books',
         ],
         [
             'title' => 'Add your customers and vendors',
             'text' => 'A line on receivables or payables names one, so you can see who owes what.',
             'route' => 'contacts',
             'button' => 'Contacts',
+            'gate' => 'view-books',
         ],
         [
             'title' => 'Post your first journal entry',
             'text' => 'Date, memo, and two or more lines whose debits equal their credits.',
             'route' => 'journal.create',
             'button' => 'New journal entry',
+            'gate' => 'post-entries',
         ],
     ];
 
     public function __invoke(KeyCopy $copy, Lock $lock): View
     {
-        $steps = array_map(static fn (array $step): array => [...$step, 'exists' => Route::has($step['route'])], self::FIRST_STEPS);
+        $entries = self::orNothing(static fn (): int => LedgerEntry::query()->count()) ?? 0;
+        $closedThrough = self::orNothing(static fn (): ?string => $lock->closedThrough());
+        $backupReminder = Gate::allows('manage-backups') ? $copy->reminder() : null;
+
+        if ($entries > 0 && Gate::allows('view-books')) {
+            return view('home-figures', $this->figures($closedThrough) + ['backupReminder' => $backupReminder]);
+        }
+
+        $steps = array_map(static fn (array $step): array => [...$step, 'exists' => Gate::allows($step['gate'])], self::FIRST_STEPS);
 
         return view('home', [
-            'entries' => self::orNothing(static fn (): int => LedgerEntry::query()->count()) ?? 0,
+            'entries' => $entries,
             'accounts' => self::orNothing(static fn (): int => LedgerAccount::query()->count()) ?? 0,
-            'closedThrough' => self::orNothing(static fn (): ?string => $lock->closedThrough()),
+            'closedThrough' => $closedThrough,
             'steps' => $steps,
-            'stepsWaiting' => in_array(false, array_column($steps, 'exists'), true),
-            'backupReminder' => Gate::allows('manage-backups') ? $copy->reminder() : null,
+            'backupReminder' => $backupReminder,
         ]);
+    }
+
+    /**
+     * What Home shows once entries are posted (mockups/books-0.6, home).
+     *
+     * @return array<string, mixed>
+     */
+    private function figures(?string $closedThrough): array
+    {
+        $today = Clock::date();
+        $monthStart = substr($today, 0, 8).'01';
+        $lastChange = LockChange::query()->orderByDesc('id')->first();
+        $thisMonth = LedgerEntry::query()->whereBetween('entry_date', [$monthStart, $today])->orderBy('entry_date')->orderBy('id')->get(['id', 'number']);
+        $bank = LedgerAccount::query()->where('subtype', 'bank')->whereNull('retired_at')->orderBy('code')->first();
+        $balances = app(Balances::class)->asOf($today);
+        $latest = LedgerEntry::query()->orderByDesc('id')->limit(3)->get();
+        $totals = [];
+
+        foreach ($latest as $entry) {
+            $totals[$entry->id] = Money::ofMinor((int) $entry->lines()->where('amount_minor', '>', 0)->sum('amount_minor'));
+        }
+
+        return [
+            'today' => $today,
+            'closedThrough' => $closedThrough,
+            'lastChange' => $lastChange,
+            'yearClosed' => $closedThrough !== null && $lastChange?->kind === LockChange::YEAR_CLOSE && app(FiscalYear::class)->isYearEnd($closedThrough) ? $lastChange->fiscal_year : null,
+            'thisMonth' => $thisMonth,
+            'bank' => $bank,
+            'bankBalance' => $bank === null ? null : ($balances[$bank->id] ?? Money::zero()),
+            'check' => app(LedgerCheckRecord::class)->last(),
+            'byContact' => app(ByContact::class)->on($today),
+            'latest' => $latest,
+            'totals' => $totals,
+        ];
     }
 
     /**

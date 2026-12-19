@@ -200,7 +200,9 @@ return [
     |
     | "navigation": the rail of the shared layout (App\Support\Navigation).
     | "settings_navigation": the list of Settings pages at the top of each one.
-    | "general": the books' own part of Settings > General (currency and fiscal year).
+    | "general": the books' own part of Settings > General (currency, fiscal year
+    | and the books' start date).
+    | "about": the books' own part of Settings > About (the ledger check).
     |
     */
 
@@ -208,6 +210,7 @@ return [
         'navigation' => 'partials.navigation',
         'settings_navigation' => 'partials.settings-navigation',
         'general' => 'settings.books-general',
+        'about' => 'settings.books-about',
     ],
 
     /*

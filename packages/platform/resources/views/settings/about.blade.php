@@ -23,6 +23,11 @@
 
 @section('content')
     <div class="stack-lg">
+        {{-- The product's own part, above this install's facts: the view config('anvil.views.about') names, if any. --}}
+        @if (config('anvil.views.about') !== null)
+            @include(config('anvil.views.about'))
+        @endif
+
         <section class="panel" aria-labelledby="about-title">
             <div class="panel-heading">
                 <div>
