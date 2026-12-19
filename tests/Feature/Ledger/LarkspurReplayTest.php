@@ -258,7 +258,8 @@ class LarkspurReplayTest extends TestCase
             $fromYear = $year['lock_changes'][$index];
 
             $this->assertSame([$want['kind'], $want['closed_through'], $want['fiscal_year'], $want['reason'], $want['changed_on']], [$row->kind, $row->closed_through, $row->fiscal_year, $row->reason, $row->changed_at->format('Y-m-d')], $want['key']);
-            $this->assertSame($fromYear['checklist'], $row->checklist, "{$want['key']}'s checklist");
+            // The checklist is a JSON column, and MySQL hands a JSON object back with its keys in its own order: the keys are sorted here, the values still compared exactly.
+            $this->assertSame($this->keysSorted($fromYear['checklist']), $this->keysSorted($row->checklist), "{$want['key']}'s checklist");
             $this->assertSame($want['closed_through_before'], $history->old_values['closed_through'], "{$want['key']}: closed through before");
             $this->assertSame(1, (int) $row->changed_by);
 
@@ -309,5 +310,18 @@ class LarkspurReplayTest extends TestCase
         ksort($balances, SORT_STRING);
 
         return $balances;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $values
+     * @return array<string, mixed>|null
+     */
+    private function keysSorted(?array $values): ?array
+    {
+        if ($values !== null) {
+            ksort($values, SORT_STRING);
+        }
+
+        return $values;
     }
 }

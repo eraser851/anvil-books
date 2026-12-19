@@ -13,8 +13,21 @@ use Tests\TestCase;
  */
 class NavigationTest extends TestCase
 {
+    /**
+     * The person a test starts with has id 1 and is in no database. Whether that
+     * counts as the owner depends on what the users table holds, and on a test
+     * database shared with other tests an account 1 may be there. These two tests
+     * are about someone who is not the owner, so they say so: every gate refuses.
+     */
+    private function nobodyIsTheOwner(): void
+    {
+        Gate::before(static fn (): bool => false);
+    }
+
     public function test_someone_who_may_not_see_the_books_gets_home_and_settings_only(): void
     {
+        $this->nobodyIsTheOwner();
+
         $this->assertSame(['Home'], array_column((new Navigation)->destinations(), 'label'));
         $this->assertSame('Settings', (new Navigation)->settings()['label']);
 
@@ -38,6 +51,8 @@ class NavigationTest extends TestCase
 
     public function test_settings_is_current_on_every_settings_page_and_lists_its_pages(): void
     {
+        $this->nobodyIsTheOwner();
+
         $html = $this->get('/settings/appearance')
             ->assertOk()
             ->assertSee('<nav class="on-this-page settings-nav" aria-label="Settings">', false)
