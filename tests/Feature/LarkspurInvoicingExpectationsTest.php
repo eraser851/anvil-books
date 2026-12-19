@@ -51,7 +51,7 @@ class LarkspurInvoicingExpectationsTest extends TestCase
         // breaks exactly the rules it names.
         $checks = self::expected()['checks'];
 
-        $this->assertSame(1555, $checks['total']);
+        $this->assertSame(1769, $checks['total']);
         $this->assertSame([], $checks['failed']);
     }
 
@@ -96,6 +96,7 @@ class LarkspurInvoicingExpectationsTest extends TestCase
         $start = $v['setup']['invoicing_start_date'];
         $dayBefore = (new DateTimeImmutable($start))->modify('-1 day')->format('Y-m-d');
         $yearExpected = json_decode((string) file_get_contents(base_path('tests/Support/LarkspurYear/expected.json')), true, 512, JSON_THROW_ON_ERROR);
+        // Carried-in credits are taken off: each customer's carried-in invoices less its carried-in credits.
         $byCustomer = [];
         $docs = [];
         foreach ($v['setup']['carried_in'] as $ci) {
@@ -105,7 +106,22 @@ class LarkspurInvoicingExpectationsTest extends TestCase
             $byCustomer[$contacts[$ci['contact']]['name']] = ($byCustomer[$contacts[$ci['contact']]['name']] ?? 0) + $ci['amount'];
             $docs[$ci['key']] = 'invoice';
         }
-        $this->assertSame($yearExpected['receivables'][$dayBefore]['by_contact'], $byCustomer);
+        foreach ($v['setup']['carried_in_credits'] as $cc) {
+            $this->assertArrayHasKey($cc['contact'], $customers);
+            $this->assertLessThan($start, $cc['date']);
+            $this->assertGreaterThan(0, $cc['amount']);
+            $byCustomer[$contacts[$cc['contact']]['name']] -= $cc['amount'];
+        }
+        $this->assertSame($yearExpected['receivables'][$dayBefore]['by_contact'], array_filter($byCustomer));
+
+        // Every customer has an invented address and an email ending in .test; the business has an address.
+        $this->assertSame($y['business']['name'], $v['setup']['business']['name']);
+        $this->assertNotSame('', trim($v['setup']['business']['address']));
+        $this->assertSame(array_keys($customers), array_column($v['setup']['contact_details'], 'contact'));
+        foreach ($v['setup']['contact_details'] as $cd) {
+            $this->assertNotSame('', trim($cd['address']));
+            $this->assertStringEndsWith('.test', $cd['email']);
+        }
 
         // Events: keys unique, done in order, dated from the invoicing start; lines well written; every document named exists already.
         $types = ['invoice', 'payment', 'apply_credit', 'refund', 'credit_note', 'void', 'write_off', 'journal', 'tax_rate'];
@@ -220,12 +236,14 @@ class LarkspurInvoicingExpectationsTest extends TestCase
         // CN-0001: the returned part 23.80 and the invoice's whole tax 1.90: 25.70.
         $this->assertSame([2380, 190, 2570, 'INV-1047'], [$e['credit_notes'][0]['subtotal'], $e['credit_notes'][0]['tax'], $e['credit_notes'][0]['total'], $e['credit_notes'][0]['invoice']]);
 
-        // Numbers: 27 new entries J-0112 to J-0138; INV-1045 to INV-1054 and CN-0001, no gap.
-        $this->assertSame([112, 27, 139, 'J-0112', 'J-0138'], [$e['counts']['entries_before'], $e['counts']['entries_posted'], $e['counts']['entries'], $e['counts']['first_new_entry'], $e['counts']['last_new_entry']]);
+        // Numbers: 29 new entries J-0112 to J-0140; INV-1045 to INV-1054 and CN-0001, no gap.
+        $this->assertSame([112, 29, 141, 'J-0112', 'J-0140'], [$e['counts']['entries_before'], $e['counts']['entries_posted'], $e['counts']['entries'], $e['counts']['first_new_entry'], $e['counts']['last_new_entry']]);
         $this->assertSame(['count' => 10, 'first' => 'INV-1045', 'last' => 'INV-1054'], $e['numbering']['invoice']);
         $this->assertSame(['count' => 1, 'first' => 'CN-0001', 'last' => 'CN-0001'], $e['numbering']['credit_note']);
         $this->assertSame(['J-0112', 'J-0119', 'J-0120', 'J-0121', 'J-0127', 'J-0137', 'J-0138'], [$inv['INV-1045']['entry'], $inv['INV-1049']['entry'], $inv['INV-1049']['void']['entry'], $inv['INV-1050']['entry'], $inv['INV-1048']['void']['entry'], $e['entries'][25]['number'], $e['entries'][26]['number']]);
-        $this->assertSame(['invoice' => 10, 'customer_payment' => 10, 'reversal' => 3, 'credit_note' => 1, 'customer_refund' => 1, 'journal' => 1, 'write_off' => 1], $e['counts']['by_kind']);
+        $this->assertSame(['invoice' => 10, 'customer_payment' => 12, 'reversal' => 3, 'credit_note' => 1, 'customer_refund' => 1, 'journal' => 1, 'write_off' => 1], $e['counts']['by_kind']);
+        // Five carried-in invoices are rows 1 to 5, so INV-1045 is invoice 6; the carried-in credit is credit note row 1, so CN-0001 is row 2.
+        $this->assertSame([6, ['type' => 'invoice', 'id' => 6, 'event' => 'issued'], 2, ['type' => 'credit_note', 'id' => 2, 'event' => 'issued']], [$inv['INV-1045']['id'], $e['entries'][0]['source'], $e['credit_notes'][0]['id'], $e['entries'][11]['source']]);
         // The void of INV-1048 (February 18, in closed books) is dated March 16 and reverses J-0117.
         $by = array_column($e['entries'], null, 'number');
         $this->assertSame(['2027-03-16', 'J-0117', ['type' => 'ledger_entry', 'id' => 118, 'event' => 'reversed']], [$by['J-0127']['date'], $by['J-0127']['reverses'], $by['J-0127']['source']]);
@@ -244,12 +262,13 @@ class LarkspurInvoicingExpectationsTest extends TestCase
         $this->assertSame(211980 + 37034 - 103034 + 106500 + 22071 - 16500 + 33000 - 100000 + 37320 - 37320 + 20820, $e['receivables']['2027-02-28']['total']);
         // March 31: Hollis 299.80 + 1,065.00; Lindqvist 194.83; Pinecrest 155.00.
         $this->assertSame(['Hollis Academy of Music' => 136480, 'Ravi and Mei Lindqvist' => 19483, 'Pinecrest Senior Living' => 15500], $e['receivables']['2027-03-31']['by_contact']);
-        // April 30: 1,563.36: Hollis 1,364.80 and Okafor 198.56.
-        $this->assertSame(['Hollis Academy of Music' => 136480, 'Tamsin Okafor' => 19856], $e['receivables']['2027-04-30']['by_contact']);
-        $this->assertSame(156336, 136480 + 19856);
-        // Aging on April 30: current 198.56; 31 to 60 days 1,065.00; 61 to 90 days 299.80 (exactly 90 days past due).
+        // April 30: 763.36: Hollis 1,364.80 less its two payments of April 29 (300.00 and 500.00) = 564.80, and Okafor 198.56.
+        $this->assertSame(['Hollis Academy of Music' => 56480, 'Tamsin Okafor' => 19856], $e['receivables']['2027-04-30']['by_contact']);
+        $this->assertSame(76336, 136480 - 30000 - 50000 + 19856);
+        // Aging on April 30: current 198.56; 31 to 60 days 1,065.00 - 400.00 - 250.00 = 415.00; 61 to 90 days 299.80
+        // (exactly 90 days past due); Hollis's credit (150.00): 300.00 + 100.00 kept, less 250.00 applied.
         $t = $e['aging']['2027-04-30']['totals'];
-        $this->assertSame([19856, 0, 106500, 29980, 0, 0, 156336], [$t['current'], $t['1-30'], $t['31-60'], $t['61-90'], $t['over-90'], $t['credit'], $t['total']]);
+        $this->assertSame([19856, 0, 106500 - 40000 - 25000, 29980, 0, -(30000 + 10000 - 25000), 76336], [$t['current'], $t['1-30'], $t['31-60'], $t['61-90'], $t['over-90'], $t['credit'], $t['total']]);
         $this->assertSame(90, array_column($e['aging']['2027-04-30']['invoices'], 'days_past_due', 'number')['1042']);
         // Aging on March 31 and February 28.
         $this->assertSame([15500 + 19483, 106500, 29980], [$e['aging']['2027-03-31']['totals']['current'], $e['aging']['2027-03-31']['totals']['1-30'], $e['aging']['2027-03-31']['totals']['31-60']]);
@@ -289,11 +308,11 @@ class LarkspurInvoicingExpectationsTest extends TestCase
         // April 30: assets 25,886.69 = liabilities 4,409.70 + equity 21,476.99.
         $bs = $e['balance_sheets']['2027-04-30'];
         $this->assertSame([2588669, 440970, 2147699], [$bs['total_assets'], $bs['total_liabilities'], $bs['total_equity']]);
-        $this->assertSame(470243 + 384577 + 608513 + 156336 + 1500000 - 531000, $bs['total_assets']);
+        $this->assertSame(470243 + 464577 + 608513 + 76336 + 1500000 - 531000, $bs['total_assets']);
         $this->assertSame(1819022 + 328677, $bs['total_equity']);
-        // Checking up 3,845.77 over the period.
-        $this->assertSame(103034 + 16500 + 100000 + 50000 + 19501 + 20820 + 60000 + 60000 - 60000 + 15500 - 15500 + 15500 - 778, 384577);
-        $this->assertSame(470243 + 384577, $e['ledgers']['2027-02-01 to 2027-04-30']['1010']['balance_after']);
+        // Checking up 4,645.77 over the period.
+        $this->assertSame(103034 + 16500 + 100000 + 50000 + 19501 + 20820 + 60000 + 60000 - 60000 + 15500 - 15500 + 15500 - 778 + 30000 + 50000, 464577);
+        $this->assertSame(470243 + 464577, $e['ledgers']['2027-02-01 to 2027-04-30']['1010']['balance_after']);
         $this->assertCount(89, $e['equation_by_day']['days']);
         $this->assertSame([2588669, 440970, 2147699], $e['equation_by_day']['days']['2027-04-30']);
     }
@@ -312,17 +331,55 @@ class LarkspurInvoicingExpectationsTest extends TestCase
         // Exempt sales: Hollis's felts, 75.00, in February.
         $this->assertSame(7500, $t['2027-02']['net']['exempt']);
 
-        // The cash basis: February 660.00 tuning (INV-1045, INV-1048) and 37.35 parts; March 940.00 tuning
-        // (-330.00 released, 165.00, 600.00, 505.00), 195.01 labor, 40.00 parts; April 155.00 tuning.
+        // The cash basis: February 660.00 tuning (INV-1045, and INV-1048 from the carried-in credit) and 37.35 parts;
+        // March 940.00 tuning (-330.00 released, 165.00, 600.00, 330.00 + 175.00), 195.01 labor, 40.00 parts;
+        // April 155.00 tuning and INV-1046's 400.00 and 250.00, each split by largest remainder.
         $c = $e['cash_basis']['periods'];
         $this->assertSame(['4010' => 66000, '4030' => 3735], $c['2027-02']['income']);
-        $this->assertSame(['4010' => -33000 + 16500 + 60000 + 50500, '4020' => 19501, '4030' => 4000], $c['2027-03']['income']);
-        $this->assertSame(['4010' => 15500], $c['2027-04']['income']);
-        // Carried-in receipts 660.00 + 165.00 + 495.00 in February, 500.00 in March; deposits +175.00, then -175.00.
-        $this->assertSame([132000, 50000, 17500, -17500], [$c['2027-02']['received_on_carried_in'], $c['2027-03']['received_on_carried_in'], $c['2027-02']['customer_deposits_change'], $c['2027-03']['customer_deposits_change']]);
+        $this->assertSame(['4010' => -33000 + 16500 + 60000 + 33000 + 17500, '4020' => 19501, '4030' => 4000], $c['2027-03']['income']);
+        $this->assertSame(['4010' => 15500 + 37183 + 23239, '4030' => 2817 + 1761], $c['2027-04']['income']);
+        // Carried-in receipts 660.00 + 165.00 + 330.00 + 495.00 in February, 500.00 in March; deposits +175.00 less the
+        // carried-in credit's 330.00 used in February, -175.00 in March, +150.00 in April.
+        $this->assertSame([165000, 50000, 17500 - 33000, -17500, 15000], [$c['2027-02']['received_on_carried_in'], $c['2027-03']['received_on_carried_in'], $c['2027-02']['customer_deposits_change'], $c['2027-03']['customer_deposits_change'], $c['2027-04']['customer_deposits_change']]);
         // Each month adds up to the money from customers.
-        $this->assertSame(66000 + 3735 + 299 + 132000 + 17500, $c['2027-02']['cash_from_customers']);
+        $this->assertSame(66000 + 3735 + 299 + 165000 + 17500 - 33000, $c['2027-02']['cash_from_customers']);
+        $this->assertSame(75922 + 4578 + 15000, $c['2027-04']['cash_from_customers']);
         $this->assertSame(103034 + 16500 + 100000, 219534);
+    }
+
+    public function test_the_decisions_of_december_19_by_hand(): void
+    {
+        $e = self::expected();
+        $inv = array_column($e['invoices'], null, 'number');
+
+        // The kept copies: the customer's billing details and the business's, as entered at setup.
+        $this->assertSame(['Westbrook Community Choir', "Westbrook Hall, 3 Chorister Row\nBrindlewick", 'treasurer@westbrook-choir.test', 'Larkspur Piano Service', "14 Larkspur Lane\nBrindlewick"], [$inv['INV-1045']['bill_to_name'], $inv['INV-1045']['bill_to_address'], $inv['INV-1045']['bill_to_email'], $inv['INV-1045']['seller_name'], $inv['INV-1045']['seller_address']]);
+        $this->assertSame(['Exemption certificate on file, January 2027', null], [$inv['INV-1046']['tax_exempt_note'], $inv['INV-1045']['tax_exempt_note']]);
+
+        // The carried-in credit: CI-0001, 330.00, Pinecrest, December 22, 2026; with carried-in 1038 (330.00) and 1044
+        // (495.00) it nets to the care home's 495.00 of receivables on January 31.
+        $ci = $e['carried_in_credits'][0];
+        $this->assertSame(['CI-0001', 33000, '2026-12-22', null], [$ci['number'], $ci['amount'], $ci['date'], $ci['entry']]);
+        $this->assertSame(['carried_in_invoices' => 33000 + 49500, 'carried_in_credits' => 33000, 'net' => 49500, 'receivables' => 49500, 'difference' => 0], $e['carried_in_check']['by_customer']['Pinecrest Senior Living']);
+        // Applied to INV-1048 on February 18, released by its void on March 16, applied to INV-1052 on March 20.
+        $this->assertSame(['2027-01-31' => 33000, '2027-02-18' => 0, '2027-03-16' => 33000, '2027-03-20' => 0], $ci['unapplied_from']);
+        // January 31: the care home's row has 1038 in 31 to 60 days, 1044 in 1 to 30, and the credit apart.
+        $this->assertSame(['current' => 0, '1-30' => 49500, '31-60' => 33000, '61-90' => 0, 'over-90' => 0, 'credit' => -33000, 'total' => 49500], $e['aging']['2027-01-31']['by_customer']['Pinecrest Senior Living']);
+
+        // The part payment over two income accounts: 400.00 of INV-1046 (990.00 on 4010, 75.00 on 4030).
+        // 400.00 x 990/1,065 = 371.83098..., 400.00 x 75/1,065 = 28.16901...: 371.83 + 28.16 = 399.99, the cent to the larger remainder, 4030.
+        $apps = array_column($e['cash_basis']['applications'], null, 'application');
+        $this->assertSame(['4010' => 37183, '4030' => 2817], $apps[17]['split']);
+
+        // The tie: payments 11 and 12 are both dated April 29; the credit of April 30 is drawn from payment 11, recorded first.
+        // 250.00 x 990/1,065 = 232.394..., x 75/1,065 = 17.605...: 232.39 + 17.60, the cent to 4030.
+        // The other order would draw 100.00 of payment 12 (92.96 / 7.04) and 150.00 of payment 11 (139.44 / 10.56): 232.40 + 17.60.
+        $tie = $e['tie_cases'][0];
+        $this->assertSame(['apply-credit-hollis', ['4010' => 23239, '4030' => 1761], ['4010' => 9296 + 13944, '4030' => 704 + 1056]], [$tie['event'], $tie['by_the_rule']['cash_basis_by_account'], $tie['in_the_other_order']['cash_basis_by_account']]);
+        $this->assertSame(['payment 11'], array_column($tie['by_the_rule']['drawn'], 'from'));
+
+        // March's net sales tax is below zero and is shown as it is: 1.59 charged less 1.90 credited.
+        $this->assertSame(159 - 190, $e['sales_tax']['2027-03']['net']['tax']);
     }
 
     public function test_refusals_and_the_year_by_hand(): void
@@ -330,7 +387,7 @@ class LarkspurInvoicingExpectationsTest extends TestCase
         $e = self::expected();
         $np = array_column($e['not_posted'], null, 'key');
 
-        $this->assertCount(14, $np);
+        $this->assertCount(16, $np);
         $this->assertSame(['date_in_closed_books'], $np['issue-into-closed']['refused_because']);
         $this->assertSame('2027-02-28', $np['issue-into-closed']['closed_through_then']);
         $this->assertSame(['date_in_closed_books'], $np['payment-into-closed']['refused_because']);
@@ -345,6 +402,10 @@ class LarkspurInvoicingExpectationsTest extends TestCase
         $this->assertSame(['total_not_above_zero'], $np['zero-total']['refused_because']);
         $this->assertSame(['journal_to_receivables'], $np['journal-to-receivables']['refused_because']);
         $this->assertSame(['INV-1045', 'payment 1 (J-0113)'], [$np['issue-twice']['returns'], $np['payment-form-twice']['returns']]);
+        // Refused only because later dates count: on its own date each would pass.
+        $this->assertSame([['application_over_open_balance'], []], [$np['payment-before-the-credit-note']['refused_because'], $np['payment-before-the-credit-note']['refused_on_its_date_alone']]);
+        $this->assertSame([['credit_below_zero'], []], [$np['void-payment-before-its-refund']['refused_because'], $np['void-payment-before-its-refund']['refused_on_its_date_alone']]);
+        $this->assertSame(['credit_below_zero'], $np['void-refunded-payment']['refused_on_its_date_alone'], 'dated the day of the refund, it is refused either way');
 
         // The year is untouched: January 31, 2027 here is the year's own figure, and the carried-in check is zero for every customer.
         $year = json_decode((string) file_get_contents(base_path('tests/Support/LarkspurYear/expected.json')), true, 512, JSON_THROW_ON_ERROR);

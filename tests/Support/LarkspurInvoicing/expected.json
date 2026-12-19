@@ -2,21 +2,22 @@
     "about": "SYNTHETIC. What expectations.php works out from invoicing.json and ../LarkspurYear/year.json: Larkspur Piano Service's invoicing, February to April 2027, continuing the ledger fixture. Amounts in cents. Statements show an amount on its account's normal side; a negative amount is shown in brackets. Not edited by hand.",
     "counts": {
         "invoices_issued": 10,
-        "carried_in": 4,
+        "carried_in": 5,
+        "carried_in_credits": 1,
         "credit_notes": 1,
-        "payments": 10,
+        "payments": 12,
         "refunds": 1,
         "write_offs": 1,
         "voids": 3,
-        "applications": 14,
+        "applications": 18,
         "entries_before": 112,
-        "entries_posted": 27,
-        "entries": 139,
+        "entries_posted": 29,
+        "entries": 141,
         "first_new_entry": "J-0112",
-        "last_new_entry": "J-0138",
+        "last_new_entry": "J-0140",
         "by_kind": {
             "invoice": 10,
-            "customer_payment": 10,
+            "customer_payment": 12,
             "reversal": 3,
             "credit_note": 1,
             "customer_refund": 1,
@@ -24,35 +25,45 @@
             "write_off": 1
         },
         "lock_changes": 2,
-        "not_posted": 14,
-        "ledger_debits": 20332008,
+        "not_posted": 16,
+        "ledger_debits": 20412008,
         "year_figures_compared": 11492
     },
     "carried_in_check": {
         "on": "2027-01-31",
         "by_customer": {
             "Westbrook Community Choir": {
-                "carried_in": 66000,
+                "carried_in_invoices": 66000,
+                "carried_in_credits": 0,
+                "net": 66000,
                 "receivables": 66000,
                 "difference": 0
             },
             "Hollis Academy of Music": {
-                "carried_in": 79980,
+                "carried_in_invoices": 79980,
+                "carried_in_credits": 0,
+                "net": 79980,
                 "receivables": 79980,
                 "difference": 0
             },
             "Tamsin Okafor": {
-                "carried_in": 16500,
+                "carried_in_invoices": 16500,
+                "carried_in_credits": 0,
+                "net": 16500,
                 "receivables": 16500,
                 "difference": 0
             },
             "Ravi and Mei Lindqvist": {
-                "carried_in": 0,
+                "carried_in_invoices": 0,
+                "carried_in_credits": 0,
+                "net": 0,
                 "receivables": 0,
                 "difference": 0
             },
             "Pinecrest Senior Living": {
-                "carried_in": 49500,
+                "carried_in_invoices": 82500,
+                "carried_in_credits": 33000,
+                "net": 49500,
                 "receivables": 49500,
                 "difference": 0
             }
@@ -60,12 +71,12 @@
     },
     "numbering": {
         "journal": {
-            "count": 138,
+            "count": 140,
             "first": "J-0001",
-            "last": "J-0138",
+            "last": "J-0140",
             "this_period": [
                 "J-0112",
-                "J-0138"
+                "J-0140"
             ]
         },
         "invoice": {
@@ -91,8 +102,15 @@
             "terms_days": null,
             "draft": null,
             "copied_from": null,
+            "bill_to_name": "Westbrook Community Choir",
+            "bill_to_address": "Westbrook Hall, 3 Chorister Row\nBrindlewick",
+            "bill_to_email": "treasurer@westbrook-choir.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": null,
             "tax_rate_millionths": null,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [],
             "subtotal": 66000,
             "taxable": 0,
@@ -124,8 +142,15 @@
             "terms_days": null,
             "draft": null,
             "copied_from": null,
+            "bill_to_name": "Hollis Academy of Music",
+            "bill_to_address": "220 Conservatory Way\nMarrowvale",
+            "bill_to_email": "bursar@hollis-academy.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": null,
             "tax_rate_millionths": null,
             "tax_exempt": true,
+            "tax_exempt_note": "Exemption certificate on file, January 2027",
             "lines": [],
             "subtotal": 79980,
             "taxable": 0,
@@ -157,8 +182,15 @@
             "terms_days": null,
             "draft": null,
             "copied_from": null,
+            "bill_to_name": "Tamsin Okafor",
+            "bill_to_address": "7 Quillfeather Close\nBrindlewick",
+            "bill_to_email": "tamsin.okafor@mail.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": null,
             "tax_rate_millionths": null,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [],
             "subtotal": 16500,
             "taxable": 0,
@@ -190,8 +222,15 @@
             "terms_days": null,
             "draft": null,
             "copied_from": null,
+            "bill_to_name": "Pinecrest Senior Living",
+            "bill_to_address": "1 Pinecrest Drive\nOxbrindle",
+            "bill_to_email": "office@pinecrest-living.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": null,
             "tax_rate_millionths": null,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [],
             "subtotal": 49500,
             "taxable": 0,
@@ -214,6 +253,46 @@
         },
         {
             "id": 5,
+            "key": "ci-1038",
+            "kind": "carried_in",
+            "number": "1038",
+            "customer": "Pinecrest Senior Living",
+            "issue_date": "2026-11-30",
+            "due_date": "2026-12-30",
+            "terms_days": null,
+            "draft": null,
+            "copied_from": null,
+            "bill_to_name": "Pinecrest Senior Living",
+            "bill_to_address": "1 Pinecrest Drive\nOxbrindle",
+            "bill_to_email": "office@pinecrest-living.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": null,
+            "tax_rate_millionths": null,
+            "tax_exempt": false,
+            "tax_exempt_note": null,
+            "lines": [],
+            "subtotal": 33000,
+            "taxable": 0,
+            "exempt": 0,
+            "non_taxable": 0,
+            "tax": 0,
+            "total": 33000,
+            "entry": null,
+            "void": null,
+            "open_balance_from": {
+                "2027-01-31": 33000,
+                "2027-02-20": 0
+            },
+            "status_at_month_ends": {
+                "2027-01-31": "overdue",
+                "2027-02-28": "paid",
+                "2027-03-31": "paid",
+                "2027-04-30": "paid"
+            }
+        },
+        {
+            "id": 6,
             "key": "inv-1045",
             "kind": "invoice",
             "number": "INV-1045",
@@ -223,8 +302,15 @@
             "terms_days": 30,
             "draft": 1,
             "copied_from": null,
+            "bill_to_name": "Westbrook Community Choir",
+            "bill_to_address": "Westbrook Hall, 3 Chorister Row\nBrindlewick",
+            "bill_to_email": "treasurer@westbrook-choir.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -266,7 +352,7 @@
             }
         },
         {
-            "id": 6,
+            "id": 7,
             "key": "inv-1046",
             "kind": "invoice",
             "number": "INV-1046",
@@ -276,8 +362,15 @@
             "terms_days": 30,
             "draft": 2,
             "copied_from": null,
+            "bill_to_name": "Hollis Academy of Music",
+            "bill_to_address": "220 Conservatory Way\nMarrowvale",
+            "bill_to_email": "bursar@hollis-academy.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": true,
+            "tax_exempt_note": "Exemption certificate on file, January 2027",
             "lines": [
                 {
                     "line_no": 1,
@@ -309,7 +402,9 @@
             "entry": "J-0114",
             "void": null,
             "open_balance_from": {
-                "2027-02-10": 106500
+                "2027-02-10": 106500,
+                "2027-04-29": 66500,
+                "2027-04-30": 41500
             },
             "status_at_month_ends": {
                 "2027-02-28": "open",
@@ -318,7 +413,7 @@
             }
         },
         {
-            "id": 7,
+            "id": 8,
             "key": "inv-1047",
             "kind": "invoice",
             "number": "INV-1047",
@@ -328,8 +423,15 @@
             "terms_days": 30,
             "draft": 3,
             "copied_from": null,
+            "bill_to_name": "Tamsin Okafor",
+            "bill_to_address": "7 Quillfeather Close\nBrindlewick",
+            "bill_to_email": "tamsin.okafor@mail.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -372,7 +474,7 @@
             }
         },
         {
-            "id": 8,
+            "id": 9,
             "key": "inv-1048",
             "kind": "invoice",
             "number": "INV-1048",
@@ -382,8 +484,15 @@
             "terms_days": 30,
             "draft": 4,
             "copied_from": null,
+            "bill_to_name": "Pinecrest Senior Living",
+            "bill_to_address": "1 Pinecrest Drive\nOxbrindle",
+            "bill_to_email": "office@pinecrest-living.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -409,8 +518,7 @@
                 "reason": "Visit already billed; duplicate invoice."
             },
             "open_balance_from": {
-                "2027-02-18": 33000,
-                "2027-02-20": 0
+                "2027-02-18": 0
             },
             "status_at_month_ends": {
                 "2027-02-28": "paid",
@@ -419,7 +527,7 @@
             }
         },
         {
-            "id": 9,
+            "id": 10,
             "key": "inv-1049",
             "kind": "invoice",
             "number": "INV-1049",
@@ -429,8 +537,15 @@
             "terms_days": 30,
             "draft": 5,
             "copied_from": null,
+            "bill_to_name": "Ravi and Mei Lindqvist",
+            "bill_to_address": "41 Orchard Bend\nMarrowvale",
+            "bill_to_email": "lindqvist.family@mail.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -476,7 +591,7 @@
             }
         },
         {
-            "id": 10,
+            "id": 11,
             "key": "inv-1050",
             "kind": "invoice",
             "number": "INV-1050",
@@ -486,8 +601,15 @@
             "terms_days": 30,
             "draft": 6,
             "copied_from": "INV-1049",
+            "bill_to_name": "Ravi and Mei Lindqvist",
+            "bill_to_address": "41 Orchard Bend\nMarrowvale",
+            "bill_to_email": "lindqvist.family@mail.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -529,7 +651,7 @@
             }
         },
         {
-            "id": 11,
+            "id": 12,
             "key": "inv-1051",
             "kind": "invoice",
             "number": "INV-1051",
@@ -539,8 +661,15 @@
             "terms_days": 30,
             "draft": 7,
             "copied_from": null,
+            "bill_to_name": "Westbrook Community Choir",
+            "bill_to_address": "Westbrook Hall, 3 Chorister Row\nBrindlewick",
+            "bill_to_email": "treasurer@westbrook-choir.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -581,7 +710,7 @@
             }
         },
         {
-            "id": 12,
+            "id": 13,
             "key": "inv-1052",
             "kind": "invoice",
             "number": "INV-1052",
@@ -591,8 +720,15 @@
             "terms_days": 30,
             "draft": 8,
             "copied_from": null,
+            "bill_to_name": "Pinecrest Senior Living",
+            "bill_to_address": "1 Pinecrest Drive\nOxbrindle",
+            "bill_to_email": "office@pinecrest-living.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -623,7 +759,7 @@
             }
         },
         {
-            "id": 13,
+            "id": 14,
             "key": "inv-1053",
             "kind": "invoice",
             "number": "INV-1053",
@@ -633,8 +769,15 @@
             "terms_days": 30,
             "draft": 9,
             "copied_from": null,
+            "bill_to_name": "Ravi and Mei Lindqvist",
+            "bill_to_address": "41 Orchard Bend\nMarrowvale",
+            "bill_to_email": "lindqvist.family@mail.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -675,7 +818,7 @@
             }
         },
         {
-            "id": 14,
+            "id": 15,
             "key": "inv-1054",
             "kind": "invoice",
             "number": "INV-1054",
@@ -685,8 +828,15 @@
             "terms_days": 30,
             "draft": 10,
             "copied_from": null,
+            "bill_to_name": "Tamsin Okafor",
+            "bill_to_address": "7 Quillfeather Close\nBrindlewick",
+            "bill_to_email": "tamsin.okafor@mail.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 82500,
             "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -725,16 +875,50 @@
             }
         }
     ],
-    "credit_notes": [
+    "carried_in_credits": [
         {
             "id": 1,
+            "key": "ci-credit-pinecrest",
+            "kind": "carried_in",
+            "number": "CI-0001",
+            "customer": "Pinecrest Senior Living",
+            "date": "2026-12-22",
+            "amount": 33000,
+            "reason": "Paid ahead: the care home's check of December 22, 2026, sent for the winter visits.",
+            "bill_to_name": "Pinecrest Senior Living",
+            "bill_to_address": "1 Pinecrest Drive\nOxbrindle",
+            "bill_to_email": "office@pinecrest-living.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_exempt": false,
+            "tax_exempt_note": null,
+            "entry": null,
+            "unapplied_from": {
+                "2027-01-31": 33000,
+                "2027-02-18": 0,
+                "2027-03-16": 33000,
+                "2027-03-20": 0
+            }
+        }
+    ],
+    "credit_notes": [
+        {
+            "id": 2,
             "key": "cn-okafor",
             "number": "CN-0001",
             "customer": "Tamsin Okafor",
             "invoice": "INV-1047",
             "date": "2027-03-05",
             "reason": "Damper part returned unused.",
+            "bill_to_name": "Tamsin Okafor",
+            "bill_to_address": "7 Quillfeather Close\nBrindlewick",
+            "bill_to_email": "tamsin.okafor@mail.test",
+            "seller_name": "Larkspur Piano Service",
+            "seller_address": "14 Larkspur Lane\nBrindlewick",
+            "tax_rate_name": "Sales tax",
             "tax_rate_millionths": 80000,
+            "tax_exempt": false,
+            "tax_exempt_note": null,
             "lines": [
                 {
                     "line_no": 1,
@@ -890,6 +1074,32 @@
             "kept_as_credit": false,
             "entry": "J-0136",
             "void": null
+        },
+        {
+            "id": 11,
+            "key": "pay-hollis-building",
+            "customer": "Hollis Academy of Music",
+            "date": "2027-04-29",
+            "amount": 30000,
+            "method": "bank_transfer",
+            "reference": "Transfer 0429-1",
+            "account": "1010",
+            "kept_as_credit": true,
+            "entry": "J-0139",
+            "void": null
+        },
+        {
+            "id": 12,
+            "key": "pay-hollis-music",
+            "customer": "Hollis Academy of Music",
+            "date": "2027-04-29",
+            "amount": 50000,
+            "method": "bank_transfer",
+            "reference": "Transfer 0429-2",
+            "account": "1010",
+            "kept_as_credit": true,
+            "entry": "J-0140",
+            "void": null
         }
     ],
     "refunds": [
@@ -986,6 +1196,26 @@
         },
         {
             "id": 4,
+            "date": "2027-02-18",
+            "invoice": "INV-1048",
+            "from_type": "credit_note",
+            "from": "CI-0001",
+            "amount": 33000,
+            "reason": null,
+            "releases": null
+        },
+        {
+            "id": 5,
+            "date": "2027-02-20",
+            "invoice": "1038",
+            "from_type": "payment",
+            "from": "payment 3",
+            "amount": 33000,
+            "reason": null,
+            "releases": null
+        },
+        {
+            "id": 6,
             "date": "2027-02-20",
             "invoice": "1044",
             "from_type": "payment",
@@ -995,17 +1225,7 @@
             "releases": null
         },
         {
-            "id": 5,
-            "date": "2027-02-20",
-            "invoice": "INV-1048",
-            "from_type": "payment",
-            "from": "payment 3",
-            "amount": 33000,
-            "reason": null,
-            "releases": null
-        },
-        {
-            "id": 6,
+            "id": 7,
             "date": "2027-03-03",
             "invoice": "1042",
             "from_type": "payment",
@@ -1015,7 +1235,7 @@
             "releases": null
         },
         {
-            "id": 7,
+            "id": 8,
             "date": "2027-03-05",
             "invoice": "INV-1047",
             "from_type": "credit_note",
@@ -1025,7 +1245,7 @@
             "releases": null
         },
         {
-            "id": 8,
+            "id": 9,
             "date": "2027-03-08",
             "invoice": "INV-1047",
             "from_type": "payment",
@@ -1035,7 +1255,7 @@
             "releases": null
         },
         {
-            "id": 9,
+            "id": 10,
             "date": "2027-03-10",
             "invoice": "INV-1050",
             "from_type": "payment",
@@ -1045,17 +1265,17 @@
             "releases": null
         },
         {
-            "id": 10,
+            "id": 11,
             "date": "2027-03-16",
             "invoice": "INV-1048",
-            "from_type": "payment",
-            "from": "payment 3",
+            "from_type": "credit_note",
+            "from": "CI-0001",
             "amount": -33000,
             "reason": "invoice voided",
-            "releases": 5
+            "releases": 4
         },
         {
-            "id": 11,
+            "id": 12,
             "date": "2027-03-18",
             "invoice": "INV-1051",
             "from_type": "payment",
@@ -1065,17 +1285,27 @@
             "releases": null
         },
         {
-            "id": 12,
+            "id": 13,
             "date": "2027-03-20",
             "invoice": "INV-1052",
-            "from_type": "payment",
-            "from": "payment 3",
-            "amount": 50500,
+            "from_type": "credit_note",
+            "from": "CI-0001",
+            "amount": 33000,
             "reason": null,
             "releases": null
         },
         {
-            "id": 13,
+            "id": 14,
+            "date": "2027-03-20",
+            "invoice": "INV-1052",
+            "from_type": "payment",
+            "from": "payment 3",
+            "amount": 17500,
+            "reason": null,
+            "releases": null
+        },
+        {
+            "id": 15,
             "date": "2027-04-10",
             "invoice": "INV-1052",
             "from_type": "payment",
@@ -1085,12 +1315,32 @@
             "releases": null
         },
         {
-            "id": 14,
+            "id": 16,
             "date": "2027-04-28",
             "invoice": "INV-1053",
             "from_type": "write_off",
             "from": "write-off 1",
             "amount": 19483,
+            "reason": null,
+            "releases": null
+        },
+        {
+            "id": 17,
+            "date": "2027-04-29",
+            "invoice": "INV-1046",
+            "from_type": "payment",
+            "from": "payment 12",
+            "amount": 40000,
+            "reason": null,
+            "releases": null
+        },
+        {
+            "id": 18,
+            "date": "2027-04-30",
+            "invoice": "INV-1046",
+            "from_type": "payment",
+            "from": "payment 11",
+            "amount": 25000,
             "reason": null,
             "releases": null
         }
@@ -1105,7 +1355,7 @@
             "posted_on": "2027-02-03",
             "source": {
                 "type": "invoice",
-                "id": 5,
+                "id": 6,
                 "event": "issued"
             },
             "memo": "Invoice INV-1045, Westbrook Community Choir",
@@ -1187,7 +1437,7 @@
             "posted_on": "2027-02-10",
             "source": {
                 "type": "invoice",
-                "id": 6,
+                "id": 7,
                 "event": "issued"
             },
             "memo": "Invoice INV-1046, Hollis Academy of Music",
@@ -1228,7 +1478,7 @@
             "posted_on": "2027-02-12",
             "source": {
                 "type": "invoice",
-                "id": 7,
+                "id": 8,
                 "event": "issued"
             },
             "memo": "Invoice INV-1047, Tamsin Okafor",
@@ -1310,7 +1560,7 @@
             "posted_on": "2027-02-18",
             "source": {
                 "type": "invoice",
-                "id": 8,
+                "id": 9,
                 "event": "issued"
             },
             "memo": "Invoice INV-1048, Pinecrest Senior Living",
@@ -1378,7 +1628,7 @@
             "posted_on": "2027-02-22",
             "source": {
                 "type": "invoice",
-                "id": 9,
+                "id": 10,
                 "event": "issued"
             },
             "memo": "Invoice INV-1049, Ravi and Mei Lindqvist",
@@ -1474,7 +1724,7 @@
             "posted_on": "2027-02-24",
             "source": {
                 "type": "invoice",
-                "id": 10,
+                "id": 11,
                 "event": "issued"
             },
             "memo": "Invoice INV-1050, Ravi and Mei Lindqvist",
@@ -1556,7 +1806,7 @@
             "posted_on": "2027-03-05",
             "source": {
                 "type": "credit_note",
-                "id": 1,
+                "id": 2,
                 "event": "issued"
             },
             "memo": "Credit note CN-0001 on INV-1047, Tamsin Okafor",
@@ -1665,7 +1915,7 @@
             "posted_on": "2027-03-14",
             "source": {
                 "type": "invoice",
-                "id": 11,
+                "id": 12,
                 "event": "issued"
             },
             "memo": "Invoice INV-1051, Westbrook Community Choir",
@@ -1801,7 +2051,7 @@
             "posted_on": "2027-03-20",
             "source": {
                 "type": "invoice",
-                "id": 12,
+                "id": 13,
                 "event": "issued"
             },
             "memo": "Invoice INV-1052, Pinecrest Senior Living",
@@ -1869,7 +2119,7 @@
             "posted_on": "2027-03-25",
             "source": {
                 "type": "invoice",
-                "id": 13,
+                "id": 14,
                 "event": "issued"
             },
             "memo": "Invoice INV-1053, Ravi and Mei Lindqvist",
@@ -1917,7 +2167,7 @@
             "posted_on": "2027-04-02",
             "source": {
                 "type": "invoice",
-                "id": 14,
+                "id": 15,
                 "event": "issued"
             },
             "memo": "Invoice INV-1054, Tamsin Okafor",
@@ -2125,6 +2375,74 @@
                 }
             ],
             "document": null
+        },
+        {
+            "id": 140,
+            "key": "pay-hollis-building",
+            "number": "J-0139",
+            "kind": "customer_payment",
+            "date": "2027-04-29",
+            "posted_on": "2027-04-29",
+            "source": {
+                "type": "customer_payment",
+                "id": 11,
+                "event": "received"
+            },
+            "memo": "Payment from Hollis Academy of Music, bank transfer Transfer 0429-1",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 30000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 30000,
+                    "credit": 0,
+                    "contact": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "1200",
+                    "debit": 0,
+                    "credit": 30000,
+                    "contact": "Hollis Academy of Music"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 141,
+            "key": "pay-hollis-music",
+            "number": "J-0140",
+            "kind": "customer_payment",
+            "date": "2027-04-29",
+            "posted_on": "2027-04-29",
+            "source": {
+                "type": "customer_payment",
+                "id": 12,
+                "event": "received"
+            },
+            "memo": "Payment from Hollis Academy of Music, bank transfer Transfer 0429-2",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 50000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 50000,
+                    "credit": 0,
+                    "contact": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "1200",
+                    "debit": 0,
+                    "credit": 50000,
+                    "contact": "Hollis Academy of Music"
+                }
+            ],
+            "document": null
         }
     ],
     "lock_changes": [
@@ -2159,6 +2477,7 @@
             "closed_through_then": "2026-12-31",
             "outcome": "returns_existing",
             "refused_because": [],
+            "refused_on_its_date_alone": [],
             "returns": "INV-1045"
         },
         {
@@ -2168,6 +2487,7 @@
             "closed_through_then": "2026-12-31",
             "outcome": "returns_existing",
             "refused_because": [],
+            "refused_on_its_date_alone": [],
             "returns": "payment 1 (J-0113)"
         },
         {
@@ -2177,6 +2497,9 @@
             "closed_through_then": "2026-12-31",
             "outcome": "refused",
             "refused_because": [
+                "leftover_not_kept_as_credit"
+            ],
+            "refused_on_its_date_alone": [
                 "leftover_not_kept_as_credit"
             ],
             "returns": null
@@ -2190,6 +2513,9 @@
             "refused_because": [
                 "journal_to_receivables"
             ],
+            "refused_on_its_date_alone": [
+                "journal_to_receivables"
+            ],
             "returns": null
         },
         {
@@ -2199,6 +2525,9 @@
             "closed_through_then": "2026-12-31",
             "outcome": "refused",
             "refused_because": [
+                "credit_note_over_invoice"
+            ],
+            "refused_on_its_date_alone": [
                 "credit_note_over_invoice"
             ],
             "returns": null
@@ -2212,6 +2541,21 @@
             "refused_because": [
                 "application_over_open_balance"
             ],
+            "refused_on_its_date_alone": [
+                "application_over_open_balance"
+            ],
+            "returns": null
+        },
+        {
+            "key": "payment-before-the-credit-note",
+            "action": "payment",
+            "attempted_on": "2027-03-08",
+            "closed_through_then": "2026-12-31",
+            "outcome": "refused",
+            "refused_because": [
+                "application_over_open_balance"
+            ],
+            "refused_on_its_date_alone": [],
             "returns": null
         },
         {
@@ -2223,6 +2567,9 @@
             "refused_because": [
                 "credit_note_names_invoice"
             ],
+            "refused_on_its_date_alone": [
+                "credit_note_names_invoice"
+            ],
             "returns": null
         },
         {
@@ -2232,6 +2579,9 @@
             "closed_through_then": "2027-02-28",
             "outcome": "refused",
             "refused_because": [
+                "date_in_closed_books"
+            ],
+            "refused_on_its_date_alone": [
                 "date_in_closed_books"
             ],
             "returns": null
@@ -2246,6 +2596,10 @@
                 "application_before_document_date",
                 "date_in_closed_books"
             ],
+            "refused_on_its_date_alone": [
+                "application_before_document_date",
+                "date_in_closed_books"
+            ],
             "returns": null
         },
         {
@@ -2255,6 +2609,9 @@
             "closed_through_then": "2027-02-28",
             "outcome": "refused",
             "refused_because": [
+                "refund_over_credit"
+            ],
+            "refused_on_its_date_alone": [
                 "refund_over_credit"
             ],
             "returns": null
@@ -2268,6 +2625,21 @@
             "refused_because": [
                 "credit_below_zero"
             ],
+            "refused_on_its_date_alone": [
+                "credit_below_zero"
+            ],
+            "returns": null
+        },
+        {
+            "key": "void-payment-before-its-refund",
+            "action": "void",
+            "attempted_on": "2027-03-24",
+            "closed_through_then": "2027-02-28",
+            "outcome": "refused",
+            "refused_because": [
+                "credit_below_zero"
+            ],
+            "refused_on_its_date_alone": [],
             "returns": null
         },
         {
@@ -2277,6 +2649,9 @@
             "closed_through_then": "2027-03-31",
             "outcome": "refused",
             "refused_because": [
+                "date_in_closed_books"
+            ],
+            "refused_on_its_date_alone": [
                 "date_in_closed_books"
             ],
             "returns": null
@@ -2290,6 +2665,9 @@
             "refused_because": [
                 "write_off_stands"
             ],
+            "refused_on_its_date_alone": [
+                "write_off_stands"
+            ],
             "returns": null
         },
         {
@@ -2299,6 +2677,9 @@
             "closed_through_then": "2027-03-31",
             "outcome": "refused",
             "refused_because": [
+                "total_not_above_zero"
+            ],
+            "refused_on_its_date_alone": [
                 "total_not_above_zero"
             ],
             "returns": null
@@ -2358,6 +2739,16 @@
         },
         {
             "event": "inv-1048",
+            "done_on": "2027-02-18",
+            "by_customer": {
+                "Hollis Academy of Music": 186480,
+                "Tamsin Okafor": 22071,
+                "Pinecrest Senior Living": 82500
+            },
+            "total": 291051
+        },
+        {
+            "event": "apply-ci-pinecrest",
             "done_on": "2027-02-18",
             "by_customer": {
                 "Hollis Academy of Music": 186480,
@@ -2599,6 +2990,33 @@
                 "Tamsin Okafor": 19856
             },
             "total": 156336
+        },
+        {
+            "event": "pay-hollis-building",
+            "done_on": "2027-04-29",
+            "by_customer": {
+                "Hollis Academy of Music": 106480,
+                "Tamsin Okafor": 19856
+            },
+            "total": 126336
+        },
+        {
+            "event": "pay-hollis-music",
+            "done_on": "2027-04-29",
+            "by_customer": {
+                "Hollis Academy of Music": 56480,
+                "Tamsin Okafor": 19856
+            },
+            "total": 76336
+        },
+        {
+            "event": "apply-credit-hollis",
+            "done_on": "2027-04-30",
+            "by_customer": {
+                "Hollis Academy of Music": 56480,
+                "Tamsin Okafor": 19856
+            },
+            "total": 76336
         }
     ],
     "receivables_by_day": {
@@ -3333,22 +3751,28 @@
         },
         "2027-04-29": {
             "by_customer": {
-                "Hollis Academy of Music": 136480,
+                "Hollis Academy of Music": 56480,
                 "Tamsin Okafor": 19856
             },
-            "total": 156336
+            "total": 76336
         },
         "2027-04-30": {
             "by_customer": {
-                "Hollis Academy of Music": 136480,
+                "Hollis Academy of Music": 56480,
                 "Tamsin Okafor": 19856
             },
-            "total": 156336
+            "total": 76336
         }
     },
     "customer_credit": {
+        "2027-01-31": {
+            "Pinecrest Senior Living": 33000
+        },
         "2027-02-28": {
             "Pinecrest Senior Living": 17500
+        },
+        "2027-04-30": {
+            "Hollis Academy of Music": 15000
         }
     },
     "invoice_status": {
@@ -3368,6 +3792,10 @@
             "1044": {
                 "status": "overdue",
                 "open": 49500
+            },
+            "1038": {
+                "status": "overdue",
+                "open": 33000
             }
         },
         "2027-02-28": {
@@ -3384,6 +3812,10 @@
                 "open": 0
             },
             "1044": {
+                "status": "paid",
+                "open": 0
+            },
+            "1038": {
                 "status": "paid",
                 "open": 0
             },
@@ -3426,6 +3858,10 @@
                 "open": 0
             },
             "1044": {
+                "status": "paid",
+                "open": 0
+            },
+            "1038": {
                 "status": "paid",
                 "open": 0
             },
@@ -3483,13 +3919,17 @@
                 "status": "paid",
                 "open": 0
             },
+            "1038": {
+                "status": "paid",
+                "open": 0
+            },
             "INV-1045": {
                 "status": "paid",
                 "open": 0
             },
             "INV-1046": {
                 "status": "overdue",
-                "open": 106500
+                "open": 41500
             },
             "INV-1047": {
                 "status": "paid",
@@ -3565,20 +4005,20 @@
                 "Pinecrest Senior Living": {
                     "current": 0,
                     "1-30": 49500,
-                    "31-60": 0,
+                    "31-60": 33000,
                     "61-90": 0,
                     "over-90": 0,
-                    "credit": 0,
+                    "credit": -33000,
                     "total": 49500
                 }
             },
             "totals": {
                 "current": 0,
                 "1-30": 211980,
-                "31-60": 0,
+                "31-60": 33000,
                 "61-90": 0,
                 "over-90": 0,
-                "credit": 0,
+                "credit": -33000,
                 "total": 211980
             },
             "invoices": [
@@ -3617,6 +4057,15 @@
                     "days_past_due": 1,
                     "bucket": "1-30",
                     "open": 49500
+                },
+                {
+                    "number": "1038",
+                    "kind": "carried_in",
+                    "customer": "Pinecrest Senior Living",
+                    "due_date": "2026-12-30",
+                    "days_past_due": 32,
+                    "bucket": "31-60",
+                    "open": 33000
                 }
             ]
         },
@@ -3811,11 +4260,11 @@
                 "Hollis Academy of Music": {
                     "current": 0,
                     "1-30": 0,
-                    "31-60": 106500,
+                    "31-60": 41500,
                     "61-90": 29980,
                     "over-90": 0,
-                    "credit": 0,
-                    "total": 136480
+                    "credit": -15000,
+                    "total": 56480
                 },
                 "Tamsin Okafor": {
                     "current": 19856,
@@ -3830,11 +4279,11 @@
             "totals": {
                 "current": 19856,
                 "1-30": 0,
-                "31-60": 106500,
+                "31-60": 41500,
                 "61-90": 29980,
                 "over-90": 0,
-                "credit": 0,
-                "total": 156336
+                "credit": -15000,
+                "total": 76336
             },
             "invoices": [
                 {
@@ -3853,7 +4302,7 @@
                     "due_date": "2027-03-12",
                     "days_past_due": 49,
                     "bucket": "31-60",
-                    "open": 106500
+                    "open": 41500
                 },
                 {
                     "number": "INV-1054",
@@ -3970,9 +4419,27 @@
                     "charges": 0,
                     "credits": 50000,
                     "balance": 136480
+                },
+                {
+                    "date": "2027-04-29",
+                    "what": "Payment",
+                    "document": "Payment 11, bank transfer Transfer 0429-1",
+                    "entry": "J-0139",
+                    "charges": 0,
+                    "credits": 30000,
+                    "balance": 106480
+                },
+                {
+                    "date": "2027-04-29",
+                    "what": "Payment",
+                    "document": "Payment 12, bank transfer Transfer 0429-2",
+                    "entry": "J-0140",
+                    "charges": 0,
+                    "credits": 50000,
+                    "balance": 56480
                 }
             ],
-            "balance_after": 136480
+            "balance_after": 56480
         },
         "Tamsin Okafor": {
             "from": "2027-02-01",
@@ -4337,7 +4804,7 @@
                 "application": 1,
                 "date": "2027-02-09",
                 "invoice": "1041",
-                "payment": 1,
+                "from": "payment 1",
                 "amount": 66000,
                 "split": {
                     "carried_in": 66000
@@ -4347,7 +4814,7 @@
                 "application": 2,
                 "date": "2027-02-09",
                 "invoice": "INV-1045",
-                "payment": 1,
+                "from": "payment 1",
                 "amount": 37034,
                 "split": {
                     "2200": 299,
@@ -4359,7 +4826,7 @@
                 "application": 3,
                 "date": "2027-02-16",
                 "invoice": "1043",
-                "payment": 2,
+                "from": "payment 2",
                 "amount": 16500,
                 "split": {
                     "carried_in": 16500
@@ -4367,49 +4834,59 @@
             },
             {
                 "application": 4,
-                "date": "2027-02-20",
-                "invoice": "1044",
-                "payment": 3,
-                "amount": 49500,
-                "split": {
-                    "carried_in": 49500
-                }
-            },
-            {
-                "application": 5,
-                "date": "2027-02-20",
+                "date": "2027-02-18",
                 "invoice": "INV-1048",
-                "payment": 3,
+                "from": "CI-0001",
                 "amount": 33000,
                 "split": {
                     "4010": 33000
                 }
             },
             {
+                "application": 5,
+                "date": "2027-02-20",
+                "invoice": "1038",
+                "from": "payment 3",
+                "amount": 33000,
+                "split": {
+                    "carried_in": 33000
+                }
+            },
+            {
                 "application": 6,
+                "date": "2027-02-20",
+                "invoice": "1044",
+                "from": "payment 3",
+                "amount": 49500,
+                "split": {
+                    "carried_in": 49500
+                }
+            },
+            {
+                "application": 7,
                 "date": "2027-03-03",
                 "invoice": "1042",
-                "payment": 4,
+                "from": "payment 4",
                 "amount": 50000,
                 "split": {
                     "carried_in": 50000
                 }
             },
             {
-                "application": 8,
+                "application": 9,
                 "date": "2027-03-08",
                 "invoice": "INV-1047",
-                "payment": 5,
+                "from": "payment 5",
                 "amount": 19501,
                 "split": {
                     "4020": 19501
                 }
             },
             {
-                "application": 9,
+                "application": 10,
                 "date": "2027-03-10",
                 "invoice": "INV-1050",
-                "payment": 6,
+                "from": "payment 6",
                 "amount": 20820,
                 "split": {
                     "2200": 320,
@@ -4418,43 +4895,75 @@
                 }
             },
             {
-                "application": 10,
+                "application": 11,
                 "date": "2027-03-16",
                 "invoice": "INV-1048",
-                "payment": 3,
+                "from": "CI-0001",
                 "amount": -33000,
                 "split": {
                     "4010": -33000
                 }
             },
             {
-                "application": 11,
+                "application": 12,
                 "date": "2027-03-18",
                 "invoice": "INV-1051",
-                "payment": 7,
+                "from": "payment 7",
                 "amount": 60000,
                 "split": {
                     "4010": 60000
                 }
             },
             {
-                "application": 12,
+                "application": 13,
                 "date": "2027-03-20",
                 "invoice": "INV-1052",
-                "payment": 3,
-                "amount": 50500,
+                "from": "CI-0001",
+                "amount": 33000,
                 "split": {
-                    "4010": 50500
+                    "4010": 33000
                 }
             },
             {
-                "application": 13,
+                "application": 14,
+                "date": "2027-03-20",
+                "invoice": "INV-1052",
+                "from": "payment 3",
+                "amount": 17500,
+                "split": {
+                    "4010": 17500
+                }
+            },
+            {
+                "application": 15,
                 "date": "2027-04-10",
                 "invoice": "INV-1052",
-                "payment": 10,
+                "from": "payment 10",
                 "amount": 15500,
                 "split": {
                     "4010": 15500
+                }
+            },
+            {
+                "application": 17,
+                "date": "2027-04-29",
+                "invoice": "INV-1046",
+                "from": "payment 12",
+                "amount": 40000,
+                "split": {
+                    "4010": 37183,
+                    "4030": 2817
+                }
+            },
+            {
+                "application": 18,
+                "date": "2027-04-30",
+                "invoice": "INV-1046",
+                "from": "payment 11",
+                "amount": 25000,
+                "split": {
+                    "4010": 23239,
+                    "4030": 1761
                 }
             }
         ],
@@ -4468,8 +4977,9 @@
                 },
                 "total_income": 69735,
                 "sales_tax_received": 299,
-                "received_on_carried_in": 132000,
-                "customer_deposits_change": 17500,
+                "received_on_carried_in": 165000,
+                "customer_deposits_change": -15500,
+                "of_which_carried_in_credit_used": -33000,
                 "cash_from_customers": 219534
             },
             "2027-03": {
@@ -4484,36 +4994,94 @@
                 "sales_tax_received": 320,
                 "received_on_carried_in": 50000,
                 "customer_deposits_change": -17500,
+                "of_which_carried_in_credit_used": 0,
                 "cash_from_customers": 150321
             },
             "2027-04": {
                 "from": "2027-04-01",
                 "to": "2027-04-30",
                 "income": {
-                    "4010": 15500
+                    "4010": 75922,
+                    "4030": 4578
                 },
-                "total_income": 15500,
+                "total_income": 80500,
                 "sales_tax_received": 0,
                 "received_on_carried_in": 0,
-                "customer_deposits_change": 0,
-                "cash_from_customers": 15500
+                "customer_deposits_change": 15000,
+                "of_which_carried_in_credit_used": 0,
+                "cash_from_customers": 95500
             },
             "2027-02-to-04": {
                 "from": "2027-02-01",
                 "to": "2027-04-30",
                 "income": {
-                    "4010": 175500,
+                    "4010": 235922,
                     "4020": 19501,
-                    "4030": 7735
+                    "4030": 12313
                 },
-                "total_income": 202736,
+                "total_income": 267736,
                 "sales_tax_received": 619,
-                "received_on_carried_in": 182000,
-                "customer_deposits_change": 0,
-                "cash_from_customers": 385355
+                "received_on_carried_in": 215000,
+                "customer_deposits_change": -18000,
+                "of_which_carried_in_credit_used": -33000,
+                "cash_from_customers": 465355
             }
         }
     },
+    "tie_cases": [
+        {
+            "event": "apply-credit-hollis",
+            "date": "2027-04-30",
+            "customer": "Hollis Academy of Music",
+            "by_the_rule": {
+                "drawn": [
+                    {
+                        "from": "payment 11",
+                        "from_date": "2027-04-29",
+                        "for": "INV-1046",
+                        "amount": 25000,
+                        "split": {
+                            "4010": 23239,
+                            "4030": 1761
+                        }
+                    }
+                ],
+                "cash_basis_by_account": {
+                    "4010": 23239,
+                    "4030": 1761
+                }
+            },
+            "in_the_other_order": {
+                "drawn": [
+                    {
+                        "from": "payment 12",
+                        "from_date": "2027-04-29",
+                        "for": "INV-1046",
+                        "amount": 10000,
+                        "split": {
+                            "4010": 9296,
+                            "4030": 704
+                        }
+                    },
+                    {
+                        "from": "payment 11",
+                        "from_date": "2027-04-29",
+                        "for": "INV-1046",
+                        "amount": 15000,
+                        "split": {
+                            "4010": 13944,
+                            "4030": 1056
+                        }
+                    }
+                ],
+                "cash_basis_by_account": {
+                    "4010": 23240,
+                    "4030": 1760
+                }
+            },
+            "the_split_differs": true
+        }
+    ],
     "trial_balances": {
         "2027-01-31": {
             "rows": [
@@ -4820,7 +5388,7 @@
                 {
                     "code": "1010",
                     "name": "Checking",
-                    "debit": 854820,
+                    "debit": 934820,
                     "credit": 0
                 },
                 {
@@ -4832,7 +5400,7 @@
                 {
                     "code": "1200",
                     "name": "Accounts receivable",
-                    "debit": 156336,
+                    "debit": 76336,
                     "credit": 0
                 },
                 {
@@ -5218,7 +5786,7 @@
                     {
                         "code": "1010",
                         "name": "Checking",
-                        "amount": 854820
+                        "amount": 934820
                     },
                     {
                         "code": "1020",
@@ -5230,7 +5798,7 @@
                     {
                         "code": "1200",
                         "name": "Accounts receivable",
-                        "amount": 156336
+                        "amount": 76336
                     }
                 ],
                 "fixed_asset": [
@@ -5539,10 +6107,10 @@
         },
         "2027-04-30": {
             "by_contact": {
-                "Hollis Academy of Music": 136480,
+                "Hollis Academy of Music": 56480,
                 "Tamsin Okafor": 19856
             },
-            "total": 156336
+            "total": 76336
         }
     },
     "payables": {
@@ -5697,9 +6265,27 @@
                         "debit": 0,
                         "credit": 778,
                         "balance": 854820
+                    },
+                    {
+                        "date": "2027-04-29",
+                        "number": "J-0139",
+                        "memo": "Payment from Hollis Academy of Music, bank transfer Transfer 0429-1",
+                        "contact": null,
+                        "debit": 30000,
+                        "credit": 0,
+                        "balance": 884820
+                    },
+                    {
+                        "date": "2027-04-29",
+                        "number": "J-0140",
+                        "memo": "Payment from Hollis Academy of Music, bank transfer Transfer 0429-2",
+                        "contact": null,
+                        "debit": 50000,
+                        "credit": 0,
+                        "balance": 934820
                     }
                 ],
-                "balance_after": 854820
+                "balance_after": 934820
             },
             "1020": {
                 "name": "Savings",
@@ -5944,9 +6530,27 @@
                         "debit": 0,
                         "credit": 19483,
                         "balance": 156336
+                    },
+                    {
+                        "date": "2027-04-29",
+                        "number": "J-0139",
+                        "memo": "Payment from Hollis Academy of Music, bank transfer Transfer 0429-1",
+                        "contact": "Hollis Academy of Music",
+                        "debit": 0,
+                        "credit": 30000,
+                        "balance": 126336
+                    },
+                    {
+                        "date": "2027-04-29",
+                        "number": "J-0140",
+                        "memo": "Payment from Hollis Academy of Music, bank transfer Transfer 0429-2",
+                        "contact": "Hollis Academy of Music",
+                        "debit": 0,
+                        "credit": 50000,
+                        "balance": 76336
                     }
                 ],
-                "balance_after": 156336
+                "balance_after": 76336
             },
             "1500": {
                 "name": "Tools and equipment",
@@ -6773,7 +7377,7 @@
         }
     },
     "checks": {
-        "total": 1555,
+        "total": 1769,
         "failed": []
     }
 }

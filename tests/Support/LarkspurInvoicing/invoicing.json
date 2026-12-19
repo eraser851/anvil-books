@@ -9,7 +9,7 @@
     },
     "conventions": {
         "about": "Choices the invoicing plan leaves open, or where it is silent, assumed here and nowhere else. expectations.php reads what it can from here; each is said in WORKED.md with its key.",
-        "document_ids": "Each document table numbers its rows 1, 2, 3 ... in the order they are written; the four carried-in invoices are invoices 1 to 4, written at setup before any issued invoice, so INV-1045 is invoice 5. A refused attempt writes nothing and uses no id. (An engine may skip an auto-increment id after a rolled-back insert: tests should find documents by number or key, not by id.)",
+        "document_ids": "Each document table numbers its rows 1, 2, 3 ... in the order they are written. The five carried-in invoices are invoices 1 to 5, written at setup before any issued invoice (1038 is entered last of them), so INV-1045 is invoice 6. The carried-in credit is a row of the credit notes table (the plan's section K: kind carried_in), written at setup, so it is credit note row 1 and CN-0001 is row 2. A refused attempt writes nothing and uses no id. (An engine may skip an auto-increment id after a rolled-back insert: tests should find documents by number or key, not by id.)",
         "entry_numbers": "Every document's entry, every void's reversal and the journal entry take the ledger's entry sequence (J-), continuing after J-0111; entry ids continue after 112 (the invoicing plan's framework ask 5: J- means ledger entry, only the opening entry has its own).",
         "sequence_for_kind": {
             "invoice": "journal",
@@ -43,23 +43,26 @@
         "contacts_on_document_lines": "Only the receivables line names the customer; the bank, income, sales tax and bad debts lines name none, as the year's payments and billing entries name none there.",
         "item_copies": "A line made from an item keeps the item's account and taxable choice unchanged; its description and, for an item priced each time (unit price 0), its unit price are typed. The discount line is a free-text line (no item).",
         "due_dates": "Due date = issue date + the customer's terms in calendar days; no customer has terms of its own, so every invoice is net 30 (the install's default). Carried-in invoices keep the due date they had (January 30, 2027).",
-        "overdue_and_aging": "An invoice is overdue from the day after its due date (due today is not overdue). Days past due = the date less the due date. Aging buckets: current (not past due), 1 to 30, 31 to 60, 61 to 90 and over 90 days past due, so an invoice exactly 90 days past due is in 61 to 90. A customer's unapplied credit is its own column (a minus), so the aging's total equals receivables.",
+        "overdue_and_aging": "An invoice is overdue from the day after its due date (due today is not overdue). Days past due = the date less the due date, and 0 for an invoice not yet due (never a minus). Aging buckets: current (not past due), 1 to 30, 31 to 60, 61 to 90 and over 90 days past due, so an invoice exactly 90 days past due is in 61 to 90. A customer's unapplied credit is its own column (a minus), so the aging's total equals receivables.",
         "status_order": "One status per invoice, the first that applies: void (voided on or before the date), written off (a standing write-off on or before the date), paid (open balance zero), overdue, part paid (something applied), open.",
         "open_balance_on_a_date": "An invoice's open balance on a date is its total less every application dated on or before that date (payments, credit notes, write-offs, and releases as minus applications); from its void's date it is zero.",
-        "customer_credit": "A customer's credit on a date is, over its payments and credit notes not voided by then, each one's amount less what it has applied and less what refunds drew from it. Applying credit and refunds draw from the oldest credit first (by the date of the payment or credit note, then its id); the plan says oldest first for applying credit and nothing for refunds, so refunds follow the same rule.",
+        "customer_credit": "A customer's credit on a date is, over its payments, credit notes and carried-in credits not voided by then, each one's amount less what it has applied and less what refunds drew from it. Applying credit and refunds draw from the oldest credit first; the plan says oldest first for applying credit and nothing for refunds, so refunds follow the same rule. \"Oldest\" is the rule in oldest_first.",
+        "oldest_first": "When credit or a payment is applied oldest first (approved December 19, 2026): by date, then by the order the items were recorded, the one recorded first (within one table, the lower id) first. For credit the date is the date of the payment, credit note or carried-in credit; for invoices filled by a payment it is the due date. The tie case: Hollis's payments 11 and 12, both dated April 29, 2027, with credit applied on April 30.",
+        "measured_on_later_dates": "\"Credit below zero\", \"over the open balance\", \"over the credit\" and \"refund over credit\" are measured on the date of the change and on every later date on which anything is already recorded (approved December 19, 2026). A change dated before something already recorded is refused when it would break the rule on that later date, even if it would not on its own date. Two attempts are refused only by this reading: void-payment-before-its-refund and payment-before-the-credit-note.",
         "credit_note_tax": "A credit note's tax is its taxable amount times the invoice's rate (its copy), rounded half up once, but never more than the invoice's tax not yet credited; when it takes the invoice's whole taxable amount not yet credited, its tax is exactly the tax not yet credited (section D). It is applied to its invoice at once, on its date, up to the invoice's open balance; any rest is the customer's credit.",
         "exempt_sales": "For a tax-exempt customer, taxable lines are reported as exempt sales: the document's taxable amount is zero and its exempt amount is what those lines add up to. Lines not marked taxable are non-taxable sales.",
         "tax_rates": "The 8% rate (starts January 1, 2026) is entered at setup; the 8.25% rate (starts April 1, 2027) is entered on March 30, 2027. An invoice takes the rate whose start date is the latest on or before its issue date, among the rates entered by the day it is issued.",
         "void_and_copy": "\"Void and copy to a new draft\" voids first, then makes the draft; the copy is corrected and issued the same day.",
         "applications_and_the_lock": "Applications (and releases) obey the lock date as postings do. A payment's applications carry its date; a credit note's, its date; an apply-credit, the date the person gives; a release, the void's date.",
         "write_off_amount": "A write-off's amount is the invoice's open balance when it is recorded, not typed; its date is on or after the invoice's date and its last application.",
-        "carried_in": "Carried-in invoices have no lines, no tax and no entry; their old numbers (1041 to 1044) are kept as text. On the day before the invoicing start date each customer's carried-in invoices less carried-in credits (none) equal receivables by contact.",
+        "carried_in": "Carried-in invoices have no lines, no tax and no entry; their old numbers (1038, 1041 to 1044) are kept as text. Carried-in credits have no lines and no entry either; they take their own sequence, CI- and four digits from CI-0001, and are applied like any credit. On the day before the invoicing start date each customer's carried-in invoices less its carried-in credits equal its receivables by contact.",
+        "kept_copies": "Every invoice, credit note and carried-in item keeps, when it is written, the customer's name, billing address and email and the business's name and address as they stand then (section C, step 3). The business's address and the customers' addresses and emails are entered at setup, before the carried-in items, so every document in the period keeps them. Every address and email is invented: the streets and towns do not exist and the emails end in .test.",
         "journal_to_receivables": "From the invoicing start date a journal entry with a line on the receivables account is refused, whatever its other lines; documents are not journal entries and post to receivables as section G says.",
         "request_keys": "Every one-step form carries a request key; in this fixture the key is the event's own key (the app's are 32 lower-case hex characters). A form sent again with the same key returns the first document; a draft issued again returns the invoice it became.",
         "drafts": "Invoice drafts are numbered 1, 2, 3 ... in the order they are made: drafts 1 to 10 become INV-1045 to INV-1054 (draft 7 was first tried with a closed date); draft 11, the zero-total invoice, is refused and then discarded.",
         "statements": "A statement lists every document that moved the customer's balance between the two dates (invoices, voids, payments, payment voids, credit notes, refunds, write-offs), in date and then entry order, with the balance before and after. Applying credit moves no balance and is not a line.",
         "sales_tax_summary": "For a period: invoices issued in it (by issue date), less credit notes dated in it, less voids dated in it (each void at the voided invoice's figures and rate, whatever the invoice's date). Each of taxable, exempt and non-taxable sales and the tax is shown that way, the tax by rate. The account check compares the net tax with the movement of 2200 from document entries in the period; any other movement (a journal entry) is named.",
-        "cash_basis": "The cash-basis figures (V17) come from the applications alone. Only applications from payments are cash; a credit note's or a write-off's application counts nothing. A payment's application to an invoice is split over the invoice's posted income and tax lines less the credit notes against it dated on or before the application, by largest remainder, ties to the earlier account in code order (section E). A release turns around the split of the application it releases. Applying credit later counts on the application's date. Payments received and kept as credit, and refunds, are customer deposits, not income. Receipts on carried-in invoices are shown on their own line, unsplit: those invoices have no lines.",
+        "cash_basis": "The cash-basis figures (V17) come from the applications alone. Applications from payments and from carried-in credits count; a credit note's or a write-off's application counts nothing. A carried-in credit is money received before the switch and held as a deposit: it counts when it is applied, as a payment kept as credit does. An application to an invoice is split over the invoice's posted income and tax lines less the credit notes against it dated on or before the application, by largest remainder, ties to the earlier account in code order (section E). A release turns around the split of the application it releases. Applying credit later counts on the application's date. Payments received and kept as credit, refunds, and carried-in credits not yet applied are customer deposits, not income. Receipts on carried-in invoices are shown on their own line, unsplit: those invoices have no lines.",
         "tax_payment_journal": "The first quarter's sales tax is paid over by a journal entry (journal_draft 109) dated and posted April 20, 2027, as the year's fixture pays each quarter's tax.",
         "new_account": "6090 Bad debts (expense, subtype expense, role bad_debts) is added to the chart at setup, February 1, 2027. The year's 33 accounts are unchanged.",
         "order_of_the_closes": "The plan's table lists \"Close through February 28\" (March 12) after event 9, but events 10 to 13 are dated March 3 to 10: the close is placed where its date puts it, after the payment of March 10. The close through March 31 is on April 14, after the payments of April 10.",
@@ -81,17 +84,17 @@
             "invoice_other_customer": "An application names another customer's invoice.",
             "invoice_void": "The invoice is void.",
             "write_off_stands": "A write-off of the invoice stands: it takes no payment, credit or void until the write-off is undone.",
-            "application_over_open_balance": "More is applied to an invoice than its open balance.",
+            "application_over_open_balance": "More is applied to an invoice than its open balance, on the application's date or on any later date.",
             "applications_over_payment": "The amounts applied add up to more than the payment.",
             "leftover_not_kept_as_credit": "The payment is more than what it applies and \"Keep as credit\" is not ticked.",
             "application_before_document_date": "An application is dated before the invoice's date or before the date of the payment or credit note it comes from.",
-            "application_over_credit": "More credit is applied than the customer has, on the application's date or now.",
+            "application_over_credit": "More credit is applied than the customer has, on the application's date or on any later date.",
             "credit_note_over_invoice": "The credit note's total, with the invoice's earlier credit notes, is more than the invoice's total.",
-            "refund_over_credit": "The refund is more than the customer's credit.",
+            "refund_over_credit": "The refund is more than the customer's credit, on the refund's date or on any later date.",
             "credit_note_names_invoice": "A credit note that is not void names the invoice: void the credit note first.",
             "already_void": "The document is void already.",
             "void_before_document_date": "The void is dated before the document.",
-            "credit_below_zero": "Voiding the payment would leave the customer's credit below zero (its credit was refunded or applied elsewhere).",
+            "credit_below_zero": "Voiding the payment would leave the customer's credit below zero on the void's date or on any later date (its credit was refunded or applied elsewhere).",
             "write_off_date_too_early": "The write-off is dated before the invoice or its last application.",
             "account_not_expense": "The write-off's account is not an expense account.",
             "journal_to_receivables": "From the invoicing start date a journal entry may not post to the receivables account: \"Receivables move only through invoices, credit notes, payments, refunds and write-offs\".",
@@ -108,6 +111,37 @@
         "invoicing_start_date": "2027-02-01",
         "default_terms_days": 30,
         "invoice_note": "Thank you. Please pay by the due date shown.",
+        "business": {
+            "name": "Larkspur Piano Service",
+            "address": "14 Larkspur Lane\nBrindlewick"
+        },
+        "contact_details": [
+            {
+                "contact": "westbrook",
+                "address": "Westbrook Hall, 3 Chorister Row\nBrindlewick",
+                "email": "treasurer@westbrook-choir.test"
+            },
+            {
+                "contact": "hollis",
+                "address": "220 Conservatory Way\nMarrowvale",
+                "email": "bursar@hollis-academy.test"
+            },
+            {
+                "contact": "okafor",
+                "address": "7 Quillfeather Close\nBrindlewick",
+                "email": "tamsin.okafor@mail.test"
+            },
+            {
+                "contact": "lindqvist",
+                "address": "41 Orchard Bend\nMarrowvale",
+                "email": "lindqvist.family@mail.test"
+            },
+            {
+                "contact": "pinecrest",
+                "address": "1 Pinecrest Drive\nOxbrindle",
+                "email": "office@pinecrest-living.test"
+            }
+        ],
         "sequences": {
             "invoice": {
                 "prefix": "INV-",
@@ -121,6 +155,12 @@
                 "yearly_reset": false,
                 "next_number": 1
             }
+        },
+        "carried_in_credit_sequence": {
+            "prefix": "CI-",
+            "padding": 4,
+            "yearly_reset": false,
+            "next_number": 1
         },
         "new_accounts": [
             {
@@ -240,10 +280,26 @@
                 "issue_date": "2026-12-31",
                 "due_date": "2027-01-30",
                 "amount": 49500
+            },
+            {
+                "key": "ci-1038",
+                "contact": "pinecrest",
+                "old_number": "1038",
+                "issue_date": "2026-11-30",
+                "due_date": "2026-12-30",
+                "amount": 33000
             }
         ],
-        "carried_in_credits": [],
-        "what": "Odile starts invoicing in Anvil on February 1, 2027. She enters her four unpaid December invoices from the spreadsheet as carried-in items, sets the invoice numbers to continue at 1045, adds four items and the 8% sales tax rate, adds a Bad debts account, and marks Hollis Academy of Music tax-exempt."
+        "carried_in_credits": [
+            {
+                "key": "ci-credit-pinecrest",
+                "contact": "pinecrest",
+                "date": "2026-12-22",
+                "amount": 33000,
+                "reason": "Paid ahead: the care home's check of December 22, 2026, sent for the winter visits."
+            }
+        ],
+        "what": "Odile starts invoicing in Anvil on February 1, 2027. She enters the business's address and her customers' addresses and emails, then her five unpaid invoices and one credit from the spreadsheet as carried-in items, sets the invoice numbers to continue at 1045, adds four items and the 8% sales tax rate, adds a Bad debts account, and marks Hollis Academy of Music tax-exempt."
     },
     "events": [
         {
@@ -389,6 +445,20 @@
             "what": "Two of the care home's pianos tuned. (In March it turns out the visit was already billed: this invoice is voided then.)"
         },
         {
+            "key": "apply-ci-pinecrest",
+            "type": "apply_credit",
+            "done_on": "2027-02-18",
+            "date": "2027-02-18",
+            "contact": "pinecrest",
+            "applications": [
+                {
+                    "invoice": "inv-1048",
+                    "amount": 33000
+                }
+            ],
+            "what": "The care home's carried-in credit, its check of December 22 sent for the winter visits, is applied to INV-1048 the day it is issued. Nothing posts."
+        },
+        {
             "key": "pay-pinecrest-feb",
             "type": "payment",
             "done_on": "2027-02-20",
@@ -400,16 +470,16 @@
             "account": "1010",
             "applications": [
                 {
-                    "invoice": "ci-1044",
-                    "amount": 49500
+                    "invoice": "ci-1038",
+                    "amount": 33000
                 },
                 {
-                    "invoice": "inv-1048",
-                    "amount": 33000
+                    "invoice": "ci-1044",
+                    "amount": 49500
                 }
             ],
             "keep_credit": true,
-            "what": "The care home sends a round $1,000.00: it pays carried-in 1044 and INV-1048, and Odile ticks \"Keep $175.00 as credit\" for the rest."
+            "what": "The care home sends a round $1,000.00: it pays carried-in 1038 and 1044, and Odile ticks \"Keep $175.00 as credit\" for the rest."
         },
         {
             "key": "inv-1049",
@@ -586,7 +656,7 @@
             "date": "2027-03-16",
             "document": "inv-1048",
             "reason": "Visit already billed; duplicate invoice.",
-            "what": "INV-1048, dated February 18 in closed books, is voided by a reversal dated March 16 in open books. The $330.00 the care home's February check had paid on it is released and becomes credit: $175.00 + $330.00 = $505.00."
+            "what": "INV-1048, dated February 18 in closed books, is voided by a reversal dated March 16 in open books. The $330.00 of carried-in credit applied to it is released and becomes credit again: $175.00 + $330.00 = $505.00."
         },
         {
             "key": "pay-westbrook-mar",
@@ -652,7 +722,7 @@
                     "amount": 50500
                 }
             ],
-            "what": "The care home's $505.00 credit is applied to INV-1052 the same day, leaving $155.00 open. Nothing posts."
+            "what": "The care home's $505.00 credit is applied to INV-1052 the same day, leaving $155.00 open: the carried-in credit's $330.00 first (the oldest), then $175.00 of payment 3's. Nothing posts."
         },
         {
             "key": "refund-westbrook",
@@ -804,6 +874,53 @@
             "account": "6090",
             "reason": "The Lindqvists moved away; letters returned.",
             "what": "The Lindqvists have moved and letters come back: INV-1053's whole open balance, tax inside, is written off to 6090 Bad debts. The tax stays as charged and paid."
+        },
+        {
+            "key": "pay-hollis-building",
+            "type": "payment",
+            "done_on": "2027-04-29",
+            "date": "2027-04-29",
+            "contact": "hollis",
+            "amount": 30000,
+            "method": "bank_transfer",
+            "reference": "Transfer 0429-1",
+            "account": "1010",
+            "applications": [],
+            "keep_credit": true,
+            "what": "The school's building fund sends $300.00 with no invoice named; Odile keeps it as credit, ticked."
+        },
+        {
+            "key": "pay-hollis-music",
+            "type": "payment",
+            "done_on": "2027-04-29",
+            "date": "2027-04-29",
+            "contact": "hollis",
+            "amount": 50000,
+            "method": "bank_transfer",
+            "reference": "Transfer 0429-2",
+            "account": "1010",
+            "applications": [
+                {
+                    "invoice": "inv-1046",
+                    "amount": 40000
+                }
+            ],
+            "keep_credit": true,
+            "what": "The same day the music department pays $400.00 of INV-1046, a part payment of an invoice whose lines post to two income accounts, and sends $100.00 more toward the May tunings, kept as credit, ticked."
+        },
+        {
+            "key": "apply-credit-hollis",
+            "type": "apply_credit",
+            "done_on": "2027-04-30",
+            "date": "2027-04-30",
+            "contact": "hollis",
+            "applications": [
+                {
+                    "invoice": "inv-1046",
+                    "amount": 25000
+                }
+            ],
+            "what": "The bursar asks that $250.00 of the school's credit go to INV-1046. Its two credits are both dated April 29: by the tie rule the credit is taken from payment 11, recorded first. Nothing posts."
         }
     ],
     "lock_changes": [
@@ -847,7 +964,7 @@
         },
         {
             "key": "leftover-not-ticked",
-            "after": "inv-1048",
+            "after": "apply-ci-pinecrest",
             "attempted_on": "2027-02-20",
             "action": "payment",
             "payment": {
@@ -859,12 +976,12 @@
                 "account": "1010",
                 "applications": [
                     {
-                        "invoice": "ci-1044",
-                        "amount": 49500
+                        "invoice": "ci-1038",
+                        "amount": 33000
                     },
                     {
-                        "invoice": "inv-1048",
-                        "amount": 33000
+                        "invoice": "ci-1044",
+                        "amount": 49500
                     }
                 ],
                 "keep_credit": false
@@ -952,6 +1069,33 @@
                 "application_over_open_balance"
             ],
             "about": "INV-1047's original total applied after the credit note lowered its open balance to 195.01: over by 25.70."
+        },
+        {
+            "key": "payment-before-the-credit-note",
+            "after": "cn-okafor",
+            "attempted_on": "2027-03-08",
+            "action": "payment",
+            "payment": {
+                "date": "2027-03-04",
+                "contact": "okafor",
+                "amount": 22071,
+                "method": "check",
+                "reference": "412",
+                "account": "1010",
+                "applications": [
+                    {
+                        "invoice": "inv-1047",
+                        "amount": 22071
+                    }
+                ],
+                "keep_credit": false
+            },
+            "outcome": "refused",
+            "refused_because": [
+                "application_over_open_balance"
+            ],
+            "refused_only_on_later_dates": true,
+            "about": "INV-1047's whole total applied by a payment dated March 4, the day before CN-0001. On March 4 alone the open balance was 220.71 and the payment would fit; from March 5 the credit note's 25.70 is applied too, so it is over by 25.70 on every later date."
         },
         {
             "key": "void-while-credit-note",
@@ -1055,6 +1199,21 @@
                 "credit_below_zero"
             ],
             "about": "The duplicate payment voided after its credit was refunded would leave the choir's credit at minus $600.00: void the refund first."
+        },
+        {
+            "key": "void-payment-before-its-refund",
+            "after": "refund-westbrook",
+            "attempted_on": "2027-03-24",
+            "action": "void",
+            "document": "pay-westbrook-duplicate",
+            "date": "2027-03-20",
+            "reason": "Duplicate payment",
+            "outcome": "refused",
+            "refused_because": [
+                "credit_below_zero"
+            ],
+            "refused_only_on_later_dates": true,
+            "about": "The duplicate payment voided with the date March 20, before the refund of March 24. On March 20 alone the choir's credit would go from 600.00 to 0.00; from March 24, when the refund drew on it, it would be minus $600.00."
         },
         {
             "key": "payment-into-closed",

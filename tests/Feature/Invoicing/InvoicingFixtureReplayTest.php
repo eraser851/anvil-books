@@ -38,16 +38,18 @@ use Tests\TestCase;
  * books, and draft 11's zero total.
  *
  * Stand-ins, because their services are later steps: the carried-in invoices
- * are written as rows; each payment, credit note, refund and write-off posts
+ * and the carried-in credit are written as rows; each payment, credit note, refund and write-off posts
  * the entry expected.json gives it, through Posting, so the ledger and the
  * entry numbers stay in step; each void is the framework's Reversal of the
  * document's entry, with the memo expected.json gives. Applications, the
- * credit note's and payments' own rows, and the other eleven attempts are
+ * credit note's and payments' own rows, and the other thirteen attempts are
  * not replayed.
  *
  * Compared: every issued invoice's row and lines (id, number, customer, dates,
- * terms, rate copy, exempt flag, totals, the draft it came from and the
- * invoice that draft was copied from); every entry's number, id, kind, date,
+ * terms, rate copy, exempt flag and note, the kept copies of the customer's
+ * and the business's name and address, totals, the draft it came from and the
+ * invoice that draft was copied from); the carried-in invoices' and the
+ * carried-in credit's kept copies; every entry's number, id, kind, date,
  * source, memo, reversed entry and lines (those of the stand-ins are what was
  * posted, so they test the numbering and the order, not a document); the
  * receivables by customer after every event; the trial balance at each month
@@ -125,6 +127,25 @@ class InvoicingFixtureReplayTest extends TestCase
 
         $this->assertSame(array_column(array_filter($expected['invoices'], static fn (array $invoice): bool => $invoice['kind'] === 'invoice'), 'number'), Invoice::query()->where('kind', 'invoice')->orderBy('id')->pluck('number')->all());
 
+        // The carried-in invoices and the carried-in credit: id, number and the copies they keep.
+        $copies = ['bill_to_name', 'bill_to_address', 'bill_to_email', 'seller_name', 'seller_address', 'tax_exempt', 'tax_exempt_note'];
+        foreach ($expected['invoices'] as $want) {
+            if ($want['kind'] === 'carried_in') {
+                $row = (array) DB::table('invoices')->where('kind', 'carried_in')->where('number', $want['number'])->first();
+                $this->assertSame(array_intersect_key($want, array_flip(['id', 'number', ...$copies])), ['id' => (int) $row['id'], 'number' => $row['number']] + $this->copiesOf($row), $want['number']);
+            }
+        }
+        foreach ($expected['carried_in_credits'] as $want) {
+            $row = (array) DB::table('credit_notes')->where('kind', 'carried_in')->where('number', $want['number'])->first();
+            $this->assertSame(
+                array_intersect_key($want, array_flip(['id', 'number', 'date', 'amount', 'reason', ...$copies])),
+                ['id' => (int) $row['id'], 'number' => $row['number'], 'date' => substr((string) $row['credit_date'], 0, 10), 'amount' => (int) $row['total_minor'], 'reason' => $row['reason']] + $this->copiesOf($row),
+                $want['number'],
+            );
+            $this->assertNull($row['entry_id']);
+        }
+        $this->assertSame(count($expected['carried_in_credits']), DB::table('credit_notes')->where('kind', 'carried_in')->count());
+
         // Every entry after the year's 112.
         $entries = LedgerEntry::query()->where('id', '>', 112)->orderBy('id')->get();
         $this->assertSame(array_column($expected['entries'], 'number'), $entries->pluck('number')->all());
@@ -166,7 +187,7 @@ class InvoicingFixtureReplayTest extends TestCase
         $this->assertSame($wantByKind, $byKind);
         $this->assertSame([$counts['ledger_debits']], [(int) DB::table('ledger_lines')->where('amount_minor', '>', 0)->sum('amount_minor')]);
         $this->assertSame(1055, (int) DB::table('sequences')->where('key', 'invoice')->value('next_number'), 'INV-1054 was the last');
-        $this->assertSame(139, (int) DB::table('sequences')->where('key', 'journal')->value('next_number'), 'J-0138 was the last');
+        $this->assertSame(141, (int) DB::table('sequences')->where('key', 'journal')->value('next_number'), 'J-0140 was the last');
         $this->assertSame(1, (int) DB::table('sequences')->where('key', 'credit_note')->value('next_number'), 'no credit note is issued by this step');
         $this->assertSame(10, InvoiceDraft::query()->count(), 'drafts 1 to 10, issued; draft 11 discarded');
         $this->assertSame(0, InvoiceDraft::query()->whereNull('issued_invoice_id')->count());
@@ -352,8 +373,15 @@ class InvoicingFixtureReplayTest extends TestCase
             'terms_days' => $invoice->terms_days,
             'draft' => (int) array_search($draft->id, $this->draftIds, true),
             'copied_from' => $draft->copied_from_invoice_id === null ? null : Invoice::query()->whereKey($draft->copied_from_invoice_id)->value('number'),
+            'bill_to_name' => $invoice->bill_to_name,
+            'bill_to_address' => $invoice->bill_to_address,
+            'bill_to_email' => $invoice->bill_to_email,
+            'seller_name' => $invoice->seller_name,
+            'seller_address' => $invoice->seller_address,
+            'tax_rate_name' => $invoice->tax_rate_name,
             'tax_rate_millionths' => $invoice->tax_rate_millionths,
             'tax_exempt' => $invoice->tax_exempt,
+            'tax_exempt_note' => $invoice->tax_exempt_note,
             'lines' => InvoiceLine::query()->where('invoice_id', $invoice->id)->orderBy('line_no')->get()->map(static fn (InvoiceLine $line): array => [
                 'line_no' => $line->line_no, 'item' => $line->item_id === null ? null : $items[$line->item_id], 'description' => $line->description, 'quantity' => $line->quantity,
                 'unit_price' => $line->unit_price_minor, 'amount' => $line->amount_minor, 'account' => $codes[$line->account_id], 'taxable' => $line->taxable,
@@ -369,6 +397,21 @@ class InvoicingFixtureReplayTest extends TestCase
 
         // Void, open balances and statuses are later steps' (voids, payments, the aging).
         return $got + array_diff_key($want, $got);
+    }
+
+    /**
+     * The kept copies of a carried-in row, read straight from its table.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function copiesOf(array $row): array
+    {
+        return [
+            'bill_to_name' => $row['bill_to_name'], 'bill_to_address' => $row['bill_to_address'], 'bill_to_email' => $row['bill_to_email'],
+            'seller_name' => $row['seller_name'], 'seller_address' => $row['seller_address'],
+            'tax_exempt' => (bool) $row['tax_exempt'], 'tax_exempt_note' => $row['tax_exempt_note'],
+        ];
     }
 
     /**

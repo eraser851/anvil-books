@@ -34,11 +34,14 @@
  *   applications and carried-in items post nothing; a void is the reversal of
  *   the document's entry, dated in open books (section C).
  * - D4 Payments apply to the invoices chosen; a leftover is credit only when
- *   ticked; credit is applied later and refunded oldest first; a void releases
- *   what the document applied, on the void's date (section D).
+ *   ticked; credit is applied later and refunded oldest first (by date, then
+ *   the order recorded); a void releases what the document applied, on the
+ *   void's date (section D). Over the open balance, over the credit and credit
+ *   below zero are measured on the date of the change and on every later date.
  * - D5 An invoice's open balance on a date is its total less its applications
- *   dated on or before it; a customer's receivables are its open invoices less
- *   its unapplied credit, and equal the receivables lines that name it (V9).
+ *   dated on or before it; a customer's receivables are its open invoices,
+ *   carried-in ones included, less its unapplied credit, carried-in credits
+ *   included, and equal the receivables lines that name it (V9, section J).
  * - D6 Nothing is dated on or before the lock date; after the invoicing start
  *   date no journal entry posts to receivables (section G).
  * - D7 Aging, statements, the sales tax summary and the cash basis are worked
@@ -132,6 +135,22 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         $check('customer '.$c['contact'].' has an exemption note only when exempt, of at most 200 characters', ($c['tax_exempt_note'] !== null) === $c['tax_exempt'] && strlen((string) $c['tax_exempt_note']) <= 200);
         $customers[$c['contact']] = $c;
     }
+    // The business's address and the customers' addresses and emails, entered at setup and kept by every document.
+    $business = $setup['business'];
+    $check('the business keeps the year\'s name and has an address', $business['name'] === $y['business']['name'] && trim($business['address']) !== '' && strlen($business['name']) <= 150 && strlen($business['address']) <= 500);
+    $details = [];
+    foreach ($setup['contact_details'] as $cd) {
+        $check('contact details for '.$cd['contact'].': a customer, an address, an email ending in .test', isset($customers[$cd['contact']]) && ! isset($details[$cd['contact']]) && trim($cd['address']) !== '' && preg_match('/^[a-z0-9.\-]+@[a-z0-9\-]+(\.[a-z0-9\-]+)*\.test$/', $cd['email']) === 1);
+        $details[$cd['contact']] = $cd;
+    }
+    $check('every customer has contact details', count($details) === count($customers));
+    $copies = static function (string $contact) use ($cname, $details, $business, $customers): array {
+        return [
+            'bill_to_name' => $cname($contact), 'bill_to_address' => $details[$contact]['address'], 'bill_to_email' => $details[$contact]['email'],
+            'seller_name' => $business['name'], 'seller_address' => $business['address'],
+            'tax_exempt_note' => $customers[$contact]['tax_exempt'] ? $customers[$contact]['tax_exempt_note'] : null,
+        ];
+    };
     $items = array_column($setup['items'], null, 'key');
     foreach ($items as $it) {
         $check('item '.$it['key'].' posts to an income account', ($accounts[$it['account']]['type'] ?? null) === 'income');
@@ -284,8 +303,9 @@ $larkspurInvoicing = (static function (string $yearDir): array {
     // ---------------------------------------------------------------- the documents: state
     $S = [
         'invoices' => [], 'credit_notes' => [], 'payments' => [], 'refunds' => [], 'write_offs' => [], 'voids' => [],
-        'apps' => [], 'draws' => [], 'rates' => [], 'activity' => [], 'drafts' => [], 'request_keys' => [],
+        'carried_in_credits' => [], 'apps' => [], 'draws' => [], 'rates' => [], 'activity' => [], 'drafts' => [], 'request_keys' => [], 'ties' => [],
         'ids' => ['invoices' => 0, 'credit_notes' => 0, 'customer_payments' => 0, 'customer_refunds' => 0, 'write_offs' => 0, 'voids' => 0, 'applications' => 0],
+        'recorded' => 0, // The order in which credit sources are recorded, across payments, credit notes and carried-in credits (oldest_first).
         'seq' => ['invoice' => $setup['sequences']['invoice']['next_number'], 'credit_note' => $setup['sequences']['credit_note']['next_number']],
         'issued_numbers' => ['invoice' => [], 'credit_note' => []],
     ];
@@ -305,10 +325,23 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             'tax_rate_name' => null, 'tax_rate_millionths' => null, 'tax_exempt' => $customers[$ci['contact']]['tax_exempt'], 'lines' => [],
             'subtotal' => $ci['amount'], 'taxable' => 0, 'exempt' => 0, 'non_taxable' => 0, 'tax' => 0, 'total' => $ci['amount'], 'by_account' => [],
             'entry' => null, 'issued_on' => $setup['date'],
-        ];
-        $check('carried-in '.$ci['old_number'].' is dated before the invoicing start date', $ci['issue_date'] < $start && $ci['due_date'] >= $ci['issue_date']);
+        ] + $copies($ci['contact']);
+        $check('carried-in '.$ci['old_number'].' is dated before the invoicing start date', $ci['issue_date'] < $start && $ci['due_date'] >= $ci['issue_date'] && $ci['amount'] > 0);
     }
-    $check('there are no carried-in credits to enter', $setup['carried_in_credits'] === []);
+    // Carried-in credits: rows of the credit notes table of kind carried_in, numbered CI-0001 onwards (carried_in).
+    $ciSeq = $setup['carried_in_credit_sequence'];
+    $ciNext = $ciSeq['next_number'];
+    foreach ($setup['carried_in_credits'] as $cc) {
+        $id = ++$S['ids']['credit_notes'];
+        $number = $ciSeq['prefix'].str_pad((string) $ciNext++, $ciSeq['padding'], '0', STR_PAD_LEFT);
+        $S['carried_in_credits'][$cc['key']] = [
+            'id' => $id, 'key' => $cc['key'], 'kind' => 'carried_in', 'number' => $number, 'contact' => $cc['contact'], 'date' => $cc['date'],
+            'amount' => $cc['amount'], 'reason' => $cc['reason'], 'recorded' => ++$S['recorded'], 'tax_exempt' => $customers[$cc['contact']]['tax_exempt'],
+            'entry' => null, 'issued_on' => $setup['date'],
+        ] + $copies($cc['contact']);
+        $check('carried-in credit '.$number.' is a customer\'s, dated before the invoicing start date, above zero', isset($customers[$cc['contact']]) && $cc['date'] < $start && $cc['amount'] > 0);
+    }
+    $check('the carried-in credits\' sequence does not restart each year and starts at 1', $ciSeq['yearly_reset'] === false && $ciSeq['next_number'] === 1);
 
     // Queries on the documents (D5). A date of null means everything recorded so far.
     $on = static fn (?string $limit, string $d): bool => $limit === null || $d <= $limit;
@@ -347,16 +380,17 @@ $larkspurInvoicing = (static function (string $yearDir): array {
 
         return null;
     };
-    // The customer's credit sources, oldest first, each with what is unapplied on the date.
-    $sources = static function (string $contact, ?string $date) use (&$S, $on, $voidOf): array {
+    // The customer's credit sources, oldest first (oldest_first: by date, then the order recorded), each with what is
+    // unapplied on the date. $otherOrder turns the order around among sources of the same date, to show what the tie rule decides.
+    $sources = static function (string $contact, ?string $date, bool $otherOrder = false) use (&$S, $on, $voidOf): array {
         $out = [];
-        foreach (['payments' => 'payment', 'credit_notes' => 'credit_note'] as $table => $type) {
+        foreach (['payments' => 'payment', 'credit_notes' => 'credit_note', 'carried_in_credits' => 'carried_in_credit'] as $table => $type) {
             foreach ($S[$table] as $k => $doc) {
                 $d = $doc['date'];
                 if ($doc['contact'] !== $contact || ! $on($date, $d) || $voidOf($k, $date) !== null) {
                     continue;
                 }
-                $amount = $doc[$type === 'payment' ? 'amount' : 'total'];
+                $amount = $doc[$type === 'credit_note' ? 'total' : 'amount'];
                 $used = 0;
                 foreach ($S['apps'] as $a) {
                     if ($a['from_type'] === $type && $a['from'] === $k && $on($date, $a['date'])) {
@@ -368,14 +402,39 @@ $larkspurInvoicing = (static function (string $yearDir): array {
                         $used += $dr['amount'];
                     }
                 }
-                $out[] = ['type' => $type, 'key' => $k, 'date' => $d, 'id' => $doc['id'], 'amount' => $amount, 'unapplied' => $amount - $used];
+                $out[] = ['type' => $type, 'key' => $k, 'date' => $d, 'id' => $doc['id'], 'recorded' => $doc['recorded'], 'amount' => $amount, 'unapplied' => $amount - $used];
             }
         }
-        usort($out, static fn (array $a, array $b): int => [$a['date'], $a['type'] === 'payment' ? 0 : 1, $a['id']] <=> [$b['date'], $b['type'] === 'payment' ? 0 : 1, $b['id']]);
+        $sign = $otherOrder ? -1 : 1;
+        usort($out, static fn (array $a, array $b): int => [$a['date'], $sign * $a['recorded']] <=> [$b['date'], $sign * $b['recorded']]);
 
         return $out;
     };
     $credit = static fn (string $contact, ?string $date): int => array_sum(array_column($sources($contact, $date), 'unapplied'));
+    // The date of a change and every later date on which something is already recorded (measured_on_later_dates).
+    $fromDate = static function (string $date, bool $laterToo) use (&$S): array {
+        $ds = [$date => true];
+        if ($laterToo) {
+            foreach (['apps', 'draws', 'payments', 'credit_notes', 'refunds', 'write_offs', 'voids'] as $t) {
+                foreach ($S[$t] as $x) {
+                    if ($x['date'] > $date) {
+                        $ds[$x['date']] = true;
+                    }
+                }
+            }
+            foreach ($S['invoices'] as $x) {
+                if ($x['issue_date'] > $date) {
+                    $ds[$x['issue_date']] = true;
+                }
+            }
+        }
+        $ds = array_keys($ds);
+        sort($ds);
+
+        return $ds;
+    };
+    $creditFrom = static fn (string $contact, string $date, bool $laterToo): int => min(array_map(static fn (string $d): int => $credit($contact, $d), $fromDate($date, $laterToo)));
+    $openFrom = static fn (string $inv, string $date, bool $laterToo): int => min(array_map(static fn (string $d): int => $openBalance($inv, $d), $fromDate($date, $laterToo)));
     $arFromDocuments = static function (?string $date) use (&$S, $openBalance, $credit, $customers, $on): array {
         $out = [];
         foreach ($customers as $k => $c) {
@@ -510,7 +569,8 @@ $larkspurInvoicing = (static function (string $yearDir): array {
 
         return [array_values(array_unique($why)), $lines, $t, $rate, $terms, $exempt];
     };
-    $whyApplications = static function (string $contact, string $date, array $apps, ?string $fromDate) use (&$S, $openBalance, $voidOf, $writeOffStands): array {
+    // $laterToo: measured on the date of the change and every later date (measured_on_later_dates); false: on its date alone.
+    $whyApplications = static function (string $contact, string $date, array $apps, ?string $fromDate, bool $laterToo = true) use (&$S, $openFrom, $voidOf, $writeOffStands): array {
         $why = [];
         $want = [];
         foreach ($apps as $a) {
@@ -530,7 +590,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
                 $why[] = 'write_off_stands';
             }
             $want[$a['invoice']] = ($want[$a['invoice']] ?? 0) + $a['amount'];
-            if ($want[$a['invoice']] > $openBalance($a['invoice'], null)) {
+            if ($want[$a['invoice']] > $openFrom($a['invoice'], $date, $laterToo)) {
                 $why[] = 'application_over_open_balance';
             }
             if ($date < $inv['issue_date'] || ($fromDate !== null && $date < $fromDate)) {
@@ -540,7 +600,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
 
         return $why;
     };
-    $whyPayment = static function (array $p) use ($whyDate, $whyApplications, $accounts): array {
+    $whyPayment = static function (array $p, bool $laterToo = true) use ($whyDate, $whyApplications, $accounts): array {
         $why = $whyDate($p['date']);
         if ($p['amount'] <= 0) {
             $why[] = 'amount_not_above_zero';
@@ -548,7 +608,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         if (($accounts[$p['account']]['subtype'] ?? null) !== 'bank') {
             $why[] = 'account_not_bank';
         }
-        $why = array_merge($why, $whyApplications($p['contact'], $p['date'], $p['applications'], $p['date']));
+        $why = array_merge($why, $whyApplications($p['contact'], $p['date'], $p['applications'], $p['date'], $laterToo));
         $sum = array_sum(array_column($p['applications'], 'amount'));
         if ($sum > $p['amount']) {
             $why[] = 'applications_over_payment';
@@ -558,7 +618,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
 
         return array_values(array_unique($why));
     };
-    $whyApplyCredit = static function (array $ac) use ($whyDate, $whyApplications, $credit, $sources): array {
+    $whyApplyCredit = static function (array $ac, bool $laterToo = true) use ($whyDate, $whyApplications, $creditFrom, $sources): array {
         $why = $whyDate($ac['date']);
         $oldest = null;
         foreach ($sources($ac['contact'], $ac['date']) as $s) {
@@ -566,15 +626,15 @@ $larkspurInvoicing = (static function (string $yearDir): array {
                 $oldest ??= $s['date'];
             }
         }
-        $why = array_merge($why, $whyApplications($ac['contact'], $ac['date'], $ac['applications'], $oldest));
+        $why = array_merge($why, $whyApplications($ac['contact'], $ac['date'], $ac['applications'], $oldest, $laterToo));
         $sum = array_sum(array_column($ac['applications'], 'amount'));
-        if ($sum > $credit($ac['contact'], $ac['date']) || $sum > $credit($ac['contact'], null)) {
+        if ($sum > $creditFrom($ac['contact'], $ac['date'], $laterToo)) {
             $why[] = 'application_over_credit';
         }
 
         return array_values(array_unique($why));
     };
-    $whyRefund = static function (array $r) use ($whyDate, $credit, $accounts): array {
+    $whyRefund = static function (array $r, bool $laterToo = true) use ($whyDate, $creditFrom, $accounts): array {
         $why = $whyDate($r['date']);
         if ($r['amount'] <= 0) {
             $why[] = 'amount_not_above_zero';
@@ -582,7 +642,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         if (($accounts[$r['account']]['subtype'] ?? null) !== 'bank') {
             $why[] = 'account_not_bank';
         }
-        if ($r['amount'] > $credit($r['contact'], $r['date']) || $r['amount'] > $credit($r['contact'], null)) {
+        if ($r['amount'] > $creditFrom($r['contact'], $r['date'], $laterToo)) {
             $why[] = 'refund_over_credit';
         }
 
@@ -628,7 +688,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         }
         throw new RuntimeException('No document '.$key);
     };
-    $whyVoid = static function (string $key, string $date) use (&$S, $whyDate, $docOf, $voidOf, $writeOffStands, $credit): array {
+    $whyVoid = static function (string $key, string $date, bool $laterToo = true) use (&$S, $whyDate, $docOf, $voidOf, $writeOffStands, $credit, $fromDate): array {
         [$type, $doc] = $docOf($key);
         $why = $whyDate($date);
         $docDate = $type === 'invoice' ? $doc['issue_date'] : $doc['date'];
@@ -649,14 +709,17 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             }
         }
         if ($type === 'payment') {
-            $appliedFrom = 0;
-            foreach ($S['apps'] as $a) {
-                if ($a['from_type'] === 'payment' && $a['from'] === $key) {
-                    $appliedFrom += $a['amount'];
+            // The customer's credit with the payment gone and what it applied released: on the void's date and every later date.
+            foreach ($fromDate($date, $laterToo) as $d) {
+                $appliedFrom = 0;
+                foreach ($S['apps'] as $a) {
+                    if ($a['from_type'] === 'payment' && $a['from'] === $key && $a['date'] <= $d) {
+                        $appliedFrom += $a['amount'];
+                    }
                 }
-            }
-            if ($credit($doc['contact'], null) - ($doc['amount'] - $appliedFrom) < 0) {
-                $why[] = 'credit_below_zero';
+                if ($credit($doc['contact'], $d) - ($doc['amount'] - $appliedFrom) < 0) {
+                    $why[] = 'credit_below_zero';
+                }
             }
         }
 
@@ -714,7 +777,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         };
     };
 
-    $doInvoice = static function (array $ev, array $lines, array $t, ?array $rate, int $terms, bool $exempt) use (&$S, $post, $docNumber, $memo, $cname, $addDays, $AR, $TAX, $activity): void {
+    $doInvoice = static function (array $ev, array $lines, array $t, ?array $rate, int $terms, bool $exempt) use (&$S, $post, $docNumber, $memo, $cname, $addDays, $AR, $TAX, $activity, $copies): void {
         $id = ++$S['ids']['invoices'];
         $n = $S['seq']['invoice']++;
         $number = $docNumber('invoice', $n);
@@ -735,7 +798,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             'drafted_on' => $ev['drafted_on'] ?? $ev['date'], 'copied_from' => $ev['copied_from'] ?? null,
             'tax_rate_name' => $rate['name'] ?? null, 'tax_rate_millionths' => $rate['rate_millionths'] ?? null, 'tax_exempt' => $exempt, 'lines' => $lines,
             'entry' => $entry, 'issued_on' => $ev['done_on'],
-        ] + $t;
+        ] + $copies($ev['contact']) + $t;
         $S['drafts'][$ev['draft']] = $ev['key'];
         $activity($ev['contact'], $ev['date'], $entry, 'Invoice', $number, $t['total']);
     };
@@ -745,52 +808,65 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             ['account' => $ev['account'], 'amount' => $ev['amount']],
             ['account' => $AR, 'amount' => -$ev['amount'], 'contact' => $ev['contact']],
         ], null, $ev['key'], null);
-        $S['payments'][$ev['key']] = ['id' => $id, 'key' => $ev['key'], 'contact' => $ev['contact'], 'date' => $ev['date'], 'amount' => $ev['amount'], 'method' => $ev['method'], 'reference' => $ev['reference'], 'account' => $ev['account'], 'keep_credit' => $ev['keep_credit'], 'entry' => $entry, 'request_key' => $ev['key']];
+        $S['payments'][$ev['key']] = ['id' => $id, 'key' => $ev['key'], 'contact' => $ev['contact'], 'date' => $ev['date'], 'amount' => $ev['amount'], 'method' => $ev['method'], 'reference' => $ev['reference'], 'account' => $ev['account'], 'keep_credit' => $ev['keep_credit'], 'entry' => $entry, 'request_key' => $ev['key'], 'recorded' => ++$S['recorded']];
         $S['request_keys'][$ev['key']] = $ev['key'];
         foreach ($ev['applications'] as $a) {
             $addApp($a['invoice'], 'payment', $ev['key'], $a['amount'], $ev['date'], null);
         }
         $activity($ev['contact'], $ev['date'], $entry, 'Payment', 'Payment '.$id.$ref($ev), -$ev['amount']);
     };
-    $drawCredit = static function (string $contact, string $date, int $amount, callable $take) use ($sources): void {
-        // Oldest credit first (conventions, customer_credit).
-        foreach ($sources($contact, $date) as $s) {
-            if ($amount === 0) {
-                break;
+    // Which credit each amount is drawn from, oldest first (customer_credit, oldest_first), worked without writing anything.
+    // $amounts is a list of [what it is for, amount]; $otherOrder turns ties of the same date around.
+    $planDraws = static function (string $contact, string $date, array $amounts, bool $otherOrder) use ($sources): array {
+        $pool = $sources($contact, $date, $otherOrder);
+        $plan = [];
+        foreach ($amounts as [$for, $amount]) {
+            foreach ($pool as $i => $s) {
+                $use = min($pool[$i]['unapplied'], $amount);
+                if ($use > 0) {
+                    $plan[] = ['for' => $for, 'type' => $s['type'], 'key' => $s['key'], 'date' => $s['date'], 'amount' => $use];
+                    $pool[$i]['unapplied'] -= $use;
+                    $amount -= $use;
+                }
             }
-            $use = min($s['unapplied'], $amount);
-            if ($use > 0) {
-                $take($s, $use);
-                $amount -= $use;
+            $plan[] = ['for' => $for, 'type' => null, 'key' => null, 'date' => null, 'amount' => $amount]; // what no credit covered
+        }
+
+        return $plan;
+    };
+    $drawCredit = static function (array $ev, array $amounts) use (&$S, $planDraws, $check): array {
+        $plan = $planDraws($ev['contact'], $ev['date'], $amounts, false);
+        $other = $planDraws($ev['contact'], $ev['date'], $amounts, true);
+        foreach ($plan as $p) {
+            if ($p['key'] === null) {
+                $check('event '.$ev['key'].' found enough credit, oldest first', $p['amount'] === 0);
             }
         }
+        if ($plan !== $other) {
+            // A tie: two credits of the same date, and the order recorded decides which is drawn.
+            $S['ties'][] = ['event' => $ev['key'], 'type' => $ev['type'], 'date' => $ev['date'], 'contact' => $ev['contact'], 'by_the_rule' => $plan, 'in_the_other_order' => $other];
+        }
+
+        return array_values(array_filter($plan, static fn (array $p): bool => $p['key'] !== null));
     };
-    $doApplyCredit = static function (array $ev) use (&$S, $addApp, $drawCredit, $check): void {
-        foreach ($ev['applications'] as $a) {
-            $left = $a['amount'];
-            $drawCredit($ev['contact'], $ev['date'], $a['amount'], static function (array $s, int $use) use ($addApp, $a, $ev, &$left): void {
-                $addApp($a['invoice'], $s['type'], $s['key'], $use, $ev['date'], null);
-                $left -= $use;
-            });
-            $check('apply credit '.$ev['key'].' found enough credit, oldest first', $left === 0);
+    $doApplyCredit = static function (array $ev) use ($addApp, $drawCredit): void {
+        foreach ($drawCredit($ev, array_map(static fn (array $a): array => [$a['invoice'], $a['amount']], $ev['applications'])) as $p) {
+            $addApp($p['for'], $p['type'], $p['key'], $p['amount'], $ev['date'], null);
         }
     };
-    $doRefund = static function (array $ev) use (&$S, $post, $memo, $cname, $ref, $AR, $drawCredit, $activity, $check): void {
+    $doRefund = static function (array $ev) use (&$S, $post, $memo, $cname, $ref, $AR, $drawCredit, $activity): void {
         $id = ++$S['ids']['customer_refunds'];
         $entry = $post('customer_refund', $ev['date'], $ev['done_on'], ['type' => 'customer_refund', 'id' => $id, 'event' => 'paid'], $memo('customer_refund', ['customer' => $cname($ev['contact']), 'ref' => $ref($ev)]), [
             ['account' => $AR, 'amount' => $ev['amount'], 'contact' => $ev['contact']],
             ['account' => $ev['account'], 'amount' => -$ev['amount']],
         ], null, $ev['key'], null);
-        $left = $ev['amount'];
-        $drawCredit($ev['contact'], $ev['date'], $ev['amount'], static function (array $s, int $use) use (&$S, $ev, &$left): void {
-            $S['draws'][] = ['refund' => $ev['key'], 'from' => $s['key'], 'from_type' => $s['type'], 'amount' => $use, 'date' => $ev['date']];
-            $left -= $use;
-        });
-        $check('refund '.$ev['key'].' drew all of its amount from credit', $left === 0);
+        foreach ($drawCredit($ev, [[$ev['key'], $ev['amount']]]) as $p) {
+            $S['draws'][] = ['refund' => $ev['key'], 'from' => $p['key'], 'from_type' => $p['type'], 'amount' => $p['amount'], 'date' => $ev['date']];
+        }
         $S['refunds'][$ev['key']] = ['id' => $id, 'key' => $ev['key'], 'contact' => $ev['contact'], 'date' => $ev['date'], 'amount' => $ev['amount'], 'method' => $ev['method'], 'reference' => $ev['reference'], 'account' => $ev['account'], 'entry' => $entry];
         $activity($ev['contact'], $ev['date'], $entry, 'Refund', 'Refund '.$id.$ref($ev), $ev['amount']);
     };
-    $doCreditNote = static function (array $ev, array $lines, array $t) use (&$S, $post, $docNumber, $memo, $cname, $AR, $TAX, $openBalance, $addApp, $activity): void {
+    $doCreditNote = static function (array $ev, array $lines, array $t) use (&$S, $post, $docNumber, $memo, $cname, $AR, $TAX, $openBalance, $addApp, $activity, $copies): void {
         $inv = $S['invoices'][$ev['invoice']];
         $id = ++$S['ids']['credit_notes'];
         $n = $S['seq']['credit_note']++;
@@ -808,7 +884,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         $el[] = ['account' => $AR, 'amount' => -$t['total'], 'contact' => $inv['contact']];
         $entry = $post('credit_note', $ev['date'], $ev['done_on'], ['type' => 'credit_note', 'id' => $id, 'event' => 'issued'], $memo('credit_note', ['number' => $number, 'invoice' => $inv['number'], 'customer' => $cname($inv['contact'])]), $el, null, $ev['key'], $number);
         $toInvoice = min($t['total'], $openBalance($ev['invoice'], null));
-        $S['credit_notes'][$ev['key']] = ['id' => $id, 'key' => $ev['key'], 'number' => $number, 'contact' => $inv['contact'], 'invoice' => $ev['invoice'], 'date' => $ev['date'], 'reason' => $ev['reason'], 'tax_rate_millionths' => $inv['tax_rate_millionths'], 'tax_exempt' => $inv['tax_exempt'], 'lines' => $lines, 'entry' => $entry] + $t;
+        $S['credit_notes'][$ev['key']] = ['id' => $id, 'key' => $ev['key'], 'number' => $number, 'contact' => $inv['contact'], 'invoice' => $ev['invoice'], 'date' => $ev['date'], 'reason' => $ev['reason'], 'tax_rate_name' => $inv['tax_rate_name'], 'tax_rate_millionths' => $inv['tax_rate_millionths'], 'tax_exempt' => $inv['tax_exempt'], 'lines' => $lines, 'entry' => $entry, 'recorded' => ++$S['recorded']] + $copies($inv['contact']) + $t;
         if ($toInvoice > 0) {
             $addApp($ev['invoice'], 'credit_note', $ev['key'], $toInvoice, $ev['date'], null);
         }
@@ -871,6 +947,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         $before = $state();
         $returns = null;
         $why = [];
+        $whyOnItsDate = null; // The rules broken if the change were measured on its own date alone (measured_on_later_dates).
         switch ($np['action']) {
             case 'invoice':
                 $why = $whyInvoice($np['invoice'] + ['done_on' => $np['attempted_on']])[0];
@@ -878,18 +955,22 @@ $larkspurInvoicing = (static function (string $yearDir): array {
                 break;
             case 'payment':
                 $why = $whyPayment($np['payment']);
+                $whyOnItsDate = $whyPayment($np['payment'], false);
                 break;
             case 'apply_credit':
                 $why = $whyApplyCredit($np['apply_credit']);
+                $whyOnItsDate = $whyApplyCredit($np['apply_credit'], false);
                 break;
             case 'refund':
                 $why = $whyRefund($np['refund']);
+                $whyOnItsDate = $whyRefund($np['refund'], false);
                 break;
             case 'credit_note':
                 $why = $whyCreditNote($np['credit_note'])[0];
                 break;
             case 'void':
                 $why = $whyVoid($np['document'], $np['date']);
+                $whyOnItsDate = $whyVoid($np['document'], $np['date'], false);
                 break;
             case 'journal':
                 $why = $whyJournal($np['journal'] + ['done_on' => $np['attempted_on']]);
@@ -903,12 +984,16 @@ $larkspurInvoicing = (static function (string $yearDir): array {
                 break;
         }
         sort($why);
+        $whyOnItsDate ??= $why;
+        sort($whyOnItsDate);
         $expected = $np['refused_because'];
         sort($expected);
         $outcome = $returns !== null ? 'returns_existing' : ($why === [] ? 'would_post' : 'refused');
         $check('not posted: '.$np['key'].' breaks exactly the rules it names', $why === $expected && $outcome === $np['outcome']);
         $check('not posted: '.$np['key'].' changes nothing', $state() === $before);
-        $notPosted[] = ['key' => $np['key'], 'action' => $np['action'], 'attempted_on' => $np['attempted_on'], 'closed_through_then' => $lock, 'outcome' => $outcome, 'refused_because' => $why, 'returns' => $returns];
+        $onlyLater = $why !== [] && $whyOnItsDate === [];
+        $check('not posted: '.$np['key'].' is refused only when later dates count exactly when it says so', $onlyLater === ($np['refused_only_on_later_dates'] ?? false));
+        $notPosted[] = ['key' => $np['key'], 'action' => $np['action'], 'attempted_on' => $np['attempted_on'], 'closed_through_then' => $lock, 'outcome' => $outcome, 'refused_because' => $why, 'refused_on_its_date_alone' => $returns !== null ? [] : $whyOnItsDate, 'returns' => $returns];
     };
     $runAttempts = static function (string $after) use ($attemptsAfter, $attempt): void {
         foreach ($attemptsAfter[$after] ?? [] as $np) {
@@ -1254,9 +1339,15 @@ $larkspurInvoicing = (static function (string $yearDir): array {
                 $ci += $x['amount'];
             }
         }
-        $carriedCheck[$cname($k)] = ['carried_in' => $ci, 'receivables' => $ledgerJan[$k] ?? 0, 'difference' => $ci - ($ledgerJan[$k] ?? 0)];
-        $check("carried-in items of $k equal its receivables on $dayBefore", $ci === ($ledgerJan[$k] ?? 0));
-        $check("carried-in items of $k equal the year's expected receivables on $dayBefore", $ci === ($old['receivables'][$dayBefore]['by_contact'][$cname($k)] ?? 0));
+        $cc = 0;
+        foreach ($setup['carried_in_credits'] as $x) {
+            if ($x['contact'] === $k) {
+                $cc += $x['amount'];
+            }
+        }
+        $carriedCheck[$cname($k)] = ['carried_in_invoices' => $ci, 'carried_in_credits' => $cc, 'net' => $ci - $cc, 'receivables' => $ledgerJan[$k] ?? 0, 'difference' => $ci - $cc - ($ledgerJan[$k] ?? 0)];
+        $check("carried-in invoices less carried-in credits of $k equal its receivables on $dayBefore", $ci - $cc === ($ledgerJan[$k] ?? 0));
+        $check("carried-in invoices less carried-in credits of $k equal the year's expected receivables on $dayBefore", $ci - $cc === ($old['receivables'][$dayBefore]['by_contact'][$cname($k)] ?? 0));
     }
 
     // ---------------------------------------------------------------- the new period: entries, numbers, invariants
@@ -1650,9 +1741,19 @@ $larkspurInvoicing = (static function (string $yearDir): array {
 
         return array_map(static fn (int $x): int => $amount < 0 ? -$x : $x, $out);
     };
+    $fromLabel = static function (string $type, string $key) use (&$S): string {
+        return match ($type) {
+            'payment' => 'payment '.$S['payments'][$key]['id'],
+            'credit_note' => $S['credit_notes'][$key]['number'],
+            'carried_in_credit' => $S['carried_in_credits'][$key]['number'],
+            'write_off' => 'write-off '.$S['write_offs'][$key]['id'],
+        };
+    };
+    // Money counts on a cash basis: applications from payments and from carried-in credits (cash_basis).
+    $isCash = static fn (string $type): bool => in_array($type, ['payment', 'carried_in_credit'], true);
     $cashApps = [];
     foreach ($S['apps'] as $a) {
-        if ($a['from_type'] !== 'payment') {
+        if (! $isCash($a['from_type'])) {
             continue;
         }
         $inv = $S['invoices'][$a['invoice']];
@@ -1665,8 +1766,36 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             $splitOf[$a['id']] = $split($a['amount'], $comp);
             $check('cash basis: application '.$a['id'].'\'s split adds up to its amount', array_sum($splitOf[$a['id']]) === $a['amount']);
         }
-        $cashApps[] = ['application' => $a['id'], 'date' => $a['date'], 'invoice' => $inv['number'], 'payment' => $S['payments'][$a['from']]['id'], 'amount' => $a['amount'], 'split' => array_map('intval', $splitOf[$a['id']])];
+        $cashApps[] = ['application' => $a['id'], 'date' => $a['date'], 'invoice' => $inv['number'], 'from' => $fromLabel($a['from_type'], $a['from']), 'amount' => $a['amount'], 'split' => array_map('intval', $splitOf[$a['id']])];
     }
+    // The tie case (oldest_first): what the rule draws, and what the other order of the same-date credits would have drawn.
+    $tieCases = [];
+    foreach ($S['ties'] as $t) {
+        $out = ['event' => $t['event'], 'date' => $t['date'], 'customer' => $cname($t['contact'])];
+        foreach (['by_the_rule', 'in_the_other_order'] as $which) {
+            $rows = [];
+            $byAccount = [];
+            foreach ($t[$which] as $pl) {
+                if ($pl['key'] === null) {
+                    continue;
+                }
+                $row = ['from' => $fromLabel($pl['type'], $pl['key']), 'from_date' => $pl['date'], 'for' => $t['type'] === 'refund' ? 'refund' : $S['invoices'][$pl['for']]['number'], 'amount' => $pl['amount']];
+                if ($t['type'] === 'apply_credit' && $isCash($pl['type'])) {
+                    $row['split'] = array_map('intval', $split($pl['amount'], $components($pl['for'], $t['date'])));
+                    foreach ($row['split'] as $code => $x) {
+                        $byAccount[(string) $code] = ($byAccount[(string) $code] ?? 0) + $x;
+                    }
+                }
+                $rows[] = $row;
+            }
+            ksort($byAccount, SORT_STRING);
+            $out[$which] = ['drawn' => $rows, 'cash_basis_by_account' => $byAccount];
+        }
+        $out['the_split_differs'] = $out['by_the_rule']['cash_basis_by_account'] !== $out['in_the_other_order']['cash_basis_by_account'];
+        $tieCases[] = $out;
+    }
+    $check('the tie rule is exercised: some credit is drawn differently in the other order of credits of the same date', $tieCases !== []);
+    $check('the tie rule is exercised on the cash basis: in the other order an account would receive a different amount', in_array(true, array_column($tieCases, 'the_split_differs'), true));
     $cash = [];
     foreach ($v['report_dates']['cash_periods'] as $p) {
         $in = static fn (string $d): bool => $d >= $p['from'] && $d <= $p['to'];
@@ -1687,8 +1816,8 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             }
         }
         ksort($income, SORT_STRING);
-        // Customer deposits: payments and their voids, less what payments applied, less refunds.
-        $received = $voided = $appliedFromPayments = $refunded = 0;
+        // Customer deposits: payments and their voids, less what payments applied, less refunds, less what carried-in credits applied.
+        $received = $voided = $appliedFromPayments = $refunded = $appliedFromCarriedIn = 0;
         foreach ($S['payments'] as $pk => $pm) {
             if ($in($pm['date'])) {
                 $received += $pm['amount'];
@@ -1702,13 +1831,16 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             if ($a['from_type'] === 'payment' && $in($a['date'])) {
                 $appliedFromPayments += $a['amount'];
             }
+            if ($a['from_type'] === 'carried_in_credit' && $in($a['date'])) {
+                $appliedFromCarriedIn += $a['amount'];
+            }
         }
         foreach ($S['refunds'] as $r) {
             if ($in($r['date'])) {
                 $refunded += $r['amount'];
             }
         }
-        $deposits = $received - $voided - $appliedFromPayments - $refunded;
+        $deposits = $received - $voided - $appliedFromPayments - $refunded - $appliedFromCarriedIn;
         // A second path: the bank lines of the customers' documents and their voids.
         $bank = 0;
         foreach ($entries as $e) {
@@ -1721,7 +1853,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
                 }
             }
         }
-        $cash[$p['label']] = ['from' => $p['from'], 'to' => $p['to'], 'income' => $income, 'total_income' => array_sum($income), 'sales_tax_received' => $taxReceived, 'received_on_carried_in' => $carried, 'customer_deposits_change' => $deposits, 'cash_from_customers' => $bank];
+        $cash[$p['label']] = ['from' => $p['from'], 'to' => $p['to'], 'income' => $income, 'total_income' => array_sum($income), 'sales_tax_received' => $taxReceived, 'received_on_carried_in' => $carried, 'customer_deposits_change' => $deposits, 'of_which_carried_in_credit_used' => -$appliedFromCarriedIn, 'cash_from_customers' => $bank];
         $check('cash basis '.$p['label'].': income, tax, carried-in receipts and the change in deposits add up to the bank lines of payments and refunds', array_sum($income) + $taxReceived + $carried + $deposits === $bank);
     }
     $check('cash basis: the months add up to February to April', $cash['2027-02']['total_income'] + $cash['2027-03']['total_income'] + $cash['2027-04']['total_income'] === $cash['2027-02-to-04']['total_income']);
@@ -1763,7 +1895,9 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             'id' => $inv['id'], 'key' => $ik, 'kind' => $inv['kind'], 'number' => $inv['number'], 'customer' => $cname($inv['contact']),
             'issue_date' => $inv['issue_date'], 'due_date' => $inv['due_date'], 'terms_days' => $inv['terms_days'], 'draft' => $inv['draft'],
             'copied_from' => $inv['copied_from'] === null ? null : $S['invoices'][$inv['copied_from']]['number'],
-            'tax_rate_millionths' => $inv['tax_rate_millionths'], 'tax_exempt' => $inv['tax_exempt'],
+            'bill_to_name' => $inv['bill_to_name'], 'bill_to_address' => $inv['bill_to_address'], 'bill_to_email' => $inv['bill_to_email'],
+            'seller_name' => $inv['seller_name'], 'seller_address' => $inv['seller_address'],
+            'tax_rate_name' => $inv['tax_rate_name'], 'tax_rate_millionths' => $inv['tax_rate_millionths'], 'tax_exempt' => $inv['tax_exempt'], 'tax_exempt_note' => $inv['tax_exempt_note'],
             'lines' => $inv['lines'], 'subtotal' => $inv['subtotal'], 'taxable' => $inv['taxable'], 'exempt' => $inv['exempt'], 'non_taxable' => $inv['non_taxable'], 'tax' => $inv['tax'], 'total' => $inv['total'],
             'entry' => $inv['entry'] === null ? null : $entries[$inv['entry']]['number'],
             'void' => $vd === null ? null : ['date' => $vd['date'], 'entry' => $entries[$vd['reversal_entry']]['number'], 'reason' => $vd['reason']],
@@ -1771,12 +1905,35 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             'status_at_month_ends' => array_filter(array_map(static fn (string $d): ?string => $statusAt[$d][$inv['number']]['status'] ?? null, array_combine($monthEnds, $monthEnds))),
         ];
     }
-    $appOut = array_map(static fn (array $a): array => ['id' => $a['id'], 'date' => $a['date'], 'invoice' => $S['invoices'][$a['invoice']]['number'], 'from_type' => $a['from_type'], 'from' => $a['from_type'] === 'credit_note' ? $S['credit_notes'][$a['from']]['number'] : ($a['from_type'] === 'payment' ? 'payment '.$S['payments'][$a['from']]['id'] : 'write-off '.$S['write_offs'][$a['from']]['id']), 'amount' => $a['amount'], 'reason' => $a['reason'], 'releases' => $a['releases']], $S['apps']);
+    $appOut = array_map(static fn (array $a): array => ['id' => $a['id'], 'date' => $a['date'], 'invoice' => $S['invoices'][$a['invoice']]['number'], 'from_type' => $a['from_type'] === 'carried_in_credit' ? 'credit_note' : $a['from_type'], 'from' => $fromLabel($a['from_type'], $a['from']), 'amount' => $a['amount'], 'reason' => $a['reason'], 'releases' => $a['releases']], $S['apps']);
     $payOut = array_values(array_map(static fn (array $p): array => ['id' => $p['id'], 'key' => $p['key'], 'customer' => $cname($p['contact']), 'date' => $p['date'], 'amount' => $p['amount'], 'method' => $p['method'], 'reference' => $p['reference'], 'account' => $p['account'], 'kept_as_credit' => $p['keep_credit'], 'entry' => $entries[$p['entry']]['number'], 'void' => ($vd = $voidOf($p['key'], null)) === null ? null : ['date' => $vd['date'], 'entry' => $entries[$vd['reversal_entry']]['number'], 'reason' => $vd['reason']]], $S['payments']));
-    $cnOut = array_values(array_map(static fn (array $c): array => ['id' => $c['id'], 'key' => $c['key'], 'number' => $c['number'], 'customer' => $cname($c['contact']), 'invoice' => $S['invoices'][$c['invoice']]['number'], 'date' => $c['date'], 'reason' => $c['reason'], 'tax_rate_millionths' => $c['tax_rate_millionths'], 'lines' => $c['lines'], 'subtotal' => $c['subtotal'], 'taxable' => $c['taxable'], 'exempt' => $c['exempt'], 'non_taxable' => $c['non_taxable'], 'tax' => $c['tax'], 'total' => $c['total'], 'entry' => $entries[$c['entry']]['number']], $S['credit_notes']));
-    $refOut = array_values(array_map(static fn (array $r): array => ['id' => $r['id'], 'key' => $r['key'], 'customer' => $cname($r['contact']), 'date' => $r['date'], 'amount' => $r['amount'], 'method' => $r['method'], 'reference' => $r['reference'], 'account' => $r['account'], 'entry' => $entries[$r['entry']]['number'], 'drawn_from' => array_values(array_map(static fn (array $d): array => ['from' => $d['from_type'] === 'payment' ? 'payment '.$S['payments'][$d['from']]['id'] : $S['credit_notes'][$d['from']]['number'], 'amount' => $d['amount']], array_filter($S['draws'], static fn (array $d): bool => $d['refund'] === $r['key'])))], $S['refunds']));
+    $cnOut = array_values(array_map(static fn (array $c): array => ['id' => $c['id'], 'key' => $c['key'], 'number' => $c['number'], 'customer' => $cname($c['contact']), 'invoice' => $S['invoices'][$c['invoice']]['number'], 'date' => $c['date'], 'reason' => $c['reason'], 'bill_to_name' => $c['bill_to_name'], 'bill_to_address' => $c['bill_to_address'], 'bill_to_email' => $c['bill_to_email'], 'seller_name' => $c['seller_name'], 'seller_address' => $c['seller_address'], 'tax_rate_name' => $c['tax_rate_name'], 'tax_rate_millionths' => $c['tax_rate_millionths'], 'tax_exempt' => $c['tax_exempt'], 'tax_exempt_note' => $c['tax_exempt_note'], 'lines' => $c['lines'], 'subtotal' => $c['subtotal'], 'taxable' => $c['taxable'], 'exempt' => $c['exempt'], 'non_taxable' => $c['non_taxable'], 'tax' => $c['tax'], 'total' => $c['total'], 'entry' => $entries[$c['entry']]['number']], $S['credit_notes']));
+    $refOut = array_values(array_map(static fn (array $r): array => ['id' => $r['id'], 'key' => $r['key'], 'customer' => $cname($r['contact']), 'date' => $r['date'], 'amount' => $r['amount'], 'method' => $r['method'], 'reference' => $r['reference'], 'account' => $r['account'], 'entry' => $entries[$r['entry']]['number'], 'drawn_from' => array_values(array_map(static fn (array $d): array => ['from' => $fromLabel($d['from_type'], $d['from']), 'amount' => $d['amount']], array_filter($S['draws'], static fn (array $d): bool => $d['refund'] === $r['key'])))], $S['refunds']));
     $woOut = array_values(array_map(static fn (array $w): array => ['id' => $w['id'], 'key' => $w['key'], 'invoice' => $S['invoices'][$w['invoice']]['number'], 'customer' => $cname($w['contact']), 'date' => $w['date'], 'amount' => $w['amount'], 'account' => $w['account'], 'reason' => $w['reason'], 'entry' => $entries[$w['entry']]['number']], $S['write_offs']));
     $voidOut = array_values(array_map(static fn (array $x): array => ['id' => $x['id'], 'key' => $x['key'], 'document_type' => $x['document_type'], 'document' => $docLabel($x['document']), 'date' => $x['date'], 'reason' => $x['reason'], 'reversal_entry' => $entries[$x['reversal_entry']]['number']], $S['voids']));
+    $ciOut = array_values(array_map(static function (array $c) use (&$S, $perDay, $sources): array {
+        $changes = [];
+        $prev = null;
+        foreach ($perDay as $d) {
+            $left = 0;
+            foreach ($sources($c['contact'], $d) as $src) {
+                if ($src['key'] === $c['key']) {
+                    $left = $src['unapplied'];
+                }
+            }
+            if ($left !== $prev) {
+                $changes[$d] = $left;
+                $prev = $left;
+            }
+        }
+
+        return [
+            'id' => $c['id'], 'key' => $c['key'], 'kind' => $c['kind'], 'number' => $c['number'], 'customer' => $c['bill_to_name'], 'date' => $c['date'], 'amount' => $c['amount'], 'reason' => $c['reason'],
+            'bill_to_name' => $c['bill_to_name'], 'bill_to_address' => $c['bill_to_address'], 'bill_to_email' => $c['bill_to_email'], 'seller_name' => $c['seller_name'], 'seller_address' => $c['seller_address'],
+            'tax_exempt' => $c['tax_exempt'], 'tax_exempt_note' => $c['tax_exempt_note'], 'entry' => null,
+            'unapplied_from' => $changes,
+        ];
+    }, $S['carried_in_credits']));
     $newOut = array_values(array_map(static fn (array $e): array => $money($e) + ['document' => $e['document']], $newEntries));
     $first = reset($newEntries);
     $last = end($newEntries);
@@ -1786,6 +1943,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         'counts' => [
             'invoices_issued' => count(array_filter($S['invoices'], static fn (array $i): bool => $i['kind'] === 'invoice')),
             'carried_in' => count($setup['carried_in']),
+            'carried_in_credits' => count($setup['carried_in_credits']),
             'credit_notes' => count($S['credit_notes']),
             'payments' => count($S['payments']),
             'refunds' => count($S['refunds']),
@@ -1810,6 +1968,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
             'credit_note' => ['count' => count($S['issued_numbers']['credit_note']), 'first' => $docNumber('credit_note', $S['issued_numbers']['credit_note'][0]), 'last' => $docNumber('credit_note', end($S['issued_numbers']['credit_note']))],
         ],
         'invoices' => $invOut,
+        'carried_in_credits' => $ciOut,
         'credit_notes' => $cnOut,
         'payments' => $payOut,
         'refunds' => $refOut,
@@ -1827,6 +1986,7 @@ $larkspurInvoicing = (static function (string $yearDir): array {
         'statements' => $statements,
         'sales_tax' => $salesTax,
         'cash_basis' => ['applications' => $cashApps, 'periods' => $cash],
+        'tie_cases' => $tieCases,
         'trial_balances' => $tbs,
         'balance_sheets' => $bss,
         'retained_earnings' => $res,
