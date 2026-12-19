@@ -2,17 +2,20 @@
 
 namespace Tests\Feature\Invoicing;
 
+use App\Invoicing\CarriedIn;
 use App\Invoicing\CreditApplications;
 use App\Invoicing\CustomerPayments;
 use App\Invoicing\CustomerRefunds;
 use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
 use App\Invoicing\Settlements;
+use App\Invoicing\WriteOffs;
 use App\Ledger\Refused;
 use App\Models\CustomerPayment;
 use App\Models\Invoice;
 use App\Models\InvoiceApplication;
 use App\Models\LedgerEntry;
+use App\Models\WriteOff;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
@@ -32,7 +35,11 @@ use Tests\TestCase;
  * customer's row, then sees the first's application and is refused, never
  * applying more than is open); a refund and an application of the same
  * credit at once (the second waits, then is refused: the credit is never
- * spent twice).
+ * spent twice); the same write-off sent twice at once (one write-off, one
+ * entry); a write-off and a payment of the same invoice at once, either
+ * first (the second waits on the customer's row, then is refused: never
+ * both); two carried-in credits at once (the second waits on the credit note
+ * sequence, then takes the next number).
  */
 class SettlementConcurrencyTest extends TestCase
 {
@@ -163,5 +170,82 @@ class SettlementConcurrencyTest extends TestCase
 
         $this->assertSame(0, app(Settlements::class)->creditOn($this->customerIds['okafor'], '2027-02-16'));
         $this->assertSame(0, DB::table('customer_refunds')->count());
+    }
+
+    private function writeOff(string $key): WriteOff
+    {
+        return app(WriteOffs::class)->record($this->invoice->id, ['write_off_date' => '2027-02-16', 'reason' => 'Moved away'], md5($key));
+    }
+
+    public function test_the_same_write_off_sent_twice_at_once_writes_off_once(): void
+    {
+        $this->books();
+
+        DB::beginTransaction();
+        $first = $this->writeOff('form');
+        $this->assertTheSecondWriterWaits(fn () => $this->writeOff('form'), 'the same write-off');
+        DB::commit();
+
+        $again = $this->asTheSecondWriter(fn () => $this->writeOff('form'));
+        $this->assertSame([$first->id, false], [$again->id, $again->wasRecentlyCreated]);
+        $this->assertSame(1, WriteOff::query()->count());
+        $this->assertSame(1, LedgerEntry::query()->where('kind', 'write_off')->count());
+        $this->assertSame(1, InvoiceApplication::query()->count());
+    }
+
+    public function test_a_write_off_and_a_payment_of_one_invoice_at_once_never_both_go_through(): void
+    {
+        $this->books();
+
+        // The write-off first: the payment waits, then sees the write-off standing.
+        DB::beginTransaction();
+        $this->writeOff('write-off');
+        $this->assertTheSecondWriterWaits(fn () => $this->pay('payment', 8667, [[$this->invoice->id, 8667]]), 'a payment of the invoice being written off');
+        DB::commit();
+
+        try {
+            $this->asTheSecondWriter(fn () => $this->pay('payment', 8667, [[$this->invoice->id, 8667]]));
+            $this->fail('the payment sees the write-off and is refused');
+        } catch (Refused $refused) {
+            $this->assertContains('write_off_stands', $refused->reasons());
+        }
+
+        $this->assertSame([1, 0], [WriteOff::query()->count(), CustomerPayment::query()->count()]);
+    }
+
+    public function test_a_payment_and_a_write_off_of_one_invoice_at_once_never_both_go_through(): void
+    {
+        $this->books();
+
+        // The payment first: the write-off waits, then finds nothing left to write off.
+        DB::beginTransaction();
+        $this->pay('payment', 8667, [[$this->invoice->id, 8667]]);
+        $this->assertTheSecondWriterWaits(fn () => $this->writeOff('write-off'), 'a write-off of the invoice being paid');
+        DB::commit();
+
+        try {
+            $this->asTheSecondWriter(fn () => $this->writeOff('write-off'));
+            $this->fail('the write-off sees the payment and is refused');
+        } catch (Refused $refused) {
+            $this->assertSame(['nothing_to_write_off'], $refused->reasons());
+        }
+
+        $this->assertSame([0, 1], [WriteOff::query()->count(), CustomerPayment::query()->count()]);
+    }
+
+    public function test_two_carried_in_credits_at_once_take_two_numbers(): void
+    {
+        $this->books();
+        $this->travelTo('2027-01-20 12:00:00');
+        $credit = fn (string $key) => app(CarriedIn::class)->credit(['contact_id' => $this->customerIds['okafor'], 'credit_date' => '2027-01-15', 'amount_minor' => 1000], md5($key));
+
+        DB::beginTransaction();
+        $first = $credit('first');
+        $this->assertTheSecondWriterWaits(fn () => $credit('second'), 'a second carried-in credit');
+        DB::commit();
+
+        $second = $this->asTheSecondWriter(fn () => $credit('second'));
+        $this->assertSame(['CI-0002', 'CI-0003'], [$first->number, $second->number]);
+        $this->assertSame($first->id + 1, $second->id);
     }
 }

@@ -12,10 +12,11 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Documents written straight into their tables, without their services:
- * the write-off, whose service is step 10's, and payments, refunds, their
- * voids and applications made without the checks of CustomerPayments,
- * CustomerRefunds, CreditApplications and DocumentVoids, for tests that need
- * the rows those leave behind and not the services themselves. Each posts its
+ * payments, refunds, their voids and applications made without the checks of
+ * CustomerPayments, CustomerRefunds, CreditApplications and DocumentVoids, for
+ * tests that need the rows those leave behind and not the services themselves
+ * (CreditNotesAndVoidsTest; one of its applications is one no service makes,
+ * a customer's credit applied to another customer's invoice). Each posts its
  * entry through the ledger's Posting, as section G says, and writes its row
  * and its applications shaped as section K says. A refund written here draws
  * on no credit (no row of refund_draws).
@@ -63,26 +64,6 @@ trait WritesSettlementStandIns
             'id' => $id, 'contact_id' => $contactId, 'refund_date' => $date, 'amount_minor' => $amount, 'account_id' => (int) DB::table('ledger_accounts')->where('code', '1010')->value('id'),
             'method' => $method, 'reference' => $reference, 'memo' => null, 'entry_id' => $entry->id, 'request_key' => md5("refund {$id}"), 'recorded_at' => $date.' 12:00:00', 'recorded_by' => 1,
         ]);
-
-        return $id;
-    }
-
-    /** A write-off of an invoice's open balance to 6090, with its application. @return int the write-off's id */
-    protected function writeOffStandIn(int $invoiceId, string $date, int $amount, string $reason = 'Written off', ?string $memo = null): int
-    {
-        $id = (int) DB::table('write_offs')->max('id') + 1;
-        $contactId = (int) DB::table('invoices')->where('id', $invoiceId)->value('contact_id');
-        $entry = app(Posting::class)->post(new EntryInput(
-            new Source('write_off', $id, 'written_off'), $date, $memo ?? "Write-off {$id}", 'write_off',
-            [new LineInput('6090', $amount), new LineInput('1200', -$amount, $contactId)],
-        ));
-        $key = md5("write-off {$id}");
-
-        DB::table('write_offs')->insert([
-            'id' => $id, 'invoice_id' => $invoiceId, 'write_off_date' => $date, 'amount_minor' => $amount, 'account_id' => (int) DB::table('ledger_accounts')->where('code', '6090')->value('id'),
-            'reason' => $reason, 'entry_id' => $entry->id, 'request_key' => $key, 'recorded_at' => $date.' 12:00:00', 'recorded_by' => 1,
-        ]);
-        $this->applicationStandIn($invoiceId, 'write_off', $id, $amount, $date, $key);
 
         return $id;
     }

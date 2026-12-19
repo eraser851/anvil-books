@@ -11,6 +11,7 @@ use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
 use App\Invoicing\Settlements;
+use App\Invoicing\WriteOffs;
 use App\Ledger\Lock;
 use App\Ledger\Refused;
 use App\Models\CreditApplication;
@@ -25,7 +26,6 @@ use Closure;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\SetsUpLarkspurInvoicing;
-use Tests\Support\WritesSettlementStandIns;
 use Tests\TestCase;
 
 /**
@@ -41,7 +41,6 @@ class CustomerSettlementsTest extends TestCase
 {
     use RunsOnEngines;
     use SetsUpLarkspurInvoicing;
-    use WritesSettlementStandIns;
 
     protected function setUp(): void
     {
@@ -349,7 +348,7 @@ class CustomerSettlementsTest extends TestCase
     {
         $invoice = $this->invoice();
         $payment = $this->pay('okafor', '2027-02-16', 5000, [[$invoice->id, 5000]]);
-        $this->writeOffStandIn($invoice->id, '2027-02-18', 3667);
+        $this->assertSame(3667, app(WriteOffs::class)->record($invoice->id, ['write_off_date' => '2027-02-18', 'reason' => 'Written off'], md5('write-off '.$invoice->id))->amount_minor);
 
         $this->day('2027-02-20');
         $this->assertSame(['write_off_stands'], $this->refusedBy(fn () => app(DocumentVoids::class)->voidPayment($payment, '2027-02-20', 'Bounced', md5('void'))));

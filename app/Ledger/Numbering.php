@@ -123,6 +123,18 @@ final class Numbering
         $this->hold(Sequences::JOURNAL, 0);
     }
 
+    /**
+     * Lock a sequence's row without taking a number, until the open
+     * transaction ends: a writer of a document table whose rows take no
+     * number from that sequence (a carried-in invoice) holds it as the
+     * writers that do take one hold it, so they happen one at a time. Must be
+     * called inside a transaction.
+     */
+    public function holdSequence(string $key, ?string $date = null): void
+    {
+        $this->hold($key, $this->yearFor($key, $date));
+    }
+
     /** The sequence's row for the year, locked; made when it is first used. */
     private function hold(string $key, int $year): Sequence
     {

@@ -94,6 +94,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | A line with no account | "Line 2 names no account. Choose one." |
 | An amount or a date that can't be read | The line and its field are named, and nothing is saved. |
 | A line on accounts receivable or payable with no contact | "Line 2 is on 2100 Accounts payable and names no vendor. Choose the vendor." (the opening entry and the CSV trial balance included) |
+| A line on accounts receivable dated on or after the invoicing start date, once one is set | "Receivables move only through invoices, credit notes, payments, refunds and write-offs. From February 1, 2027 a journal entry can't post to 1200 Accounts receivable: write an invoice for Westbrook Community Choir instead." Before that date, and the opening entry, post as before; reversing an entry dated before it is allowed. |
 | A retired account | "6110 Trade show fees was retired on February 1, 2026. Choose another account." |
 | A date on or before the lock date | "The books are closed through March 31, 2026. Date the entry after March 31, 2026, or reopen the books first." with a link to reopen them ("reopen the year" when the lock date is the last day of a fiscal year). |
 | A date before the books' start date | "The books start on January 1, 2026. Only the opening entry can be dated before then. Date the entry on or after it." |

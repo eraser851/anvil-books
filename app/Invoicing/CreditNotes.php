@@ -11,6 +11,7 @@ use App\Ledger\Dates;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\Lock;
+use App\Ledger\Numbering;
 use App\Ledger\Posting;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
@@ -45,7 +46,8 @@ use LogicException;
  *     second request at the same moment waits on it and then reads it).
  *  2. The customer's row and then the invoice's are locked (the order every
  *     invoicing writer keeps), so two credit notes or a credit note and a
- *     void of one invoice never cross.
+ *     void of one invoice never cross; then the credit note sequence's row,
+ *     before the request key is read (step 1 happens after the locks).
  *  3. Every refusal is named at once and nothing is written: a carried-in
  *     invoice (carried_in_item), a void invoice (invoice_void), a write-off
  *     standing (write_off_stands); a date in closed books or before the
@@ -71,9 +73,9 @@ use LogicException;
  *
  * The credit note's id is chosen before it is written, as the next after the
  * largest, read locked, so its entry can name it. **Every writer of
- * credit_notes takes the credit note sequence's lock first** (by taking a
- * CN- number, or Numbering's lock on that sequence), carried-in credits
- * included, so no two writers choose the same id.
+ * credit_notes takes the credit note sequence's lock first**
+ * (Numbering::holdSequence(), before its request key is read), carried-in
+ * credits included, so no two writers choose the same id.
  */
 final class CreditNotes
 {
@@ -91,6 +93,7 @@ final class CreditNotes
         private readonly InvoicePdfs $pdfs,
         private readonly Settlements $settlements,
         private readonly Lock $lock,
+        private readonly Numbering $numbering,
     ) {}
 
     /**
@@ -120,6 +123,9 @@ final class CreditNotes
                 }
 
                 $invoice = Invoice::query()->whereKey($invoiceId)->lockForUpdate()->firstOrFail();
+                // The credit note sequence, which every writer of credit_notes takes before it reads a key or writes
+                // a row (a carried-in credit too), so no two of them hold a lock on the gap a key would go into.
+                $this->numbering->holdSequence(DocumentNumbers::CREDIT_NOTE);
                 $existing = $this->byRequestKey($requestKey);
 
                 if ($existing !== null) {

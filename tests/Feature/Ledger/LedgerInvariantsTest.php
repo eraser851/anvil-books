@@ -132,6 +132,7 @@ class LedgerInvariantsTest extends TestCase
         $call(Numbering::class, 'setNext', static fn () => app(Numbering::class)->setNext('test_document', 50));
         $call(Numbering::class, 'peek', static fn () => app(Numbering::class)->peek('journal'));
         $call(Numbering::class, 'holdLedger', static fn () => DB::transaction(static fn () => app(Numbering::class)->holdLedger()));
+        $call(Numbering::class, 'holdSequence', static fn () => DB::transaction(static fn () => app(Numbering::class)->holdSequence('test_document')));
         $call(Lock::class, 'closedThrough', static fn () => app(Lock::class)->closedThrough());
         $call(Lock::class, 'isOpen', static fn () => app(Lock::class)->isOpen('2026-12-31'));
         $call(Lock::class, 'firstOpenDate', static fn () => app(Lock::class)->firstOpenDate());

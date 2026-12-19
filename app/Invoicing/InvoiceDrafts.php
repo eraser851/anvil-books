@@ -329,7 +329,9 @@ final class InvoiceDrafts
             $refusals[] = Refusal::of(Reasons::BEFORE_BOOKS_START, sprintf('The books start on %s. Date the invoice on or after it.', Dates::words($booksStart)));
         }
 
-        if ($invoicingStart !== null && $issueDate < $invoicingStart) {
+        if ($invoicingStart === null) {
+            $refusals[] = Refusal::of(Reasons::NO_INVOICING_START_DATE);
+        } elseif ($issueDate < $invoicingStart) {
             $refusals[] = Refusal::of(Reasons::BEFORE_INVOICING_START, sprintf('Invoicing starts on %s. Date the invoice on or after it.', Dates::words($invoicingStart)));
         }
 

@@ -7,6 +7,7 @@ use App\History\Action;
 use App\History\History;
 use App\Ledger\Dates;
 use App\Ledger\Lock;
+use App\Ledger\Numbering;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
@@ -23,14 +24,24 @@ use Illuminate\Support\Facades\DB;
  * the first time it is changed; until then every value reads as its default.
  *
  * The start date is not set until the owner sets it: the form offers the
- * books' start date. Its rules: a real date, not before the books' start, not
- * on or before the lock date, after every receivables line that is not the
- * opening entry's (from that date receivables move only through documents),
- * and fixed once any invoice (carried-in ones included), credit note,
- * payment, refund or write-off exists.
+ * books' start date. Until it is set no document can be written (invoices,
+ * payments, write-offs and carried-in items refuse with
+ * no_invoicing_start_date), so the rule that journal entries keep off
+ * receivables from that date (ReceivablesOnlyThroughDocuments) is never
+ * skipped. Its rules: a real date, not before the books' start, not on or
+ * before the lock date, after every receivables line that is not the opening
+ * entry's (from that date receivables move only through documents), and
+ * fixed once any invoice (carried-in ones included), credit note (carried-in
+ * credits included), payment, refund or write-off exists. Until then it may
+ * be changed, each change checked again.
  *
  * Each change is one transaction and one history line with only what
- * changed; nothing changed, nothing written.
+ * changed; nothing changed, nothing written. A change holds the ledger's
+ * writer lock first, then this row: a posting reads the start date under the
+ * ledger's lock (locking it shared), and every writer of a document holds the
+ * ledger's lock before it commits, so a change of the start date and a
+ * posting to receivables, or the check that no document exists yet and a
+ * first document, happen one at a time.
  */
 final class InvoicingSettings
 {
@@ -45,7 +56,10 @@ final class InvoicingSettings
     /** The tables whose rows fix the start date. */
     private const DOCUMENT_TABLES = ['invoices', 'credit_notes', 'customer_payments', 'customer_refunds', 'write_offs'];
 
-    public function __construct(private readonly Lock $lock) {}
+    public function __construct(
+        private readonly Lock $lock,
+        private readonly Numbering $numbering,
+    ) {}
 
     public function termsDays(): int
     {
@@ -57,10 +71,16 @@ final class InvoicingSettings
         return $this->row()?->note;
     }
 
-    /** The invoicing start date, or null while it is not set. */
-    public function startDate(): ?string
+    /**
+     * The invoicing start date, or null while it is not set. $locking reads
+     * it with a shared lock, so a reader inside an older transaction on MySQL
+     * and MariaDB sees the newest committed value (the posting check does).
+     */
+    public function startDate(bool $locking = false): ?string
     {
-        $date = $this->row()?->start_date;
+        $date = $locking
+            ? InvoicingSetting::query()->whereKey(self::ROW_ID)->sharedLock()->first()?->start_date
+            : $this->row()?->start_date;
 
         return $date === null ? null : Dates::plain((string) $date);
     }
@@ -82,6 +102,7 @@ final class InvoicingSettings
     public function change(array $fields): InvoicingSetting
     {
         return DB::transaction(function () use ($fields): InvoicingSetting {
+            $this->numbering->holdLedger();
             $row = $this->lockedRow();
             $before = self::describe($row);
             $after = $before;
@@ -196,7 +217,7 @@ final class InvoicingSettings
 
             if ($latest !== null) {
                 $refusals[] = Refusal::of(Reasons::START_DATE_BEFORE_RECEIVABLES, sprintf(
-                    'A journal entry on receivables is dated %s. From the invoicing start date receivables move only through invoices and payments, so start invoicing after %s.',
+                    'A journal entry on receivables is dated %s. From the invoicing start date receivables move only through invoices, credit notes, payments, refunds and write-offs, so start invoicing after %s.',
                     Dates::words(Dates::plain((string) $latest)),
                     Dates::words(Dates::plain((string) $latest)),
                 ));

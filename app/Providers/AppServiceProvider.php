@@ -6,6 +6,7 @@ use Anvil\Core\Currency;
 use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Invoicing\DocumentNumbers;
+use App\Invoicing\ReceivablesOnlyThroughDocuments;
 use App\Ledger\FiscalYear;
 use App\Ledger\Gates;
 use App\Ledger\PostingChecks;
@@ -30,7 +31,13 @@ class AppServiceProvider extends ServiceProvider
 
             return $sequences;
         });
-        $this->app->singleton(PostingChecks::class);
+        $this->app->singleton(PostingChecks::class, static function ($app): PostingChecks {
+            $checks = new PostingChecks;
+            // Invoicing's own: from the invoicing start date receivables move only through its documents.
+            $checks->register($app->make(ReceivablesOnlyThroughDocuments::class));
+
+            return $checks;
+        });
         $this->app->singleton(YearCloseChecks::class);
         // The fiscal year from the month setup saved (January when none was saved). Made on each
         // use, not kept: Settings > General can change the month until the first entry posts.

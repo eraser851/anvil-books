@@ -128,9 +128,10 @@ final class SettlementForms
     }
 
     /**
-     * The lock date, the books' start and the invoicing start date.
+     * The lock date, the books' start and the invoicing start date (which
+     * must be set: no document is written before it is).
      *
-     * @param  string  $what  "a payment", "credit", "a refund"
+     * @param  string  $what  "a payment", "credit", "a refund", "a write-off"
      * @return list<Refusal>
      */
     public function dates(string $date, string $what): array
@@ -148,7 +149,9 @@ final class SettlementForms
             $refusals[] = Refusal::of(Reasons::BEFORE_BOOKS_START, sprintf('The books start on %s. Date it on or after that.', Dates::words($booksStart)));
         }
 
-        if ($invoicingStart !== null && $date < $invoicingStart) {
+        if ($invoicingStart === null) {
+            $refusals[] = Refusal::of(Reasons::NO_INVOICING_START_DATE);
+        } elseif ($date < $invoicingStart) {
             $refusals[] = Refusal::of(Reasons::BEFORE_INVOICING_START, sprintf('Invoicing starts on %s. Date it on or after that.', Dates::words($invoicingStart)));
         }
 

@@ -16,6 +16,7 @@ use App\Invoicing\RequestKeys;
 use App\Invoicing\SalesTaxRates;
 use App\Invoicing\Settlements;
 use App\Invoicing\StoredDocuments;
+use App\Invoicing\WriteOffs;
 use App\Ledger\Lock;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
@@ -41,9 +42,11 @@ use Tests\TestCase;
  * Voids, "Void and copy to a new draft" and credit notes (the invoicing
  * plan's order step 8; sections C, D, G, H and I), through
  * App\Invoicing\DocumentVoids and App\Invoicing\CreditNotes, on the invoicing
- * fixture's start. The payments, refunds and write-offs these need are
- * written as rows (WritesSettlementStandIns); their own services are tested
- * in CustomerSettlementsTest.
+ * fixture's start. The write-offs these need are made through WriteOffs; the
+ * payments, refunds and the one application they need are written as rows
+ * (WritesSettlementStandIns), the application being one no service makes (a
+ * customer's credit applied to another customer's invoice). Those services
+ * are tested in CustomerSettlementsTest and WriteOffsAndCarriedInTest.
  */
 class CreditNotesAndVoidsTest extends TestCase
 {
@@ -375,7 +378,7 @@ class CreditNotesAndVoidsTest extends TestCase
 
         // Nor one with a write-off standing.
         $other = $this->okaforInvoice('2027-03-06');
-        $this->writeOffStandIn($other->id, '2027-03-07', $other->total_minor);
+        $this->assertSame($other->total_minor, app(WriteOffs::class)->record($other->id, ['write_off_date' => '2027-03-07', 'reason' => 'Written off'], md5('write-off '.$other->id))->amount_minor);
         $this->day('2027-03-08');
         $this->assertSame([Reasons::WRITE_OFF_STANDS], $this->refusedBy(fn () => $notes->issue($other, ['credit_date' => '2027-03-08', 'reason' => 'Returned', 'lines' => $this->damper()], $this->key('refused'))));
         $this->assertSame(1, (int) DB::table('sequences')->where('key', 'credit_note')->value('next_number'), 'no number was taken');
@@ -502,7 +505,7 @@ class CreditNotesAndVoidsTest extends TestCase
 
         // A write-off stands: undo it first.
         $other = $this->okaforInvoice('2027-03-25');
-        $this->writeOffStandIn($other->id, '2027-04-28', $other->total_minor);
+        $this->assertSame($other->total_minor, app(WriteOffs::class)->record($other->id, ['write_off_date' => '2027-04-28', 'reason' => 'Written off'], md5('write-off '.$other->id))->amount_minor);
         $this->day('2027-04-29');
         $this->assertSame([Reasons::WRITE_OFF_STANDS], $this->refusedBy($void('2027-04-29', 'Customer moved', $other), $message));
         $this->assertStringContainsString('A write-off of INV-1046 stands (April 28, 2027, J-', (string) $message);
@@ -616,7 +619,7 @@ class CreditNotesAndVoidsTest extends TestCase
     {
         $invoice = $this->okaforInvoice();
         $note = $this->creditNote($invoice, '2027-03-05', $this->damper(), 'cn');
-        $this->writeOffStandIn($invoice->id, '2027-03-06', 19501);
+        $this->assertSame(19501, app(WriteOffs::class)->record($invoice->id, ['write_off_date' => '2027-03-06', 'reason' => 'Written off'], md5('write-off '.$invoice->id))->amount_minor);
         $this->day('2027-03-07');
 
         $this->assertSame([Reasons::WRITE_OFF_STANDS], $this->refusedBy(fn () => app(DocumentVoids::class)->voidCreditNote($note, '2027-03-07', 'Issued in error', $this->key('void'))));

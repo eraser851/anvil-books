@@ -23,14 +23,15 @@ use App\Models\InvoiceApplication;
 use App\Models\InvoiceLine;
 use App\Models\LedgerEntry;
 use App\Models\RefundDraw;
+use App\Models\WriteOff;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Voiding an issued invoice, credit note, customer payment or refund (the
- * invoicing plan's sections C, D, G and I), and "Void and copy to a new
- * draft".
+ * Voiding an issued invoice, credit note, customer payment or refund, and
+ * undoing a write-off (the invoicing plan's sections C, D, G and I), and
+ * "Void and copy to a new draft".
  *
  * A void is dated by the person (on or after the document's date, after the
  * lock date) and has a reason. It posts the framework's Reversal of the
@@ -58,11 +59,14 @@ use InvalidArgumentException;
  * (credit_below_zero: void the refund that drew on it first); what it paid
  * is released on the void's date and owed again. A refund's void releases
  * nothing: from its date the credit it drew from is the customer's again.
+ * Undoing a write-off releases its application on the undo's date, so the
+ * invoice is owed again (write-off undone).
  *
  * The locks, always in the order every invoicing writer keeps: the
  * customer's contact row (read from the document before the transaction:
  * the column never changes), then the invoices in id order (the invoice
- * voided, a credit note's invoice, the invoices a payment paid), then the
+ * voided, a credit note's invoice, the invoices a payment paid, a write-off's
+ * invoice), then the
  * document's own row, then the ledger's writer lock; only then are the
  * request key and the document's void read. A credit note's or a payment's
  * void lowers the customer's credit, so it must not cross a refund or an
@@ -94,6 +98,10 @@ final class DocumentVoids
     public const CUSTOMER_REFUND = 'customer_refund';
 
     public const RELEASED_PAYMENT_VOIDED = 'payment voided';
+
+    public const WRITE_OFF = 'write_off';
+
+    public const RELEASED_WRITE_OFF_UNDONE = 'write-off undone';
 
     public function __construct(
         private readonly Reversal $reversal,
@@ -376,6 +384,59 @@ final class DocumentVoids
             });
         } catch (UniqueConstraintViolationException $collision) {
             return $this->repeatOf(self::CUSTOMER_REFUND, $refundId, $date, $reason, $requestKey) ?? throw $collision;
+        }
+    }
+
+    /**
+     * Undo a write-off: a void of it, or the void this request (or the same
+     * undo asked for again) already made. The reversal of its entry puts the
+     * amount back on receivables for the customer, and its application to the
+     * invoice is released on the undo's date ("write-off undone"), so from
+     * that date the invoice is open again and takes payments, credit, a credit
+     * note or a void. Nothing else is refused beyond the rules every void
+     * keeps: while a write-off stands nothing can be applied to its invoice,
+     * so nothing can be dated after it that the release would cross.
+     *
+     * @throws Refused nothing was written
+     */
+    public function voidWriteOff(WriteOff|int $writeOff, string $date, string $reason, string $requestKey): DocumentVoid
+    {
+        [$date, $reason] = $this->checked($date, $reason, $requestKey);
+        $writeOffId = $writeOff instanceof WriteOff ? $writeOff->id : $writeOff;
+        $invoiceId = WriteOff::query()->whereKey($writeOffId)->value('invoice_id');
+        $contactId = $invoiceId === null ? null : Invoice::query()->whereKey($invoiceId)->value('contact_id');
+
+        try {
+            return DB::transaction(function () use ($writeOffId, $invoiceId, $contactId, $date, $reason, $requestKey): DocumentVoid {
+                // The customer's row, then its invoice's, then the write-off's own, as writing it off locked them.
+                self::lockCustomer($contactId);
+
+                if ($invoiceId !== null) {
+                    Invoice::query()->whereKey($invoiceId)->lockForUpdate()->first();
+                }
+
+                $writeOff = WriteOff::query()->whereKey($writeOffId)->lockForUpdate()->firstOrFail();
+                $this->numbering->holdLedger();
+                $first = $this->repeatOf(self::WRITE_OFF, $writeOff->id, $date, $reason, $requestKey);
+
+                if ($first !== null) {
+                    return $first;
+                }
+
+                $number = (string) Invoice::query()->whereKey($writeOff->invoice_id)->value('number');
+                $label = "the write-off of {$number}";
+                $refusals = $this->common(self::WRITE_OFF, $writeOff->id, ucfirst($label), false, Dates::plain((string) $writeOff->write_off_date), $date, $reason, $this->settlements->lastApplicationFrom(InvoiceApplication::FROM_WRITE_OFF, $writeOff->id));
+
+                if ($refusals !== []) {
+                    throw new Refused($refusals);
+                }
+
+                return $this->write(self::WRITE_OFF, $writeOff->id, $number, (int) $writeOff->entry_id, $date, $reason, $requestKey, Action::WRITE_OFF_UNDONE, Action::SUBJECT_WRITE_OFF,
+                    fn (): array => $this->settlements->releaseAllFrom(InvoiceApplication::FROM_WRITE_OFF, $writeOff->id, $date, self::RELEASED_WRITE_OFF_UNDONE, $requestKey),
+                    $label);
+            });
+        } catch (UniqueConstraintViolationException $collision) {
+            return $this->repeatOf(self::WRITE_OFF, $writeOffId, $date, $reason, $requestKey) ?? throw $collision;
         }
     }
 

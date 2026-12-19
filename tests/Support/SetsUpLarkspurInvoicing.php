@@ -4,12 +4,12 @@ namespace Tests\Support;
 
 use Anvil\Platform\SettingsStore;
 use App\Contacts\Contacts;
+use App\Invoicing\CarriedIn;
 use App\Invoicing\Customers;
 use App\Invoicing\DocumentNumbers;
 use App\Invoicing\InvoicingSettings;
 use App\Invoicing\Items;
 use App\Invoicing\SalesTaxRates;
-use App\Invoicing\Seller;
 use App\Ledger\ChartOfAccounts;
 use App\Models\Contact;
 use App\Models\LedgerAccount;
@@ -23,8 +23,8 @@ use Illuminate\Support\Facades\DB;
  * the customers' addresses and emails, the Bad debts account, the invoicing
  * settings, the invoice numbers continuing at 1045, Hollis made tax-exempt,
  * the four items and the 8% rate, each through its service, on February 1,
- * 2027. The carried-in invoices and the carried-in credit are written as rows
- * (their service is a later step), each with its kept copies.
+ * 2027; with $withCarriedIn, then the five carried-in invoices and the
+ * carried-in credit, through CarriedIn.
  */
 trait SetsUpLarkspurInvoicing
 {
@@ -110,7 +110,7 @@ trait SetsUpLarkspurInvoicing
 
         if ($withCarriedIn) {
             $this->writeCarriedInInvoices($setup['carried_in']);
-            $this->writeCarriedInCredits($setup['carried_in_credits'], $setup['carried_in_credit_sequence']);
+            $this->writeCarriedInCredits($setup['carried_in_credits']);
         }
     }
 
@@ -120,51 +120,34 @@ trait SetsUpLarkspurInvoicing
     }
 
     /**
-     * The carried-in invoices as rows, shaped as the invoicing plan's section
-     * K says (the service that enters them is order step 10).
+     * The carried-in invoices, entered through CarriedIn in the fixture's order
+     * (1038 last, so the five are invoices 1 to 5).
      *
      * @param  list<array<string, mixed>>  $carriedIn
      */
     protected function writeCarriedInInvoices(array $carriedIn): void
     {
-        $seller = Seller::now();
         foreach ($carriedIn as $item) {
-            $contact = Contact::query()->findOrFail($this->customerIds[$item['contact']]);
-            $this->carriedInIds[$item['key']] = DB::table('invoices')->insertGetId([
-                'kind' => 'carried_in', 'number' => $item['old_number'], 'contact_id' => $contact->id,
-                'issue_date' => $item['issue_date'], 'due_date' => $item['due_date'], 'terms_days' => null,
-                'bill_to_name' => $contact->name, 'bill_to_address' => $contact->address, 'bill_to_email' => $contact->email,
-                'seller_name' => $seller['name'], 'seller_address' => $seller['address'], 'tax_rate_name' => null, 'tax_rate_millionths' => null,
-                'tax_exempt' => (bool) $contact->tax_exempt, 'tax_exempt_note' => $contact->tax_exempt_note,
-                'subtotal_minor' => $item['amount'], 'taxable_minor' => 0, 'exempt_minor' => 0, 'tax_minor' => 0, 'total_minor' => $item['amount'],
-                'note' => null, 'memo' => null, 'entry_id' => null, 'pdf_sha256' => null, 'issued_at' => '2027-02-01 12:00:00', 'issued_by' => 1,
-            ]);
+            $this->carriedInIds[$item['key']] = app(CarriedIn::class)->invoice([
+                'contact_id' => $this->customerIds[$item['contact']], 'old_number' => $item['old_number'],
+                'issue_date' => $item['issue_date'], 'due_date' => $item['due_date'], 'amount_minor' => $item['amount'],
+            ])->id;
         }
     }
 
     /**
-     * The carried-in credits as rows of credit_notes of kind carried_in, shaped
-     * as the invoicing plan's section K says: no invoice, no lines, no entry, no
-     * PDF, numbered on their own sequence (CI-0001 onwards).
+     * The carried-in credits, entered through CarriedIn: rows of credit_notes
+     * of kind carried_in, numbered from their own sequence (CI-0001 onwards).
+     * Each form's request key is its key in the fixture, hashed to a key's shape.
      *
      * @param  list<array<string, mixed>>  $credits
-     * @param  array{prefix: string, padding: int, next_number: int}  $sequence
      */
-    protected function writeCarriedInCredits(array $credits, array $sequence): void
+    protected function writeCarriedInCredits(array $credits): void
     {
-        $seller = Seller::now();
-        $next = $sequence['next_number'];
         foreach ($credits as $item) {
-            $contact = Contact::query()->findOrFail($this->customerIds[$item['contact']]);
-            $this->carriedInCreditIds[$item['key']] = DB::table('credit_notes')->insertGetId([
-                'kind' => 'carried_in', 'number' => $sequence['prefix'].str_pad((string) $next++, $sequence['padding'], '0', STR_PAD_LEFT),
-                'contact_id' => $contact->id, 'invoice_id' => null, 'credit_date' => $item['date'], 'reason' => $item['reason'],
-                'bill_to_name' => $contact->name, 'bill_to_address' => $contact->address, 'bill_to_email' => $contact->email,
-                'seller_name' => $seller['name'], 'seller_address' => $seller['address'], 'tax_rate_name' => null, 'tax_rate_millionths' => null,
-                'tax_exempt' => (bool) $contact->tax_exempt, 'tax_exempt_note' => $contact->tax_exempt_note,
-                'subtotal_minor' => $item['amount'], 'taxable_minor' => 0, 'exempt_minor' => 0, 'tax_minor' => 0, 'total_minor' => $item['amount'],
-                'entry_id' => null, 'pdf_sha256' => null, 'request_key' => md5('carried-in '.$item['key']), 'issued_at' => '2027-02-01 12:00:00', 'issued_by' => 1,
-            ]);
+            $this->carriedInCreditIds[$item['key']] = app(CarriedIn::class)->credit([
+                'contact_id' => $this->customerIds[$item['contact']], 'credit_date' => $item['date'], 'amount_minor' => $item['amount'], 'note' => $item['reason'],
+            ], md5($item['key']))->id;
         }
     }
 

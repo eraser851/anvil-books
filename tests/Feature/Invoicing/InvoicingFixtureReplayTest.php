@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Invoicing;
 
+use App\Invoicing\CarriedInCheck;
 use App\Invoicing\CreditApplications;
 use App\Invoicing\CreditNotes;
 use App\Invoicing\CustomerPayments;
@@ -11,10 +12,15 @@ use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
 use App\Invoicing\SalesTaxRates;
 use App\Invoicing\Settlements;
+use App\Invoicing\WriteOffs;
 use App\Journal\JournalDrafts;
 use App\Ledger\Balances;
+use App\Ledger\EntryInput;
+use App\Ledger\LineInput;
 use App\Ledger\Lock;
+use App\Ledger\Posting;
 use App\Ledger\Refused;
+use App\Ledger\Source;
 use App\Models\Contact;
 use App\Models\CreditNote;
 use App\Models\CreditNoteLine;
@@ -28,18 +34,19 @@ use App\Models\InvoiceLine;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\RefundDraw;
+use App\Models\WriteOff;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\SetsUpLarkspurInvoicing;
-use Tests\Support\WritesSettlementStandIns;
 use Tests\TestCase;
 
 /**
  * The invoicing fixture (tests/Support/LarkspurInvoicing) replayed through
- * the services built so far, in the fixture's order, and compared with
- * expected.json as far as order step 9 reaches.
+ * its services, in the fixture's order, and compared with expected.json.
  *
- * Through the services: every invoice (drafted, then issued on its day, the
+ * Through the services, with nothing written as rows: the five carried-in
+ * invoices and the carried-in credit CI-0001, at setup (CarriedIn, CI-0001
+ * numbered from its own sequence); every invoice (drafted, then issued on its day, the
  * 8.25% rate entered through SalesTaxRates on March 30); the void of INV-1049
  * with its copy (DocumentVoids::voidAndCopy(), draft 6, then corrected and
  * issued); the void of INV-1048 from closed books, which releases the
@@ -49,25 +56,24 @@ use Tests\TestCase;
  * applications, drawn oldest first (CreditApplications::apply()); the refund
  * and what it drew from (CustomerRefunds::pay()); the void of payment 9
  * (DocumentVoids::voidPayment()); the sales tax journal entry (through
- * JournalDrafts, draft 109); the two closes (through Lock); and fifteen of
- * the fixture's sixteen attempts, each refused with the fixture's reasons in
- * its order and writing nothing, or (the forms sent twice) returning the
- * first document.
- *
- * Still written as rows (WritesSettlementStandIns, SetsUpLarkspurInvoicing),
- * because their services are step 10's: the carried-in invoices and the
- * carried-in credit, at setup; the write-off of INV-1053, whose entry posts
- * through Posting and whose row and application are written straight in.
- * The attempt journal-to-receivables is not made: the journal's refusal of a
- * line to receivables is step 10's too.
+ * JournalDrafts, draft 109); the write-off of INV-1053, its entry and the
+ * application that closes it (WriteOffs::record()); the two closes (through
+ * Lock); and all sixteen of the fixture's attempts, each refused with the
+ * fixture's reasons in its order and writing nothing, or (the forms sent
+ * twice) returning the first document. The journal entry to receivables is
+ * posted through the ledger with the year's attempts' source, so it takes no
+ * draft's number, and refused by ReceivablesOnlyThroughDocuments.
  *
  * Compared: every issued invoice's row and lines (id, number, customer, dates,
  * terms, rate copy, exempt flag and note, the kept copies, totals, the draft
  * it came from and the invoice that draft was copied from), its void, and its
  * open balance on every date expected.json lists; every invoice's open amount
  * and, for a void one, its status at each month end; the carried-in invoices'
- * and the carried-in credit's kept copies, and what is left of the carried-in
- * credit on each date expected.json gives; CN-0001's row, lines, totals,
+ * rows, their open balances on the dates expected.json gives, and the
+ * carried-in credit's kept copies and what is left of it on each date; the
+ * write-off's row; the check of the carried-in items against receivables by
+ * customer on January 31, 2027 (CarriedInCheck); the carried-in credit
+ * sequence after CI-0001; CN-0001's row, lines, totals,
  * tax, copies and entry; the payments' rows; the refund's row and what it drew
  * from; the three voids rows; the eighteen applications with their ids and
  * order; the tie case's draws; each customer's credit on the dates
@@ -81,7 +87,6 @@ class InvoicingFixtureReplayTest extends TestCase
 {
     use RunsOnEngines;
     use SetsUpLarkspurInvoicing;
-    use WritesSettlementStandIns;
 
     /** @var array<string, int> invoice key => invoice id */
     private array $invoiceIds = [];
@@ -159,10 +164,10 @@ class InvoicingFixtureReplayTest extends TestCase
 
         $this->assertSame(count($expected['receivables_after_each_event']), $compared);
         $this->assertSame(count($this->expectedApplications), $this->nextApplication, 'every application was written');
-        $this->assertSame([
-            'leftover-not-ticked', 'credit-note-over-invoice', 'over-open-balance', 'payment-before-the-credit-note', 'void-while-credit-note', 'apply-credit-closed-date',
-            'refund-over-credit', 'void-refunded-payment', 'void-payment-before-its-refund', 'payment-into-closed', 'void-while-written-off',
-        ], $this->madeAttempts);
+        // Every one of the fixture's sixteen attempts was made, each refused with its reasons (or, for a form or a
+        // draft sent again, answered with the first document), writing nothing.
+        $this->assertSame(array_column($fixture['not_posted'], 'key'), $this->madeAttempts);
+        $this->assertCount($expected['counts']['not_posted'], $this->madeAttempts);
 
         // CN-0001: its row, lines, totals, tax, copies and entry.
         foreach ($expected['credit_notes'] as $want) {
@@ -252,14 +257,41 @@ class InvoicingFixtureReplayTest extends TestCase
 
         $this->assertSame(array_column(array_filter($expected['invoices'], static fn (array $invoice): bool => $invoice['kind'] === 'invoice'), 'number'), Invoice::query()->where('kind', 'invoice')->orderBy('id')->pluck('number')->all());
 
-        // The carried-in invoices and the carried-in credit: id, number and the copies they keep.
+        // The carried-in invoices, entered through CarriedIn: every field expected.json gives (status is the aging's).
         $copies = ['bill_to_name', 'bill_to_address', 'bill_to_email', 'seller_name', 'seller_address', 'tax_exempt', 'tax_exempt_note'];
         foreach ($expected['invoices'] as $want) {
             if ($want['kind'] === 'carried_in') {
-                $row = (array) DB::table('invoices')->where('kind', 'carried_in')->where('number', $want['number'])->first();
-                $this->assertSame(array_intersect_key($want, array_flip(['id', 'number', ...$copies])), ['id' => (int) $row['id'], 'number' => $row['number']] + $this->copiesOf($row), $want['number']);
+                $this->assertSame($want, $this->carriedInAsExpected($want), $want['number']);
             }
         }
+        $this->assertSame(array_column(array_filter($expected['invoices'], static fn (array $invoice): bool => $invoice['kind'] === 'carried_in'), 'number'), Invoice::query()->where('kind', 'carried_in')->orderBy('id')->pluck('number')->all());
+
+        // The write-off of INV-1053, through WriteOffs: its row; its entry and its application are compared with the
+        // others above.
+        $this->assertSame($expected['write_offs'], WriteOff::query()->orderBy('id')->get()->map(fn (WriteOff $writeOff): array => [
+            'id' => $writeOff->id,
+            'key' => $writeOff->request_key === md5('write-off-inv-1053') ? 'write-off-inv-1053' : $writeOff->request_key,
+            'invoice' => (string) Invoice::query()->whereKey($writeOff->invoice_id)->value('number'),
+            'customer' => (string) Contact::query()->whereKey(Invoice::query()->whereKey($writeOff->invoice_id)->value('contact_id'))->value('name'),
+            'date' => substr((string) $writeOff->write_off_date, 0, 10),
+            'amount' => $writeOff->amount_minor,
+            'account' => (string) LedgerAccount::query()->whereKey($writeOff->account_id)->value('code'),
+            'reason' => $writeOff->reason,
+            'entry' => LedgerEntry::query()->whereKey($writeOff->entry_id)->value('number'),
+        ])->all());
+        $this->assertNotNull(app(Settlements::class)->standingWriteOff($this->invoiceIds['inv-1053']), 'the write-off stands on April 30');
+
+        // The check of the carried-in items against receivables by customer on January 31, 2027, through CarriedInCheck.
+        $check = app(CarriedInCheck::class);
+        $this->assertSame($expected['carried_in_check']['on'], $check->on());
+        $this->assertEquals($expected['carried_in_check']['by_customer'], collect($check->byCustomer())->mapWithKeys(static fn (array $row): array => [
+            $row['name'] => array_intersect_key($row, array_flip(['carried_in_invoices', 'carried_in_credits', 'net', 'receivables', 'difference'])),
+        ])->all());
+        $this->assertSame(array_keys($expected['carried_in_check']['by_customer']), array_column($check->byCustomer(), 'name'), 'every customer, in id order');
+        $this->assertTrue($check->matches());
+
+        // CI-0001 took its number from its own sequence.
+        $this->assertSame(['CI-', 2], [(string) DB::table('sequences')->where('key', 'carried_in_credit')->value('prefix'), (int) DB::table('sequences')->where('key', 'carried_in_credit')->value('next_number')], 'CI-0001 was the last');
         foreach ($expected['carried_in_credits'] as $want) {
             $row = (array) DB::table('credit_notes')->where('kind', 'carried_in')->where('number', $want['number'])->first();
             $this->assertSame(
@@ -324,6 +356,7 @@ class InvoicingFixtureReplayTest extends TestCase
             CustomerPayment::query()->count(), CustomerRefund::query()->count(),
         ]);
         $this->assertSame(3, DB::table('credit_applications')->count(), 'the three credit applications');
+        $this->assertSame($counts['write_offs'], WriteOff::query()->count());
         $this->assertSame(10, InvoiceDraft::query()->count(), 'drafts 1 to 10, issued; draft 11 discarded');
         $this->assertSame(0, InvoiceDraft::query()->whereNull('issued_invoice_id')->count());
 
@@ -451,11 +484,13 @@ class InvoicingFixtureReplayTest extends TestCase
             case 'write_off':
                 $this->day($event['done_on']);
                 $want = $this->expectedEntries[$event['key']];
-                $invoice = Invoice::query()->findOrFail($this->invoiceIds[$event['invoice']]);
-                $amount = app(Settlements::class)->openBalance($invoice, $event['date']);
-                $id = $this->writeOffStandIn($invoice->id, $event['date'], $amount, $event['reason'], $want['memo']);
-                $this->assertSame($want['source']['id'], $id, $event['key']);
-                $this->wroteApplications(1, $event['key']);
+                $writeOff = app(WriteOffs::class)->record($this->invoiceIds[$event['invoice']], [
+                    'write_off_date' => $event['date'], 'account_id' => $this->accountId($event['account']), 'reason' => $event['reason'],
+                ], md5($event['key']));
+                $this->assertTrue($writeOff->wasRecentlyCreated, $event['key']);
+                $this->assertSame($want['source']['id'], $writeOff->id, $event['key']);
+                $this->entryIds[$event['key']] = $writeOff->entry_id;
+                $this->wroteApplications(InvoiceApplication::query()->where('request_key', md5($event['key']))->count(), $event['key']);
 
                 return;
 
@@ -685,6 +720,7 @@ class InvoicingFixtureReplayTest extends TestCase
                 $again = app(Invoices::class)->issue($this->draftIds[$attempt['draft']]);
                 $this->assertSame([false, $this->invoiceIds['inv-1045']], [$again->wasRecentlyCreated, $again->id], $attempt['key']);
                 $this->assertSame($before, [Invoice::query()->count(), LedgerEntry::query()->count(), (int) DB::table('sequences')->where('key', 'invoice')->value('next_number')]);
+                $this->madeAttempts[] = $attempt['key'];
             }
 
             if ($attempt['action'] === 'invoice') {
@@ -705,6 +741,7 @@ class InvoicingFixtureReplayTest extends TestCase
                 }
 
                 $this->assertSame($before, [Invoice::query()->count(), LedgerEntry::query()->count(), (int) DB::table('sequences')->where('key', 'invoice')->value('next_number')], "{$attempt['key']}: no number taken");
+                $this->madeAttempts[] = $attempt['key'];
 
                 if ($attempt['key'] === 'zero-total') {
                     app(InvoiceDrafts::class)->discard($draft);
@@ -718,6 +755,28 @@ class InvoicingFixtureReplayTest extends TestCase
                 $again = app(CustomerPayments::class)->record($this->paymentFields($event), md5($attempt['request_key']));
                 $this->assertSame([false, $this->paymentByKey[$attempt['request_key']]], [$again->wasRecentlyCreated, $again->id], $attempt['key']);
                 $this->assertSame($before, $this->footprint(), "{$attempt['key']}: nothing new recorded");
+                $this->madeAttempts[] = $attempt['key'];
+            }
+
+            if ($attempt['action'] === 'journal') {
+                // A journal entry to receivables, posted through the ledger as the year's attempts are (source
+                // "fixture_attempt"), so it takes no journal draft's number: draft 109 is the sales tax entry's.
+                $this->day($attempt['attempted_on']);
+                $before = $this->footprint();
+                $journal = $attempt['journal'];
+
+                try {
+                    app(Posting::class)->post(new EntryInput(new Source('fixture_attempt', 1, 'posted'), $journal['date'], $journal['memo'], 'journal', array_map(
+                        fn (array $line): LineInput => new LineInput($line['account'], $line['amount'], isset($line['contact']) ? $this->customerIds[$line['contact']] : null),
+                        $journal['lines'],
+                    )));
+                    $this->fail("{$attempt['key']} is refused.");
+                } catch (Refused $refused) {
+                    $this->assertSame($attempt['refused_because'], $refused->reasons(), $attempt['key']);
+                }
+
+                $this->assertSame($before, $this->footprint(), "{$attempt['key']}: nothing written, no number taken");
+                $this->madeAttempts[] = $attempt['key'];
             }
 
             if (in_array($attempt['action'], ['payment', 'apply_credit', 'refund'], true) || ($attempt['action'] === 'void' && isset($this->paymentByKey[$attempt['document']]))) {
@@ -879,6 +938,62 @@ class InvoicingFixtureReplayTest extends TestCase
         ];
 
         // Void, open balances and statuses are later steps' (voids, payments, the aging).
+        return $got + array_diff_key($want, $got);
+    }
+
+    /**
+     * A carried-in invoice in expected.json's shape: its row, and its open
+     * balance from each date expected.json gives. Its status at the month
+     * ends is the aging's (a later step), taken as expected.
+     *
+     * @param  array<string, mixed>  $want
+     * @return array<string, mixed>
+     */
+    private function carriedInAsExpected(array $want): array
+    {
+        $invoice = Invoice::query()->where('kind', 'carried_in')->where('number', $want['number'])->firstOrFail();
+        $void = app(Settlements::class)->voidOf('invoice', $invoice->id);
+
+        $got = [
+            'id' => $invoice->id,
+            'key' => (string) array_search($invoice->id, $this->carriedInIds, true),
+            'kind' => $invoice->kind,
+            'number' => $invoice->number,
+            'customer' => (string) Contact::query()->whereKey($invoice->contact_id)->value('name'),
+            'issue_date' => substr((string) $invoice->issue_date, 0, 10),
+            'due_date' => substr((string) $invoice->due_date, 0, 10),
+            'terms_days' => $invoice->terms_days,
+            'draft' => InvoiceDraft::query()->where('issued_invoice_id', $invoice->id)->value('id'),
+            'copied_from' => null,
+            'bill_to_name' => $invoice->bill_to_name,
+            'bill_to_address' => $invoice->bill_to_address,
+            'bill_to_email' => $invoice->bill_to_email,
+            'seller_name' => $invoice->seller_name,
+            'seller_address' => $invoice->seller_address,
+            'tax_rate_name' => $invoice->tax_rate_name,
+            'tax_rate_millionths' => $invoice->tax_rate_millionths,
+            'tax_exempt' => $invoice->tax_exempt,
+            'tax_exempt_note' => $invoice->tax_exempt_note,
+            'lines' => InvoiceLine::query()->where('invoice_id', $invoice->id)->count() === 0 ? [] : ['lines'],
+            'subtotal' => $invoice->subtotal_minor,
+            'taxable' => $invoice->taxable_minor,
+            'exempt' => $invoice->exempt_minor,
+            // Non-taxable sales are its lines not marked taxable: a carried-in invoice has none.
+            'non_taxable' => (int) InvoiceLine::query()->where('invoice_id', $invoice->id)->where('taxable', false)->sum('amount_minor'),
+            'tax' => $invoice->tax_minor,
+            'total' => $invoice->total_minor,
+            'entry' => $invoice->entry_id,
+            'void' => $void?->id,
+            'open_balance_from' => [],
+        ];
+
+        foreach (array_keys($want['open_balance_from']) as $date) {
+            $got['open_balance_from'][$date] = app(Settlements::class)->openBalance($invoice, (string) $date);
+        }
+
+        $this->assertNull($invoice->pdf_sha256, $want['number']);
+        $this->assertSame($want['customer'], $invoice->bill_to_name);
+
         return $got + array_diff_key($want, $got);
     }
 

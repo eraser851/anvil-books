@@ -165,4 +165,20 @@ final class Action
 
     /** A refund was voided. The values hold the void and its reversal; the credit it drew from is the customer's again. */
     public const REFUND_VOIDED = 'customer_refund.voided';
+
+    // Write-offs and carried-in items (the invoicing plan's order step 10).
+
+    public const SUBJECT_WRITE_OFF = 'write_off';
+
+    /** An invoice's open balance was written off. The values hold the invoice, the amount, the account, the reason, the entry and the application. Its entry's own line shares the batch. */
+    public const WRITE_OFF_RECORDED = 'write_off.recorded';
+
+    /** A write-off was undone (a void of it). The values hold the void, its reversal and the application released. The reversal's own line shares the batch. */
+    public const WRITE_OFF_UNDONE = 'write_off.undone';
+
+    /** A carried-in invoice was entered. The subject is the invoice; the values hold its old number, customer, dates and amount. Nothing posts. */
+    public const CARRIED_IN_INVOICE_ADDED = 'invoice.carried_in';
+
+    /** A carried-in credit was entered. The subject is the credit (a credit note of kind carried_in); the values hold its number, customer, date and amount. Nothing posts. */
+    public const CARRIED_IN_CREDIT_ADDED = 'credit_note.carried_in';
 }

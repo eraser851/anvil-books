@@ -197,7 +197,7 @@ final class Reasons
     /** The ledger's entry sequences are never set: their numbers have no gaps. */
     public const SEQUENCE_NOT_SETTABLE = 'sequence_not_settable';
 
-    /** The invoicing start date is fixed once a document is issued or recorded. */
+    /** The invoicing start date is fixed once a document is issued or recorded, or a carried-in item entered. */
     public const START_DATE_FIXED = 'start_date_fixed';
 
     /** The invoicing start date must be after every line already on receivables that is not the opening entry's. */
@@ -326,6 +326,33 @@ final class Reasons
     /** An "Apply credit" form that applies nothing. */
     public const NOTHING_APPLIED = 'nothing_applied';
 
+    // Write-offs, carried-in items and the invoicing start date (the invoicing plan's order step 10). The fixture's
+    // names where it has them.
+
+    /** The write-off is dated before the invoice or its last application. (The fixture's name.) */
+    public const WRITE_OFF_DATE_TOO_EARLY = 'write_off_date_too_early';
+
+    /** The write-off's account is not an expense account in the chart, or is retired. (The fixture's name.) */
+    public const ACCOUNT_NOT_EXPENSE = 'account_not_expense';
+
+    /** The invoice's open balance is $0.00 on the write-off's date or a later one: there is nothing to write off. */
+    public const NOTHING_TO_WRITE_OFF = 'nothing_to_write_off';
+
+    /** From the invoicing start date a journal entry may not post to the receivables account. (The fixture's name.) */
+    public const JOURNAL_TO_RECEIVABLES = 'journal_to_receivables';
+
+    /** No invoicing start date is set, so no document can be written yet. */
+    public const NO_INVOICING_START_DATE = 'no_invoicing_start_date';
+
+    /** A carried-in item is dated on or after the invoicing start date. */
+    public const CARRIED_IN_NOT_BEFORE_START = 'carried_in_not_before_start';
+
+    /** A carried-in invoice has no number from the old books. */
+    public const OLD_NUMBER_REQUIRED = 'old_number_required';
+
+    /** Another carried-in invoice has that old number. */
+    public const OLD_NUMBER_USED = 'old_number_used';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -390,8 +417,8 @@ final class Reasons
         self::RATE_USED => 'An invoice was issued at the rate in force on that date, so it can\'t change. Add a new rate from a later date instead.',
         self::NEXT_NUMBER_NOT_FORWARD => 'The next number can only move forward, past every number already given.',
         self::SEQUENCE_NOT_SETTABLE => 'The ledger\'s entry numbers have no gaps, so their next number is never set.',
-        self::START_DATE_FIXED => 'The invoicing start date is fixed once an invoice, credit note, payment, refund or write-off exists.',
-        self::START_DATE_BEFORE_RECEIVABLES => 'A journal entry on receivables is dated on or after that date. From the invoicing start date receivables move only through invoices and payments, so start invoicing after it.',
+        self::START_DATE_FIXED => 'The invoicing start date is fixed once an invoice, credit note, payment, refund, write-off or carried-in item exists.',
+        self::START_DATE_BEFORE_RECEIVABLES => 'A journal entry on receivables is dated on or after that date. From the invoicing start date receivables move only through invoices, credit notes, payments, refunds and write-offs, so start invoicing after it.',
         self::CUSTOMER_REQUIRED => 'Choose the customer.',
         self::CUSTOMER_RETIRED => 'The customer is retired, so it takes no new invoice. Restore the customer first.',
         self::NO_LINES => 'The invoice has no lines. Add at least one.',
@@ -431,6 +458,14 @@ final class Reasons
         self::REFUND_OVER_CREDIT => 'A refund can be at most the customer\'s credit.',
         self::METHOD_INVALID => 'The method is check, cash, card, bank transfer or other.',
         self::NOTHING_APPLIED => 'Give an amount to apply to at least one invoice.',
+        self::WRITE_OFF_DATE_TOO_EARLY => 'A write-off is dated on or after the invoice and its last payment or credit.',
+        self::ACCOUNT_NOT_EXPENSE => 'Choose an expense account that is in the chart and not retired.',
+        self::NOTHING_TO_WRITE_OFF => 'Nothing is owed on the invoice, so there is nothing to write off.',
+        self::JOURNAL_TO_RECEIVABLES => 'Receivables move only through invoices, credit notes, payments, refunds and write-offs.',
+        self::NO_INVOICING_START_DATE => 'Set the invoicing start date in Settings › Invoicing first.',
+        self::CARRIED_IN_NOT_BEFORE_START => 'A carried-in item is dated before the invoicing start date.',
+        self::OLD_NUMBER_REQUIRED => 'Give the invoice\'s number in the old books.',
+        self::OLD_NUMBER_USED => 'Another carried-in invoice has that number.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */
