@@ -26,7 +26,9 @@ This page will explain, in plain words, how Anvil Books is meant to protect your
 
 - **The app lock** (Settings > Security, the owner only; off by default): after 5, 15 or 60 minutes without use the next page asks for your own password again. See [the app lock](#the-app-lock).
 
-Not built yet: authenticator codes (two-step sign-in), roles and permissions, password reset, the audit trail and everything about your books.
+- **The ledger** (unreleased, tested on SQLite only): every page and change of the books is the owner's only (anyone else gets a 403), and every change is a form sent with its token. A posted entry is never changed or deleted: the app's models refuse it, a check in the build refuses code that would, and on MySQL and MariaDB an optional guard pack refuses it in the database too (see [databases](databases.md#guard-packs)). Every change to the books adds a line to the activity history. Each posted entry carries a fingerprint chained to the one before, and the ledger check names an entry changed outside the app. That is evidence, not a lock: someone who can write to the database and writes every later fingerprint again is not detected. See [accounting](accounting.md).
+
+Not built yet: authenticator codes (two-step sign-in), roles and permissions (beyond the owner), password reset, and the rest of the books (invoices and the documents that follow).
 
 ## The app lock
 

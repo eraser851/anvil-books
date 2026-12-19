@@ -131,6 +131,26 @@ The backup is opened and checked completely first. Then it is imported by the sa
 
 A refused or failed restore changes no row, no file, and not the "installed" marker, and leaves no decrypted archive behind.
 
+#### Checking the ledger after a restore
+
+A restore checks the backup file, not the books inside it. After a restore (or an import), check the ledger before you post anything:
+
+- **On the command line:** `php artisan anvil:ledger:check`. It reads every posted entry and line and changes nothing.
+- **In the app:** sign in as the owner and choose **Check the ledger now** in Settings › About. The page keeps the result, and Home and the reports show it.
+
+The check works out every entry's fingerprint again and compares the chain, checks that every entry balances and has at least two lines and no line of zero, that the whole ledger adds up to zero, that each line carries its entry's date, that the numbers have no gap and no repeat, that nothing was posted into closed books, and that every reversal mirrors its original.
+
+- **A pass** on the command line is one line that starts with `PASS:` and gives the entries and lines it checked; it exits 0. In the app, About says "The ledger check passed." and shows the entries checked and the whole ledger's debits and credits, which are equal.
+- **A fault** is one line for each problem, `FAULT (chain_broken): J-0042 does not match its fingerprint: the entry, its lines or the entry before it changed after it was posted.` for example, then a line that starts with `FAIL:`; it exits 1. In the app, About says "The ledger check found a problem." and lists each fault, and every report names it at the top.
+
+**On a fault, stop and post nothing.** A fault means the rows in the database are not the rows the app wrote. A backup file cannot be changed without the restore refusing it, so the change was made before the backup was: something outside the app (a database tool, a stray query) changed the books it was made from. Then:
+
+1. Keep the restored install as it is, and keep the backup file. Do not reverse or correct entries to make the check pass: that would hide the change.
+2. Restore an earlier backup into another new install of the same version and check its ledger. The newest backup whose check passes is the one to use.
+3. If no backup passes, compare the faulted entries with your own records (statements, receipts, printed reports), and ask your accountant how to correct the books. A corrected ledger is made by new entries, never by editing rows.
+
+The ledger's own tables are in every backup and export like any other table. A test backs up and restores, and exports and imports, a whole sample year and compares every ledger row; it has been run on SQLite only.
+
 #### Restoring on the setup pages
 
 A computer with no command line (the desktop app, a web host without a terminal) restores in the browser, on the setup pages, **instead of making an owner**:
@@ -535,6 +555,7 @@ Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, 
 - Time zone differences between servers for `timestamp` columns on MySQL (values are carried as the text the application wrote).
 - Stored files in large numbers or sizes: the tests store three small files. Memory stays flat (every file is copied as a stream), but the time an export with thousands of files takes was not measured.
 - Application secrets on MySQL and MariaDB: their tests were run on SQLite only so far. They use the same restore as every other backup test.
+- The ledger on MySQL and MariaDB: the backup and export round trip of a sample year, and a restore and an import into a database with the guard pack applied, are tested on SQLite (the round trip) or written for a server (the guard pack), and have never been run on MySQL or MariaDB.
 - Windows file modes: Windows has no modes, so the data folder's own permissions protect the files there; the checks of Unix modes are skipped on Windows.
 
 ## Planned

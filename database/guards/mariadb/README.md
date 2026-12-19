@@ -1,6 +1,6 @@
 # MariaDB guard pack
 
-Status: the ledger's guard pack. Its tests run on MariaDB in CI's nightly run.
+Status: the ledger's guard pack, optional. Its tests are written for MariaDB in CI's nightly run and have never been run on a server, so the pack is untested.
 
 - `0001_ledger_insert_only.sql`: triggers that refuse any UPDATE or DELETE on `ledger_entries` and `ledger_lines`. Inserting is untouched, so the shared import and a backup restore still work. TRUNCATE and DROP TABLE fire no trigger, so they are not stopped; an application's database user should not have those privileges.
 - `0002_ledger_checks.sql`: two CHECK constraints, a ledger line's amount is never zero (`ledger_lines_amount_not_zero`) and an account's code is 3 to 6 digits (`ledger_accounts_code_digits`). Each is added only if the table does not have it yet.

@@ -1,6 +1,6 @@
 # Databases
 
-Status: partly built. The database scaffold exists. The whole test suite has passed on SQLite, MySQL 8.0 and MariaDB 11.8 on a developer machine (October 16, 2026). Nothing has run in public CI yet.
+Status: partly built. The database scaffold and the ledger's tables exist. The suite as it stood before the ledger passed on SQLite, MySQL 8.0 and MariaDB 11.8, on a developer machine (October 16, 2026) and in CI's nightly run on GitHub. The ledger's tests, and the guard pack, have been run on SQLite only: never on a MySQL or MariaDB server.
 
 Anvil Books runs on three databases. **SQLite** is the default: it is a single file on your computer and needs no server, and it suits one person on one machine. **MySQL 8** and **MariaDB 11.8** are database servers, and they are the recommended choice for web hosting and for several people using one install. Other databases are not part of the plan for the first full release.
 
@@ -122,15 +122,34 @@ The same migrations produce the same fingerprint on SQLite, MySQL 8 and MariaDB 
 
 A guard pack is a folder of optional SQL files that only one engine understands, such as triggers (rules the database enforces itself) and CHECK constraints. They are a second line of defense behind the application code. There is one folder for MySQL ([`database/guards/mysql/`](../database/guards/mysql/README.md)) and one for MariaDB ([`database/guards/mariadb/`](../database/guards/mariadb/README.md)). Both hold the same two files: `0001_ledger_insert_only.sql` (triggers that refuse any change or delete of a row of `ledger_entries` and `ledger_lines`) and `0002_ledger_checks.sql` (CHECK constraints: a line's amount is never zero, an account's code is 3 to 6 digits). Each file can run again without harm. The triggers do not stop `TRUNCATE` or `DROP TABLE`, which only a database user with those rights can run; and creating a trigger can need extra rights on a host that keeps a binary log (see the folder's README).
 
-`php artisan anvil:guards:apply` applies the pack that matches the connection:
+**The pack is optional.** Anvil Books keeps every one of these rules itself, on every engine, and never depends on the pack: its models refuse a change or delete of a ledger row, and a check in the build refuses code that writes one another way (see [the ledger's tables](#the-ledgers-tables)). The pack adds the same rules inside the database, so a database tool or a stray query cannot change the ledger either. It is recommended for a hosted install on MySQL or MariaDB, where other programs or people may reach the database.
+
+**SQLite has no pack.** SQLite's triggers and constraints work differently, and a SQLite install is one person's file on one computer, where anyone who can open the file can also remove a trigger. On SQLite the ledger relies on the app's own rules and on the ledger check, which finds a changed row afterwards (see [accounting](accounting.md)).
+
+### Installing the pack
+
+1. Make a backup first (see [backup and restore](backup-restore.md)).
+2. Make sure the connection names the right engine: `DB_CONNECTION=mysql` for a MySQL server, `DB_CONNECTION=mariadb` for a MariaDB server. The command reads the server's own version and refuses the `mysql` connection on a MariaDB server, so the right pack is chosen.
+3. See what it would run: `php artisan anvil:guards:apply --pretend`. It lists the files in the order it would apply them.
+4. Apply it: `php artisan anvil:guards:apply`. It prints "Applying" and each file's name, then how many files it applied. It is safe to run again, because each file replaces its triggers and adds a constraint only when it is missing. Run it again after an upgrade, so a pack file that a newer version adds is applied too.
+
+The database user needs the right to create triggers (`TRIGGER`) and to alter the tables. On a MySQL server that keeps a binary log (MySQL 8 does by default), creating a trigger also needs `SUPER`, or the server setting `log_bin_trust_function_creators`; a host that grants neither can run without the pack. Adding a CHECK constraint fails if a row already breaks it: then the data is wrong, and the error names the constraint. Run the ledger check (`php artisan anvil:ledger:check`) to find the row.
+
+How the command works:
 
 - It applies the `*.sql` files of that one folder in name order, and stops at the first file that fails.
 - On SQLite it reports that there is nothing to apply and exits 0. If the folder has no SQL files it says so and exits 0.
 - It never runs SQL from a folder that does not match the connection's driver: not the MariaDB folder on MySQL, not the MySQL folder on MariaDB, and nothing at all on SQLite.
 - `--pretend` lists the files without running them. `--database=` chooses another connection. `--path=` chooses another folder of packs (used by the tests).
-- Nothing applies a guard pack automatically. `php artisan migrate` never does.
+- Nothing applies a guard pack automatically. `php artisan migrate` never does. There is no command to remove it; a database administrator drops the four triggers and two constraints by their names (in the SQL files) if it must go.
 
-The file selection and the refusal to cross engines are tested without a server. Applying the pack to a real MySQL or MariaDB server is tested (`tests/Feature/Ledger/LedgerGuardPackTest.php`), but those tests skip until a server is configured and have never been run on one.
+### What a refusal looks like
+
+The app itself never changes or deletes a ledger row, so with the pack in place nothing in the app looks different. A backup restore and an import only insert rows, so the triggers do not stop them (tested, on a server only: see below). What the pack refuses is a change from outside the app. A database tool that runs an `UPDATE` or a `DELETE` on `ledger_entries` or `ledger_lines` gets an error with SQLSTATE `45000` and a sentence such as "ledger_entries is insert-only: a posted entry is never changed. Reverse it instead." Writing a line of zero, or an account code that is not 3 to 6 digits, is refused with the constraint's name (`ledger_lines_amount_not_zero`, `ledger_accounts_code_digits`). The triggers do not stop `TRUNCATE` or `DROP TABLE`.
+
+### What has been checked
+
+The file selection and the refusal to cross engines are tested without a server. Applying the pack to a real MySQL or MariaDB server, the app's own posting, reversal and closing with the pack in place, and a backup restore and an import into a database with the pack applied, are tested (`tests/Feature/Ledger/LedgerGuardPackTest.php`, `LedgerConcurrencyTest.php` and `LedgerTransferTest.php`), but those tests skip until a server is configured and have never been run on one. Until they pass on both engines, treat the pack as untested.
 
 ## The ledger's tables
 
@@ -155,27 +174,27 @@ The ledger's tables are part of every export and backup like any other table, in
 
 ## What posts
 
-The posting engine (December 18, 2026) is services and one command; the ledger's pages (below, and [accounting](accounting.md)) use them and add no rule of their own. Everything below is in `app/Ledger`, `app/Journal`, `app/Opening` and `app/History`.
+The posting engine is services and one command; the ledger's pages (below, and [accounting](accounting.md)) use them and add no rule of their own. Everything below is in `app/Ledger`, `app/Journal`, `app/Opening` and `app/History`.
 
 - **One way in.** `App\Ledger\Posting::post()` is the only thing that writes an entry. It takes the source (a type, an id and an event), the date, a memo, the kind and the lines (account, signed amount in cents, optional contact and memo). In one database transaction (the caller's, when one is open; it never commits on its own) it takes the next number, writes the entry and its lines, the entry's fingerprint and one history line.
 - **What it refuses**, writing nothing, with each reason's name and a plain sentence: fewer than two lines, a line of $0.00, lines that do not add up to zero, an account not in the chart, an account retired on or before the day of posting, a contact that does not exist, a line on receivables or payables with no contact (the opening entry included), a date on or before the lock date, and a date before the books' start date for anything but the opening entry. A later version adds a rule of its own by registering it (`App\Ledger\PostingChecks`).
 - **The same source event posts once.** Posting it again returns the entry already posted and takes no number, also when the unique key is what catches it.
 - **Numbers** (`App\Ledger\Numbering`, public for later documents) are gapless per sequence and never reused: `J-0001` for journal entries and reversals, `OB-0001` for the opening entry. A sequence may restart each fiscal year; its numbers then carry the year (`INV-2027-0001`). The journal sequence's row is the ledger's writer lock: every posting and lock change holds it, so they happen one at a time. Never take a number from an entry sequence without posting: that is a gap, and the check names it.
 - **Reversal** (`App\Ledger\Reversal`): a new entry with every line turned around, dated on or after the original and in open books, so an entry in closed books is reversed by one dated after the lock date. An entry is reversed once; asking again with the same date and memo returns the reversal already posted, and any other second reversal is refused. The opening entry cannot be reversed once its date is closed. `JournalDrafts::copyFromEntry()` copies a posted entry to a new draft, for "reverse and copy to a new draft".
-- **The lock date** (`App\Ledger\Lock`): close through a month end that has passed, later than the current lock; reopen to an earlier month end, or to nothing closed, with a reason. **The year close** (`App\Ledger\YearClose`) locks the fiscal year's last day after its checklist passes: the trial balance balances, no unposted draft is dated in the year, the opening entry exists, and the ledger check passes. A plain close through a year's last day is refused: the year close does that. Each change is a row of `lock_changes` and a history line; a year close's history line also keeps the entries posted, the last number, the trial balance totals and the year's net income. No closing entry is written.
-- **Fiscal year:** January to December until setup asks the first month (a later step). The first month may change only until the first entry posts (`App\Ledger\FiscalYear::startMayChange()`).
+- **The lock date** (`App\Ledger\Lock`): close through a month end that has passed, later than the current lock; reopen to an earlier month end, or to nothing closed, with a reason. **The year close** (`App\Ledger\YearClose`) locks the fiscal year's last day after its checklist passes: the trial balance balances, no unposted draft is dated in the year, the opening entry exists, and the ledger check passes. A plain close through a year's last day is refused: the year close does that. A plain close past the last day of a fiscal year that has not had its year close is refused too, and a year close is refused while an earlier fiscal year is open, so years close in order and none is locked without its checklist. Each change is a row of `lock_changes` and a history line; a year close's history line also keeps the entries posted, the last number, the trial balance totals and the year's net income. No closing entry is written.
+- **Fiscal year:** its first month is asked at setup (January to start) and kept as `fiscal_year_start_month`; an install set up before setup asked it reads as January. The first month may change only until the first entry posts (`App\Ledger\FiscalYear::startMayChange()`).
 - **History:** every posting, reversal, draft change and lock change adds one line to `activity_history` (and so does every change to an account or a contact, below); posting a draft adds two in one batch (the entry's and the draft's).
 - **Gates:** `view-books`, `post-entries`, `manage-chart`, `close-books` and `manage-contacts`, owner-only; every page and change of the ledger names one, and anyone else gets a 403.
 
 `php artisan anvil:ledger:check` reads the stored rows and names every fault: an entry that does not balance or has fewer than two lines or a line of zero, a ledger that does not sum to zero, a line whose date differs from its entry's, a gap or repeat in a sequence's numbers, a broken fingerprint chain, an entry dated on or before the lock date that was posted while that lock was in force, and a reversal that does not mirror its original. It prints one line per fault and then `PASS` or `FAIL`, and exits 1 on a fault. It only reads.
 
-The fingerprint is a SHA-256 over the entry and its lines written by field name, with empty fields left out and a format version inside, chained to the previous entry's. A column a later version adds changes no earlier fingerprint.
+The fingerprint is a SHA-256 over the entry and its lines written by field name, with empty fields left out and a format version inside, chained to the previous entry's. A column a later version adds changes no earlier fingerprint. The chain is evidence, not a lock: it finds a row changed outside the app, but someone who changes an entry and then writes every later fingerprint again, in order, is not detected by it.
 
-**The pages** (order step 11, unreleased): the journal, accounts, contacts, opening balances, reports and close the books, described in [accounting](accounting.md). "Check the ledger now" in Settings › About runs the same check and keeps its result in the activity history (`ledger.checked`); the command itself still only reads. When the chart is empty, the Accounts page offers the standard chart (`App\Ledger\StarterChart`, which setup also uses) or a CSV import.
+**The pages** (unreleased): the journal, accounts, contacts, opening balances, reports and close the books, described in [accounting](accounting.md). "Check the ledger now" in Settings › About runs the same check and keeps its result in the activity history (`ledger.checked`); the command itself still only reads. When the chart is empty, the Accounts page offers the standard chart (`App\Ledger\StarterChart`, which setup also uses) or a CSV import.
 
 ## The chart, contacts, opening balances and reports
 
-Services (December 18, 2026), which the ledger's pages use (see [accounting](accounting.md)). Each write is one transaction and one history line, and each refusal writes nothing and names its reason with a plain sentence, in the words of the approved mockups where they give them.
+Services, which the ledger's pages use (see [accounting](accounting.md)). Each write is one transaction and one history line, and each refusal writes nothing and names its reason with a plain sentence, in the words of the approved mockups where they give them.
 
 - **Chart of accounts** (`App\Ledger\ChartOfAccounts`): add an account; change its code, name, subtype, role or description; retire and restore it. Codes are 3 to 6 digits and unique. The type, and whether the account counts down, cannot change once any line names the account. A role is held by one account: giving it to another moves it (two history lines in one batch), it is never simply dropped, and receivables or payables move only to an account with no lines. Retiring is refused while the account holds a role or has a balance (on the later of today and its last line's date; income and expense accounts count from that fiscal year's start).
 - **Starter charts** (`App\Ledger\StarterChart`): the standard chart of 40 accounts, or only retained earnings and opening balance equity, added once to an empty chart; "import later" adds nothing.
