@@ -17,12 +17,17 @@ use App\Http\Controllers\Install\ChartController;
 use App\Http\Controllers\Install\CurrencyController;
 use App\Http\Controllers\Install\FiscalYearController;
 use App\Http\Controllers\Sales\CarryInController;
+use App\Http\Controllers\Sales\CreditController;
+use App\Http\Controllers\Sales\CreditNotesController;
 use App\Http\Controllers\Sales\CustomersController;
 use App\Http\Controllers\Sales\InvoiceDraftsController;
 use App\Http\Controllers\Sales\InvoicesController;
 use App\Http\Controllers\Sales\InvoicingSettingsController;
 use App\Http\Controllers\Sales\ItemsController;
+use App\Http\Controllers\Sales\PaymentsController;
 use App\Http\Controllers\Sales\SalesTaxController;
+use App\Http\Controllers\Sales\VoidsController;
+use App\Http\Controllers\Sales\WriteOffsController;
 use Illuminate\Support\Facades\Route;
 
 // Books' own setup steps, in the shared wizard (see docs/shared-platform.md, "The setup
@@ -139,6 +144,12 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/sales/customers', [CustomersController::class, 'index'])->name('sales.customers');
         Route::get('/sales/items', [ItemsController::class, 'index'])->name('sales.items');
         Route::get('/sales/tax', [SalesTaxController::class, 'index'])->name('sales.tax');
+        Route::get('/sales/payments/{payment}', [PaymentsController::class, 'show'])->name('sales.payment')->whereNumber('payment');
+        Route::get('/sales/payments/{payment}/receipt', [PaymentsController::class, 'receipt'])->name('sales.payment.receipt')->whereNumber('payment');
+        Route::get('/sales/credit-notes/{creditNote}', [CreditNotesController::class, 'show'])->name('sales.credit-note')->whereNumber('creditNote');
+        Route::get('/sales/credit-notes/{creditNote}/pdf', [CreditNotesController::class, 'pdf'])->name('sales.credit-note.pdf')->whereNumber('creditNote');
+        Route::get('/sales/refunds/{refund}', [CreditController::class, 'refund'])->name('sales.refund')->whereNumber('refund');
+        Route::get('/sales/write-offs/{writeOff}', [WriteOffsController::class, 'show'])->name('sales.write-off')->whereNumber('writeOff');
     });
 
     Route::middleware('can:manage-sales')->group(function (): void {
@@ -149,6 +160,29 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/sales/drafts/{draft}/issue', [InvoiceDraftsController::class, 'confirm'])->name('sales.drafts.confirm')->whereNumber('draft');
         Route::post('/sales/drafts/{draft}/issue', [InvoiceDraftsController::class, 'issue'])->name('sales.drafts.issue')->whereNumber('draft');
         Route::get('/sales/drafts/{draft}/preview', [InvoiceDraftsController::class, 'preview'])->name('sales.drafts.preview')->whereNumber('draft');
+
+        // Settling and correcting: payments, credit, refunds, credit notes, write-offs and voids. A void, a
+        // write-off, a refund and a credit note ask once on a page of their own before they are recorded.
+        Route::get('/sales/payments/new', [PaymentsController::class, 'create'])->name('sales.payments.create');
+        Route::post('/sales/payments/new', [PaymentsController::class, 'store'])->name('sales.payments.store');
+        Route::get('/sales/credit/apply', [CreditController::class, 'applyForm'])->name('sales.credit.apply');
+        Route::post('/sales/credit/apply', [CreditController::class, 'apply'])->name('sales.credit.apply.store');
+        Route::get('/sales/refunds/new', [CreditController::class, 'refundForm'])->name('sales.refunds.create');
+        Route::post('/sales/refunds/new', [CreditController::class, 'pay'])->name('sales.refunds.store');
+        Route::get('/sales/invoices/{invoice}/credit-note', [CreditNotesController::class, 'create'])->name('sales.credit-notes.create')->whereNumber('invoice');
+        Route::post('/sales/invoices/{invoice}/credit-note', [CreditNotesController::class, 'store'])->name('sales.credit-notes.store')->whereNumber('invoice');
+        Route::get('/sales/invoices/{invoice}/write-off', [WriteOffsController::class, 'create'])->name('sales.write-offs.create')->whereNumber('invoice');
+        Route::post('/sales/invoices/{invoice}/write-off', [WriteOffsController::class, 'store'])->name('sales.write-offs.store')->whereNumber('invoice');
+        Route::get('/sales/invoices/{invoice}/void', [VoidsController::class, 'invoiceForm'])->name('sales.invoice.void')->whereNumber('invoice');
+        Route::post('/sales/invoices/{invoice}/void', [VoidsController::class, 'invoice'])->name('sales.invoice.void.store')->whereNumber('invoice');
+        Route::get('/sales/credit-notes/{creditNote}/void', [VoidsController::class, 'creditNoteForm'])->name('sales.credit-note.void')->whereNumber('creditNote');
+        Route::post('/sales/credit-notes/{creditNote}/void', [VoidsController::class, 'creditNote'])->name('sales.credit-note.void.store')->whereNumber('creditNote');
+        Route::get('/sales/payments/{payment}/void', [VoidsController::class, 'paymentForm'])->name('sales.payment.void')->whereNumber('payment');
+        Route::post('/sales/payments/{payment}/void', [VoidsController::class, 'payment'])->name('sales.payment.void.store')->whereNumber('payment');
+        Route::get('/sales/refunds/{refund}/void', [VoidsController::class, 'refundForm'])->name('sales.refund.void')->whereNumber('refund');
+        Route::post('/sales/refunds/{refund}/void', [VoidsController::class, 'refund'])->name('sales.refund.void.store')->whereNumber('refund');
+        Route::get('/sales/write-offs/{writeOff}/undo', [VoidsController::class, 'writeOffForm'])->name('sales.write-off.undo')->whereNumber('writeOff');
+        Route::post('/sales/write-offs/{writeOff}/undo', [VoidsController::class, 'writeOff'])->name('sales.write-off.undo.store')->whereNumber('writeOff');
 
         Route::get('/sales/items/new', [ItemsController::class, 'create'])->name('sales.items.create');
         Route::post('/sales/items/new', [ItemsController::class, 'store'])->name('sales.items.store');

@@ -1,6 +1,6 @@
 # Accessibility
 
-Status: built for the pages that exist today (setup, sign-in, the home page, the ledger's pages, the Sales pages, the design page, every Settings page, and the error pages). The aim is WCAG 2.2 level AA. The Sales pages are new: the PHP tests check their markup, and the browser test lists them, but the whole browser matrix has not been run on them yet.
+Status: built for the pages that exist today (setup, sign-in, the home page, the ledger's pages, the Sales pages, the design page, every Settings page, and the error pages). The aim is WCAG 2.2 level AA. The Sales pages are new, those that record payments, credit, credit notes, write-offs and voids newest: the PHP tests check their markup, and the browser test lists them, but the whole browser matrix has not been run on them yet.
 
 ## What every page does
 

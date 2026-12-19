@@ -8,6 +8,7 @@ use App\Console\Commands\LedgerCheckCommand;
 use App\Invoicing\DocumentNumbers;
 use App\Invoicing\InvoicingSources;
 use App\Invoicing\ReceivablesOnlyThroughDocuments;
+use App\Ledger\Checks\EntriesCorrectedFromTheirDocument;
 use App\Ledger\EntrySources;
 use App\Ledger\FiscalYear;
 use App\Ledger\Gates;
@@ -36,6 +37,8 @@ class AppServiceProvider extends ServiceProvider
         });
         $this->app->singleton(PostingChecks::class, static function ($app): PostingChecks {
             $checks = new PostingChecks;
+            // The ledger's own: an entry a registered source posted is reversed only by that source's own correction.
+            $checks->register(new EntriesCorrectedFromTheirDocument($app->make(EntrySources::class)));
             // Invoicing's own: from the invoicing start date receivables move only through its documents.
             $checks->register($app->make(ReceivablesOnlyThroughDocuments::class));
 

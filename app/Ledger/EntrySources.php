@@ -21,7 +21,13 @@ use Illuminate\Support\Facades\Route;
  *    null when it has none (then the words are drawn without a link);
  *  - kind: what the source is called in a sentence ("invoice");
  *  - correctedBy: how an entry from it is put right ("by a void or a credit
- *    note"), said on the entry's page in place of Reverse.
+ *    note"), said on the entry's page in place of Reverse;
+ *  - reversible: a function from an entry's id to whether the source's own
+ *    correction is reversing that entry right now (its void, made by the
+ *    source's service). The ledger refuses every other reversal of an entry
+ *    a registered source posted, and every reversal of such an entry's
+ *    reversal (Checks\EntriesCorrectedFromTheirDocument); with none given,
+ *    no reversal of the source's entries is allowed.
  *
  * A reversal of an entry from a registered source is named after it: "Void
  * of INV-1049" (the words a registration gives for its reversal). Journal
@@ -30,16 +36,29 @@ use Illuminate\Support\Facades\Route;
  */
 final class EntrySources
 {
-    /** @var array<string, array{names: Closure(list<int>): array<int, array{before: string, name: string}>, route: string|null, kind: string, correctedBy: string, reversed: string}> */
+    /** @var array<string, array{names: Closure(list<int>): array<int, array{before: string, name: string}>, route: string|null, kind: string, correctedBy: string, reversed: string, reversible: (Closure(int): bool)|null}> */
     private array $sources = [];
 
     /**
      * @param  Closure(list<int>): array<int, array{before: string, name: string}>  $names
      * @param  string  $reversed  the words before the name on its reversal ("Void of")
+     * @param  (Closure(int): bool)|null  $reversible  whether the source's own correction is reversing the entry now
      */
-    public function register(string $type, Closure $names, ?string $route, string $kind, string $correctedBy, string $reversed = 'Void of'): void
+    public function register(string $type, Closure $names, ?string $route, string $kind, string $correctedBy, string $reversed = 'Void of', ?Closure $reversible = null): void
     {
-        $this->sources[$type] = ['names' => $names, 'route' => $route, 'kind' => $kind, 'correctedBy' => $correctedBy, 'reversed' => $reversed];
+        $this->sources[$type] = ['names' => $names, 'route' => $route, 'kind' => $kind, 'correctedBy' => $correctedBy, 'reversed' => $reversed, 'reversible' => $reversible];
+    }
+
+    /**
+     * Whether an entry a registered source posted may be reversed now: only
+     * while the source's own correction (its void) reverses that very entry.
+     * False for a source that gave no such function.
+     */
+    public function mayReverse(string $type, int $entryId): bool
+    {
+        $reversible = $this->sources[$type]['reversible'] ?? null;
+
+        return $reversible !== null && ($reversible)($entryId) === true;
     }
 
     public function isRegistered(?string $type): bool

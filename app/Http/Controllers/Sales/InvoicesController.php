@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sales;
 
 use Anvil\Core\Clock;
 use App\Http\Controllers\Controller;
+use App\Http\Sales\InvoiceActions;
 use App\Invoicing\CopyMessage;
 use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoiceDrafts;
@@ -96,7 +97,7 @@ class InvoicesController extends Controller
         ]);
     }
 
-    public function show(Invoice $invoice, CopyMessage $messages): Response
+    public function show(Invoice $invoice, CopyMessage $messages, InvoiceActions $actions): Response
     {
         $today = Clock::date();
         $on = max($today, Dates::plain((string) $invoice->issue_date));
@@ -128,6 +129,8 @@ class InvoicesController extends Controller
             'issued' => session('issued'),
             'issuedAlready' => session('issuedAlready'),
             'defaultTerms' => $this->settings->termsDays(),
+            'actions' => $void === null && $writeOff === null ? $actions->on($invoice, $on) : null,
+            'news' => session('news'),
         ]);
     }
 
@@ -240,7 +243,7 @@ class InvoicesController extends Controller
      * What has paid, credited or written off the invoice, oldest first, each
      * as its page says it.
      *
-     * @return list<array{date: string, what: string, amount_minor: int, release: bool, source: string|null}>
+     * @return list<array{date: string, what: string, amount_minor: int, release: bool, source: string|null, link: array{name: string, url: string}|null}>
      */
     private function applications(Invoice $invoice): array
     {
@@ -281,6 +284,11 @@ class InvoicesController extends Controller
                 'amount_minor' => (int) $application->amount_minor,
                 'release' => $release,
                 'source' => $from->from_type === InvoiceApplication::FROM_WRITE_OFF ? null : self::sourceName($what),
+                'link' => match ($from->from_type) {
+                    InvoiceApplication::FROM_PAYMENT => ['name' => "Payment {$from->from_id}", 'url' => route('sales.payment', $from->from_id)],
+                    InvoiceApplication::FROM_CREDIT_NOTE => ['name' => (string) $credits->get($from->from_id)?->number, 'url' => route('sales.credit-note', $from->from_id)],
+                    default => null,
+                },
             ];
         }
 

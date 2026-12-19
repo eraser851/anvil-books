@@ -2,18 +2,19 @@
 
 namespace Tests\Support;
 
+use App\Invoicing\DocumentVoids;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\Posting;
-use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Models\LedgerEntry;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Documents written straight into their tables, without their services:
- * payments, refunds, their voids and applications made without the checks of
- * CustomerPayments, CustomerRefunds, CreditApplications and DocumentVoids, for
+ * payments, refunds and applications made without the checks of
+ * CustomerPayments, CustomerRefunds and CreditApplications (their voids are
+ * DocumentVoids' own, since only a document's void reverses its entry), for
  * tests that need the rows those leave behind and not the services themselves
  * (CreditNotesAndVoidsTest; one of its applications is one no service makes,
  * a customer's credit applied to another customer's invoice). Each posts its
@@ -68,18 +69,20 @@ trait WritesSettlementStandIns
         return $id;
     }
 
-    /** A void of a payment, refund or write-off: the framework's Reversal of its entry and a row of voids (no releases). */
-    protected function voidStandIn(string $documentType, int $documentId, string $date, string $reason, string $memo, ?string $requestKey = null): LedgerEntry
+    /**
+     * A void of a payment, refund or write-off, made by DocumentVoids: the ledger reverses an entry a
+     * document posted only through its document's own void (App\Ledger\Checks\EntriesCorrectedFromTheirDocument).
+     */
+    protected function voidStandIn(string $documentType, int $documentId, string $date, string $reason, ?string $requestKey = null): LedgerEntry
     {
-        $table = ['customer_payment' => 'customer_payments', 'customer_refund' => 'customer_refunds', 'write_off' => 'write_offs'][$documentType];
-        $reversal = app(Reversal::class)->reverse((int) DB::table($table)->where('id', $documentId)->value('entry_id'), $date, $memo);
+        $key = $requestKey ?? md5("void {$documentType} {$documentId}");
+        $void = match ($documentType) {
+            'customer_payment' => app(DocumentVoids::class)->voidPayment($documentId, $date, $reason, $key),
+            'customer_refund' => app(DocumentVoids::class)->voidRefund($documentId, $date, $reason, $key),
+            'write_off' => app(DocumentVoids::class)->voidWriteOff($documentId, $date, $reason, $key),
+        };
 
-        DB::table('voids')->insert([
-            'document_type' => $documentType, 'document_id' => $documentId, 'void_date' => $date, 'reason' => $reason, 'reversal_entry_id' => $reversal->id,
-            'request_key' => $requestKey ?? md5("void {$documentType} {$documentId}"), 'voided_at' => $date.' 12:00:00', 'voided_by' => 1,
-        ]);
-
-        return $reversal;
+        return LedgerEntry::query()->findOrFail($void->reversal_entry_id);
     }
 
     /** One application row, as applying credit will write it. @return int its id */

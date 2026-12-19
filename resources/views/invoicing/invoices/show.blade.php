@@ -23,6 +23,9 @@
       issued           number, entry, entry_id: issued just now, or null
       issuedAlready    the number, when a draft already issued was issued again, or null
       defaultTerms     the install's terms, in days
+      actions          pay, apply, credit_note, void, write_off: each action's refusals on the date (empty
+                       when it is allowed); null when the invoice is void or a write-off of it stands
+      news             what was just recorded on it (invoicing.partials.news), or null
 --}}
 
 @use('Anvil\Core\Clock')
@@ -32,6 +35,7 @@
 @use('App\Invoicing\InvoiceArithmetic')
 @use('App\Ledger\Dates')
 @use('App\Support\BooksIcons')
+@use('Illuminate\Support\Str')
 
 @php
     $carriedIn = $invoice->kind === 'carried_in';
@@ -68,6 +72,7 @@
 
 @section('content')
     <div class="stack-lg">
+        @include('invoicing.partials.news')
         @if ($issued !== null)
             <div class="notice success" role="status"><strong>Issued as {{ $issued['number'] }}.</strong>@if ($issued['entry'] !== null) <a class="entry-no" href="{{ route('journal.entry', $issued['entry_id']) }}">{{ $issued['entry'] }}</a> posted it on <time datetime="{{ $issueDate }}">{{ Figures::words($issueDate) }}</time>, and its PDF is stored.@endif</div>
         @endif
@@ -88,7 +93,7 @@
                 $writeOffDate = Dates::plain((string) $writeOff->write_off_date);
                 $writeOffEntry = $entries->get($writeOff->entry_id);
             @endphp
-            <div class="notice warning" role="status"><strong>Written off on <time datetime="{{ $writeOffDate }}">{{ Figures::words($writeOffDate) }}</time>@if ($writeOffEntry !== null) by <a class="entry-no" href="{{ route('journal.entry', $writeOffEntry->id) }}">{{ $writeOffEntry->number }}</a>@endif</strong>@if ($writeOffAccount !== null) to {{ $writeOffAccount->code }} {{ $writeOffAccount->name }}@endif: {{ $sentence($writeOff->reason) }}@if ((int) $invoice->tax_minor !== 0) The {{ Money::ofMinor((int) $invoice->tax_minor)->format() }} of sales tax on it stays as charged.@endif</div>
+            <div class="notice warning" role="status" id="written-off"><strong>Written off on <time datetime="{{ $writeOffDate }}">{{ Figures::words($writeOffDate) }}</time>@if ($writeOffEntry !== null) by <a class="entry-no" href="{{ route('journal.entry', $writeOffEntry->id) }}">{{ $writeOffEntry->number }}</a>@endif</strong>@if ($writeOffAccount !== null) to {{ $writeOffAccount->code }} {{ $writeOffAccount->name }}@endif: {{ $sentence($writeOff->reason) }}@if ((int) $invoice->tax_minor !== 0) The {{ Money::ofMinor((int) $invoice->tax_minor)->format() }} of sales tax on it stays as charged.@endif</div>
         @endif
 
         <section class="panel" aria-labelledby="facts-{{ $key }}">
@@ -164,7 +169,7 @@
                         @foreach ($applications as $application)
                             <tr>
                                 <td data-label="Date"><time datetime="{{ $application['date'] }}">{{ Figures::short($application['date']) }}</time></td>
-                                <td class="full" data-label="What">{{ $application['what'] }}</td>
+                                <td class="full" data-label="What">@if ($application['link'] !== null && $application['link']['name'] !== '' && str_contains($application['what'], $application['link']['name'])){{ Str::before($application['what'], $application['link']['name']) }}<a href="{{ $application['link']['url'] }}">{{ $application['link']['name'] }}</a>{{ Str::after($application['what'], $application['link']['name']) }}@else{{ $application['what'] }}@endif</td>
                                 <td class="num" data-label="Amount">{{ $application['amount_minor'] < 0 ? '('.Money::ofMinor(-$application['amount_minor'])->plain().')' : Money::ofMinor($application['amount_minor'])->plain() }}</td>
                             </tr>
                         @endforeach
@@ -175,6 +180,8 @@
                 @endif
             @endif
         </section>
+
+        @include('invoicing.invoices.actions')
 
         @if (! $carriedIn)
             <section class="panel" aria-labelledby="pdf-{{ $key }}">

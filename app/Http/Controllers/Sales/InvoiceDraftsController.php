@@ -90,6 +90,20 @@ class InvoiceDraftsController extends Controller
 
         [$form, $blank] = $this->shaped($form, $request);
         $problems = new Problems;
+
+        // A new invoice with nothing in it (no customer, no line, no memo) is not saved as a draft:
+        // Add a line and Update totals draw the form again, and any button that saves says why.
+        if ($form->customer === '' && $form->memo === '' && $form->blankRows() === count($form->rows)) {
+            if (in_array($action, ['add', 'totals'], true) || $request->filled('remove')) {
+                return $this->page($action === 'add' ? $form->withRow() : ($form->rows === [] ? $form->withRow() : $form), null, null, $problems, $this->title($action));
+            }
+
+            $problems->add('Choose the customer.', 'd-customer');
+            $problems->add('The invoice has no lines. Add at least one.', $form->rows === [] ? null : 'd1-desc', null, null, $form->rows === [] ? null : 1);
+
+            return $this->page($form->rows === [] ? $form->withRow() : $form, null, null, $problems, $action === 'issue' ? 'This invoice wasn\'t issued.' : 'Nothing was saved: the form is empty.', 422);
+        }
+
         $fields = $form->fields($problems, $this->taxShown());
 
         if ($fields === null) {

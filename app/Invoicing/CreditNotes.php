@@ -147,18 +147,50 @@ final class CreditNotes
     }
 
     /**
-     * @param  array<string, mixed>  $fields
+     * What a credit note on the invoice would be, worked out as issuing works
+     * it out, without writing or locking anything: for the credit note form's
+     * Update totals and its confirmation. The lines with their amounts, the
+     * figures (null when a line or the date can't be read), the tax (capped at
+     * the invoice's tax not yet credited), the total, whether it takes all of
+     * the invoice's taxable amount not yet credited (then its tax is exactly
+     * the tax not yet credited), what it would apply to the invoice at once,
+     * and every refusal issuing would give.
      *
-     * @throws Refused
+     * @param  array<string, mixed>  $fields  as issue() takes them
+     * @return array{date: string, lines: list<array<string, mixed>>, figures: InvoiceFigures|null, tax: int, total: int, taxable_left: int, tax_left: int, takes_all_taxable: bool, applied: int, refusals: list<Refusal>, others: list<CreditNote>}
      */
-    private function write(Invoice $invoice, array $fields, string $requestKey): CreditNote
+    public function preview(Invoice $invoice, array $fields): array
+    {
+        $worked = $this->worked($invoice, $fields);
+
+        if ($worked['figures'] === null) {
+            return $worked;
+        }
+
+        $refusals = $this->refusals($invoice, $worked['date'], trim((string) ($fields['reason'] ?? '')), $worked['lines'], $worked['figures'], $worked['tax'], $worked['total'], $worked['others']);
+        $applied = $refusals === [] ? max(0, min($worked['total'], $this->settlements->lowestOpenBalanceFrom($invoice, $worked['date']))) : 0;
+
+        return ['refusals' => $refusals, 'applied' => $applied] + $worked;
+    }
+
+    /**
+     * The credit note's lines and figures as issuing works them out (sections
+     * D and E), and the refusals of what was typed before any figure: a date
+     * that is not one (alone), the reason's length and the lines' own. The
+     * figures are null when any of those refuses.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{date: string, lines: list<array<string, mixed>>, figures: InvoiceFigures|null, tax: int, total: int, taxable_left: int, tax_left: int, takes_all_taxable: bool, applied: int, refusals: list<Refusal>, others: list<CreditNote>}
+     */
+    private function worked(Invoice $invoice, array $fields): array
     {
         $refusals = [];
         $date = trim((string) ($fields['credit_date'] ?? Clock::date()));
         $reason = trim((string) ($fields['reason'] ?? ''));
+        $none = ['date' => $date, 'lines' => [], 'figures' => null, 'tax' => 0, 'total' => 0, 'taxable_left' => 0, 'tax_left' => 0, 'takes_all_taxable' => false, 'applied' => 0, 'others' => []];
 
         if (! Dates::isDate($date)) {
-            throw Refused::because(Reasons::DATE_INVALID);
+            return ['refusals' => [Refusal::of(Reasons::DATE_INVALID)]] + $none;
         }
 
         if (mb_strlen($reason) > self::REASON_LIMIT) {
@@ -168,22 +200,49 @@ final class CreditNotes
         $lines = DocumentLines::kept($fields['lines'] ?? [], $refusals, 'A credit note');
 
         if ($refusals !== []) {
-            throw new Refused($refusals);
+            return ['refusals' => $refusals, 'lines' => $lines] + $none;
         }
 
-        $exempt = (bool) $invoice->tax_exempt;
-        $rate = $invoice->tax_rate_millionths;
-        $figures = InvoiceArithmetic::figures($lines, $exempt, $rate);
+        $figures = InvoiceArithmetic::figures($lines, (bool) $invoice->tax_exempt, $invoice->tax_rate_millionths);
         $lines = DocumentLines::withAmounts($lines, $figures);
         $others = $invoice->kind === Invoice::KIND_INVOICE ? $this->settlements->creditNotesOn($invoice->id) : [];
+        $taxableLeft = $invoice->taxable_minor - array_sum(array_map(static fn (CreditNote $note): int => $note->taxable_minor, $others));
+        $taxLeft = $invoice->tax_minor - array_sum(array_map(static fn (CreditNote $note): int => $note->tax_minor, $others));
+        $tax = $figures->tooLarge ? 0 : InvoiceArithmetic::creditNoteTax($figures->taxableMinor, $invoice->tax_rate_millionths, $taxableLeft, $taxLeft);
 
-        $tax = $figures->tooLarge ? 0 : InvoiceArithmetic::creditNoteTax(
-            $figures->taxableMinor,
-            $rate,
-            $invoice->taxable_minor - array_sum(array_map(static fn (CreditNote $note): int => $note->taxable_minor, $others)),
-            $invoice->tax_minor - array_sum(array_map(static fn (CreditNote $note): int => $note->tax_minor, $others)),
-        );
-        $total = $figures->subtotalMinor + $tax;
+        return [
+            'date' => $date,
+            'lines' => $lines,
+            'figures' => $figures,
+            'tax' => $tax,
+            'total' => $figures->subtotalMinor + $tax,
+            'taxable_left' => $taxableLeft,
+            'tax_left' => $taxLeft,
+            'takes_all_taxable' => ! $figures->tooLarge && $invoice->tax_rate_millionths !== null && $figures->taxableMinor > 0 && $figures->taxableMinor >= $taxableLeft,
+            'applied' => 0,
+            'refusals' => [],
+            'others' => $others,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     *
+     * @throws Refused
+     */
+    private function write(Invoice $invoice, array $fields, string $requestKey): CreditNote
+    {
+        $worked = $this->worked($invoice, $fields);
+
+        if ($worked['refusals'] !== [] || $worked['figures'] === null) {
+            throw new Refused($worked['refusals']);
+        }
+
+        $figures = $worked['figures'];
+        [$date, $lines, $tax, $total, $others] = [$worked['date'], $worked['lines'], $worked['tax'], $worked['total'], $worked['others']];
+        $reason = trim((string) ($fields['reason'] ?? ''));
+        $exempt = (bool) $invoice->tax_exempt;
+        $rate = $invoice->tax_rate_millionths;
 
         $refusals = $this->refusals($invoice, $date, $reason, $lines, $figures, $tax, $total, $others);
 

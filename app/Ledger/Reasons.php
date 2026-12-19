@@ -326,6 +326,15 @@ final class Reasons
     /** An "Apply credit" form that applies nothing. */
     public const NOTHING_APPLIED = 'nothing_applied';
 
+    /** Apply credit with no open invoice to apply it to (a page's reason: no service is asked). */
+    public const NO_OPEN_INVOICE = 'no_open_invoice';
+
+    /**
+     * An entry an invoicing document posted (or the reversal that voided one) is corrected from the
+     * document, never reversed on its own: only the document's own void reverses it.
+     */
+    public const ENTRY_FROM_DOCUMENT = 'entry_from_document';
+
     // Write-offs, carried-in items and the invoicing start date (the invoicing plan's order step 10). The fixture's
     // names where it has them.
 
@@ -458,6 +467,8 @@ final class Reasons
         self::REFUND_OVER_CREDIT => 'A refund can be at most the customer\'s credit.',
         self::METHOD_INVALID => 'The method is check, cash, card, bank transfer or other.',
         self::NOTHING_APPLIED => 'Give an amount to apply to at least one invoice.',
+        self::NO_OPEN_INVOICE => 'Apply credit needs an open invoice, and the customer has none.',
+        self::ENTRY_FROM_DOCUMENT => 'The entry was posted by a document, so it is corrected from the document: void it there.',
         self::WRITE_OFF_DATE_TOO_EARLY => 'A write-off is dated on or after the invoice and its last payment or credit.',
         self::ACCOUNT_NOT_EXPENSE => 'Choose an expense account that is in the chart and not retired.',
         self::NOTHING_TO_WRITE_OFF => 'Nothing is owed on the invoice, so there is nothing to write off.',

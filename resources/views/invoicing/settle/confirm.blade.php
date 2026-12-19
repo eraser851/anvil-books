@@ -1,0 +1,61 @@
+@extends('anvil-ui::layouts.app')
+
+{{--
+    The one plain question before something final is recorded: a void, a write-off or its undo,
+    a refund, a credit note (as "Issue this invoice?" asks before an invoice is issued,
+    mockups/books-0.7, invoice-issue-confirm). It says what will happen and that it is recorded,
+    shows what it posts, and sends the form again with the answer.
+      title        "Void INV-1048?"
+      eyebrow      what it is about ("Invoice INV-1048")
+      facts        list of [term, words, date or null]: the facts the change is made with
+      points       list of sentences: what it does; the last says that it is recorded
+      posts        the lines it posts (invoicing.partials.posts), or null
+      postsTitle   the heading over them ("The reversal of J-0117")
+      postsNote    a sentence under them, or null
+      action       where the answer is sent
+      hidden       name => value: the form as typed, sent again
+      button       the button that records it ("Void INV-1048")
+      back         the words of the button that goes back to the form, with what was typed
+--}}
+
+@use('App\Http\Books\Figures')
+
+@section('title', $title)
+@section('eyebrow', $eyebrow)
+@section('heading', $title)
+
+@section('content')
+    <div class="stack-lg">
+        <section class="panel" aria-labelledby="cf-what">
+            <h2 id="cf-what" class="visually-hidden">What it does</h2>
+            <dl class="entry-facts">
+                @foreach ($facts as [$term, $words, $datetime])
+                    <div><dt>{{ $term }}</dt><dd>@if ($datetime !== null)<time datetime="{{ $datetime }}">{{ $words }}</time>@else{{ $words }}@endif</dd></div>
+                @endforeach
+            </dl>
+            <ul class="defs">
+                @foreach ($points as $point)
+                    <li>@if ($loop->last)<strong>{{ $point }}</strong>@else{{ $point }}@endif</li>
+                @endforeach
+            </ul>
+            <form method="post" action="{{ $action }}" class="cluster form-actions" novalidate>
+                @csrf
+                @foreach ($hidden as $name => $value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                @endforeach
+                <button type="submit" class="button primary" name="step" value="confirm">{{ $button }}</button>
+                <button type="submit" class="button secondary" name="step" value="edit">{{ $back }}</button>
+            </form>
+        </section>
+
+        @if ($posts !== null)
+            <section class="panel" aria-labelledby="cf-posts">
+                <div class="panel-heading"><div><p class="eyebrow">What it posts</p><h2 id="cf-posts">{{ $postsTitle }}</h2></div></div>
+                @include('invoicing.partials.posts', ['rows' => $posts, 'caption' => 'The lines it posts'])
+                @if ($postsNote !== null)
+                    <p class="sign-rule">{{ $postsNote }}</p>
+                @endif
+            </section>
+        @endif
+    </div>
+@endsection

@@ -103,6 +103,16 @@ final class DocumentVoids
 
     public const RELEASED_WRITE_OFF_UNDONE = 'write-off undone';
 
+    /**
+     * The entries this service is reversing at this moment, each only while its document's void is being
+     * written (write(), after every rule above held and under the locks): the ledger lets an entry a document
+     * posted be reversed only then (App\Ledger\Checks\EntriesCorrectedFromTheirDocument, through
+     * InvoicingSources). Nothing outside this class can add to it.
+     *
+     * @var array<int, true>
+     */
+    private static array $voiding = [];
+
     public function __construct(
         private readonly Reversal $reversal,
         private readonly Lock $lock,
@@ -379,6 +389,12 @@ final class DocumentVoids
         }
     }
 
+    /** Whether this service is writing the void that reverses the entry right now (see $voiding). */
+    public static function isVoiding(int $entryId): bool
+    {
+        return isset(self::$voiding[$entryId]);
+    }
+
     /** The void a form made, if any (a locking read). */
     public function byRequestKey(string $requestKey): ?DocumentVoid
     {
@@ -620,7 +636,13 @@ final class DocumentVoids
     {
         $batch = History::batch();
         $memoLabel ??= $number;
-        $reversal = $this->reversal->reverse($entryId, $date, mb_substr("Void of {$memoLabel}: {$reason}", 0, 500), $batch);
+        self::$voiding[$entryId] = true;
+
+        try {
+            $reversal = $this->reversal->reverse($entryId, $date, mb_substr("Void of {$memoLabel}: {$reason}", 0, 500), $batch);
+        } finally {
+            unset(self::$voiding[$entryId]);
+        }
 
         $void = DocumentVoid::query()->create([
             'document_type' => $documentType,

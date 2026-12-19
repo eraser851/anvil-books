@@ -3,6 +3,7 @@
 namespace App\Invoicing;
 
 use App\Ledger\Dates;
+use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Models\Contact;
 use App\Models\CreditNote;
@@ -47,7 +48,7 @@ final class CustomerPage
     public const LIST_LIMIT = 20;
 
     /** Apply credit with no open invoice to apply it to: the page's own reason (no service is asked; there is nothing to ask it about). */
-    public const NO_OPEN_INVOICE = 'no_open_invoice';
+    public const NO_OPEN_INVOICE = Reasons::NO_OPEN_INVOICE;
 
     public function __construct(
         private readonly Receivables $receivables,
@@ -201,7 +202,7 @@ final class CustomerPage
         $apply = [...$settling, ...$this->forms->dates($date, 'credit')];
 
         if ($open === []) {
-            $apply[] = Refusal::of(self::NO_OPEN_INVOICE, "Apply credit needs an open invoice: {$contact->name} has none.");
+            $apply[] = Refusal::of(Reasons::NO_OPEN_INVOICE, "Apply credit needs an open invoice: {$contact->name} has none.");
         } else {
             $first = $open[0];
             [$over] = $this->creditApplications->overCredit($contact, $date, [[$first['invoice_id'], max(1, min($credit, $first['open_minor']))]]);

@@ -16,6 +16,11 @@
  *   .muted-cell       a cell that says there is no figure ("Priced each time")
  *   tr.is-void        a void invoice's row: muted, its figures struck through
  *   .rate-list        the sales tax rates
+ *   .apply-table      open invoices and what a payment or credit applies to each
+ *   .keep-credit      "Keep $X as credit", under a payment's totals
+ *   .doc-actions      what can happen next on an issued invoice: buttons, then the
+ *                     words (and, for an action refused on the date, .action-off
+ *                     and the reason)
  */
 
 @media screen {
@@ -284,6 +289,27 @@
     max-width: 36rem;
   }
 
+  /* The note under the pairs, and the fixed start date's help, keep a little air. */
+  .app-shell .form-grid.number-pairs + .help {
+    margin-top: 14px;
+  }
+
+  .app-shell h2.settings-part + .readonly-value {
+    max-width: 36rem;
+  }
+
+  .app-shell h2.settings-part + .readonly-value + .help {
+    margin-top: 8px;
+  }
+
+  /* On a phone a prefix label wraps and its box no longer lines up with the number
+     beside it: each prefix sits above its number instead. */
+  @media (max-width: 520px) {
+    .app-shell .form-grid.number-pairs {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   /* ===== The message ready to copy ===== */
   .app-shell .message-copy {
     display: grid;
@@ -357,6 +383,137 @@
 
   .app-shell .rate-list .num {
     width: 7rem;
+  }
+
+  /* ===== Settling a document: what each payment or credit applies ===== */
+  .app-shell .apply-table input.amount-in {
+    width: 100%;
+    max-width: 9rem;
+    font-family: var(--font-numbers);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .app-shell .apply-table td.c-apply {
+    text-align: right;
+  }
+
+  .app-shell .apply-table tbody tr.bad > * {
+    background: var(--fig-tint-off);
+  }
+
+  .app-shell .apply-table .cell-error {
+    margin: 6px 0 0;
+    color: color-mix(in srgb, var(--danger) 82%, var(--ink));
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: normal;
+  }
+
+  @media (max-width: 900px) {
+    .app-shell .apply-table input.amount-in {
+      max-width: none;
+    }
+
+    .app-shell .apply-table td.c-apply {
+      grid-column: 1 / -1;
+      text-align: left;
+    }
+
+    .app-shell .apply-table td.c-apply label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+  }
+
+  @media (min-width: 901px) {
+    .app-shell .apply-table td.c-apply label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* "Keep $X as credit": the tick under a payment's totals */
+  .app-shell .keep-credit {
+    display: grid;
+    gap: 6px;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--look-card-line);
+    border-radius: var(--radius-md);
+    background: var(--look-head);
+  }
+
+  .app-shell .keep-credit.bad {
+    border-color: color-mix(in srgb, var(--danger) 45%, var(--paper));
+    background: var(--fig-tint-off);
+  }
+
+  .app-shell .keep-credit .choice {
+    font-weight: 600;
+  }
+
+  .app-shell .keep-credit .error {
+    margin: 0;
+    color: color-mix(in srgb, var(--danger) 82%, var(--ink));
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  /* ===== The actions under an issued document ===== */
+  .app-shell .doc-actions {
+    display: grid;
+    gap: 14px;
+  }
+
+  .app-shell .doc-actions > div {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .app-shell .doc-actions > div:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .app-shell .doc-actions p {
+    margin: 0;
+    color: var(--look-muted-strong);
+    font-size: 0.875rem;
+  }
+
+  .app-shell .doc-actions .action-words {
+    display: grid;
+    gap: 6px;
+  }
+
+  /* An action refused on the date: said in words, beside the reason */
+  .app-shell .doc-actions .action-off {
+    color: var(--look-muted-strong);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  @media (max-width: 700px) {
+    .app-shell .doc-actions > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .app-shell .doc-actions .button {
+      flex: 1 1 auto;
+    }
   }
 }
 

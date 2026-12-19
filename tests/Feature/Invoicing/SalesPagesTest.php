@@ -130,7 +130,7 @@ class SalesPagesTest extends TestCase
         $this->assertStringContainsString('href="'.route('sales.invoice.pdf', $id).'"', $html);
         $this->assertStringContainsString('<details class="copy-message"><summary>Copy message</summary>', $html);
         $this->assertMatchesRegularExpression('~<textarea id="msg-INV-1047" rows="9" readonly>Invoice INV-1047 from ~', $html);
-        $this->assertStringNotContainsString('Record payment', $html, 'the actions of payments and credits are not on this page');
+        $this->assertPageSays($html, 'Paying, crediting, correcting', 'Record a payment is not available: INV-1047 has nothing open');
         $this->assertStringNotContainsString('<script', preg_replace('~<script src="[^"]*"[^>]*></script>~', '', $html) ?? $html);
 
         // The PDF as stored: inline for Print, an attachment for Download.
@@ -250,7 +250,7 @@ class SalesPagesTest extends TestCase
     public function test_every_sales_route_names_a_gate_and_someone_other_than_the_owner_gets_403(): void
     {
         $routes = self::salesRoutes();
-        $this->assertCount(30, $routes);
+        $this->assertCount(56, $routes);
 
         foreach ($routes as $route) {
             $middleware = $route->gatherMiddleware();

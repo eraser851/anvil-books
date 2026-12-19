@@ -27,6 +27,7 @@
 @section('heading', 'Sales')
 @section('actions')
     @can('manage-sales')
+        <a class="button secondary" href="{{ route('sales.payments.create') }}">Record a payment</a>
         <a class="button primary" href="{{ route('sales.drafts.create') }}">New invoice</a>
     @endcan
 @endsection

@@ -65,7 +65,7 @@
                     <p>{{ $contact->tax_exempt_note }}</p>
                 @endif
                 @if ($editable && (auth()->user()?->can('manage-sales') ?? false))
-                    <div class="cluster"><a class="button secondary" href="{{ route('sales.customers.edit', $contact) }}">Change terms and tax</a>@if ($contact->retired_at === null)<a class="button secondary" href="{{ route('sales.drafts.create', ['customer' => $contact->id]) }}">New invoice</a>@endif</div>
+                    <div class="cluster"><a class="button secondary" href="{{ route('sales.customers.edit', $contact) }}">Change terms and tax</a>@if ($contact->retired_at === null)<a class="button secondary" href="{{ route('sales.drafts.create', ['customer' => $contact->id]) }}">New invoice</a>@endif<a class="button secondary" href="{{ route('sales.payments.create', ['customer' => $contact->id]) }}">Record a payment</a><a class="button secondary" href="{{ route('sales.credit.apply', ['customer' => $contact->id]) }}">Apply credit</a><a class="button secondary" href="{{ route('sales.refunds.create', ['customer' => $contact->id]) }}">Refund credit</a></div>
                 @endif
             </section>
         @endif

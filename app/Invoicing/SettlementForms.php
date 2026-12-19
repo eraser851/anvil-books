@@ -9,6 +9,7 @@ use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Models\Contact;
+use App\Models\CreditNote;
 use App\Models\CustomerPayment;
 use App\Models\Invoice;
 use App\Models\LedgerAccount;
@@ -211,17 +212,19 @@ final class SettlementForms
         $refusals = [];
         $wanted = [];
 
-        foreach ($rows as [$invoiceId, $amount]) {
+        foreach ($rows as $index => [$invoiceId, $amount]) {
+            // The row as the form lists it (the first is 1), so a page can mark it.
+            $line = $index + 1;
             $invoice = $invoiceId === null ? null : $invoices->get($invoiceId);
 
             if ($invoice === null || $invoice->contact_id !== $contactId) {
-                $refusals[] = Refusal::of(Reasons::INVOICE_OTHER_CUSTOMER);
+                $refusals[] = Refusal::of(Reasons::INVOICE_OTHER_CUSTOMER, null, $line);
 
                 continue;
             }
 
             if ($amount === null || $amount < 0) {
-                $refusals[] = Refusal::of(Reasons::AMOUNT_NOT_ABOVE_ZERO, "The amount applied to {$invoice->number} must be above \$0.00.");
+                $refusals[] = Refusal::of(Reasons::AMOUNT_NOT_ABOVE_ZERO, "The amount applied to {$invoice->number} must be above \$0.00.", $line);
 
                 continue;
             }
@@ -229,13 +232,13 @@ final class SettlementForms
             $void = $this->settlements->voidOf('invoice', $invoice->id);
 
             if ($void !== null) {
-                $refusals[] = Refusal::of(Reasons::INVOICE_VOID, sprintf('%s was voided on %s, so nothing can be applied to it.', $invoice->number, Dates::words(Dates::plain((string) $void->void_date))));
+                $refusals[] = Refusal::of(Reasons::INVOICE_VOID, sprintf('%s was voided on %s, so nothing can be applied to it.', $invoice->number, Dates::words(Dates::plain((string) $void->void_date))), $line);
             }
 
             $writeOff = $this->settlements->standingWriteOff($invoice->id);
 
             if ($writeOff !== null) {
-                $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf('A write-off of %s stands (%s). Undo the write-off first.', $invoice->number, Dates::words(Dates::plain((string) $writeOff->write_off_date))));
+                $refusals[] = Refusal::of(Reasons::WRITE_OFF_STANDS, sprintf('A write-off of %s stands (%s). Undo the write-off first.', $invoice->number, Dates::words(Dates::plain((string) $writeOff->write_off_date))), $line);
             }
 
             $wanted[$invoice->id] = ($wanted[$invoice->id] ?? 0) + $amount;
@@ -243,23 +246,38 @@ final class SettlementForms
 
             if ($void === null && $wanted[$invoice->id] > $open) {
                 $refusals[] = Refusal::of(Reasons::APPLICATION_OVER_OPEN_BALANCE, sprintf(
-                    '%s\'s open balance is %s on %s or later. %s is %s more.',
+                    '%s\'s open balance is %s on %s or later%s. %s is %s more.',
                     $invoice->number,
                     Money::ofMinor($open)->format(),
                     Dates::words($date),
+                    $this->loweredBy($invoice),
                     Money::ofMinor($wanted[$invoice->id])->format(),
                     Money::ofMinor($wanted[$invoice->id] - $open)->format(),
-                ));
+                ), $line);
             }
 
             $invoiceDate = Dates::plain((string) $invoice->issue_date);
 
             if ($date < $invoiceDate) {
-                $refusals[] = Refusal::of(Reasons::APPLICATION_BEFORE_DOCUMENT_DATE, sprintf('%s is dated %s: nothing can be applied to it before that.', $invoice->number, Dates::words($invoiceDate)));
+                $refusals[] = Refusal::of(Reasons::APPLICATION_BEFORE_DOCUMENT_DATE, sprintf('%s is dated %s: nothing can be applied to it before that.', $invoice->number, Dates::words($invoiceDate)), $line);
             }
         }
 
         return $refusals;
+    }
+
+    /**
+     * ": credit note CN-0001 lowered it on March 5, 2027": the credit notes that lower the invoice's open
+     * balance, named in the over-balance sentence (mockups/books-0.7, BM86); empty when there are none.
+     */
+    private function loweredBy(Invoice $invoice): string
+    {
+        $notes = array_map(
+            static fn (CreditNote $note): string => sprintf('credit note %s lowered it on %s', $note->number, Dates::words(Dates::plain((string) $note->credit_date))),
+            $this->settlements->creditNotesOn($invoice->id),
+        );
+
+        return $notes === [] ? '' : ': '.implode(', and ', $notes);
     }
 
     /**

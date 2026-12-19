@@ -580,6 +580,20 @@ async function worker(w, sync, app) {
     return submit(pg, 'Save draft', { issue_date: '2026-02-31', 'lines[1][description]': 'Piano tuning', 'lines[1][quantity]': '2', 'lines[1][unit_price]': '1.2.3' });
   });
   await each(w, 'sales: settings, invoicing with errors', cells, async (pg) => { await go(pg, '/settings/invoicing'); return submit(pg, 'Save', { terms_days: 'soon', invoice_next: 'next' }); });
+  // Settling, with customers and no invoice yet: each form, its errors and its empty states. The
+  // pages about an issued document (a payment's, a credit note's, a void, a write-off, an
+  // invoice's actions) need the invoicing fixture, which this run does not load.
+  const firstCustomer = async (pg, name) => pg.locator(`main select[name="${name}"]`).evaluate((el) => [...el.options].filter((o) => o.value !== '')[0].value);
+  await each(w, 'sales: record a payment', cells, at('/sales/payments/new'));
+  await each(w, 'sales: record a payment with errors', cells, async (pg) => { await go(pg, '/sales/payments/new'); return submit(pg, 'Record the payment', { date: '', amount: '1.2.3' }); });
+  await each(w, 'sales: record a payment, no open invoices', cells, async (pg) => {
+    await go(pg, '/sales/payments/new');
+    return submit(pg, 'Update totals', { customer: await firstCustomer(pg, 'customer'), amount: '40.00' });
+  });
+  await each(w, 'sales: apply credit, no customer chosen', cells, at('/sales/credit/apply'));
+  await each(w, 'sales: apply credit, no credit', cells, async (pg) => { await go(pg, '/sales/credit/apply'); return submit(pg, 'Update', { customer: await firstCustomer(pg, 'customer') }); });
+  await each(w, 'sales: refund credit with errors', cells, async (pg) => { await go(pg, '/sales/refunds/new'); return submit(pg, 'Record the refund', { amount: 'ten' }); });
+  await each(w, 'sales: refund credit, no credit', cells, async (pg) => { await go(pg, '/sales/refunds/new'); return submit(pg, 'Show the credit', { customer: await firstCustomer(pg, 'customer') }); });
   await sync();
 
   // Backups once there is a key and a backup.

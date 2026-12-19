@@ -609,7 +609,7 @@ class CreditNotesAndVoidsTest extends TestCase
         $this->assertSame([Reasons::CREDIT_BELOW_ZERO], $this->refusedBy(fn () => app(DocumentVoids::class)->voidCreditNote($note, '2027-03-20', 'Issued in error', $this->key('void early'))));
 
         // Once the refund is voided, the credit note can be.
-        $this->voidStandIn('customer_refund', 1, '2027-03-25', 'Check not sent', 'Void of refund 1');
+        $this->voidStandIn('customer_refund', 1, '2027-03-25', 'Check not sent');
         $this->day('2027-03-25');
         $this->assertTrue(app(DocumentVoids::class)->voidCreditNote($note, '2027-03-25', 'Issued in error', $this->key('void late'))->wasRecentlyCreated);
         $this->assertSame(0, app(Settlements::class)->creditOn($this->customerIds['okafor'], '2027-03-25'));
