@@ -16,6 +16,13 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Install\ChartController;
 use App\Http\Controllers\Install\CurrencyController;
 use App\Http\Controllers\Install\FiscalYearController;
+use App\Http\Controllers\Sales\CarryInController;
+use App\Http\Controllers\Sales\CustomersController;
+use App\Http\Controllers\Sales\InvoiceDraftsController;
+use App\Http\Controllers\Sales\InvoicesController;
+use App\Http\Controllers\Sales\InvoicingSettingsController;
+use App\Http\Controllers\Sales\ItemsController;
+use App\Http\Controllers\Sales\SalesTaxController;
 use Illuminate\Support\Facades\Route;
 
 // Books' own setup steps, in the shared wizard (see docs/shared-platform.md, "The setup
@@ -119,6 +126,52 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/close/year/{year}', [CloseController::class, 'closeYear'])->name('close.year.store')->whereNumber('year');
         Route::get('/close/reopen', [CloseController::class, 'reopenForm'])->name('close.reopen');
         Route::post('/close/reopen', [CloseController::class, 'reopen'])->name('close.reopen.store');
+    });
+
+    // Sales (the invoicing plan's section M; the approved 0.7 mockups): the invoices, a
+    // draft to issued, customers, items and sales tax rates, and Settings › Invoicing with
+    // its carried-in items. Reading asks view-books; every change asks manage-sales (and a
+    // customer's details manage-contacts too). Every change is a POST with the page's token.
+    Route::middleware('can:view-books')->group(function (): void {
+        Route::get('/sales', [InvoicesController::class, 'index'])->name('sales');
+        Route::get('/sales/invoices/{invoice}', [InvoicesController::class, 'show'])->name('sales.invoice')->whereNumber('invoice');
+        Route::get('/sales/invoices/{invoice}/pdf', [InvoicesController::class, 'pdf'])->name('sales.invoice.pdf')->whereNumber('invoice');
+        Route::get('/sales/customers', [CustomersController::class, 'index'])->name('sales.customers');
+        Route::get('/sales/items', [ItemsController::class, 'index'])->name('sales.items');
+        Route::get('/sales/tax', [SalesTaxController::class, 'index'])->name('sales.tax');
+    });
+
+    Route::middleware('can:manage-sales')->group(function (): void {
+        Route::get('/sales/invoices/new', [InvoiceDraftsController::class, 'create'])->name('sales.drafts.create');
+        Route::post('/sales/invoices/new', [InvoiceDraftsController::class, 'store'])->name('sales.drafts.store');
+        Route::get('/sales/drafts/{draft}', [InvoiceDraftsController::class, 'edit'])->name('sales.drafts.edit')->whereNumber('draft');
+        Route::post('/sales/drafts/{draft}', [InvoiceDraftsController::class, 'update'])->name('sales.drafts.update')->whereNumber('draft');
+        Route::get('/sales/drafts/{draft}/issue', [InvoiceDraftsController::class, 'confirm'])->name('sales.drafts.confirm')->whereNumber('draft');
+        Route::post('/sales/drafts/{draft}/issue', [InvoiceDraftsController::class, 'issue'])->name('sales.drafts.issue')->whereNumber('draft');
+        Route::get('/sales/drafts/{draft}/preview', [InvoiceDraftsController::class, 'preview'])->name('sales.drafts.preview')->whereNumber('draft');
+
+        Route::get('/sales/items/new', [ItemsController::class, 'create'])->name('sales.items.create');
+        Route::post('/sales/items/new', [ItemsController::class, 'store'])->name('sales.items.store');
+        Route::get('/sales/items/{item}', [ItemsController::class, 'edit'])->name('sales.items.edit')->whereNumber('item');
+        Route::post('/sales/items/{item}', [ItemsController::class, 'update'])->name('sales.items.update')->whereNumber('item');
+        Route::post('/sales/items/{item}/retire', [ItemsController::class, 'retire'])->name('sales.items.retire')->whereNumber('item');
+        Route::post('/sales/items/{item}/restore', [ItemsController::class, 'restore'])->name('sales.items.restore')->whereNumber('item');
+
+        Route::get('/sales/tax/new', [SalesTaxController::class, 'create'])->name('sales.tax.create');
+        Route::post('/sales/tax/new', [SalesTaxController::class, 'store'])->name('sales.tax.store');
+        Route::post('/sales/tax/{rate}/remove', [SalesTaxController::class, 'remove'])->name('sales.tax.remove')->whereNumber('rate');
+
+        Route::get('/settings/invoicing', [InvoicingSettingsController::class, 'edit'])->name('invoicing-settings.edit');
+        Route::post('/settings/invoicing', [InvoicingSettingsController::class, 'update'])->name('invoicing-settings.update');
+        Route::get('/settings/invoicing/carried-in', [CarryInController::class, 'show'])->name('invoicing-settings.carry-in');
+        Route::post('/settings/invoicing/carried-in', [CarryInController::class, 'store'])->name('invoicing-settings.carry-in.store');
+
+        Route::middleware('can:manage-contacts')->group(function (): void {
+            Route::get('/sales/customers/new', [CustomersController::class, 'create'])->name('sales.customers.create');
+            Route::post('/sales/customers/new', [CustomersController::class, 'store'])->name('sales.customers.store');
+            Route::get('/sales/customers/{contact}', [CustomersController::class, 'edit'])->name('sales.customers.edit')->whereNumber('contact');
+            Route::post('/sales/customers/{contact}', [CustomersController::class, 'update'])->name('sales.customers.update')->whereNumber('contact');
+        });
     });
 
     // Settings › About: "Check the ledger now" (the result is kept; see App\Ledger\LedgerCheckRecord).

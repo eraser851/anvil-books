@@ -4,6 +4,7 @@
     The journal (JournalController@index; mockups/books-0.6, journal).
       report    App\Ledger\Reports\JournalReport
       accounts  list of [id, label], every account
+      sources   entry id => its registered source (App\Ledger\EntrySources): before, name, url
 --}}
 
 @use('App\Http\Books\Figures')
@@ -47,7 +48,8 @@
                                 <td data-label="Date"><time datetime="{{ $entry['date'] }}">{{ Figures::short($entry['date']) }}</time></td>
                                 <td class="lead-cell" data-label="Number"><a class="entry-no" href="{{ route('journal.entry', $entry['id']) }}">{{ $entry['number'] }}</a></td>
                                 <td class="full" data-label="Memo">{{ $entry['memo'] }}@if ($entry['reverses'] !== null || $entry['reversed_by'] !== null)<div class="chips">@if ($entry['reverses'] !== null)<span class="chip accent">Reverses <a class="entry-no" href="{{ route('journal.entry', $entry['entry']->reverses_entry_id) }}">{{ $entry['reverses'] }}</a></span>@endif @if ($entry['reversed_by'] !== null)<span class="chip warn">Reversed by {{ $entry['reversed_by'] }}</span>@endif</div>@endif</td>
-                                <td data-label="Source">{{ match (true) { $entry['kind'] === 'opening' => 'Opening balances', $entry['reverses'] !== null => 'Reversal of '.$entry['reverses'], $entry['source']['type'] === 'journal_draft' => 'Journal entry', default => 'Journal entry' } }}</td>
+                                @php($source = $sources[$entry['id']] ?? null)
+                                <td data-label="Source">@if ($source !== null){{ $source['before'] }} @if ($source['url'] !== null)<a class="entry-no" href="{{ $source['url'] }}">{{ $source['name'] }}</a>@else{{ $source['name'] }}@endif @else{{ match (true) { $entry['kind'] === 'opening' => 'Opening balances', $entry['reverses'] !== null => 'Reversal of '.$entry['reverses'], default => 'Journal entry' } }}@endif</td>
                                 <td class="num" data-label="Amount">{{ $entry['total']->plain() }}</td>
                             </tr>
                         @endforeach

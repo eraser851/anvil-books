@@ -9,11 +9,14 @@ use Illuminate\Support\Facades\Route;
  * Anvil Books' navigation, as the approved 0.6 mockups draw it (mockups/books-0.6,
  * NOTES.md section 1): one flat rail without labels, Home, Journal, Accounts,
  * Contacts, Reports and Close the books, with Settings pinned at its foot.
+ * Invoicing adds Sales second, after Home (mockups/books-0.7), with its own
+ * icon (App\Support\BooksIcons), and Invoicing to the Settings pages, after
+ * General.
  *
  * A destination is shown only once its page exists: the rail lists a link only
  * when a route of its name is registered, so there is never a link to a page
  * that is not built yet. The ledger's screens take these route names for their
- * first pages: "journal", "accounts", "contacts", "reports" and "close" (each
+ * first pages: "sales", "journal", "accounts", "contacts", "reports" and "close" (each
  * link is current on its own route and on every "<name>.*" route under it;
  * Accounts also on the opening balances, "opening" and "opening.*"). The
  * ledger's destinations are listed only for someone who may see the books
@@ -29,6 +32,7 @@ final class Navigation
     /** The rail's destinations in order: route name => [words, icon]. */
     private const DESTINATIONS = [
         'home' => ['Home', 'home'],
+        'sales' => ['Sales', 'sales'],
         'journal' => ['Journal', 'journal'],
         'accounts' => ['Accounts', 'accounts'],
         'contacts' => ['Contacts', 'contacts'],
@@ -45,6 +49,7 @@ final class Navigation
      */
     private const SETTINGS = [
         'general.edit' => ['General', 'manage-general'],
+        'invoicing-settings.edit' => ['Invoicing', 'manage-sales'],
         'security.edit' => ['Security', 'manage-security'],
         'appearance.edit' => ['Appearance', null],
         'branding.edit' => ['Branding', 'manage-branding'],

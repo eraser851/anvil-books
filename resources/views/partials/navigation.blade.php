@@ -6,15 +6,15 @@
     indentation.
 --}}
 @inject('navigation', 'App\Support\Navigation')
-@use('Anvil\Ui\Icon')
+@use('App\Support\BooksIcons')
             <nav class="main-nav" aria-label="Main">
                 <ul>
                     @foreach ($navigation->destinations() as $item)
-                        <li><a href="{{ route($item['route']) }}" @if ($item['current']) aria-current="page" @endif><span class="nav-glyph">{{ Icon::svg($item['icon']) }}</span><span>{{ $item['label'] }}</span></a></li>
+                        <li><a href="{{ route($item['route']) }}" @if ($item['current']) aria-current="page" @endif><span class="nav-glyph">{{ BooksIcons::svg($item['icon']) }}</span><span>{{ $item['label'] }}</span></a></li>
                     @endforeach
                 </ul>
                 @php($settings = $navigation->settings())
                 <ul class="nav-secondary">
-                    <li><a href="{{ route($settings['route']) }}" @if ($settings['current']) aria-current="page" @endif><span class="nav-glyph">{{ Icon::svg($settings['icon']) }}</span><span>{{ $settings['label'] }}</span></a></li>
+                    <li><a href="{{ route($settings['route']) }}" @if ($settings['current']) aria-current="page" @endif><span class="nav-glyph">{{ BooksIcons::svg($settings['icon']) }}</span><span>{{ $settings['label'] }}</span></a></li>
                 </ul>
             </nav>

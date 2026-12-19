@@ -43,6 +43,23 @@ final class Problems
         return $this;
     }
 
+    /**
+     * Mark a field (and its line) with its own wording only, when one item of
+     * the summary already names it with others ("Lines 1 and 2 are taxable").
+     */
+    public function mark(string $field, string $fieldText, ?int $line = null): self
+    {
+        if (! isset($this->fields[$field])) {
+            $this->fields[$field] = ['text' => $fieldText, 'link' => null];
+        }
+
+        if ($line !== null) {
+            $this->lines[$line] = true;
+        }
+
+        return $this;
+    }
+
     public function any(): bool
     {
         return $this->summary !== [];
@@ -69,5 +86,13 @@ final class Problems
     public function attributes(string $id): string
     {
         return isset($this->fields[$id]) ? 'aria-invalid="true" aria-describedby="'.e($id).'-error"' : '';
+    }
+
+    /** The attributes of an input with a help line ("<id>-help"): the help, and the problem when it has one. */
+    public function attributesWithHelp(string $id): string
+    {
+        return isset($this->fields[$id])
+            ? 'aria-invalid="true" aria-describedby="'.e($id).'-help '.e($id).'-error"'
+            : 'aria-describedby="'.e($id).'-help"';
     }
 }

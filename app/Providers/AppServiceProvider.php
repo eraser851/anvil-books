@@ -6,7 +6,9 @@ use Anvil\Core\Currency;
 use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Invoicing\DocumentNumbers;
+use App\Invoicing\InvoicingSources;
 use App\Invoicing\ReceivablesOnlyThroughDocuments;
+use App\Ledger\EntrySources;
 use App\Ledger\FiscalYear;
 use App\Ledger\Gates;
 use App\Ledger\PostingChecks;
@@ -23,7 +25,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         // The ledger's registries: one of each, which a later version extends from its own provider
-        // (a sequence and the kind it numbers, a posting rule, a year close checklist item).
+        // (a sequence and the kind it numbers, a posting rule, a year close checklist item, what an
+        // entry's source is called and where it links).
         $this->app->singleton(Sequences::class, static function (): Sequences {
             $sequences = new Sequences;
             // Invoicing's own: INV- and CN-, given when a document is issued.
@@ -39,6 +42,13 @@ class AppServiceProvider extends ServiceProvider
             return $checks;
         });
         $this->app->singleton(YearCloseChecks::class);
+        $this->app->singleton(EntrySources::class, static function (): EntrySources {
+            $sources = new EntrySources;
+            // Invoicing's own: an entry posted by an invoice, a credit note, a payment, a refund or a write-off.
+            InvoicingSources::register($sources);
+
+            return $sources;
+        });
         // The fiscal year from the month setup saved (January when none was saved). Made on each
         // use, not kept: Settings > General can change the month until the first entry posts.
         $this->app->bind(FiscalYear::class, static fn (): FiscalYear => new FiscalYear((new BooksSettings)->fiscalYearStartMonth()));

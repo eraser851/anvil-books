@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 /**
- * The rail (F25 mockups): Home, Journal, Accounts, Contacts, Reports, Close the
- * books, then Settings at its foot. The ledger's destinations are listed only to
+ * The rail (F25 mockups, with Sales second from the 0.7 mockups): Home, Sales,
+ * Journal, Accounts, Contacts, Reports, Close the books, then Settings at its foot. The ledger's destinations are listed only to
  * someone its gate lets in (the owner).
  */
 class NavigationTest extends TestCase
@@ -33,7 +33,7 @@ class NavigationTest extends TestCase
 
         $html = $this->get('/')->assertOk()->getContent();
 
-        foreach (['>Journal<', '>Accounts<', '>Contacts<', '>Reports<', '>Close the books<'] as $missing) {
+        foreach (['>Sales<', '>Journal<', '>Accounts<', '>Contacts<', '>Reports<', '>Close the books<'] as $missing) {
             $this->assertStringNotContainsString($missing, $html);
         }
 
@@ -45,8 +45,8 @@ class NavigationTest extends TestCase
         // The ledger's gates are the owner's; here every gate allows.
         Gate::before(static fn (): bool => true);
 
-        $this->assertSame(['Home', 'Journal', 'Accounts', 'Contacts', 'Reports', 'Close the books'], array_column((new Navigation)->destinations(), 'label'));
-        $this->get('/')->assertOk()->assertSeeInOrder(['>Home<', '>Journal<', '>Accounts<', '>Contacts<', '>Reports<', '>Close the books<', '>Settings<'], false);
+        $this->assertSame(['Home', 'Sales', 'Journal', 'Accounts', 'Contacts', 'Reports', 'Close the books'], array_column((new Navigation)->destinations(), 'label'));
+        $this->get('/')->assertOk()->assertSeeInOrder(['>Home<', '>Sales<', '>Journal<', '>Accounts<', '>Contacts<', '>Reports<', '>Close the books<', '>Settings<'], false);
     }
 
     public function test_settings_is_current_on_every_settings_page_and_lists_its_pages(): void
@@ -58,6 +58,7 @@ class NavigationTest extends TestCase
             ->assertSee('<nav class="on-this-page settings-nav" aria-label="Settings">', false)
             ->assertSeeInOrder(['Appearance', 'Design system', 'About'])
             ->assertDontSee('>Backups<', false)
+            ->assertDontSee('>Invoicing<', false)
             ->getContent();
 
         // The rail's Settings link is the current item, and so is Appearance in the list.

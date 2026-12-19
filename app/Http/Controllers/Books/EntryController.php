@@ -9,6 +9,7 @@ use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Journal\JournalDrafts;
 use App\Ledger\Dates;
+use App\Ledger\EntrySources;
 use App\Ledger\Lock;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
@@ -27,7 +28,10 @@ use Illuminate\Support\Facades\DB;
  * when asked, a new draft with the entry's lines as they were
  * (JournalDrafts::copyFromEntry). Sending the same reversal again (the same
  * date and memo) returns the reversal already posted, and the copy already
- * made, so a double submit posts once.
+ * made, so a double submit posts once. An entry a document posted (an
+ * invoice, a payment; App\Ledger\EntrySources) is named after it and is
+ * corrected from the document, so its page offers no Reverse and the reverse
+ * addresses send back to it.
  */
 class EntryController extends Controller
 {
@@ -35,7 +39,7 @@ class EntryController extends Controller
         private readonly Lock $lock,
     ) {}
 
-    public function show(LedgerEntry $entry): Response
+    public function show(LedgerEntry $entry, EntrySources $sources): Response
     {
         $entry->load(['lines.account', 'lines.contact', 'reversedBy', 'reverses']);
         $closedThrough = $this->lock->closedThrough();
@@ -52,21 +56,27 @@ class EntryController extends Controller
             'inClosedBooks' => $closedThrough !== null && Dates::plain($entry->entry_date) <= $closedThrough,
             'postedBy' => $entry->posted_by === null ? null : DB::table('users')->where('id', $entry->posted_by)->value('name'),
             'copiedFrom' => $copiedFrom,
+            'source' => $sources->describe([$entry])[$entry->id] ?? null,
             'lines' => self::lines($entry),
         ]);
     }
 
-    public function reverseForm(LedgerEntry $entry): Response|RedirectResponse
+    public function reverseForm(LedgerEntry $entry, EntrySources $sources): Response|RedirectResponse
     {
-        if ($entry->reversedBy()->exists() || $entry->reverses_entry_id !== null || $entry->kind === 'opening') {
+        if ($entry->reversedBy()->exists() || $entry->reverses_entry_id !== null || $entry->kind === 'opening' || $sources->isRegistered($entry->source_type)) {
             return redirect()->route('journal.entry', $entry);
         }
 
         return $this->reversePage($entry, $this->defaultDate($entry), "Reverses {$entry->number}", new Problems);
     }
 
-    public function reverse(Request $request, Reversal $reversal, JournalDrafts $drafts, LedgerEntry $entry): Response|RedirectResponse
+    public function reverse(Request $request, Reversal $reversal, JournalDrafts $drafts, EntrySources $sources, LedgerEntry $entry): Response|RedirectResponse
     {
+        // An entry a document posted is corrected from the document (a void, a credit note), never reversed here.
+        if ($sources->isRegistered($entry->source_type)) {
+            return redirect()->route('journal.entry', $entry);
+        }
+
         $date = trim((string) $request->input('date', ''));
         $memo = trim((string) $request->input('memo', ''));
         $copy = $request->boolean('copy');

@@ -9,6 +9,8 @@
       inClosedBooks  whether the entry is dated on or before it
       postedBy       the name of who posted it, or null
       copiedFrom     the entry its draft was copied from, or null
+      source         the document that posted it (App\Ledger\EntrySources): before, name, url,
+                     kind, correctedBy, reversal; or null
 --}}
 
 @use('Anvil\Core\Clock')
@@ -61,7 +63,9 @@
                 <div><dt>Memo</dt><dd>{{ $entry->memo }}</dd></div>
                 <div><dt>Posted</dt><dd><time datetime="{{ $postedOn }}">{{ Figures::words($postedOn) }}</time>@if ($postedBy !== null) by {{ $postedBy }}@endif</dd></div>
                 <div><dt>Source</dt><dd>
-                    @if ($entry->kind === 'opening')
+                    @if ($source !== null)
+                        {{ $source['before'] }} @if ($source['url'] !== null)<a class="entry-no" href="{{ $source['url'] }}">{{ $source['name'] }}</a>@else{{ $source['name'] }}@endif
+                    @elseif ($entry->kind === 'opening')
                         The opening balances
                     @elseif ($entry->reverses !== null)
                         The reversal of <a class="entry-no" href="{{ route('journal.entry', $entry->reverses) }}">{{ $entry->reverses->number }}</a>
@@ -74,7 +78,7 @@
                 @endif
             </dl>
             @include('books.journal.lines-table', ['caption' => 'The lines of '.$entry->number])
-            <p class="final-line">{{ Icon::svg('lock') }}<span>Posted entries are final: nothing changes or deletes them. A mistake is corrected by a reversal and a new entry.</span></p>
+            <p class="final-line">{{ Icon::svg('lock') }}<span>Posted entries are final: nothing changes or deletes them.@if ($source === null) A mistake is corrected by a reversal and a new entry.@endif</span></p>
         </section>
 
         @if ($entry->reverses === null)
@@ -82,6 +86,11 @@
                 <div class="panel-heading"><div>@if ($entry->reversedBy === null)<p class="eyebrow">Correcting it</p>@endif<h2 id="rev-actions">Reverse</h2></div></div>
                 @if ($entry->reversedBy !== null)
                     <p class="disabled-note">{{ $entry->number }} has been reversed already. An entry is reversed once.</p>
+                @elseif ($source !== null)
+                    <p class="disabled-note">This entry was posted by {{ lcfirst(trim($source['before'].' '.$source['name'])) }}. It is corrected from the {{ $source['kind'] }}, {{ $source['correctedBy'] }}, not reversed here.</p>
+                    @if ($source['url'] !== null)
+                        <div class="cluster"><a class="button secondary" href="{{ $source['url'] }}">Open {{ $source['name'] }}</a></div>
+                    @endif
                 @elseif ($entry->kind === 'opening')
                     <p>The opening entry is corrected on the opening balances page.</p>
                     <div class="cluster"><a class="button secondary" href="{{ route('opening') }}">Opening balances</a></div>

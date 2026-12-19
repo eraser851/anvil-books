@@ -499,10 +499,13 @@ async function worker(w, sync, app) {
   await each(w, 'ledger empty: contacts', cells, at('/contacts'));
   await each(w, 'ledger empty: reports', cells, at('/reports'));
   await each(w, 'ledger empty: close the books', cells, at('/close'));
+  await each(w, 'sales empty: invoices, no start date', cells, at('/sales'));
+  await each(w, 'sales empty: settings, invoicing', cells, at('/settings/invoicing'));
+  await each(w, 'sales empty: carried-in items, no start date', cells, at('/settings/invoicing/carried-in'));
   await sync();
 
   // The ledger fixture, posted through the services up to today; then a draft, saved from the form.
-  const ledger = wanted('ledger: ') || wanted('home, with figures');
+  const ledger = wanted('ledger: ') || wanted('home, with figures') || wanted('sales: ');
   if (w.index === 0 && ledger) {
     App.helper(app.env, ['replay-year', 'today']);
     await go(page, '/journal/new');
@@ -560,6 +563,23 @@ async function worker(w, sync, app) {
   await sync();
   await each(w, 'ledger: settings, about with the ledger check', cells, at('/settings/about'));
   await each(w, 'ledger: settings, general with the start date', cells, at('/settings/general'));
+  await sync();
+
+  // Sales on the replayed ledger: its customers, with no invoice, item or rate yet.
+  await each(w, 'sales: customers', cells, at('/sales/customers'));
+  await each(w, 'sales: customers, new customer with errors', cells, async (pg) => { await go(pg, '/sales/customers/new'); return submit(pg, 'Save', { name: '', terms_days: 'soon' }); });
+  await each(w, 'sales: items, none yet', cells, at('/sales/items'));
+  await each(w, 'sales: items, new item', cells, at('/sales/items/new'));
+  await each(w, 'sales: items, new item with errors', cells, async (pg) => { await go(pg, '/sales/items/new'); return submit(pg, 'Save', { name: '', unit_price: '1.2.3' }); });
+  await each(w, 'sales: sales tax, no rate', cells, at('/sales/tax'));
+  await each(w, 'sales: sales tax, add a rate', cells, at('/sales/tax/new'));
+  await each(w, 'sales: sales tax, add a rate with errors', cells, async (pg) => { await go(pg, '/sales/tax/new'); return submit(pg, 'Add the rate', { rate: 'eight' }); });
+  await each(w, 'sales: new invoice', cells, at('/sales/invoices/new'));
+  await each(w, 'sales: new invoice with errors', cells, async (pg) => {
+    await go(pg, '/sales/invoices/new');
+    return submit(pg, 'Save draft', { issue_date: '2026-02-31', 'lines[1][description]': 'Piano tuning', 'lines[1][quantity]': '2', 'lines[1][unit_price]': '1.2.3' });
+  });
+  await each(w, 'sales: settings, invoicing with errors', cells, async (pg) => { await go(pg, '/settings/invoicing'); return submit(pg, 'Save', { terms_days: 'soon', invoice_next: 'next' }); });
   await sync();
 
   // Backups once there is a key and a backup.

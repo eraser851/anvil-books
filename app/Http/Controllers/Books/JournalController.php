@@ -6,6 +6,7 @@ use Anvil\Core\Clock;
 use App\Http\Books\Choices;
 use App\Http\Controllers\Controller;
 use App\Ledger\Dates;
+use App\Ledger\EntrySources;
 use App\Ledger\Reports\Journal;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
@@ -15,22 +16,26 @@ use Illuminate\Http\Response;
 /**
  * The journal: every posted entry in date order, for a period and,
  * optionally, one account (mockups/books-0.6, journal and journal-empty),
- * read from the journal report (App\Ledger\Reports\Journal), and its CSV.
+ * read from the journal report (App\Ledger\Reports\Journal), and its CSV. An
+ * entry posted by a document is named after it ("Invoice INV-1045"), linked
+ * to the document's page where it has one (App\Ledger\EntrySources).
  * Without dates it shows the month of the newest entry, or this month.
  */
 class JournalController extends Controller
 {
-    public function index(Request $request, Journal $journal): Response
+    public function index(Request $request, Journal $journal, EntrySources $sources): Response
     {
         if (! LedgerEntry::query()->exists()) {
             return response()->view('books.journal.empty');
         }
 
         [$from, $to, $account] = $this->period($request);
+        $report = $journal->between($from, $to, $account);
 
         return response()->view('books.journal.index', [
-            'report' => $journal->between($from, $to, $account),
+            'report' => $report,
             'accounts' => Choices::allAccounts(),
+            'sources' => $sources->describe(array_column($report->entries, 'entry')),
         ]);
     }
 

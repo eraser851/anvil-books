@@ -1,6 +1,6 @@
 # Accessibility
 
-Status: built for the pages that exist today (setup, sign-in, the home page, the design page, every Settings page, and the error pages). The aim is WCAG 2.2 level AA. The bookkeeping pages, when they come, are held to the same checks.
+Status: built for the pages that exist today (setup, sign-in, the home page, the ledger's pages, the Sales pages, the design page, every Settings page, and the error pages). The aim is WCAG 2.2 level AA. The Sales pages are new: the PHP tests check their markup, and the browser test lists them, but the whole browser matrix has not been run on them yet.
 
 ## What every page does
 
@@ -11,8 +11,10 @@ Status: built for the pages that exist today (setup, sign-in, the home page, the
 - **Tags in the words as written.** Every tag (a status such as "Paid" or "Due soon", and a pill such as "Owner only") is one style: sentence case at 0.8rem (12.8 px), weight 600, with no capitals and no letter-spacing added by the stylesheet, so what is read aloud and what is seen are the same words. Their colors are the ones `php artisan anvil:contrast` checks, at 4.5:1 or more.
 - **Targets of at least 24 px.** Checkboxes and radio buttons are clicked through their labels.
 - **Windows contrast themes** (forced colors): borders, the focus outline, the chosen theme and the current page stay visible.
-- **Phones and zoom:** every page works at 320 px wide (what a 1280 px window shows at 400% zoom) without scrolling sideways. Tables become short labelled lists on narrow screens, and a region that still scrolls sideways can be reached and scrolled with the keyboard. Up to 760 px the rail folds into a menu at the top of the page (the product's name, then the page links and who is signed in), a disclosure that works without JavaScript; the theme, the mode, Lock now and Sign out stay in sight as buttons of at least 44 px. Amounts stay at the right of their row when a table becomes a list, and the entry form's lines become one card each up to 1100 px, so no column is squeezed.
+- **Phones and zoom:** every page works at 320 px wide (what a 1280 px window shows at 400% zoom) without scrolling sideways. Tables become short labelled lists on narrow screens, and a region that still scrolls sideways can be reached and scrolled with the keyboard. Up to 760 px the rail folds into a menu at the top of the page (the product's name, then the page links and who is signed in), a disclosure that works without JavaScript; the theme, the mode, Lock now and Sign out stay in sight as buttons of at least 44 px. Amounts stay at the right of their row when a table becomes a list, and the entry form's lines and an invoice draft's lines become one card each up to 1100 px, so no column is squeezed.
 - **Printing:** dark ink on white paper from every theme, light or dark, at 7:1 or more, without the navigation and the buttons, with table rows kept whole.
+- **Status in words.** An invoice's status (open, part paid, overdue, paid, written off, void, draft) is always written, never shown by color alone; a void invoice's figures are also struck through.
+- **Forms without a script.** An invoice draft's lines are added, removed and totalled by sending the form; "Copy message" shows the text in a read-only box to select and copy, with no clipboard script.
 - **Motion** only plays when the computer has not asked for reduced motion.
 
 ## How it is checked

@@ -42,9 +42,11 @@ use Illuminate\Support\Facades\DB;
  * Both are dated before the invoicing start date, which must be set first
  * (no_invoicing_start_date, carried_in_not_before_start). Entering one fixes
  * the start date (InvoicingSettings). Neither is ever changed or deleted (the
- * tables are insert-only): one entered by mistake is answered in the books by
- * a write-off or by a carried-in credit applied to it, both seen in the
- * history; withdrawing one is not offered in 0.7.
+ * tables are insert-only): one entered by mistake is cancelled by its opposite,
+ * which posts nothing either (a carried-in credit applied to the invoice, or a
+ * carried-in invoice the credit is applied to), both seen in the history. A
+ * write-off would take from receivables an amount the ledger never held.
+ * Withdrawing one is not offered in 0.7.
  *
  * Each is one transaction, all or nothing, with the locks in the order every
  * invoicing writer keeps: the customer's contact row, then the document

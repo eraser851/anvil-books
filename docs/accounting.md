@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger and its pages are built in the repository for version 0.6, which is unreleased. They have been tested on SQLite only, not on MySQL or MariaDB. Invoicing is next: invoice drafts and issuing exist as services, with no pages yet (see [databases](databases.md#invoicings-tables)); payments, bills, bank statements and taxes are not built.
+Status: partly built. The ledger and its pages are built in the repository for version 0.6, which is unreleased. They have been tested on SQLite only, not on MySQL or MariaDB. Invoicing is being built: its services exist (see [databases](databases.md#invoicings-tables)), and its first pages are built: Sales, from the invoices list to an issued invoice, customers, items, sales tax rates, and Settings › Invoicing with the carried-in items. Recording payments, applying credit, credit notes, voids, write-offs, receivables and statements have no pages yet; bills, bank statements and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -24,6 +24,18 @@ The ledger's pages are the owner's: the first account made at setup. Anyone else
 ### Home
 
 Before anything is posted, Home shows where the books stand (entries, accounts, the lock date) and three first steps: opening balances, contacts, and the first journal entry. Once entries are posted it shows the books at a glance: the lock date, the entries dated this month, the first bank account's balance, the ledger check's last result, who owes the business and whom it owes, and the three entries posted last.
+
+### Sales
+
+Sales is second in the rail. Its tabs are Invoices, Customers, Items and Sales tax. Until the invoicing start date is set (Settings › Invoicing), every Sales page says so in one sentence and links to it: nothing can be issued or carried in before then.
+
+- **Invoices** lists every invoice, newest first: its number, customer, issue and due dates, total, its **open balance** (what is still owed: the total less what has been paid, credited or written off) on today's date, and one status, the first that applies of void, written off, paid, overdue, part paid and open. Drafts are listed too, with no number. Filter by status, customer and issue dates. Void invoices are hidden unless you tick "Show void invoices"; then their figures are struck through and count nothing. A carried-in invoice keeps the number it had in your old books.
+- **New invoice**: the customer, the issue date (today), the payment terms (the customer's, or the default) and the due date they give, and the lines: an item (optional: choosing one fills the line), a description, a quantity, a unit price, the income account, and Taxable (shown once a sales tax rate exists). A discount is a line with a minus price. Each line's amount and the totals are worked out by Anvil Books when the draft is saved: each line rounded to the cent, then the tax once on the taxable lines added up. "Add a line", "Remove line" and "Update totals" save the draft and draw it again; nothing needs JavaScript. **Preview PDF** opens the invoice as it would print, with a draft band; **Save draft** keeps it; **Discard draft** deletes it. A draft has no number and posts nothing.
+- **Issue** saves the draft and, when nothing stops it, asks first: "Issue as INV-1045", and that an issued invoice can't be changed. Issuing gives the number, posts the entry (receivables up, income and sales tax up) and stores the PDF. Pressing Issue twice issues once.
+- **An invoice's page** shows the invoice as issued: the customer, dates, terms, the entry that posted it, who issued it and when, the lines and totals and the open balance today. "Paid, credited and written off" lists what has been applied to it, with each release (a void, an undone write-off) in brackets. **Download PDF** and **Print** give the PDF stored when it was issued, which is never made again; **Copy message** shows a subject and message ready to paste into your own email with the PDF. A void invoice says when, by which entry and why it was voided and what became the customer's credit; a written-off one says when, to which account and why. If the stored PDF is missing or has changed (after an incomplete restore, say), the page says so and Download and Print are off until the file is put back from a backup; `php artisan anvil:documents:check` checks every stored document.
+- **Customers** lists each customer with what they owe, how much of it is overdue, their unused credit and their oldest due date, today. A customer is a contact marked as one; its page is the contact's page, which shows its payment terms and whether it is tax-exempt. **A customer's form** (Add a customer, or "Change terms and tax" on the contact's page) has the contact's name, email, phone and billing address, its own payment terms (empty for the default, 0 for due on receipt), and Tax-exempt with a note of up to 200 characters printed on every invoice to it.
+- **Items** are what you sell, saved so a line is filled in one choice: a name, a description, a unit price (empty for "priced each time"), the income account and Taxable. A line keeps its own copy, so changing an item changes no invoice. An item can be retired (no longer offered) and brought back.
+- **Sales tax** lists the rates, each with the date it starts and until when it is in force. A change of rate is a new rate from its start date; an invoice uses the rate in force on its issue date. A rate entered by mistake can be removed while no invoice was issued at it. Anvil Books handles one rate at a time and does not look up rates or prepare a return. Nothing here is tax advice.
 
 ### Journal
 
@@ -79,6 +91,8 @@ If a check fails the page says which and why, and links to what to fix. **Reopen
 ### Settings
 
 - **General** shows the currency, the fiscal year's first month (fixed once anything is posted), and the books' start date.
+- **Invoicing** has the payment terms and the note for new invoices, the next number of invoices (INV-), credit notes (CN-) and carried-in credits (CI-), and the **invoicing start date**. A number only moves forward: to continue the numbers of your old books, set it once before the first invoice. The start date is offered as the books' start date; it can change until the first invoice, credit or payment is entered, and is fixed, and shown as fixed, from then on. From that date receivables move only through invoices, credit notes, payments, refunds and write-offs.
+- **Carried-in items** (from Settings › Invoicing): the invoices and credits from before the start date that are still open, entered one by one with their old number, dates and what is still owed, so they can be paid and aged. They post nothing (the opening balances already hold them) and are never changed. The page checks, customer by customer, that the carried-in invoices less the carried-in credits equal what receivables hold for them on the day before the start, and shows the difference until it is zero.
 - **About** has the ledger check: its last result, the entries and the whole ledger's debits and credits it read, and "Check the ledger now". The button keeps each result as a line of the activity history, and About, Home and the reports show the newest one. On a server, `php artisan anvil:ledger:check` runs the same check; the command only reads and keeps nothing, so its result is not shown on the pages. Run one or the other after restoring a backup: see [backup and restore](backup-restore.md#checking-the-ledger-after-a-restore).
 
 ## The rules, and what is refused
@@ -114,10 +128,23 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | Closing a year while an earlier year is open | The page names the earlier year: close it first, which runs its checklist. |
 | Closing a year whose checklist fails | "The year wasn't closed." and the check that failed. |
 | Reopening without a reason | "Give a reason for reopening. It is kept with the change." |
+| Issuing an invoice with no lines | "The invoice has no lines. Add at least one." |
+| An invoice whose total is $0.00 or less | "The total is $0.00. An invoice must be for more than $0.00: change or remove the "Goodwill" line, or discard the draft." The line is marked. |
+| An invoice dated in closed books | "The books are closed through February 28, 2027, so an invoice can't be dated February 20, 2027. Date it after February 28, 2027." and "No number was used: INV-1045 is still the next." |
+| A taxable line with no sales tax rate in force on the date | "Line 2 is taxable, and no sales tax rate is in force on February 3, 2027. Add the rate under Sales, Sales tax, or untick Taxable on line 2." |
+| Issuing before the invoicing start date is set | "Invoicing has no start date yet, so no invoice can be issued. Set it in Settings, Invoicing." with a link. |
+| A draft changed in another tab | "This draft was changed in another tab or window". Nothing sent was saved; the draft is shown as it is now. |
+| Issuing a draft twice | "This draft was issued already, as INV-1045. Nothing new was issued and no number was used." |
+| Moving an invoice number back | "Invoice numbers are given once and never again: INV-1054 was given on April 2, 2027, so the next number can be 1055 or higher." |
+| Changing the invoicing start date once a document exists | The date is shown, fixed. |
+| A carried-in invoice dated on or after the start date | "Invoicing starts on February 1, 2027: a carried-in invoice is from before it, so date it January 31, 2027 or earlier." |
+| Removing a sales tax rate an invoice was issued at | "An invoice dated February 3, 2027 was issued at the rate in force then, so that rate can't change. Add a new rate from a later date instead." |
+| Reversing an entry posted by an invoice, a payment or another document | The entry's page says which document posted it and that it is corrected from there, and offers no Reverse. |
 
 ## What it does not do
 
-- No invoices, payments, bills, bank statement import, bank feeds or statement matching, sales tax or any other tax, payroll, budgets, or more than one currency. These are later versions. Invoicing comes next, and is not built.
+- No pages yet for recording a customer's payment, applying credit, credit notes, voids, write-offs, refunds, receivables and aging, or statements (their services exist). No bills, bank statement import, bank feeds or statement matching, tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No emailing: an invoice's message is copied into your own email, with the PDF attached by you.
 - No editing or deleting a posted entry, ever; and no closing entries.
 - No automatic posting: nothing is posted except by the owner choosing Post (or the opening entry and a reversal, each on its own page).
 - It does not decide how your transactions should be recorded, which accounts you need, or what your taxes are. It is not tax or accounting advice.

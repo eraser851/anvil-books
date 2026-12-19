@@ -10,6 +10,8 @@
       owes      what the contact owes you today (Money), or null
       owed      what you owe the contact today (Money), or null
       lines     the newest lines that name the contact (with number, entry_memo, account)
+    A customer also shows its invoicing terms and exemption, with the way to change them under
+    Sales (mockups/books-0.7, customer-form).
 --}}
 
 @use('Anvil\Core\Clock')
@@ -51,6 +53,22 @@
                 <div class="cluster form-actions"><button type="submit" class="button primary">Save</button><a class="button secondary" href="{{ route('contacts') }}">Cancel</a></div>
             @endif
         </form>
+
+        @if ($contact !== null && $contact->is_customer && \Illuminate\Support\Facades\Route::has('sales.customers.edit'))
+            <section class="panel" aria-labelledby="ct-invoicing">
+                <div class="panel-heading"><div><p class="eyebrow">Sales</p><h2 id="ct-invoicing">Invoicing</h2></div></div>
+                <dl class="figure-rows">
+                    <div><dt>Payment terms</dt><dd>{{ $contact->terms_days === null ? 'The default' : ((int) $contact->terms_days === 0 ? 'Due on receipt' : 'Net '.$contact->terms_days) }}</dd></div>
+                    <div><dt>Sales tax</dt><dd>{{ $contact->tax_exempt ? 'Tax-exempt' : 'Charged' }}</dd></div>
+                </dl>
+                @if ($contact->tax_exempt && $contact->tax_exempt_note !== null)
+                    <p>{{ $contact->tax_exempt_note }}</p>
+                @endif
+                @if ($editable && (auth()->user()?->can('manage-sales') ?? false))
+                    <div class="cluster"><a class="button secondary" href="{{ route('sales.customers.edit', $contact) }}">Change terms and tax</a>@if ($contact->retired_at === null)<a class="button secondary" href="{{ route('sales.drafts.create', ['customer' => $contact->id]) }}">New invoice</a>@endif</div>
+                @endif
+            </section>
+        @endif
 
         @if ($contact !== null)
             @if ($owes !== null || $contact->is_customer)

@@ -1,0 +1,368 @@
+/*
+ * Sales: what the invoicing pages add to the design system (mockups/books-0.7, the
+ * screen part of its stylesheet). Screen only, like figures.css; every colour is a
+ * token or a mix of two, and text on a tint is pulled toward --ink.
+ *
+ *   .doc-lines        a draft's lines: item and description, quantity, unit price,
+ *                     account, taxable, the amount the server worked out; a card per
+ *                     line up to 1100 px. Column widths follow the th classes (w-*),
+ *                     since the Taxable column is drawn only while a rate exists.
+ *   .doc-head         the draft's head: customer, dates, terms
+ *   .doc-foot         the note and the private memo
+ *   .doc-totals       subtotal, sales tax, total (and open balance) at the right
+ *   .server-note      "worked out by Anvil Books" under the totals
+ *   .message-copy     the message ready to copy (a read-only text box)
+ *   .stored-line      the line about the stored PDF
+ *   .muted-cell       a cell that says there is no figure ("Priced each time")
+ *   tr.is-void        a void invoice's row: muted, its figures struck through
+ *   .rate-list        the sales tax rates
+ */
+
+@media screen {
+  /* ===== A draft's lines ===== */
+  .app-shell .doc-lines {
+    width: 100%;
+    max-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .app-shell .doc-lines thead th {
+    white-space: nowrap;
+  }
+
+  .app-shell .doc-lines td {
+    padding: 8px 6px;
+    vertical-align: top;
+  }
+
+  .app-shell .doc-lines td:first-child,
+  .app-shell .doc-lines thead th:first-child {
+    padding-left: 10px;
+  }
+
+  .app-shell .doc-lines .line-no {
+    padding-top: 17px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-shell .doc-lines :is(input:not([type="checkbox"]), select) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 10px;
+  }
+
+  .app-shell .doc-lines .c-desc select {
+    margin-bottom: 6px;
+  }
+
+  .app-shell .doc-lines input.amount-in {
+    font-family: var(--font-numbers);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .app-shell .doc-lines .c-tax .choice {
+    min-height: 40px;
+    align-items: center;
+  }
+
+  .app-shell .doc-lines .c-amount-out {
+    padding-top: 17px;
+    font-family: var(--font-numbers);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .app-shell .doc-lines .c-remove {
+    text-align: right;
+  }
+
+  /* "Not worked out" wraps inside the narrow Amount column instead of running under the next one. */
+  .app-shell .doc-lines .c-amount-out .muted-cell {
+    font-family: var(--font-body);
+    font-weight: 400;
+    white-space: normal;
+  }
+
+  .app-shell .doc-lines tbody tr.bad > td {
+    background: var(--fig-tint-off);
+  }
+
+  .app-shell .doc-lines .cell-error {
+    margin: 6px 0 0;
+    color: color-mix(in srgb, var(--danger) 82%, var(--ink));
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  @media (min-width: 1101px) {
+    .app-shell .doc-lines {
+      table-layout: fixed;
+    }
+
+    .app-shell .doc-lines thead th.w-line { width: 2.25rem; }
+    .app-shell .doc-lines thead th.w-qty { width: 5.5rem; }
+    .app-shell .doc-lines thead th.w-price { width: 6.75rem; }
+    /* Wide enough for an income account such as "4020 Repairs and regulation", uncut. */
+    .app-shell .doc-lines thead th.w-account { width: 15.5rem; }
+    .app-shell .doc-lines thead th.w-tax { width: 5.75rem; }
+    .app-shell .doc-lines thead th.w-amount { width: 6.5rem; text-align: right; }
+    .app-shell .doc-lines thead th.w-remove { width: 3rem; }
+
+    .app-shell .doc-lines .cell-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .app-shell .doc-lines,
+    .app-shell .doc-lines tbody {
+      display: block;
+      width: 100%;
+    }
+
+    .app-shell .doc-lines thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .app-shell .doc-lines tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px 10px;
+      min-width: 0;
+      margin-bottom: 10px;
+      padding: 12px;
+      border: 1px solid var(--look-card-line);
+      border-radius: var(--radius-md);
+      background: var(--paper);
+    }
+
+    .app-shell .doc-lines tbody tr.bad {
+      border-color: color-mix(in srgb, var(--danger) 45%, var(--paper));
+      background: var(--fig-tint-off);
+    }
+
+    .app-shell .doc-lines tbody tr.bad > td,
+    .app-shell .doc-lines tbody tr:hover > * {
+      background: transparent;
+    }
+
+    .app-shell .doc-lines td {
+      display: block;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .app-shell .doc-lines td:first-child {
+      padding-left: 0;
+    }
+
+    .app-shell .doc-lines td.line-no {
+      grid-column: 1;
+      padding: 0;
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .app-shell .doc-lines td.c-remove {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+    }
+
+    .app-shell .doc-lines td.c-desc,
+    .app-shell .doc-lines td.c-account {
+      grid-column: 1 / -1;
+    }
+
+    .app-shell .doc-lines td.c-amount-out {
+      padding: 0;
+      text-align: left;
+    }
+
+    .app-shell .doc-lines .cell-label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+
+    .app-shell .doc-lines .c-amount-out .cell-label {
+      font-family: var(--font-body);
+    }
+  }
+
+  @media (max-width: 700px) {
+    .app-shell .doc-lines .remove-line {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  /* ===== A document's totals, at the right ===== */
+  .app-shell .doc-totals {
+    width: min(100%, 26rem);
+    margin: 16px 0 0 auto;
+  }
+
+  .app-shell .doc-totals dd {
+    font-family: var(--font-numbers);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-shell .doc-totals .note-fig dt {
+    color: var(--look-muted-strong);
+    font-size: 0.875rem;
+  }
+
+  .app-shell .server-note {
+    margin: 10px 0 0;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+    text-align: right;
+  }
+
+  /* ===== The draft's head and foot ===== */
+  .app-shell .doc-head {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 14px 16px;
+    margin-bottom: 18px;
+  }
+
+  .app-shell .doc-head .span-2 {
+    grid-column: span 2;
+  }
+
+  @media (max-width: 700px) {
+    .app-shell .doc-head .span-2 {
+      grid-column: auto;
+    }
+  }
+
+  .app-shell .doc-foot {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 14px 16px;
+    margin-top: 18px;
+  }
+
+  .app-shell .doc-foot textarea,
+  .app-shell .form-grid textarea {
+    width: 100%;
+    resize: vertical;
+  }
+
+  /* ===== Settings, Invoicing: the parts of the form, and a prefix beside its next number ===== */
+  .app-shell h2.settings-part {
+    margin: 28px 0 12px;
+  }
+
+  .app-shell h2.settings-part:first-of-type {
+    margin-top: 0;
+  }
+
+  .app-shell .form-grid.number-pairs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    max-width: 36rem;
+  }
+
+  /* ===== The message ready to copy ===== */
+  .app-shell .message-copy {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .app-shell .message-copy textarea {
+    width: 100%;
+    min-height: 9rem;
+    font-size: 0.875rem;
+    resize: vertical;
+  }
+
+  .app-shell details.copy-message {
+    margin-top: 12px;
+  }
+
+  .app-shell details.copy-message > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid var(--look-field-line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (max-width: 760px) {
+    .app-shell details.copy-message > summary {
+      min-height: 44px;
+    }
+  }
+
+  .app-shell .stored-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+  }
+
+  .app-shell .stored-line .icon {
+    flex: none;
+    margin-top: 1px;
+  }
+
+  /* ===== Lists ===== */
+  .app-shell .report-controls .choice {
+    min-height: 40px;
+    align-items: center;
+  }
+
+  .app-shell .muted-cell {
+    color: var(--look-muted-strong);
+  }
+
+  .app-shell tr.is-void > :is(td, th) {
+    color: var(--look-muted-strong);
+  }
+
+  .app-shell tr.is-void .num {
+    text-decoration: line-through;
+  }
+
+  .app-shell .rate-list .num {
+    width: 7rem;
+  }
+}
+
+/* A link alone in a fact (a customer, an entry) is a target of its own: at least 24 px tall. */
+.app-shell .entry-facts dd > a:only-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}

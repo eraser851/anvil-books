@@ -116,7 +116,15 @@ class DesignSystemCssTest extends TestCase
         preg_match_all('/@import\s+[\'"]([^\'"]+)[\'"]/', $app, $imports);
 
         foreach ($imports[1] as $import) {
-            $this->assertMatchesRegularExpression('~^(@fontsource/[a-z0-9-]+/latin-(400|600|700)\.css|\.\./\.\./packages/ui/resources/css/[a-z-]+\.css)$~', $import, "app.css imports {$import}");
+            $this->assertMatchesRegularExpression('~^(@fontsource/[a-z0-9-]+/latin-(400|600|700)\.css|\.\./\.\./packages/ui/resources/css/[a-z-]+\.css|\./[a-z-]+\.css)$~', $import, "app.css imports {$import}");
+
+            // The Books side's own stylesheets (resources/css) are held to the same rules.
+            if (str_starts_with($import, './')) {
+                $own = (string) file_get_contents(resource_path('css/'.substr($import, 2)));
+                $this->assertDoesNotMatchRegularExpression('~https?:|//[a-z]~i', $own, "{$import} points to another site");
+                $this->assertStringNotContainsString('@import', $own, "{$import} imports");
+                $this->assertDoesNotMatchRegularExpression('/url\(/i', $own, "{$import} loads a file");
+            }
         }
     }
 
