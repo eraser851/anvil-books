@@ -293,9 +293,10 @@ jobs:
     #
     # The database name contains "test", which the test suite requires before it will
     # empty a MySQL or MariaDB database. The tests run as a user that owns only that
-    # database. If a guard pack (database/guards) ever creates triggers, MySQL 8.0 with
-    # its default binary logging will also need SUPER or log_bin_trust_function_creators;
-    # that is the time to run these legs as root instead.
+    # database. The ledger's guard pack (database/guards) creates triggers, and MySQL 8.0
+    # with its default binary logging refuses CREATE TRIGGER to a user without SUPER unless
+    # log_bin_trust_function_creators is on. The MySQL leg turns that setting on, as root,
+    # before its tests; the tests still run as the user that owns only the test database.
     services:
       mysql:
         image: mysql:8.0
@@ -351,6 +352,11 @@ jobs:
         env:
           ANVIL_TEST_DB: sqlite
         run: php artisan test
+
+      # The guard pack's triggers: see the note above the services.
+      - name: Let the test user create triggers on MySQL 8.0
+        if: matrix.database == 'mysql'
+        run: mysql --protocol=tcp -h 127.0.0.1 -P 3306 -u root -pci-only-password -e "SET GLOBAL log_bin_trust_function_creators = 1"
 
       # The database legs set the same variables as scripts/ci-local: the engine name,
       # the connection values, and ANVIL_TEST_DB_ALLOW_WIPE=1, which says that the
