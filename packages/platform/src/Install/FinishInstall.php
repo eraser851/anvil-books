@@ -22,11 +22,15 @@ use Throwable;
  *  2. in one database transaction:
  *       - creates the owner in its `users` table (the password is already hashed),
  *         with the application's user model (auth.providers.users.model);
+ *       - lets each of the product's steps that does something in the database
+ *         when setup finishes do it (see FinishesSetup; in Books, the chart step
+ *         starts the chart of accounts);
  *       - writes `settings.json` in the data folder: the chosen database (unless
  *         the environment names one), then what each of the product's setup steps
- *         saves (see SetupSteps; in Books, the business name and address and the
- *         chart-of-accounts choice), and the install's time zone, which the
- *         organization step asked for (UTC when it was not asked);
+ *         saves (see SetupSteps; in Books, the business name and address, the
+ *         currency, the fiscal year's first month and the chart-of-accounts
+ *         choice), and the install's time zone, which the organization step asked
+ *         for (UTC when it was not asked);
  *  3. last, once the owner is committed, writes the `install.json` marker, which
  *     makes the site count as installed;
  *  4. deletes the setup code.
@@ -36,7 +40,7 @@ use Throwable;
  * again: the owner (rolled back, or deleted if it was already committed),
  * `settings.json` (put back as it was, or deleted if there was none) and the
  * marker. Setup is still open and can simply be finished again: the migrations
- * that already ran are skipped the next time. No chart of accounts is built yet.
+ * that already ran are skipped the next time.
  */
 final class FinishInstall
 {
@@ -90,6 +94,8 @@ final class FinishInstall
                     'password' => $owner['password_hash'],
                 ])->getKey();
 
+                self::finishSteps($connection, $settings);
+
                 $changes->remember($this->settings->path());
                 $this->settings->write($settings);
             });
@@ -117,6 +123,33 @@ final class FinishInstall
         }
 
         $this->code->forget();
+    }
+
+    /**
+     * The product's steps that do something in the database when setup finishes
+     * (FinishesSetup), on the connection setup is finishing on: it is the default
+     * connection while they run, and the one before is put back after.
+     *
+     * @param  array<string, mixed>  $settings  what settings.json will hold
+     */
+    private static function finishSteps(string $connection, array $settings): void
+    {
+        $steps = array_filter(SetupSteps::all(), static fn (SetupStep $step): bool => $step instanceof FinishesSetup);
+
+        if ($steps === []) {
+            return;
+        }
+
+        $default = DB::getDefaultConnection();
+        DB::setDefaultConnection($connection);
+
+        try {
+            foreach ($steps as $step) {
+                $step->finishSetup($settings[$step->settingsKey()] ?? null);
+            }
+        } finally {
+            DB::setDefaultConnection($default);
+        }
     }
 
     /** The time zone chosen on the organization step, or UTC when there is none that PHP knows. */

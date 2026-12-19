@@ -182,6 +182,9 @@ function printedPage() {
       check('time zone: the hint says where it came from', said.startsWith('Taken from this browser: Chicago (Central Time).'), said.slice(0, 70));
 
       await submit(page, 'Continue', { name: 'Juniper Lane Studio' });
+      // The currency and the fiscal year as they start (US dollar, January), then the chart.
+      await submit(page, 'Continue');
+      await submit(page, 'Continue');
       await page.locator('main input[name="chart"][value="template"]').check({ force: true });
       await submit(page, 'Continue');
       const review = (await page.locator('main table').textContent()).replace(/\s+/g, ' ');
@@ -212,25 +215,26 @@ function printedPage() {
       check('general: the saved zone is chosen, with the time there now', chosen === 'America/Chicago' && /^There it is now \d{1,2}:\d{2} [AP]M on \w+, \w+ \d{1,2}, \d{4}\.$/.test(now), `${chosen}; ${now}`);
     });
 
-    // ---------- The sidebar and the Appearance form stay in step (item 9) ----------
+    // ---------- The top line's buttons and the Appearance form stay in step (item 9) ----------
     await group('in step', async () => {
       await go(page, '/settings/appearance');
+      await page.locator('.utilities .util-menu > summary').click();
       await page.locator('#palette-select').selectOption('fern');
       await page.waitForFunction(() => document.documentElement.dataset.palette === 'fern');
-      check('in step: choosing a theme in the sidebar chooses its card in the form', await page.locator('#palette-fern').isChecked());
+      check('in step: choosing a theme in the top line chooses its card in the form', await page.locator('#palette-fern').isChecked());
       check('in step: the preview follows', (await page.locator('[data-preview-title]').textContent()).trim() === 'How Fern looks');
 
-      await page.locator('.sidebar-footer [data-theme-toggle]').click();
+      await page.locator('.utilities [data-theme-toggle]').click();
       const mode = (await look(page)).themeMode;
-      check('in step: the sidebar\'s Mode button sets the form\'s mode', await page.locator(`#theme-${mode}`).isChecked(), mode);
+      check('in step: the top line\'s Mode button sets the form\'s mode', await page.locator(`#theme-${mode}`).isChecked(), mode);
 
       await submit(page, 'Save appearance');
       const cookies = Object.fromEntries((await context.cookies()).map((c) => [c.name, c.value]));
-      check('in step: Save keeps the sidebar\'s newer choice, not the form\'s older one', cookies.anvil_palette === 'fern' && cookies.anvil_theme === mode && (await look(page)).palette === 'fern', `palette ${cookies.anvil_palette}, mode ${cookies.anvil_theme}`);
+      check('in step: Save keeps the top line\'s newer choice, not the form\'s older one', cookies.anvil_palette === 'fern' && cookies.anvil_theme === mode && (await look(page)).palette === 'fern', `palette ${cookies.anvil_palette}, mode ${cookies.anvil_theme}`);
 
       // A choice made in the form is not undone by the sidebar's other control.
       await page.locator('label.palette-card', { has: page.locator('#palette-custom') }).click();
-      await page.locator('.sidebar-footer [data-theme-toggle]').click();
+      await page.locator('.utilities [data-theme-toggle]').click();
       check('in step: the Mode button does not take a theme chosen in the form away', await page.locator('#palette-custom').isChecked());
 
       // Back to Harbor and "follow the device" for the checks that follow.
@@ -251,7 +255,7 @@ function printedPage() {
       await page.waitForFunction(() => !document.documentElement.dataset.modeLocked, null, { timeout: 5000 }).catch(() => {});
       const after = await look(page);
       check('dark only: choosing Custom afterwards lets go of the dark mode', !after.modeLocked && after.palette !== 'terminal', `locked ${after.modeLocked || 'no'}, page theme ${after.palette}`);
-      check('dark only: the mode choice and the sidebar\'s Mode button work again', !(await page.locator('[data-mode-fieldset]').evaluate((f) => f.disabled)) && (await page.locator('.sidebar-footer [data-theme-toggle]').isEnabled()));
+      check('dark only: the mode choice and the top line\'s Mode button work again', !(await page.locator('[data-mode-fieldset]').evaluate((f) => f.disabled)) && (await page.locator('.utilities [data-theme-toggle]').isEnabled()));
 
       await page.locator('label.choice', { has: page.locator('#theme-light') }).click();
       const light = await look(page);
@@ -340,59 +344,52 @@ function printedPage() {
       await context.addCookies([{ name: 'anvil_palette', value: 'harbor', url: base }, { name: 'anvil_theme', value: 'light', url: base }]);
     });
 
-    // ---------- The phone header (item 14) ----------
+    // ---------- The phone header (item 14; the 0.6 top line) ----------
     await group('phone header', async () => {
       await page.setViewportSize({ width: 390, height: 800 });
       await go(page, '/');
-      const closed = await page.evaluate(() => Math.round(document.querySelector('.sidebar').getBoundingClientRect().height));
-      const links = await page.locator('.main-nav a').count();
-      check('phone header: closed, it is the name, one button and the links', (await page.locator('.phone-menu > summary').isVisible()) && (await page.locator('.sidebar-footer').isHidden()) && (await page.locator('.phone-menu-panel').isHidden()) && (await page.locator('.main-nav a').first().isVisible()) && (await page.locator('.nav-label').isHidden()), `${closed} px tall with ${links} links`);
-      check('phone header: it is well under the 339 px it was', closed <= 200, `${closed} px`);
-      const row = await page.evaluate(() => {
-        const brand = document.querySelector('.sidebar > .brand').getBoundingClientRect();
-        const button = document.querySelector('.phone-menu > summary').getBoundingClientRect();
-        return { sameRow: Math.abs((brand.top + brand.bottom) / 2 - (button.top + button.bottom) / 2) < 12, apart: brand.right <= button.left, right: Math.round(window.innerWidth - button.right) };
-      });
-      check('phone header: the name is at the left and the button at the right of one row', row.sameRow && row.apart && row.right <= 20, JSON.stringify(row));
+      const closed = await page.evaluate(() => Math.round(document.querySelector('.top-line').getBoundingClientRect().height));
+      check('phone header: closed, it is the menu and the buttons in one line, and the rail is not shown', (await page.locator('.phone-menu > summary').isVisible()) && (await page.locator('.app-shell > .sidebar').isHidden()) && (await page.locator('.phone-menu-panel').isHidden()) && (await page.locator('.utilities [data-theme-toggle]').isVisible()) && (await page.locator('.utilities form.sign-out button').isVisible()), `${closed} px tall`);
+      check('phone header: it is one line of 44 px buttons', closed <= 60, `${closed} px`);
+      const sizes = await page.evaluate(() => [...document.querySelectorAll('.utilities .icon-button')].map((b) => Math.round(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))));
+      check('phone header: every button is at least 44 px', sizes.length >= 3 && sizes.every((s) => s >= 44), sizes.join(', '));
 
       await page.locator('.phone-menu > summary').click();
-      const open = await page.evaluate(() => Math.round(document.querySelector('.sidebar').getBoundingClientRect().height));
-      check('phone header: open, it shows the backup line, Theme, Mode and Sign out, in place above the links', (await page.locator('#palette-select-phone').isVisible()) && (await page.locator('.phone-menu-panel [data-theme-toggle]').isVisible()) && (await page.locator('.phone-menu-panel form button[type="submit"]').isVisible()) && (await page.locator('.phone-menu-panel .sidebar-status').isVisible()) && (await page.locator('.main-nav a').first().isVisible()), `${open} px tall`);
+      check('phone header: open, it shows the links, who is signed in and the backup line, in place', (await page.locator('.phone-menu-panel .main-nav a').first().isVisible()) && (await page.locator('.phone-menu-panel .user-card').isVisible()) && (await page.locator('.phone-menu-panel .sidebar-status').isVisible()));
 
-      await page.locator('#palette-select-phone').selectOption('glacier');
+      await page.locator('.utilities .util-menu > summary').click();
+      await page.locator('#palette-select').selectOption('glacier');
       await page.waitForFunction(() => document.documentElement.dataset.palette === 'glacier');
-      check('phone header: the menu\'s Theme list changes the theme, and the sidebar\'s own list follows', (await page.locator('#palette-select').inputValue()) === 'glacier');
-      await page.locator('.phone-menu-panel [data-theme-toggle]').click();
-      const label = (await page.locator('.sidebar-footer [data-theme-label]').textContent()).trim();
-      check('phone header: the menu\'s Mode button changes the mode, and the sidebar\'s own button follows', label === (await page.locator('.phone-menu-panel [data-theme-label]').textContent()).trim() && label !== 'System', label);
-      await page.locator('#palette-select-phone').selectOption('harbor');
+      check('phone header: the Theme list changes the theme', (await look(page)).palette === 'glacier');
+      await page.locator('.utilities [data-theme-toggle]').click();
+      const label = (await page.locator('.utilities [data-theme-label]').textContent()).trim();
+      check('phone header: the Mode button changes the mode', label !== 'System', label);
+      await page.locator('#palette-select').selectOption('harbor');
 
       await page.setViewportSize({ width: 1280, height: 900 });
       await go(page, '/');
-      check('phone header: above 1050 px the menu is not shown and the footer is', (await page.locator('.phone-menu').isHidden()) && (await page.locator('.sidebar-footer').isVisible()) && (await page.locator('.nav-label').isVisible()));
+      check('phone header: above 760 px the menu is not shown and the rail is', (await page.locator('.phone-menu').isHidden()) && (await page.locator('.sidebar-footer').isVisible()) && (await page.locator('.app-shell > .sidebar .main-nav a').first().isVisible()));
 
       // A backup that failed stays in sight on a phone, and only once on a wide screen.
       App.helper(app.env, ['failed-backup']);
       await go(page, '/');
-      check('phone header: on a wide screen a failed backup is in the footer only', (await page.locator('.sidebar > .phone-alert').isHidden()) && (await page.locator('.sidebar-footer .sidebar-status a.is-danger').isVisible()));
+      check('phone header: on a wide screen a failed backup is in the rail only', (await page.locator('.page-wrap > .phone-alert').isHidden()) && (await page.locator('.sidebar-footer .sidebar-status a.is-danger').isVisible()));
       await page.setViewportSize({ width: 390, height: 800 });
       await go(page, '/');
-      const alert = await page.evaluate(() => Math.round(document.querySelector('.sidebar').getBoundingClientRect().height));
-      check('phone header: a backup that failed stays in sight under the links, with the menu closed', (await page.locator('.sidebar > .phone-alert a.is-danger').isVisible()) && /^Backup failed /.test((await page.locator('.sidebar > .phone-alert').textContent()).trim()) && (await page.locator('.phone-menu-panel .sidebar-status').count()) === 0, `${alert} px tall`);
+      check('phone header: a backup that failed stays in sight under the top line, with the menu closed', (await page.locator('.page-wrap > .phone-alert a.is-danger').isVisible()) && /^Backup failed /.test((await page.locator('.page-wrap > .phone-alert').textContent()).trim()));
       await page.setViewportSize({ width: 1280, height: 900 });
 
       // Without JavaScript: the menu still opens, and Sign out still signs out.
       await signIn(plain);
       check('phone header: without JavaScript the menu starts closed', await plain.locator('.phone-menu-panel').isHidden());
       await plain.locator('.phone-menu > summary').click();
-      check('phone header: without JavaScript the menu opens', await plain.locator('.phone-menu-panel form button[type="submit"]').isVisible());
+      check('phone header: without JavaScript the menu opens', await plain.locator('.phone-menu-panel .main-nav a').first().isVisible());
       await Promise.all([
         plain.waitForNavigation({ waitUntil: 'load' }),
-        plain.locator('.phone-menu-panel form button[type="submit"]').click(),
+        plain.locator('.utilities form.sign-out button[type="submit"]').click(),
       ]);
       check('phone header: without JavaScript Sign out signs out', pathOf(plain) === '/login', pathOf(plain));
     });
-
     // ---------- The app lock ----------
     await group('app lock', async () => {
       await page.setViewportSize({ width: 1280, height: 900 });
@@ -405,10 +402,10 @@ function printedPage() {
       // session is locked by "Lock now" in another tab, as another tab's use would.
       await page.clock.install();
       await go(page, '/');
-      check('app lock: "Lock now" is in the account menu while the lock is on', await page.locator('.sidebar-footer form[action$="/lock/now"] button').isVisible());
+      check('app lock: "Lock now" is in the top line while the lock is on', await page.locator('.utilities form[action$="/lock/now"] button').isVisible());
       const other = await context.newPage();
       await go(other, '/');
-      await Promise.all([other.waitForNavigation({ waitUntil: 'load' }), other.locator('.sidebar-footer form[action$="/lock/now"] button').click()]);
+      await Promise.all([other.waitForNavigation({ waitUntil: 'load' }), other.locator('.utilities form[action$="/lock/now"] button').click()]);
       check('app lock: "Lock now" goes to the lock page', pathOf(other) === '/lock', pathOf(other));
       await other.close();
       check('app lock: before its time is up the page stays', pathOf(page) === '/');
@@ -422,8 +419,7 @@ function printedPage() {
 
       // Without JavaScript: the page on screen stays until the next click, which finds the lock.
       await signIn(plain);
-      await plain.locator('.phone-menu > summary').click();
-      await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.locator('.phone-menu-panel form[action$="/lock/now"] button').click()]);
+      await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.locator('.utilities form[action$="/lock/now"] button').click()]);
       await go(plain, '/settings/about');
       check('app lock: without JavaScript the next click finds the lock', pathOf(plain) === '/lock', pathOf(plain));
       await submit(plain, 'Unlock', { password: OWNER.password });

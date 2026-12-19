@@ -57,7 +57,7 @@ class InstalledSiteTest extends TestCase
 
     public function test_the_rest_of_the_site_works_as_before(): void
     {
-        $this->get('/')->assertOk()->assertSee('You are signed in as');
+        $this->get('/')->assertOk()->assertSee('Signed in as');
         $this->get('/settings/appearance')->assertOk();
         $this->get('/up')->assertOk();
         $this->get('/no/such/page')->assertNotFound();

@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use Anvil\Core\Currency;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Ledger\FiscalYear;
 use App\Ledger\Gates;
 use App\Ledger\PostingChecks;
 use App\Ledger\Sequences;
 use App\Ledger\YearCloseChecks;
+use App\Support\BooksSettings;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,8 +24,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(Sequences::class);
         $this->app->singleton(PostingChecks::class);
         $this->app->singleton(YearCloseChecks::class);
-        // January until setup asks the fiscal year's first month.
-        $this->app->singleton(FiscalYear::class, static fn (): FiscalYear => new FiscalYear(1));
+        // The fiscal year from the month setup saved (January when none was saved). Made on each
+        // use, not kept: Settings > General can change the month until the first entry posts.
+        $this->app->bind(FiscalYear::class, static fn (): FiscalYear => new FiscalYear((new BooksSettings)->fiscalYearStartMonth()));
     }
 
     /**
@@ -32,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gates::define();
+
+        // The books' one currency, as setup saved it (US dollars when none was saved; see BooksSettings).
+        Currency::currencyFrom(static fn (): string => (new BooksSettings)->currency());
 
         if ($this->app->runningInConsole()) {
             $this->commands([LedgerCheckCommand::class]);

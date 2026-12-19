@@ -32,7 +32,8 @@
 #     SQLite in anvil.sqlite), owner (name, email and a throwaway password made
 #     here and never printed), business (name and address), then each of the
 #     product's own steps with the answers in product.json (desktop.trial_setup;
-#     for Books, the chart of accounts: template), and finish;
+#     for Books, the currency USD, the fiscal year from January and the chart of
+#     accounts: template), and finish;
 #   - finishing redirects to /login, install.json and settings.json exist in the
 #     data folder, settings.json does not hold the password, the setup code is
 #     gone, and /install now redirects to /login;

@@ -69,7 +69,7 @@ class InstallChosenDatabaseTest extends TestCase
 
         $this->post(route('login.store'), ['email' => 'pat@example.test', 'password' => self::OWNER_PASSWORD])
             ->assertRedirect(route('home'));
-        $this->get(route('home'))->assertOk()->assertSee('You are signed in as Pat Owner.');
+        $this->get(route('home'))->assertOk()->assertSee('Signed in as </span>Pat Owner', false);
 
         DB::disconnect('sqlite');
     }

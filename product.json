@@ -15,6 +15,12 @@
             "keywords": ["bookkeeping", "invoices", "accounting"]
         },
         "trial_setup": {
+            "currency": {
+                "currency": "USD"
+            },
+            "fiscal-year": {
+                "fiscal_year_start_month": "1"
+            },
             "chart": {
                 "chart": "template"
             }

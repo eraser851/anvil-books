@@ -4,6 +4,8 @@ use Anvil\Core\ProductDefinition;
 use Anvil\Core\ReleaseFile;
 use Anvil\Platform\Install\OrganizationStep;
 use App\Install\ChartStep;
+use App\Install\CurrencyStep;
+use App\Install\FiscalYearStep;
 
 /*
 |--------------------------------------------------------------------------
@@ -196,12 +198,16 @@ return [
     | Views of this application's own in the shared pages
     |--------------------------------------------------------------------------
     |
-    | "navigation": the sidebar navigation of the shared layout.
+    | "navigation": the rail of the shared layout (App\Support\Navigation).
+    | "settings_navigation": the list of Settings pages at the top of each one.
+    | "general": the books' own part of Settings > General (currency and fiscal year).
     |
     */
 
     'views' => [
         'navigation' => 'partials.navigation',
+        'settings_navigation' => 'partials.settings-navigation',
+        'general' => 'settings.books-general',
     ],
 
     /*
@@ -218,6 +224,8 @@ return [
     'install' => [
         'steps' => [
             OrganizationStep::class,
+            CurrencyStep::class,
+            FiscalYearStep::class,
             ChartStep::class,
         ],
     ],

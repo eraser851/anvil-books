@@ -83,7 +83,7 @@ class SignInTest extends TestCase
             ->assertRedirect(route('home'));
 
         $this->assertAuthenticatedAs($owner);
-        $this->get('/')->assertOk()->assertSee('You are signed in as Pat Owner.');
+        $this->get('/')->assertOk()->assertSee('Signed in as </span>Pat Owner', false);
     }
 
     public function test_signing_in_returns_to_the_page_that_asked_for_it(): void

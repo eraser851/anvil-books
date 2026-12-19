@@ -37,6 +37,44 @@ class DesignPageTest extends TestCase
         }
     }
 
+    /** Every component the ledger's screens compose (Books 0.6 mockups, NOTES.md section 5), with its states. */
+    public function test_the_page_shows_every_ledger_component_with_its_states(): void
+    {
+        $html = $this->get('/design')->assertOk()->getContent();
+
+        $components = [
+            // chips: each state
+            'class="chip ok"', 'class="chip off"', 'class="chip warn"', 'class="chip accent"', 'class="chip">',
+            // the books' state in one line
+            'class="lock-line"',
+            // a report's controls, and the amount table: group rows, a worked-out line, the total row
+            'class="report-controls"', 'class="button secondary push"', 'class="amount-table rtable"', 'class="group-row"', 'class="worked-out"', 'class="sign-rule"',
+            // the statement
+            'class="statement"', 'class="statement-head"', 'class="st-section"', 'class="st-group"', 'class="st-line"', 'class="st-line flat"', 'class="st-sub"', 'class="st-total"', 'class="st-total st-grand"', 'class="equation"',
+            // the entry form: the summary linking to a field, the lines (one refused), the balance bar in each state
+            'class="notice danger error-summary"', 'href="#d-l2-credit"', 'class="entry-head"', 'class="entry-lines"', 'class="cell-label"', 'class="c-memo"', '<tr class="bad">', 'class="cell-error error"', 'class="remove-line"', 'class="lines-actions"',
+            'class="balance-bar off"', 'class="balance-bar ok"', 'class="balance-bar"',
+            // a posted entry
+            'class="entry-facts"', 'class="final-line"',
+            // the checklist, passing and failing
+            'class="checklist"', '<li class="pass">', '<li class="fail">',
+            // a value that cannot change, and a field's message
+            'class="readonly-value"', 'class="field-error error"',
+            // first steps and choice cards
+            'class="steps-list"', 'class="choice-cards"', 'class="choice-card"',
+            // a stat card with a word, and figure rows with a total
+            '<strong class="word">', 'class="stat-note"', 'class="figure-rows"', 'class="total-fig"',
+            // phone tables, and the dense kind
+            'class="rtable"', 'class="rtable dense"', 'class="hide-phone"', 'class="lead"', 'data-label="Amount"',
+            // a CSV file's lines, and its rows with a refused one
+            'class="csv-sample"', 'class="csv-preview rtable"', 'class="bad-row"',
+        ];
+
+        foreach ($components as $marker) {
+            $this->assertStringContainsString($marker, $html, "the design page is missing {$marker}");
+        }
+    }
+
     public function test_the_page_shows_a_swatch_for_every_color_token(): void
     {
         $html = $this->get('/design')->assertOk()->getContent();

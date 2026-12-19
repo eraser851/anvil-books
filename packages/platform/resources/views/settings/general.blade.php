@@ -7,6 +7,10 @@
       zones     the list: heading => [zone name => label]
       timezone  the zone that is chosen (what was picked before a refused save, or what is in use)
       now       the time it is in the zone in use, as text
+
+    The product may add its own part above the time zone: the view config('anvil.views.general')
+    names, if any (in Books, the currency and the fiscal year). It is drawn outside this form,
+    with its own form if it has one, so the two never post each other's fields.
 --}}
 
 @section('title', 'General')
@@ -14,6 +18,11 @@
 @section('heading', 'General')
 
 @section('content')
+    <div class="stack-lg">
+    @if (config('anvil.views.general') !== null)
+        @include(config('anvil.views.general'))
+    @endif
+
     <form method="post" action="{{ route('general.update') }}" class="stack-lg" novalidate>
         @csrf
 
@@ -59,4 +68,5 @@
             <button type="submit" class="button primary">Save</button>
         </div>
     </form>
+    </div>
 @endsection

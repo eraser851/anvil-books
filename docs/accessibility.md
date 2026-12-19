@@ -5,20 +5,20 @@ Status: built for the pages that exist today (setup, sign-in, the home page, the
 ## What every page does
 
 - **A visible focus outline on every control,** text fields included: a 2 px outline 2 px from the control, in the theme's own focus color (the accent ramp's 800 step; 3 px in High contrast). It reaches at least 3:1 against what is behind it in every theme, light and dark, Custom, Terminal, Hearth and High contrast.
-- **"Skip to the page"** is the first stop on every page, and every page has its landmarks: a header, the navigation where there is a sidebar, and one main region.
+- **"Skip to the page"** is the first stop on every page, and every page has its landmarks: a header, the navigation where there is a rail, and one main region.
 - **Errors are tied to their fields.** Each field with a problem says so under it, and is announced as invalid with the message. The summary at the top of the form lists the problems, and each one is a link to its field.
 - **Text contrast** of at least 4.5:1 (body text at least 7:1) in every theme, both modes, checked by `php artisan anvil:contrast`. A Custom theme, and a theme worked out from Omarchy, cannot fail it.
 - **Tags in the words as written.** Every tag (a status such as "Paid" or "Due soon", and a pill such as "Owner only") is one style: sentence case at 0.8rem (12.8 px), weight 600, with no capitals and no letter-spacing added by the stylesheet, so what is read aloud and what is seen are the same words. Their colors are the ones `php artisan anvil:contrast` checks, at 4.5:1 or more.
 - **Targets of at least 24 px.** Checkboxes and radio buttons are clicked through their labels.
 - **Windows contrast themes** (forced colors): borders, the focus outline, the chosen theme and the current page stay visible.
-- **Phones and zoom:** every page works at 320 px wide (what a 1280 px window shows at 400% zoom) without scrolling sideways. Tables become short labelled lists on narrow screens, and a region that still scrolls sideways can be reached and scrolled with the keyboard. Up to 1050 px the theme, the mode and Sign out are in one menu beside the name ("Theme and account"), a disclosure that works without JavaScript; the page links stay in sight.
+- **Phones and zoom:** every page works at 320 px wide (what a 1280 px window shows at 400% zoom) without scrolling sideways. Tables become short labelled lists on narrow screens, and a region that still scrolls sideways can be reached and scrolled with the keyboard. Up to 760 px the rail folds into a menu at the top of the page (the product's name, then the page links and who is signed in), a disclosure that works without JavaScript; the theme, the mode, Lock now and Sign out stay in sight as buttons of at least 44 px. Amounts stay at the right of their row when a table becomes a list, and the entry form's lines become one card each up to 1100 px, so no column is squeezed.
 - **Printing:** dark ink on white paper from every theme, light or dark, at 7:1 or more, without the navigation and the buttons, with table rows kept whole.
 - **Motion** only plays when the computer has not asked for reduced motion.
 
 ## How it is checked
 
 - **The browser test** (`npm run test:browser`, in `tests/browser`) opens every page in every theme, light and dark, at 320, 390, 768 and 1280 px, in a real browser. On each it runs axe-core's WCAG 2.0, 2.1 and 2.2 A and AA rules and tabs through every control to check its focus outline. It also checks the points above that axe cannot see (errors tied to their fields, the landmarks and skip link, target sizes, forced colors), and that nothing is cut and nothing scrolls sideways. A request that fails (a stylesheet, a font, a picture) is asked for once more before it counts: if the second try works it is listed in the report as retried and is not a problem; a second failure is. CI runs a sample of it on every pull request and when CI is started by hand, and all of it instead when the box `whole_browser_matrix` is ticked and before a release build; it never runs for a push or at night. The whole matrix is run on a developer's computer before each commit that touches the screens (`npm run build`, then `npm run test:browser`; about 20 to 25 minutes). It found 101 problems on the pages as they were before 0.5; it finds none now.
-- **The behaviours test** (`npm run test:behaviours`, also in `tests/browser`) checks, in the same real browser, what a page does rather than how it reads: the phone menu (also with JavaScript off), the printed page from dark themes, the Appearance form staying in step with the sidebar, the mode choice coming back after a dark-only theme, and the setup wizard's time zone list.
+- **The behaviours test** (`npm run test:behaviours`, also in `tests/browser`) checks, in the same real browser, what a page does rather than how it reads: the phone menu (also with JavaScript off), the printed page from dark themes, the Appearance form staying in step with the theme and mode buttons, the mode choice coming back after a dark-only theme, and the setup wizard's time zone list.
 - **The PHP tests** check the markup of every page on the server: labels, `aria-invalid` and `aria-describedby` on fields with errors, and no inline scripts or styles.
 - **A keyboard walk** (below) through every form, done with Tab, Shift+Tab, typing, the arrow keys, Space and Enter only.
 
@@ -26,7 +26,7 @@ Status: built for the pages that exist today (setup, sign-in, the home page, the
 
 Done on a fresh install at 1280 px, with nothing but the keyboard: setup was completed from the setup code to "Finish setup", then signing in, then every Settings page. Every stop showed its focus outline. A group of radio buttons is one stop (the arrow keys move within it, Space chooses).
 
-**Changed since the walk, and not walked again by hand** (the browser test tabs through each of these pages and checks every stop's outline): the welcome page's "Installing on a server?", the time zone on the business step, General and About in the sidebar and their pages, and the phone menu. The tables below list the stops as they are now.
+**Changed since the walk, and not walked again by hand** (the browser test tabs through each of these pages and checks every stop's outline): the welcome page's "Installing on a server?", the time zone on the business step, the currency and fiscal-year steps, General and About and their pages, the 0.6 look (the rail, the top line's buttons, the settings list, Home's first steps) and the phone menu. The tables below list the stops as they are now, from the markup; a walk by hand is still owed. The tables below list the stops as they are now.
 
 | Page | The stops, in order |
 |---|---|
@@ -34,16 +34,18 @@ Done on a fresh install at 1280 px, with nothing but the keyboard: setup was com
 | Setup: database | Skip to the page · Anvil Books · Back · Continue |
 | Setup: owner | Skip to the page · Anvil Books · "import it" · "restore it" · Your name · Email address · Password · Type the password again · Back · Continue |
 | Setup: business | Skip to the page · Anvil Books · Business name · Address · Time zone · Back · Continue |
+| Setup: currency | Skip to the page · Anvil Books · Currency · Back · Continue |
+| Setup: fiscal year | Skip to the page · Anvil Books · The fiscal year starts on the first day of · Back · Continue |
 | Setup: chart of accounts | Skip to the page · Anvil Books · the chart choices (one group) · Back · Continue |
 | Setup: review and finish | Skip to the page · Anvil Books · Back · Finish setup |
 | Sign in | Skip to the page · Anvil Books · Email address · Password · Sign in |
 
-Every page with the sidebar starts the same way: Skip to the page · Anvil Books · Home · General · Appearance · Branding · Export · Backups · Updates · Design system · About · the backup line's link · Theme · Color mode · Sign out. (Up to 1050 px wide: Skip to the page · Anvil Books · Theme and account, which opens Theme · Color mode · Sign out · then the links.) Then:
+Every page with the rail starts the same way: Skip to the page · Anvil Books · Home · Settings · the backup line's link (in the rail's foot, when there is one) · Theme (a menu with the theme list) · Color mode · Lock now (when the app lock is on) · Sign out. Up to 760 px wide: Skip to the page · the menu (which opens the links and who is signed in) · Theme · Color mode · Lock now · Sign out. On a Settings page the settings list comes next: General · Security · Appearance · Branding · Export · Backups · Updates · Design system · About (each only for someone who may use it). Then:
 
-| Page | The stops after the sidebar |
+| Page | The stops after those |
 |---|---|
-| Home | Appearance settings · Branding settings · See every component |
-| Settings: General | Time zone · Save |
+| Home | none yet: a first step gets its button when its page exists |
+| Settings: General | The fiscal year starts on the first day of · Save the fiscal year (until the first entry is posted) · Time zone · Save |
 | Settings: About | Settings › Updates · Read the license · The source code of this version |
 | Settings: Appearance | Just for you · Preview · Fonts · For everyone · Use the look for everyone (a button) · Light or dark (one group) · Theme (one group) · Headings · Body text · Save appearance · Cancel · then, for the owner: Theme · Light or dark (one group) · Headings · Body text · Save for everyone |
 | Settings: Branding | Business name · Address · Save business details · Choose a picture · Upload logo · Pick the accent color · Accent color · Save accent color |

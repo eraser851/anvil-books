@@ -290,6 +290,28 @@ final class SettingsStore
     }
 
     /**
+     * Change one of the fields the product's setup steps save (see SetupSteps)
+     * and nothing else, the way updateTimezone() does: read, replace the one
+     * field, write the whole file. The value is checked by its step, as write()
+     * checks it. Whether the field may change at all is the product's rule, to be
+     * asked before this is called. A file that cannot be read is never replaced.
+     *
+     * @throws InvalidArgumentException the field is not one of the product's, the value is refused, or the saved file holds something write() refuses
+     * @throws StorageException the saved file cannot be read, or the new file could not be written
+     */
+    public function updateProductField(string $field, mixed $value): void
+    {
+        if (! array_key_exists($field, $this->productFields())) {
+            throw new InvalidArgumentException("The field \"{$field}\" is not one of the product's settings.");
+        }
+
+        $saved = $this->readForUpdate();
+        $saved[$field] = $value;
+
+        $this->write($saved);
+    }
+
+    /**
      * The saved settings for read-modify-write. No file at all is the same as an
      * empty one; a file that cannot be read as settings is an error.
      *

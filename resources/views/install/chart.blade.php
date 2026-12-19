@@ -32,10 +32,6 @@
             @enderror
         </fieldset>
 
-        <div class="notice info">
-            <strong>Created in a later version</strong>
-            The chart of accounts will be created in a later version. For now, only your choice is saved.
-        </div>
 
         <div class="cluster">
             <a class="button secondary" href="{{ route(Wizard::route(Wizard::previous('chart'))) }}">Back</a>

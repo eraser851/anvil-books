@@ -70,7 +70,7 @@ class InstallTimezoneTest extends TestCase
         $this->assertTrue($xpath->query('//*[@id="field-timezone-help"]')->item(0)->hasAttribute('data-timezone-help'));
 
         // Once the step is done, coming back shows the choice and the script leaves it alone.
-        $this->post(route('install.business.store'), [...$this->businessAnswers(), 'timezone' => 'America/Denver'])->assertRedirect(route('install.chart'));
+        $this->post(route('install.business.store'), [...$this->businessAnswers(), 'timezone' => 'America/Denver'])->assertRedirect(route('install.currency'));
 
         $html = $this->get(route('install.business'))->assertOk()->getContent();
         $xpath = new DOMXPath($this->loadHtml($html));
@@ -83,7 +83,8 @@ class InstallTimezoneTest extends TestCase
     public function test_the_chosen_time_zone_is_on_the_review_page_and_saved_when_setup_finishes(): void
     {
         $this->toTheBusinessStep();
-        $this->post(route('install.business.store'), [...$this->businessAnswers(), 'timezone' => 'America/Chicago'])->assertRedirect(route('install.chart'));
+        $this->post(route('install.business.store'), [...$this->businessAnswers(), 'timezone' => 'America/Chicago'])->assertRedirect(route('install.currency'));
+        $this->completeCurrencyAndFiscalYear();
         $this->post(route('install.chart.store'), $this->chartAnswers())->assertRedirect(route('install.done'));
 
         $review = $this->get(route('install.done'))->assertOk()->getContent();
@@ -97,7 +98,7 @@ class InstallTimezoneTest extends TestCase
 
         $saved = app(SettingsStore::class)->read();
 
-        $this->assertSame(['database', 'business', 'timezone', 'chart_of_accounts'], array_keys($saved));
+        $this->assertSame(['database', 'business', 'timezone', 'currency', 'fiscal_year_start_month', 'chart_of_accounts'], array_keys($saved));
         $this->assertSame('America/Chicago', $saved['timezone']);
         $this->assertSame(['name' => 'Test Studio', 'address' => "1 Test Lane\nTestville"], $saved['business'], 'the time zone is its own field, not part of the business');
         $this->assertSame('America/Chicago', Clock::zone());

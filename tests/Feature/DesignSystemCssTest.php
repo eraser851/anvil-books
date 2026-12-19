@@ -25,7 +25,7 @@ class DesignSystemCssTest extends TestCase
      */
     private function componentFiles(): array
     {
-        return ['shell.css', 'components.css'];
+        return ['shell.css', 'components.css', 'look.css', 'figures.css'];
     }
 
     public function test_the_shell_and_components_never_hard_code_a_color(): void
@@ -103,7 +103,7 @@ class DesignSystemCssTest extends TestCase
 
     public function test_the_stylesheets_load_nothing_from_other_sites(): void
     {
-        foreach (['tokens.css', 'fonts.css', 'shell.css', 'components.css'] as $file) {
+        foreach (['tokens.css', 'fonts.css', 'shell.css', 'components.css', 'look.css', 'figures.css'] as $file) {
             $css = $this->css($file);
 
             $this->assertDoesNotMatchRegularExpression('~https?:|//[a-z]~i', $css, "{$file} points to another site");
@@ -158,18 +158,65 @@ class DesignSystemCssTest extends TestCase
         // A visually hidden caption inside a table's box is clipped by the box.
         $this->assertMatchesRegularExpression('/\.table-wrap\s*\{[^}]*position:\s*relative;[^}]*overflow-x:\s*auto;/s', $components);
 
-        // On a phone the sidebar's links and the tabs wrap; they never scroll sideways.
-        preg_match('/@media \(max-width: 1050px\)\s*\{(.*?)\n\}/s', $shell, $phone);
-        $this->assertNotEmpty($phone, 'shell.css has its narrow-window query');
-        $this->assertMatchesRegularExpression('/\.main-nav ul\s*\{[^}]*flex-wrap:\s*wrap;/', $phone[1]);
+        // On a phone (up to 760 px) the rail is not shown and its links are in the top line's menu,
+        // one column that wraps and never scrolls sideways; the controls are 44 px.
+        preg_match_all('/@media \(max-width: 760px\)\s*\{(.*?)\n\}/s', $shell, $queries);
+        $phone = array_values(array_filter($queries[1], static fn (string $query): bool => str_contains($query, '.app-shell > .sidebar')));
+        $this->assertNotEmpty($phone, 'shell.css has its phone query');
+        $phone = [1 => $phone[0]];
+        $this->assertMatchesRegularExpression('/\.app-shell > \.sidebar\s*\{\s*display:\s*none;/', $phone[1]);
+        $this->assertMatchesRegularExpression('/\.phone-menu-panel \.main-nav ul\s*\{[^}]*flex-wrap:\s*wrap;/', $phone[1]);
+        $this->assertMatchesRegularExpression('/\.phone-menu-panel\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/', $phone[1]);
+        $this->assertMatchesRegularExpression('/\.icon-button\s*\{\s*width:\s*44px;\s*height:\s*44px;/', $phone[1]);
         $this->assertDoesNotMatchRegularExpression('/overflow-x:\s*auto/', $phone[1]);
-        // On a phone the footer's controls are in the menu "Theme and account": two short rows.
-        $this->assertMatchesRegularExpression('/\.phone-menu-panel\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\);/', $phone[1]);
         $this->assertMatchesRegularExpression('/@media \(max-width: 700px\)\s*\{\s*\.tabs\s*\{\s*flex-wrap:\s*wrap;/', $components);
 
         // The file field's button is drawn like a secondary button, and a long path in code breaks.
         $this->assertMatchesRegularExpression('/input\[type="file"\]::file-selector-button\s*\{[^}]*border:\s*1px solid var\(--line\);[^}]*background:\s*var\(--paper\);/s', $components);
         $this->assertMatchesRegularExpression('/main code\s*\{\s*overflow-wrap:\s*anywhere;/', $shell);
+    }
+
+    /** The look of the app's pages and the ledger's components are for the screen; print keeps print.css. */
+    public function test_the_look_and_the_ledger_components_are_screen_only_and_scoped_to_the_app(): void
+    {
+        foreach (['look.css', 'figures.css'] as $file) {
+            $css = $this->css($file);
+            $screen = strpos($css, '@media screen {');
+
+            $this->assertNotFalse($screen, "{$file} has its screen query");
+            $this->assertSame('', trim(substr($css, 0, $screen)), "{$file} has rules outside the screen query");
+
+            // Every rule in the screen part is for the app's pages.
+            $screenPart = substr($css, $screen, (int) strpos($css, '@media print') - $screen);
+            preg_match_all('/([^{};]+)\{/', $screenPart, $selectors);
+
+            foreach ($selectors[1] as $selector) {
+                $selector = trim($selector);
+
+                if (str_starts_with($selector, '@')) {
+                    continue;
+                }
+
+                foreach (preg_split('/,(?![^(]*\))/', $selector) ?: [] as $one) {
+                    $this->assertMatchesRegularExpression('/^(\[data-theme="dark"\] )?\.app-shell\b/', trim($one), "{$file}: {$one}");
+                }
+            }
+        }
+    }
+
+    /** Each of the ledger's components the mockups list has its rules (NOTES.md, section 5). */
+    public function test_every_ledger_component_has_its_rules(): void
+    {
+        $css = $this->css('figures.css');
+
+        foreach (['.amount-table', '.group-row', '.worked-out', '.statement', '.st-total', '.equation', '.entry-lines', '.cell-label', '.balance-bar', '.chip', '.chip.ok', '.chip.off', '.chip.warn', '.chip.accent', '.lock-line', '.checklist', '.error-summary', '.field-error', '.report-controls', '.rtable', '.hide-phone', '.rtable.dense', '.steps-list', '.figure-rows', '.entry-facts', '.choice-cards', 'strong.word', '.stat-note', '.csv-sample', '.csv-preview', '.bad-row', '.readonly-value'] as $class) {
+            $this->assertMatchesRegularExpression('/\.app-shell [^{]*'.preg_quote($class, '/').'(?![-\w])/', $css, "figures.css has no rule for {$class}");
+        }
+
+        // The total row's figures sit under a double rule.
+        $this->assertMatchesRegularExpression('/\.amount-table tfoot td\.num\s*\{[^}]*text-decoration:\s*underline double;/', $css);
+        // On a phone an amount stays at the right of its block.
+        $this->assertMatchesRegularExpression('/\.rtable \.num\s*\{\s*text-align:\s*right;/', $css);
     }
 
     public function test_the_font_rules_swap_only_the_font_variables(): void

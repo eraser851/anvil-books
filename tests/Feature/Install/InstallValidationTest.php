@@ -201,7 +201,7 @@ class InstallValidationTest extends TestCase
         foreach ([['name' => 'Test Studio'], ['name' => 'Test Studio', 'address' => '']] as $answers) {
             $this->post(route('install.business.store'), $answers)
                 ->assertSessionHasNoErrors()
-                ->assertRedirect(route('install.chart'));
+                ->assertRedirect(route('install.currency'));
 
             $this->assertNull(session('install.steps.business.address'));
         }
@@ -230,6 +230,7 @@ class InstallValidationTest extends TestCase
         $this->post(route('install.database.store'), $this->sqliteAnswers());
         $this->post(route('install.owner.store'), $this->ownerAnswers());
         $this->post(route('install.business.store'), $this->businessAnswers());
+        $this->completeCurrencyAndFiscalYear();
 
         $this->post(route('install.chart.store'), $answers)
             ->assertRedirect(route('install.chart'))
@@ -243,6 +244,7 @@ class InstallValidationTest extends TestCase
         $this->post(route('install.database.store'), $this->sqliteAnswers());
         $this->post(route('install.owner.store'), $this->ownerAnswers());
         $this->post(route('install.business.store'), $this->businessAnswers());
+        $this->completeCurrencyAndFiscalYear();
 
         foreach (['template', 'empty', 'import-later'] as $choice) {
             $this->post(route('install.chart.store'), ['chart' => $choice])
@@ -253,17 +255,20 @@ class InstallValidationTest extends TestCase
         }
     }
 
-    public function test_the_chart_page_says_the_chart_is_created_later(): void
+    public function test_the_chart_page_offers_the_three_charts_in_the_mockups_words(): void
     {
         $this->post(route('install.database.store'), $this->sqliteAnswers());
         $this->post(route('install.owner.store'), $this->ownerAnswers());
         $this->post(route('install.business.store'), $this->businessAnswers());
+        $this->completeCurrencyAndFiscalYear();
 
         $this->get(route('install.chart'))
             ->assertOk()
-            ->assertSee('The chart of accounts will be created in a later version.')
+            ->assertDontSee('created in a later version')
             ->assertSee('Start from a standard chart')
             ->assertSee('Start empty')
-            ->assertSee('Import my own chart later');
+            ->assertSee('Only the two accounts the books need: retained earnings and opening balance equity. You add the rest.')
+            ->assertSee('Import my own chart')
+            ->assertSee('Bring in a chart from a CSV file right after setup.');
     }
 }

@@ -53,6 +53,8 @@ Go through the setup pages:
 - the database (keep SQLite);
 - your account (a name, an email, a password you note down);
 - the business (a name and an address);
+- the currency (keep US dollar);
+- the fiscal year (keep January);
 - the chart of accounts (the standard one);
 - review, then finish.
 

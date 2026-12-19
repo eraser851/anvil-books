@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * Anvil Books' navigation, as the approved 0.6 mockups draw it (mockups/books-0.6,
+ * NOTES.md section 1): one flat rail without labels, Home, Journal, Accounts,
+ * Contacts, Reports and Close the books, with Settings pinned at its foot.
+ *
+ * A destination is shown only once its page exists: the rail lists a link only
+ * when a route of its name is registered, so there is never a link to a page
+ * that is not built yet. The ledger's screens take these route names for their
+ * first pages: "journal", "accounts", "contacts", "reports" and "close" (each
+ * link is current on its own route and on every "<name>.*" route under it).
+ *
+ * Settings has no page of its own: the rail's Settings link opens About (as the
+ * mockups draw it; About is for everyone), and every Settings page shows the
+ * list of Settings pages at its top (partials/settings-navigation).
+ */
+final class Navigation
+{
+    /** The rail's destinations in order: route name => [words, icon]. */
+    private const DESTINATIONS = [
+        'home' => ['Home', 'home'],
+        'journal' => ['Journal', 'journal'],
+        'accounts' => ['Accounts', 'accounts'],
+        'contacts' => ['Contacts', 'contacts'],
+        'reports' => ['Reports', 'reports'],
+        'close' => ['Close the books', 'lock'],
+    ];
+
+    /**
+     * The Settings pages in the order the mockups list them: route name => [words, gate or null].
+     * The design page joins them where it is on (config('anvil.design_page')).
+     */
+    private const SETTINGS = [
+        'general.edit' => ['General', 'manage-general'],
+        'security.edit' => ['Security', 'manage-security'],
+        'appearance.edit' => ['Appearance', null],
+        'branding.edit' => ['Branding', 'manage-branding'],
+        'export.show' => ['Export', 'manage-export'],
+        'backups.show' => ['Backups', 'manage-backups'],
+        'updates.show' => ['Updates', 'manage-updates'],
+        'design' => ['Design system', null],
+        'about.show' => ['About', null],
+    ];
+
+    /**
+     * The rail's links whose pages exist.
+     *
+     * @return list<array{route: string, label: string, icon: string, current: bool}>
+     */
+    public function destinations(): array
+    {
+        $items = [];
+
+        foreach (self::DESTINATIONS as $route => [$label, $icon]) {
+            if (! Route::has($route)) {
+                continue;
+            }
+
+            $items[] = ['route' => $route, 'label' => $label, 'icon' => $icon, 'current' => request()->routeIs($route, $route.'.*')];
+        }
+
+        return $items;
+    }
+
+    /**
+     * The rail's Settings link: About, current on every Settings page.
+     *
+     * @return array{route: string, label: string, icon: string, current: bool}
+     */
+    public function settings(): array
+    {
+        return ['route' => 'about.show', 'label' => 'Settings', 'icon' => 'settings', 'current' => $this->onSettingsPage()];
+    }
+
+    /**
+     * The Settings pages this person may open, in order.
+     *
+     * @return list<array{route: string, label: string, current: bool}>
+     */
+    public function settingsPages(): array
+    {
+        $pages = [];
+
+        foreach (self::SETTINGS as $route => [$label, $gate]) {
+            if (! Route::has($route) || ($gate !== null && ! Gate::allows($gate))) {
+                continue;
+            }
+
+            $pages[] = ['route' => $route, 'label' => $label, 'current' => self::isCurrent($route)];
+        }
+
+        return $pages;
+    }
+
+    /** Whether the page being drawn is one of the Settings pages. */
+    public function onSettingsPage(): bool
+    {
+        foreach (array_keys(self::SETTINGS) as $route) {
+            if (self::isCurrent($route)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** A Settings page is current on its own route and on the routes beside it ("about.license" for About). */
+    private static function isCurrent(string $route): bool
+    {
+        $group = explode('.', $route)[0];
+
+        return request()->routeIs($group, $group.'.*');
+    }
+}

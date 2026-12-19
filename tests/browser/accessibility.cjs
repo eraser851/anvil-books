@@ -251,6 +251,7 @@ async function submit(page, label, fields = {}) {
     const field = page.locator(`main [name="${name}"]`).first();
     const type = await field.getAttribute('type');
     if (type === 'radio') await page.locator(`main [name="${name}"][value="${value}"]`).check({ force: true });
+    else if (await field.evaluate((el) => el.tagName === 'SELECT')) await field.selectOption(value);
     else await field.fill(value);
   }
   const [res] = await Promise.all([
@@ -349,7 +350,26 @@ async function worker(w, sync, app) {
   });
   await go(page, '/install/business');
   await submit(page, 'Continue', { name: 'Juniper Lane Studio', address: '12 Juniper Lane\nPortland, OR 97201' });
-  await expectPath(page, '/install/chart', 'the business step');
+  await expectPath(page, '/install/currency', 'the business step');
+  await each(w, 'setup: currency', cells, at('/install/currency'));
+  await each(w, 'setup: currency, with errors', cells, async (pg) => {
+    await go(pg, '/install/currency');
+    // A currency that is not on the list, as a form that was tampered with would send.
+    await pg.evaluate(() => { const option = document.querySelector('#field-currency option'); option.value = 'XXX'; option.selected = true; });
+    return submit(pg, 'Continue');
+  });
+  await go(page, '/install/currency');
+  await submit(page, 'Continue', { currency: 'USD' });
+  await expectPath(page, '/install/fiscal-year', 'the currency step');
+  await each(w, 'setup: fiscal year', cells, at('/install/fiscal-year'));
+  await each(w, 'setup: fiscal year, with errors', cells, async (pg) => {
+    await go(pg, '/install/fiscal-year');
+    await pg.evaluate(() => { const option = document.querySelector('#field-fy option'); option.value = '13'; option.selected = true; });
+    return submit(pg, 'Continue');
+  });
+  await go(page, '/install/fiscal-year');
+  await submit(page, 'Continue', { fiscal_year_start_month: '1' });
+  await expectPath(page, '/install/chart', 'the fiscal-year step');
   await each(w, 'setup: chart of accounts', cells, at('/install/chart'));
   await each(w, 'setup: chart of accounts, with errors', cells, async (pg) => {
     await go(pg, '/install/chart');
@@ -377,7 +397,7 @@ async function worker(w, sync, app) {
   await each(w, 'home', cells, at('/'));
   await each(w, 'home, the phone menu open', cells, async (pg) => {
     const status = await go(pg, '/');
-    // The menu "Theme and account" is shown up to 1050 px; above that the sidebar has its footer.
+    // The menu at the start of the top line is shown up to 760 px; above that the rail is.
     const menu = pg.locator('.phone-menu > summary');
     if (await menu.isVisible()) await menu.click();
     return status;
@@ -387,6 +407,11 @@ async function worker(w, sync, app) {
     await go(pg, '/settings/general');
     await pg.evaluate(() => { const option = document.querySelector('#field-timezone option'); option.value = 'Mars/Olympus'; option.selected = true; });
     return submit(pg, 'Save');
+  });
+  await each(w, 'settings: general, the fiscal year with errors', cells, async (pg) => {
+    await go(pg, '/settings/general');
+    await pg.evaluate(() => { const option = document.querySelector('#field-fiscal-year option'); option.value = '13'; option.selected = true; });
+    return submit(pg, 'Save the fiscal year');
   });
   await each(w, 'settings: security', cells, at('/settings/security'));
   await each(w, 'settings: security, with errors', cells, async (pg) => {
@@ -471,8 +496,8 @@ async function worker(w, sync, app) {
   if (wanted('error 403') || wanted('settings: about, not the owner') || wanted('settings: appearance, not the owner')) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await go(page, '/');
-    // The sidebar's own Sign out (the phone menu holds a second one, shown up to 1050 px).
-    await page.locator('.sidebar-footer form button[type="submit"]').click();
+    // Sign out, the last button of the top line.
+    await page.locator('.utilities form.sign-out button[type="submit"]').click();
     await page.waitForURL('**/login');
     await signIn(page, PERSON);
   }

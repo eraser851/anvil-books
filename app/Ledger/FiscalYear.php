@@ -10,10 +10,11 @@ use InvalidArgumentException;
  * month chosen at setup and runs twelve months. Periods are months worked out
  * from it; there is no table of periods.
  *
- * Setup does not ask the start month yet (it comes with the currency and
- * fiscal-year steps, after the mockups), so every install starts in January
- * until then. A fiscal year is named by the calendar year it ends in, which
- * for a January start is simply the calendar year.
+ * Setup asks the start month (App\Install\FiscalYearStep) and keeps it as
+ * "fiscal_year_start_month" in settings.json; the container's FiscalYear is
+ * made from it (AppServiceProvider). An install set up before that step has
+ * no such field and starts in January. A fiscal year is named by the calendar
+ * year it ends in, which for a January start is simply the calendar year.
  */
 final class FiscalYear
 {
@@ -26,9 +27,9 @@ final class FiscalYear
 
     /**
      * Whether the fiscal year's first month may still change: only until the
-     * first entry posts (F9; the owner's decision of December 18, 2026). The
-     * setting itself is stored by setup, a later step, which must ask this
-     * before changing it and refuse once it says no.
+     * first entry posts (F9; the owner's decision of December 18, 2026). Setup
+     * and Settings > General ask this before they change the setting, and
+     * refuse once it says no.
      */
     public static function startMayChange(): bool
     {

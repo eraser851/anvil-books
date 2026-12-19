@@ -1,5 +1,5 @@
 /*
- * Base styles and the application shell: sidebar on the left, page on the right.
+ * Base styles and the application shell: the rail on the left, the page on the right.
  *
  * Every color comes from a token in tokens.css; nothing here hard-codes one.
  * Sidebar text uses --sidebar-ink, --sidebar-muted and --sidebar-active so a
@@ -8,7 +8,7 @@
 
 :root {
   --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
-  --sidebar-width: 260px;
+  --sidebar-width: 216px;
   /* The focus outline's width (High contrast draws it wider; see components.css). */
   --focus-width: 2px;
 }
@@ -201,7 +201,12 @@ hr {
   top: 12px;
 }
 
-/* The shell */
+/* The shell (the look of December 2026, plan decision F25): a rail on the
+   sidebar's own background with the mark and the name at the top, the links as
+   soft pills with a small line icon, Settings and who is signed in pinned at its
+   foot; then the page, which starts with a slim top line (the business's name and
+   three small controls) and a large, tight title. Up to 760 px the rail is not
+   shown: the top line's menu holds the same links (see the phone rules below). */
 .app-shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
@@ -221,12 +226,13 @@ hr {
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   height: 100vh;
   max-height: 100vh;
-  padding: 20px 14px 16px;
+  padding: 20px 12px 14px;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  border-right: 1px solid var(--sidebar-active);
   background: var(--sidebar);
   color: var(--sidebar-ink);
 }
@@ -260,11 +266,20 @@ hr {
   object-fit: contain;
 }
 
-/* The sidebar: the small icon beside the product name. */
+/* The rail: the mark and the name, at the size of a link. */
+.sidebar > .brand {
+  min-height: 40px;
+  padding: 0 6px;
+  font-size: 1rem;
+}
+
+/* The small icon beside the product name. */
 .brand .brand-icon {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
+  max-height: none;
+  border-radius: var(--radius-sm);
 }
 
 /* An uploaded logo sits on a small plate of the card color, so a dark logo stays
@@ -306,25 +321,26 @@ hr {
   display: block;
 }
 
-.sidebar .nav-label {
-  margin: 0 0 6px;
-  padding: 0 10px;
-  color: var(--sidebar-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+/* A line icon (Anvil\Ui\Icon): 18 px, in the color of the words beside it. */
+.icon {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
 
+/* The links: one flat list, then Settings pinned at the rail's foot. */
 .main-nav {
+  display: flex;
   flex: 1;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
 }
 
 .main-nav ul {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -333,89 +349,199 @@ hr {
 .main-nav a {
   display: flex;
   align-items: center;
-  min-height: 38px;
-  padding: 8px 10px;
-  border-left: 3px solid transparent;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
   border-radius: var(--radius-md);
   color: var(--sidebar-ink);
-  font-weight: 600;
+  font-weight: 400;
   text-decoration: none;
 }
 
 .main-nav a:hover {
-  background: var(--sidebar-active);
+  background: color-mix(in srgb, var(--sidebar-active) 60%, var(--sidebar));
 }
 
 .main-nav a[aria-current="page"] {
-  border-left-color: var(--sidebar-ink);
   background: var(--sidebar-active);
+  color: var(--sidebar-ink);
+  font-weight: 700;
 }
 
+.nav-glyph {
+  display: inline-flex;
+  flex: none;
+  color: var(--sidebar-muted);
+}
+
+.main-nav a[aria-current="page"] .nav-glyph {
+  color: var(--sidebar-accent);
+}
+
+/* Who is signed in, at the rail's foot: a round initial, the name, a quiet line. */
 .sidebar-footer {
-  display: grid;
-  gap: 8px;
-  padding-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--sidebar-active);
 }
 
-.sidebar-footer label {
-  color: var(--sidebar-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 6px;
 }
 
-.sidebar-footer button,
-.sidebar-footer select {
-  width: 100%;
-  min-height: 38px;
-  padding: 7px 10px;
-  border: 1px solid var(--sidebar-muted);
-  border-radius: var(--radius-md);
-  background: var(--sidebar);
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--sidebar-active);
   color: var(--sidebar-ink);
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 
-.sidebar-footer .signed-in {
-  margin: 8px 0 0;
-  color: var(--sidebar-muted);
-  font-size: 0.8rem;
+.user-text {
+  display: grid;
+  min-width: 0;
+}
+
+.user-card .signed-in {
+  margin: 0;
+  color: var(--sidebar-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.sidebar-footer select option {
-  background: var(--sidebar);
-  color: var(--sidebar-ink);
-}
-
-.sidebar-footer button:hover,
-.sidebar-footer select:hover {
-  background: var(--sidebar-active);
+.user-card .user-role,
+.user-card .sidebar-status {
+  margin: 0;
+  padding: 0;
+  color: var(--sidebar-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
 }
 
 .page-wrap {
-  padding: 32px clamp(22px, 3.2vw, 52px) 64px;
+  padding: 20px clamp(24px, 3vw, 40px) 64px;
 }
 
 .page-content {
   max-width: 72rem;
 }
 
-.topbar {
+/* The top line: the business's name, then Theme, Mode, (Lock now) and Sign out. */
+.top-line {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  gap: 12px;
   max-width: 72rem;
-  margin-bottom: 24px;
+  min-height: 40px;
+  margin-bottom: 22px;
+}
+
+.top-line > .phone-menu {
+  display: none;
+}
+
+.top-line .organization {
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.utilities {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.utilities form {
+  margin: 0;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.icon-button::-webkit-details-marker {
+  display: none;
+}
+
+.icon-button:hover,
+.util-menu[open] > .icon-button {
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  color: var(--ink);
+}
+
+.icon-button:disabled {
+  cursor: not-allowed;
+}
+
+/* The theme list opens under the buttons, against the right edge of the row of
+   buttons, so on the narrowest phone it never reaches past the left edge. */
+.util-menu {
+  position: static;
+}
+
+.util-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 6px;
+  width: 15rem;
+  max-width: calc(100vw - 28px);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.util-panel label {
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 20px;
+  max-width: 72rem;
+  margin-bottom: 18px;
 }
 
 .topbar h1 {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
+  font-size: 2rem;
+  line-height: 1.16;
+  letter-spacing: -0.035em;
 }
 
 .eyebrow {
@@ -427,6 +553,13 @@ hr {
   text-transform: uppercase;
 }
 
+/* In the app's pages the small line above a title or a card's heading is in sentence case. */
+.app-shell .eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
 /* Pages without the sidebar: the error pages. One centered column: a header with
    the brand, then the page's card in main. */
 .plain-body {
@@ -562,12 +695,11 @@ hr {
   }
 }
 
-/* One quiet line in the sidebar footer (for people who may manage backups): the
-   words carry the state, the color repeats it. Worked out when the page loads, so
-   it is not a live region. */
+/* The quiet line under the signed-in person (for people who may manage backups):
+   the words carry the state, the color repeats it. Worked out when the page loads,
+   so it is not a live region. */
 .sidebar-status {
-  margin: 0 0 4px;
-  padding: 0 2px;
+  margin: 0;
   color: var(--sidebar-muted);
   font-size: 0.8rem;
   line-height: 1.4;
@@ -590,75 +722,54 @@ hr {
   font-weight: 600;
 }
 
-/* The phone's menu, "Theme and account" (see layouts/app.blade.php). Up to 1050 px
-   the sidebar is a block above the page: the footer is not shown there, and its
-   controls are in this menu instead, a plain <details> that opens in place. Above
-   1050 px the menu is not shown and the footer is, as it always was. */
-.phone-menu {
+/* A backup that needs attention: on a phone it stays in sight under the top line
+   (in the page's own colors). Above 760 px it is in the rail, under the name. */
+.page-wrap > .phone-alert {
   display: none;
 }
 
-@media (max-width: 1050px) {
+/* The phone: up to 760 px. The rail is not shown; the top line starts with a menu,
+   a plain <details> that opens a card under the line with the same links and who is
+   signed in. The controls are 44 px. The links are one column; they never scroll
+   sideways. */
+@media (max-width: 760px) {
   .app-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    position: static;
-    display: grid;
     grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: 8px;
-    height: auto;
-    max-height: none;
-    padding: 10px 14px;
-    overflow: visible;
   }
 
-  /* The name and the menu share the first row: the name at the left, the menu's
-     button at the right. When the menu opens, what it holds follows in the same
-     row, so nothing jumps. */
-  .sidebar > .brand {
-    grid-row: 1;
-    grid-column: 1;
-    z-index: 1;
-    justify-self: start;
-    min-height: 38px;
-    max-width: calc(100% - 11.5rem);
-    padding-left: 2px;
+  .app-shell > .sidebar {
+    display: none;
   }
 
-  /* The menu fills the row, so a name that wraps onto a second line still sits inside it. */
-  .sidebar > .phone-menu {
+  .page-wrap {
+    padding: 10px 14px 40px;
+  }
+
+  .top-line {
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+
+  .top-line .organization {
+    display: none;
+  }
+
+  .top-line > .phone-menu {
     display: block;
-    grid-row: 1;
-    grid-column: 1;
-    align-self: stretch;
     min-width: 0;
-  }
-
-  .sidebar > .sidebar-footer {
-    display: none;
-  }
-
-  /* The navigation has its own name for screen readers; the small label is left out here. */
-  .sidebar > .main-nav .nav-label {
-    display: none;
   }
 
   .phone-menu > summary {
     display: flex;
     align-items: center;
-    gap: 6px;
-    width: fit-content;
-    min-height: 38px;
-    margin-left: auto;
-    padding: 6px 12px;
-    border: 1px solid var(--sidebar-muted);
-    border-radius: var(--radius-md);
-    color: var(--sidebar-ink);
-    font-size: 0.875rem;
-    font-weight: 600;
+    gap: 8px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 10px 0 6px;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-family: var(--font-heading);
+    font-weight: 700;
     list-style: none;
     cursor: pointer;
   }
@@ -667,147 +778,131 @@ hr {
     display: none;
   }
 
-  /* A small arrow drawn with borders: down when closed, up when open. */
-  .phone-menu > summary::after {
-    content: "";
-    width: 7px;
-    height: 7px;
-    margin: -4px 2px 0 2px;
-    border-right: 2px solid currentcolor;
-    border-bottom: 2px solid currentcolor;
-    transform: rotate(45deg);
-  }
-
-  .phone-menu[open] > summary::after {
-    margin-top: 4px;
-    transform: rotate(-135deg);
-  }
-
   .phone-menu > summary:hover,
   .phone-menu[open] > summary {
-    background: var(--sidebar-active);
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
   }
 
-  /* Two short rows: the theme and the mode side by side, then the person and Sign out. */
+  .phone-menu > summary .icon {
+    color: var(--muted);
+  }
+
+  .phone-menu .brand-icon {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-sm);
+  }
+
   .phone-menu-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 40;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
-    margin-top: 10px;
-    padding: 12px 0 4px;
-    border-top: 1px solid var(--sidebar-active);
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 16%, transparent);
   }
 
-  .phone-menu-panel > .sidebar-status,
-  .phone-menu-panel > form {
-    grid-column: 1 / -1;
-    margin: 0;
+  /* While the menu is open it is a sheet: the page under it is hidden, so nothing
+     shows half-covered behind the panel and a screen reader does not read it. */
+  .page-wrap:has(> .top-line .phone-menu[open]) > :not(.top-line) {
+    visibility: hidden;
   }
 
-  .phone-menu-panel label {
-    display: block;
-    margin-bottom: 4px;
-    color: var(--sidebar-muted);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .phone-menu-panel button,
-  .phone-menu-panel select {
-    width: 100%;
-    min-height: 38px;
-    padding: 7px 10px;
-    border: 1px solid var(--sidebar-muted);
-    border-radius: var(--radius-md);
-    background: var(--sidebar);
-    color: var(--sidebar-ink);
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .phone-menu-panel select option {
-    background: var(--sidebar);
-    color: var(--sidebar-ink);
-  }
-
-  .phone-menu-panel button:hover,
-  .phone-menu-panel select:hover {
-    background: var(--sidebar-active);
-  }
-
-  .phone-menu-panel > .phone-menu-mode {
-    align-self: end;
-  }
-
-  .phone-menu-panel > form {
+  .phone-menu-panel .main-nav ul {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: center;
-    padding-top: 10px;
-    border-top: 1px solid var(--sidebar-active);
-  }
-
-  .phone-menu-panel .signed-in {
-    margin: 0;
-    color: var(--sidebar-muted);
-    font-size: 0.8rem;
-    overflow-wrap: anywhere;
-  }
-
-  .phone-menu-panel > form button {
-    width: auto;
-  }
-
-  /* A backup that needs attention stays in sight: one line under the links.
-     A backup that is fine is said inside the menu only. */
-  .sidebar > .phone-alert {
-    margin: 0;
-    padding: 0 2px 2px;
-  }
-
-  .main-nav {
-    overflow: visible;
-  }
-
-  /* The links wrap onto as many lines as they need, instead of scrolling sideways. */
-  .main-nav ul {
-    display: flex;
     flex-wrap: wrap;
-    gap: 2px;
   }
 
-  .main-nav a {
-    min-height: 36px;
-    padding: 6px 10px;
+  .phone-menu-panel .main-nav a {
+    min-height: 44px;
+    color: var(--ink);
+  }
+
+  .phone-menu-panel .main-nav a:hover {
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  }
+
+  .phone-menu-panel .main-nav a[aria-current="page"] {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  .phone-menu-panel .nav-glyph {
+    color: var(--muted);
+  }
+
+  .phone-menu-panel .main-nav a[aria-current="page"] .nav-glyph {
+    color: var(--accent);
+  }
+
+  .phone-menu-panel .user-card {
+    padding: 10px 6px 2px;
+    border-top: 1px solid var(--line);
+  }
+
+  .phone-menu-panel .avatar {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  .phone-menu-panel .user-card .signed-in {
+    color: var(--ink);
+  }
+
+  .phone-menu-panel .user-card :is(.user-role, .sidebar-status) {
+    color: var(--muted);
+  }
+
+  .phone-menu-panel .sidebar-status a {
+    color: var(--accent);
+  }
+
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .page-wrap > .phone-alert {
+    display: block;
+    margin: -6px 0 14px;
+    color: var(--muted);
+  }
+
+  .page-wrap > .phone-alert a {
+    color: var(--accent);
+  }
+
+  .page-wrap > .phone-alert a.is-warning,
+  .page-wrap > .phone-alert a.is-danger {
+    color: var(--ink);
   }
 
   .topbar {
-    display: grid;
-    gap: 14px;
+    display: block;
+    margin-bottom: 14px;
+  }
+
+  .topbar > .cluster {
+    margin-top: 12px;
+  }
+
+  .topbar h1 {
+    font-size: 1.5rem;
   }
 }
 
-/* Above 1050 px the line that needs attention is already in the sidebar footer. */
-@media (min-width: 1051px) {
-  .sidebar > .phone-alert {
-    display: none;
-  }
-}
-
-/* The narrowest phones (320 px): slimmer gutters, so a field and its text keep their room.
-   In the header the name gives up its small icon and a little size, so it stays on one
-   line beside the menu's button. */
+/* The narrowest phones (320 px): slimmer gutters, so a field and its text keep their room,
+   and the name in the menu's button gives up its small icon. */
 @media (max-width: 360px) {
-  .sidebar > .brand {
-    max-width: calc(100% - 11rem);
-    font-size: 1.05rem;
-  }
-
-  .sidebar > .brand .brand-icon {
+  .phone-menu .brand-icon {
     display: none;
   }
 
@@ -820,6 +915,13 @@ hr {
     padding: 16px 12px;
   }
 }
+/*
+ * Base styles and the application shell: the rail on the left, the page on the right.
+ *
+ * Every color comes from a token in tokens.css; nothing here hard-codes one.
+ * Sidebar text uses --sidebar-ink, --sidebar-muted and --sidebar-active so a
+ * light sidebar (Glacier, Saffron) reads as well as a dark one.
+ */
 
 /* What is only for a printed page (the line at its top) is not shown on a screen.
    The print rules themselves are in print.css. */

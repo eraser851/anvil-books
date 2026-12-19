@@ -218,18 +218,25 @@ class AboutPageTest extends TestCase
         $this->assertSame("Third-party notices\n\nA part, and its license text.\n", $response->getContent());
     }
 
-    public function test_about_is_the_last_link_in_the_menu_for_everyone_and_marks_itself(): void
+    public function test_about_is_the_last_link_in_the_settings_list_for_everyone_and_marks_itself(): void
     {
         foreach ([$this->owner, $this->other] as $person) {
             $this->actingAs($person);
 
             $xpath = new DOMXPath($this->loadHtml($this->get('/settings/about')->assertOk()->getContent()));
-            $links = $xpath->query('//nav[@aria-label="Main"]//a');
+            $links = $xpath->query('//nav[@aria-label="Settings"]//a');
             $last = $links->item($links->length - 1);
 
             $this->assertSame('About', trim($last->textContent));
             $this->assertSame(route('about.show'), $last->getAttribute('href'));
             $this->assertSame('page', $last->getAttribute('aria-current'));
+
+            // The rail's Settings opens About, as the mockups draw it, and is current on it.
+            $main = $xpath->query('//nav[@aria-label="Main"]//a');
+            $settings = $main->item($main->length - 1);
+            $this->assertSame('Settings', trim($settings->textContent));
+            $this->assertSame(route('about.show'), $settings->getAttribute('href'));
+            $this->assertSame('page', $settings->getAttribute('aria-current'));
         }
     }
 

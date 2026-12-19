@@ -39,13 +39,15 @@ These files can be in it. Each is written in one step, so a file is either the o
 | `business.address` | The address, or `null` if none was given |
 | `timezone` | The install's time zone, as PHP names it, such as `America/Chicago` (see [the time zone](#the-time-zone)). `UTC` when none was chosen. |
 | `lock_minutes` | The app lock: `5`, `15` or `60` minutes without use (see [the app lock](security-model.md#the-app-lock)). Not there when the lock is off, which is the default. |
-| `chart_of_accounts` | `template`, `empty` or `import-later` |
+| `currency` | The books' currency, chosen at setup and never changed: `USD`, `CAD`, `EUR`, `GBP`, `AUD`, `NZD`, `MXN`, `INR` or `JPY`. Not there on an install set up before setup asked; it reads as `USD`. |
+| `fiscal_year_start_month` | The month the fiscal year starts in, `1` (January) to `12`. Settings › General changes it until the first entry is posted, and refuses after. Not there on an install set up before setup asked; it reads as `1`. |
+| `chart_of_accounts` | `template`, `empty` or `import-later`: how setup started the chart of accounts (the 40-account template, only the two accounts the books need, or none) |
 
 **The database password is stored in `settings.json` in plain text,** because the application needs it to connect. Treat the file, and any backup of it, like a password. It is never shown on a page or written to a log. The owner's name, email address and password are not in this file: the owner is a row in the `users` table, with the password stored only as a hash.
 
 **Starting setup again.** Deleting `install.json` makes the site open the setup wizard again, with a new setup code. Setup will not finish while the database already holds an account, so it cannot add a second owner to a database that has one. Importing an export (see [backup and restore](backup-restore.md)) has the same rule: it only goes into a database that holds no data.
 
-**Exports do not carry `settings.json` whole.** An export holds its `business`, `timezone`, `lock_minutes` and `chart_of_accounts` fields and never its `database` section, so the database password is never in an export. An import writes the importing install's own `database` section back into the new `settings.json`.
+**Exports do not carry `settings.json` whole.** An export holds its `business`, `timezone`, `lock_minutes`, `currency`, `fiscal_year_start_month` and `chart_of_accounts` fields (each only if the install has it) and never its `database` section, so the database password is never in an export. An import writes the importing install's own `database` section back into the new `settings.json`.
 
 The repository's `.gitignore` ignores `settings.json`, `install.json` and `branding.json` wherever they are, and everything in `storage/app` (which is where `branding/logo.png` is by default). They must never be committed.
 
@@ -63,7 +65,7 @@ For developers: the one place that knows the time zone is `Anvil\Core\Clock`, an
 
 ## Branding
 
-Settings > Branding (open it from the sidebar, as the owner) changes how this install looks to everyone who uses it, so only the owner may use it: anyone else who is signed in does not see it in the sidebar and gets a 403. It has three parts:
+Settings > Branding (open it from Settings, as the owner) changes how this install looks to everyone who uses it, so only the owner may use it: anyone else who is signed in does not see it in the settings list and gets a 403. It has three parts:
 
 - **Business name and address.** Saved in the `business` part of `settings.json`. Only that part changes; every other field in the file, the database section and its password included, is written back exactly as it was. A settings file that cannot be read is never overwritten.
 - **Logo.** A PNG, JPEG or WebP picture of 1 MB or less, checked from its contents, redrawn as a PNG of at most 1024 pixels on its longest side (which removes everything but the picture), and saved as `branding/logo.png`. It needs PHP's gd extension. Served at `/branding/logo` without a sign-in, once setup has finished. A logo that arrives in an export or a backup is checked and redrawn the same way before it is saved; where PHP has no gd extension it is left out, and the import says so.
@@ -76,7 +78,7 @@ Where an environment setting and a choice made in the app both exist, **the choi
 | Logo | the uploaded logo | `ANVIL_LOGO`, a path to a file inside `public/` (a web address is ignored) | the product name on its own |
 | Accent color | the accent in `branding.json` | `ANVIL_ACCENT` | `#1d5fbf` |
 
-The product name (`ANVIL_PRODUCT_NAME`) is not changed from the app: the sidebar and the browser tab show it, and the business name is the heading of the home page. See [branding and themes](branding-theming.md) for the details of each part.
+The product name (`ANVIL_PRODUCT_NAME`) is not changed from the app: the rail and the browser tab show it, and the business name is at the top of every page. See [branding and themes](branding-theming.md) for the details of each part.
 
 ## Backups
 

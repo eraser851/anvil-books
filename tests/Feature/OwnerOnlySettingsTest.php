@@ -107,16 +107,16 @@ class OwnerOnlySettingsTest extends TestCase
         }
     }
 
-    public function test_only_the_owner_sees_the_links_in_the_sidebar(): void
+    public function test_only_the_owner_sees_the_links_in_the_settings_list(): void
     {
         $this->actingAs($this->owner);
-        $html = $this->get('/')->assertOk()->getContent();
+        $html = $this->get('/settings/about')->assertOk()->getContent();
 
         $this->assertStringContainsString('href="'.route('branding.edit').'"', $html);
         $this->assertStringContainsString('href="'.route('export.show').'"', $html);
 
         $this->actingAs($this->other);
-        $html = $this->get('/')->assertOk()->getContent();
+        $html = $this->get('/settings/about')->assertOk()->getContent();
 
         $this->assertStringNotContainsString(route('branding.edit'), $html);
         $this->assertStringNotContainsString(route('export.show'), $html);

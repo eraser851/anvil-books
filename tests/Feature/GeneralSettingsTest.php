@@ -200,21 +200,21 @@ class GeneralSettingsTest extends TestCase
         $this->post('/settings/general', ['timezone' => 'America/Chicago'])->assertRedirect(route('login'));
     }
 
-    public function test_general_comes_straight_after_home_in_the_menu_for_the_owner_only(): void
+    public function test_general_comes_first_in_the_settings_list_for_the_owner_only(): void
     {
-        $html = $this->get('/')->assertOk()->getContent();
+        $html = $this->get('/settings/about')->assertOk()->getContent();
         $xpath = new DOMXPath($this->loadHtml($html));
         $links = [];
 
-        foreach ($xpath->query('//nav[@aria-label="Main"]//a') as $link) {
+        foreach ($xpath->query('//nav[@aria-label="Settings"]//a') as $link) {
             $links[] = trim($link->textContent);
         }
 
-        $this->assertSame(['Home', 'General'], array_slice($links, 0, 2));
+        $this->assertSame('General', $links[0]);
         $this->assertSame('About', end($links));
 
         $this->actingAs($this->other);
-        $html = $this->get('/')->assertOk()->getContent();
+        $html = $this->get('/settings/about')->assertOk()->getContent();
 
         $this->assertStringNotContainsString(route('general.edit'), $html);
     }

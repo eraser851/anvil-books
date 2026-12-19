@@ -5,6 +5,8 @@ namespace Tests\Feature\Install;
 use Anvil\Platform\ConnectionTester;
 use Anvil\Platform\InstallState;
 use Anvil\Platform\SettingsStore;
+use App\Ledger\StarterChart;
+use App\Models\LedgerAccount;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\RunsOnEngines;
@@ -48,10 +50,15 @@ class InstallCompletionTest extends TestCase
 
         // settings.json: exactly the fields the wizard collects, and nothing about the owner.
         $settings = $this->savedSettings();
-        $this->assertSame(['database', 'business', 'timezone', 'chart_of_accounts'], array_keys($settings));
+        $this->assertSame(['database', 'business', 'timezone', 'currency', 'fiscal_year_start_month', 'chart_of_accounts'], array_keys($settings));
         $this->assertSame(['driver' => 'sqlite', 'file' => 'books.sqlite'], $settings['database']);
         $this->assertSame(['name' => 'Test Studio', 'address' => "1 Test Lane\nTestville"], $settings['business']);
         $this->assertSame('template', $settings['chart_of_accounts']);
+        $this->assertSame('USD', $settings['currency']);
+        $this->assertSame(1, $settings['fiscal_year_start_month']);
+
+        // The chart chosen was started as setup finished: the standard chart.
+        $this->assertSame(count(StarterChart::STANDARD), LedgerAccount::query()->count());
 
         $json = (string) file_get_contents($this->settingsPath());
         $this->assertStringNotContainsString(self::OWNER_PASSWORD, $json);
@@ -101,7 +108,7 @@ class InstallCompletionTest extends TestCase
         // The owner can sign in with the password chosen in the wizard.
         $this->post(route('login.store'), ['email' => 'pat@example.test', 'password' => self::OWNER_PASSWORD])
             ->assertRedirect(route('home'));
-        $this->get('/')->assertOk()->assertSee('You are signed in as Pat Owner.')->assertSee('Test Studio');
+        $this->get('/')->assertOk()->assertSee('Signed in as </span>Pat Owner', false)->assertSee('Test Studio');
 
         $this->assertSame(1, User::query()->count());
     }
@@ -135,12 +142,16 @@ class InstallCompletionTest extends TestCase
         $this->post(route('install.database.store'), $this->sqliteAnswers());
         $this->post(route('install.owner.store'), $this->ownerAnswers());
         $this->post(route('install.business.store'), ['name' => 'No Address Ltd']);
+        $this->completeCurrencyAndFiscalYear();
         $this->post(route('install.chart.store'), ['chart' => 'import-later']);
         $this->post(route('install.finish'))->assertRedirect(route('login'));
 
         $settings = $this->savedSettings();
         $this->assertSame('import-later', $settings['chart_of_accounts']);
         $this->assertSame(['name' => 'No Address Ltd', 'address' => null], $settings['business']);
+
+        // A chart to be imported after setup: nothing is started.
+        $this->assertSame(0, LedgerAccount::query()->count());
     }
 
     public function test_the_settings_file_is_private_to_its_owner_where_the_platform_supports_it(): void
@@ -169,7 +180,9 @@ class InstallCompletionTest extends TestCase
             ->assertSee('pat@example.test')
             ->assertSee('Test Studio')
             ->assertSee('Start from a standard chart')
-            ->assertSee('The chart of accounts will be created in a later version.')
+            ->assertSee('US dollar (USD, $)')
+            ->assertSee('Fiscal year starts')
+            ->assertDontSee('created in a later version')
             ->assertSee('Finish setup')
             ->getContent();
 

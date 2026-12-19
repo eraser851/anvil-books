@@ -199,7 +199,11 @@ class PlatformServiceProvider extends ServiceProvider
 
         // The sidebar's backup line, for people who may manage backups; and the one small
         // line at the top of a printed page.
+        // The top line's name of the business (or household), and the word under the signed-in
+        // person's name: "Owner" for the owner (there are no other roles yet).
         View::composer('anvil-ui::layouts.app', function (ViewContract $view): void {
+            $view->with('organizationName', self::organizationName());
+            $view->with('signedInRole', Owner::is(auth()->user()) ? 'Owner' : null);
             $view->with('sidebarStatus', self::backupLine());
             $view->with('printLine', self::printLine());
             $view->with('appLock', self::appLock());
@@ -239,13 +243,19 @@ class PlatformServiceProvider extends ServiceProvider
      */
     private static function printLine(): string
     {
+        return implode(' · ', array_filter([self::organizationName(), Product::name(), 'Printed '.Clock::now()->format('F j, Y')]));
+    }
+
+    /** The business's (or household's) name from settings.json, or null. Never stops a page. */
+    private static function organizationName(): ?string
+    {
         try {
-            $business = (new SettingsStore)->business()['name'] ?? null;
+            $name = (new SettingsStore)->business()['name'] ?? null;
         } catch (Throwable) {
-            $business = null;
+            $name = null;
         }
 
-        return implode(' · ', array_filter([$business, Product::name(), 'Printed '.Clock::now()->format('F j, Y')]));
+        return is_string($name) && trim($name) !== '' ? $name : null;
     }
 
     /**

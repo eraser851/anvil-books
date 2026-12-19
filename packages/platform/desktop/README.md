@@ -11,7 +11,7 @@ Nothing here names a product. `product.php` reads the application's `product.jso
 - `{{APP_NAME}}`, `{{APP_ID}}`, `{{APP_SUMMARY}}` and `{{DATA_NOUN}}`: the name (Anvil Books), the id (`anvil-books`), the summary and what a person keeps in the app ("books", in sentences such as "your books were not changed");
 - the default data folder name (`desktop.data_folder`, `anvil-books`) and port (`desktop.port`, 48080; Anvil Keep uses 48081, so both can run on one computer);
 - the package's top folder and file names (`anvil-books-<version>-linux-x86_64.zip`), the runner's name (`anvil-books-run`) and the embedded program's name in the trial;
-- the answers the smoke test gives the product's own setup steps after the business (`desktop.trial_setup`; for Books, the chart of accounts: `template`);
+- the answers the smoke test gives the product's own setup steps after the business (`desktop.trial_setup`; for Books, the currency `USD`, the fiscal year from January (`1`) and the chart of accounts `template`, in setup's order);
 - the Linux menu entry's generic name, categories and keywords (`desktop.menu`; for Books, "Bookkeeping", `Office;Finance;` and three keywords), as `{{MENU_GENERIC_NAME}}`, `{{MENU_CATEGORIES}}` and `{{MENU_KEYWORDS}}`;
 - the app's icons (`icons.folder`): the Windows package's `<id>.ico` (the installer's, its shortcuts' and the Installed apps entry's icon), and the tarball's `icons/hicolor`, which `install.sh` and the AUR package put in the hicolor icon theme for the menu entry's `Icon=<id>`.
 

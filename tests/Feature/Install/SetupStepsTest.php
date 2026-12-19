@@ -40,15 +40,17 @@ class SetupStepsTest extends TestCase
         ]);
     }
 
-    public function test_books_has_the_business_and_the_chart_of_accounts(): void
+    public function test_books_has_the_business_the_currency_the_fiscal_year_and_the_chart_of_accounts(): void
     {
-        $this->assertSame(['business', 'chart'], SetupSteps::names());
-        $this->assertSame(['welcome', 'database', 'owner', 'business', 'chart', 'done'], Wizard::steps());
-        $this->assertSame(5, Wizard::total());
-        $this->assertSame('chart', Wizard::next('business'));
+        $this->assertSame(['business', 'currency', 'fiscal-year', 'chart'], SetupSteps::names());
+        $this->assertSame(['welcome', 'database', 'owner', 'business', 'currency', 'fiscal-year', 'chart', 'done'], Wizard::steps());
+        $this->assertSame(7, Wizard::total());
+        $this->assertSame('currency', Wizard::next('business'));
+        $this->assertSame('fiscal-year', Wizard::next('currency'));
+        $this->assertSame('chart', Wizard::next('fiscal-year'));
         $this->assertSame('done', Wizard::next('chart'));
         $this->assertSame('chart', Wizard::previous('done'));
-        $this->assertSame(['business', 'timezone', 'lock_minutes', 'chart_of_accounts'], (new SettingsStore)->carriedFields());
+        $this->assertSame(['business', 'timezone', 'lock_minutes', 'currency', 'fiscal_year_start_month', 'chart_of_accounts'], (new SettingsStore)->carriedFields());
     }
 
     public function test_the_steps_guard_is_the_routers_own_alias_so_an_application_alias_list_cannot_drop_it(): void

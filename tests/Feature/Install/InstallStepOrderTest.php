@@ -9,8 +9,8 @@ use Tests\Support\WalksTheSetupWizard;
 use Tests\TestCase;
 
 /**
- * The steps run in order: welcome, database, owner, business, chart of
- * accounts, review. A step opens only when every step before it is done.
+ * The steps run in order: welcome, database, owner, business, currency,
+ * fiscal year, chart of accounts, review. A step opens only when every step before it is done.
  */
 class InstallStepOrderTest extends TestCase
 {
@@ -25,6 +25,8 @@ class InstallStepOrderTest extends TestCase
         return [
             'owner' => ['install.owner'],
             'business' => ['install.business'],
+            'currency' => ['install.currency'],
+            'fiscal year' => ['install.fiscal-year'],
             'chart' => ['install.chart'],
             'review' => ['install.done'],
         ];
@@ -59,6 +61,19 @@ class InstallStepOrderTest extends TestCase
 
         // After the business step.
         $this->post(route('install.business.store'), $this->businessAnswers());
+        $this->get(route('install.currency'))->assertOk();
+        $this->get(route('install.fiscal-year'))->assertRedirect(route('install.currency'));
+        $this->get(route('install.chart'))->assertRedirect(route('install.currency'));
+        $this->get(route('install.done'))->assertRedirect(route('install.currency'));
+
+        // After the currency step.
+        $this->post(route('install.currency.store'), $this->currencyAnswers());
+        $this->get(route('install.fiscal-year'))->assertOk();
+        $this->get(route('install.chart'))->assertRedirect(route('install.fiscal-year'));
+        $this->get(route('install.done'))->assertRedirect(route('install.fiscal-year'));
+
+        // After the fiscal-year step.
+        $this->post(route('install.fiscal-year.store'), $this->fiscalYearAnswers());
         $this->get(route('install.chart'))->assertOk();
         $this->get(route('install.done'))->assertRedirect(route('install.chart'));
 
@@ -71,12 +86,16 @@ class InstallStepOrderTest extends TestCase
     {
         $this->post(route('install.owner.store'), $this->ownerAnswers())->assertRedirect(route('install.database'));
         $this->post(route('install.business.store'), $this->businessAnswers())->assertRedirect(route('install.database'));
+        $this->post(route('install.currency.store'), $this->currencyAnswers())->assertRedirect(route('install.database'));
+        $this->post(route('install.fiscal-year.store'), $this->fiscalYearAnswers())->assertRedirect(route('install.database'));
         $this->post(route('install.chart.store'), $this->chartAnswers())->assertRedirect(route('install.database'));
         $this->post(route('install.finish'))->assertRedirect(route('install.database'));
 
         // None of that was kept.
         $this->assertNull(session('install.steps.owner'));
         $this->assertNull(session('install.steps.business'));
+        $this->assertNull(session('install.steps.currency'));
+        $this->assertNull(session('install.steps.fiscal-year'));
         $this->assertNull(session('install.steps.chart'));
     }
 
@@ -112,8 +131,12 @@ class InstallStepOrderTest extends TestCase
 
         // The review page links back to the chart step, and each step to the one before it.
         $this->get(route('install.done'))->assertOk()->assertSee(route('install.chart'), false);
-        $this->get(route('install.chart'))->assertOk()->assertSee(route('install.business'), false)
+        $this->get(route('install.chart'))->assertOk()->assertSee(route('install.fiscal-year'), false)
             ->assertSee('value="template" checked', false);
+        $this->get(route('install.fiscal-year'))->assertOk()->assertSee(route('install.currency'), false)
+            ->assertSee('value="1" selected', false);
+        $this->get(route('install.currency'))->assertOk()->assertSee(route('install.business'), false)
+            ->assertSee('value="USD" selected', false);
         $this->get(route('install.business'))->assertOk()->assertSee(route('install.owner'), false)
             ->assertSee('value="Test Studio"', false)
             ->assertSee('1 Test Lane');
@@ -130,7 +153,7 @@ class InstallStepOrderTest extends TestCase
         $this->completeEverySetupStep();
 
         $this->post(route('install.business.store'), ['name' => 'Renamed Studio', 'address' => ''])
-            ->assertRedirect(route('install.chart'));
+            ->assertRedirect(route('install.currency'));
 
         // Everything after it is still done, so the review page is still open.
         $this->get(route('install.done'))->assertOk()->assertSee('Renamed Studio')->assertDontSee('Test Studio');

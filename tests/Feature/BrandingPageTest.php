@@ -92,7 +92,7 @@ class BrandingPageTest extends TestCase
         $this->assertStringContainsString('href="'.route('branding.edit').'"', $html);
         $this->assertDoesNotMatchRegularExpression('~href="'.preg_quote(route('branding.edit'), '~').'"\s+aria-current~', $html);
 
-        $this->get('/')->assertOk()->assertSee('Branding settings');
+        $this->get('/settings/about')->assertOk()->assertSee('href="'.route('branding.edit').'"', false);
     }
 
     public function test_it_needs_a_signed_in_person(): void
@@ -162,7 +162,7 @@ class BrandingPageTest extends TestCase
 
         $this->post('/settings/branding/business', ['name' => 'Harbor Light Studio', 'address' => '']);
 
-        $this->get('/')->assertOk()->assertSee('<h1>Harbor Light Studio</h1>', false);
+        $this->get('/')->assertOk()->assertSee('<p class="organization">Harbor Light Studio</p>', false);
         $this->get('/settings/branding')->assertOk()->assertSee('value="Harbor Light Studio"', false);
         $this->assertSame(['name' => 'Harbor Light Studio', 'address' => null], $this->settings()->business());
     }

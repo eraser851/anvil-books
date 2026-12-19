@@ -37,7 +37,7 @@ class WelcomeScreenTest extends TestCase
         $html = $this->get('/install')->assertOk()->getContent();
         $xpath = new DOMXPath($this->loadHtml($html));
 
-        $this->assertStringContainsString('Setup takes a few minutes. You will choose a database, create your account, name your business and pick how to start your chart of accounts.', preg_replace('/\s+/', ' ', $html));
+        $this->assertStringContainsString('Setup takes a few minutes. You will choose a database, create your account, name your business, say which currency your books are in, set when your fiscal year starts and pick how to start your chart of accounts.', preg_replace('/\s+/', ' ', $html));
 
         $help = $xpath->query('//main//form//details[@class="disclosure"]');
         $this->assertSame(1, $help->length, 'the server help is not in a disclosure');
@@ -72,7 +72,7 @@ class WelcomeScreenTest extends TestCase
     {
         config(['anvil.database_from_environment' => true]);
 
-        $this->get('/install')->assertOk()->assertSee('You will see where your data is kept, create your account, name your business and pick how to start your chart of accounts.');
+        $this->get('/install')->assertOk()->assertSee('You will see where your data is kept, create your account, name your business, say which currency your books are in, set when your fiscal year starts and pick how to start your chart of accounts.');
     }
 
     public function test_a_server_page_never_shows_where_the_data_folder_is(): void
@@ -88,7 +88,7 @@ class WelcomeScreenTest extends TestCase
         $html = $this->get('/install')->assertOk()->getContent();
         $text = preg_replace('/\s+/', ' ', strip_tags($html));
 
-        $this->assertStringContainsString('Setup takes a few minutes. You will create your account, name your business and pick how to start your chart of accounts.', $text);
+        $this->assertStringContainsString('Setup takes a few minutes. You will create your account, name your business, say which currency your books are in, set when your fiscal year starts and pick how to start your chart of accounts.', $text);
         $this->assertStringContainsString('Everything stays on this computer. Nothing is sent anywhere.', $text);
         $this->assertStringContainsString('>Start setup</a>', $html);
 

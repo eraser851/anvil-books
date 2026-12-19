@@ -1244,11 +1244,7 @@ html[data-palette="terminal"] {
   --font-numbers: var(--font-mono);
 }
 
-[data-palette="terminal"] .phone-menu-panel label {
-  font-family: var(--font-mono);
-}
-
-[data-palette="terminal"] :is(.eyebrow, th, .nav-label, .sidebar-footer > label, .pv-label) {
+[data-palette="terminal"] :is(.eyebrow, th, .util-panel label, .pv-label) {
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
 }
@@ -1271,9 +1267,14 @@ html[data-palette="terminal"] {
     outline: 2px solid Highlight;
   }
 
-  .main-nav a[aria-current="page"],
+  .main-nav a[aria-current="page"] {
+    border-left: 4px solid Highlight;
+    outline: 2px solid Highlight;
+  }
+
   .tabs a[aria-current="page"] {
     border-color: Highlight;
+    outline: 2px solid Highlight;
   }
 
   .ramp i,

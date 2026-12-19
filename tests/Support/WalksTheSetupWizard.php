@@ -87,6 +87,18 @@ trait WalksTheSetupWizard
     }
 
     /** @return array<string, string> */
+    protected function currencyAnswers(): array
+    {
+        return ['currency' => 'USD'];
+    }
+
+    /** @return array<string, string> */
+    protected function fiscalYearAnswers(): array
+    {
+        return ['fiscal_year_start_month' => '1'];
+    }
+
+    /** @return array<string, string> */
     protected function chartAnswers(): array
     {
         return ['chart' => 'template'];
@@ -102,8 +114,16 @@ trait WalksTheSetupWizard
     {
         $this->post(route('install.database.store'), $database ?? $this->sqliteAnswers())->assertRedirect(route('install.owner'));
         $this->post(route('install.owner.store'), $this->ownerAnswers())->assertRedirect(route('install.business'));
-        $this->post(route('install.business.store'), $this->businessAnswers())->assertRedirect(route('install.chart'));
+        $this->post(route('install.business.store'), $this->businessAnswers())->assertRedirect(route('install.currency'));
+        $this->completeCurrencyAndFiscalYear();
         $this->post(route('install.chart.store'), $this->chartAnswers())->assertRedirect(route('install.done'));
+    }
+
+    /** Post Books' currency and fiscal-year steps (the steps between the business and the chart). */
+    protected function completeCurrencyAndFiscalYear(): void
+    {
+        $this->post(route('install.currency.store'), $this->currencyAnswers())->assertRedirect(route('install.fiscal-year'));
+        $this->post(route('install.fiscal-year.store'), $this->fiscalYearAnswers())->assertRedirect(route('install.chart'));
     }
 
     /**

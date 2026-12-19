@@ -33,7 +33,7 @@ class DarkOnlyPresetsTest extends TestCase
 
             $this->assertSame([$key, 'dark', $mode, 'dark'], [$attributes['data-palette'], $attributes['data-theme'], $attributes['data-theme-mode'], $attributes['data-mode-locked']], $mode);
             $this->assertStringContainsString('aria-label="Color mode: dark. '.$label.' is dark only."', $html);
-            $this->assertMatchesRegularExpression('/<button type="button" data-theme-toggle[^>]*\sdisabled>/', $html);
+            $this->assertMatchesRegularExpression('/<button type="button"[^>]*\sdata-theme-toggle[^>]*\sdisabled>/', $html);
             $this->assertStrictMarkup($html, "{$key} {$mode}");
         }
     }
@@ -93,7 +93,7 @@ class DarkOnlyPresetsTest extends TestCase
         $css = (string) file_get_contents(base_path('packages/ui/resources/css/components.css'));
 
         $this->assertMatchesRegularExpression('/html\[data-palette="terminal"\]\s*\{\s*--font-numbers:\s*var\(--font-mono\);/', $css);
-        $this->assertMatchesRegularExpression('/\[data-palette="terminal"\] :is\(\.eyebrow, th, \.nav-label, \.sidebar-footer > label, \.pv-label\)\s*\{\s*font-family:\s*var\(--font-mono\);/', $css);
+        $this->assertMatchesRegularExpression('/\[data-palette="terminal"\] :is\(\.eyebrow, th, \.util-panel label, \.pv-label\)\s*\{\s*font-family:\s*var\(--font-mono\);/', $css);
         // Tags stay monospace in Terminal, without the labels' extra letter-spacing (PM18).
         $this->assertMatchesRegularExpression('/\[data-palette="terminal"\] :is\(\.status, \.pill\)\s*\{\s*font-family:\s*var\(--font-mono\);\s*\}/', $css);
     }

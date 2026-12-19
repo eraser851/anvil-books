@@ -40,19 +40,25 @@ class InstallPagesTest extends TestCase
     public function test_every_page_of_the_wizard_is_clean_and_has_the_policy(): void
     {
         $this->assertCleanPage('install.welcome', 'welcome', 'Welcome to');
-        $this->assertCleanPage('install.database', 'database', 'Step 1 of 5');
+        $this->assertCleanPage('install.database', 'database', 'Step 1 of 7');
 
         $this->post(route('install.database.store'), $this->sqliteAnswers());
-        $this->assertCleanPage('install.owner', 'owner', 'Step 2 of 5');
+        $this->assertCleanPage('install.owner', 'owner', 'Step 2 of 7');
 
         $this->post(route('install.owner.store'), $this->ownerAnswers());
-        $this->assertCleanPage('install.business', 'business', 'Step 3 of 5');
+        $this->assertCleanPage('install.business', 'business', 'Step 3 of 7');
 
         $this->post(route('install.business.store'), $this->businessAnswers());
-        $this->assertCleanPage('install.chart', 'chart', 'Step 4 of 5');
+        $this->assertCleanPage('install.currency', 'currency', 'Step 4 of 7');
+
+        $this->post(route('install.currency.store'), $this->currencyAnswers());
+        $this->assertCleanPage('install.fiscal-year', 'fiscal year', 'Step 5 of 7');
+
+        $this->post(route('install.fiscal-year.store'), $this->fiscalYearAnswers());
+        $this->assertCleanPage('install.chart', 'chart', 'Step 6 of 7');
 
         $this->post(route('install.chart.store'), $this->chartAnswers());
-        $this->assertCleanPage('install.done', 'review', 'Step 5 of 5');
+        $this->assertCleanPage('install.done', 'review', 'Step 7 of 7');
     }
 
     public function test_the_pages_are_clean_when_they_show_errors_and_notices(): void
@@ -81,6 +87,14 @@ class InstallPagesTest extends TestCase
         $this->assertCleanPage('install.business', 'business with errors', 'Some answers need fixing');
 
         $this->post(route('install.business.store'), $this->businessAnswers());
+        $this->post(route('install.currency.store'), []);
+        $this->assertCleanPage('install.currency', 'currency with errors', 'Some answers need fixing');
+
+        $this->post(route('install.currency.store'), $this->currencyAnswers());
+        $this->post(route('install.fiscal-year.store'), []);
+        $this->assertCleanPage('install.fiscal-year', 'fiscal year with errors', 'Some answers need fixing');
+
+        $this->post(route('install.fiscal-year.store'), $this->fiscalYearAnswers());
         $this->post(route('install.chart.store'), []);
         $this->assertCleanPage('install.chart', 'chart with errors', 'Some answers need fixing');
     }
@@ -102,13 +116,14 @@ class InstallPagesTest extends TestCase
         $this->post(route('install.database.store'), $this->sqliteAnswers());
         $this->post(route('install.owner.store'), $this->ownerAnswers());
         $this->post(route('install.business.store'), $this->businessAnswers());
+        $this->completeCurrencyAndFiscalYear();
         $this->post(route('install.chart.store'), $this->chartAnswers());
 
-        foreach (['install.database', 'install.owner', 'install.business', 'install.chart', 'install.done'] as $route) {
+        foreach (['install.database', 'install.owner', 'install.business', 'install.currency', 'install.fiscal-year', 'install.chart', 'install.done'] as $route) {
             $html = $this->get(route($route))->getContent();
 
             $this->assertStringContainsString('name="_token"', $html, "{$route}: no forgery token");
-            $this->assertMatchesRegularExpression('~<form method="post" action="[^"]*/install/[a-z]+"~', $html, "{$route}: form does not post to the wizard");
+            $this->assertMatchesRegularExpression('~<form method="post" action="[^"]*/install/[a-z-]+"~', $html, "{$route}: form does not post to the wizard");
         }
     }
 

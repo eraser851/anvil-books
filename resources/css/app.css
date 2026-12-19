@@ -1,6 +1,7 @@
 /*
  * The application stylesheet: self-hosted fonts, then the design system
- * (tokens, shell, components, then the print rules) from packages/ui. Everything
+ * (tokens, shell, components, the look of the app's pages and the ledger's
+ * components, then the print rules) from packages/ui. Everything
  * is hand-written CSS on custom properties.
  */
 
@@ -24,4 +25,6 @@
 @import '../../packages/ui/resources/css/fonts.css';
 @import '../../packages/ui/resources/css/shell.css';
 @import '../../packages/ui/resources/css/components.css';
+@import '../../packages/ui/resources/css/look.css';
+@import '../../packages/ui/resources/css/figures.css';
 @import '../../packages/ui/resources/css/print.css';

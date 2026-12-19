@@ -4,7 +4,7 @@ Status: built. [Settings > Branding](#settings--branding) (business name and add
 
 ## Settings > Branding
 
-Open it from "Branding" in the sidebar, next to Appearance. You need to be signed in as the owner: what is set here is what everyone sees, so anyone else does not see the page in the sidebar and gets a 403. It has three parts, each with its own form and its own save button, so a mistake in one never holds back another. Nothing here leaves your computer or your server: there are no remote images and nothing is fetched from another site.
+Open it from Settings, then "Branding" in the settings list. You need to be signed in as the owner: what is set here is what everyone sees, so anyone else does not see the page in the list and gets a 403. It has three parts, each with its own form and its own save button, so a mistake in one never holds back another. Nothing here leaves your computer or your server: there are no remote images and nothing is fetched from another site.
 
 ### Business name and address
 
@@ -31,7 +31,7 @@ Where it is kept and how it is served:
 - It is served by the address `/branding/logo`, with `Content-Type: image/png`, `X-Content-Type-Options: nosniff`, and an `ETag` and `Last-Modified`, so a browser that already has it is told "not modified". The pages ask for `/branding/logo?v=<fingerprint>`, and a browser may keep a copy of an address that names the current logo for a year. A new logo has a new fingerprint.
 - It starts no session and sets no cookie, and it needs no sign-in, because the sign-in page shows it. It only works once setup has finished. Before that, like every other page, it goes to the start of setup, and the setup pages do not point at it.
 
-Where it shows: beside the product name in the sidebar, and on the pages without a sidebar (sign-in, setup and error pages).
+Where it shows: beside the product name at the top of the rail, and on the pages without a rail (sign-in, setup and error pages).
 
 ### Accent color
 
@@ -62,7 +62,7 @@ A choice made in the app is more specific than a default in the environment file
 
 ## Settings > Appearance
 
-Open it from "Appearance" in the sidebar. It has two parts: **Just for you**, kept in cookies in your own browser, and **For everyone**, which only the owner can change. A person's own choices win in the browser where they made them; anyone who has not made any sees the look for everyone, and so do the sign-in and setup pages.
+Open it from Settings, then "Appearance". It has two parts: **Just for you**, kept in cookies in your own browser, and **For everyone**, which only the owner can change. A person's own choices win in the browser where they made them; anyone who has not made any sees the look for everyone, and so do the sign-in and setup pages.
 
 - **Light, dark or follow the device.**
 - **Eight ready-made themes,** each in a light and a dark version: Harbor, Fern, Clay, Glacier, Orchid, Volt, Saffron and Lagoon. **High contrast** is a separate accessibility choice and is not one of the eight.
@@ -75,13 +75,17 @@ Open it from "Appearance" in the sidebar. It has two parts: **Just for you**, ke
 - **Contrast.** If a color you pick would be hard to read, the app keeps its hue and moves its lightness until the text passes the accessibility contrast checks (WCAG 2.2 level AA), and the page tells you what it changed ("Adjusted so text stays readable"). A Custom theme cannot fail those checks. The project's tests feed the derivation a wide range of colors, and `php artisan anvil:contrast` checks every shipped theme: the sixteen text pairs, the focus outline, the ramp and the sidebar's own colors.
 - **Fonts,** chosen separately from the theme: for headings the theme's own font, Inter, Montserrat, Source Serif 4 or JetBrains Mono; for body text Inter, Source Serif 4, the system font or Atkinson Hyperlegible. The fonts are bundled with the app, so nothing is loaded from the internet.
 - **For everyone** (owner only): the install's theme, mode and fonts, or a copy of the owner's Custom colors as they are when saved. It is kept in `appearance.json` in the data folder; with no file, the environment's `ANVIL_PALETTE` and `ANVIL_THEME` apply, and else the product's own default.
-- **The sidebar and this page stay in step.** Changing the theme or the mode in the sidebar (or in the phone's menu) while this page is open changes the form too, so Save never puts an older choice back.
+- **The top line's buttons and this page stay in step.** Changing the theme or the mode with the buttons at the top of the page while this page is open changes the form too, so Save never puts an older choice back.
 - **"Use the look for everyone"** clears your own choices in this browser. It is a button that posts a form, with the page's token; opening its address does nothing.
 - **Custom colors are served as a normal stylesheet** (`/appearance/custom.css`, and `/appearance/everyone.css` for the look for everyone), so the strict Content Security Policy needs no exception. There are no inline styles or scripts anywhere.
 
 ## On a phone
 
-Up to 1050 pixels wide, the sidebar is a block above the page: the name, the page links, and one button at the right of the name, **Theme and account**. It opens a menu, in place, with the theme, the mode, who is signed in and Sign out; it is a plain disclosure, so it opens and closes without JavaScript. A backup that is fine is said inside the menu. One that failed or is overdue stays in sight, one line under the links. On a wider screen nothing changed: the sidebar keeps its footer.
+Up to 760 pixels wide, the rail folds into a menu at the top of the page: its button shows the product's name, and opens, in place, the page links and who is signed in; it is a plain disclosure, so it opens and closes without JavaScript. The theme, the mode, Lock now and Sign out stay beside it as buttons of 44 px. A backup that is fine is said inside the menu; one that failed or is overdue stays in sight under the top line. On a wider screen the rail stays at the left with who is signed in at its foot.
+
+## The look (0.6)
+
+The screens follow the approved 0.6 mockups in every theme: a flat rail (Home, then each part of the books once its page exists, then Settings at its foot), a top line with the business's name and the theme, mode, lock and sign-out buttons, quiet cards with a soft table head, tinted notices, and the settings pages as a row of links. Each theme keeps its own corners, colors and fonts: the look sets spacing, lines and weights, and takes every color from the theme's tokens (`packages/ui/resources/css/look.css`). The ledger's components (chips, the amount table, statements, the entry form and its balance bar, checklists, figure rows, phone tables and the CSV preview) are in `packages/ui/resources/css/figures.css`, and every one is shown with its states on the design page (Settings › Design system). The icons are drawn inline by `Anvil\Ui\Icon` (no icon font, nothing loaded from elsewhere).
 
 ## Printing
 
@@ -89,7 +93,7 @@ A page printed from any theme, light or dark, is dark ink on white paper, in the
 
 ## The app's icon
 
-Each product carries its icon in `resources/icons` (the icon, a small variant for 16 to 32 px and the mark without its tile, as SVG; PNGs from 16 to 512 px; a Windows `.ico` and the favicon), named in `product.json`'s `icons` and checked when the app starts. The app serves them at `/favicon.ico`, `/icons/<file>` and `/manifest.webmanifest`, also before setup, so a browser tab and an app window show the icon. The mark sits beside the product name on the sign-in, setup and error pages, and the small icon beside the name in the sidebar; a business's uploaded logo takes the sidebar's place. The desktop installs show it too: the Windows installer, its Start-menu and desktop shortcuts and the Installed apps entry use the program folder's `.ico`, and on Linux the tarball's `install.sh` and the AUR package put the PNGs and the SVG in the hicolor icon theme, named by the app id, which is the icon the menu entry names. (The desktop trials check the files are installed and named; that check waits for the desktop trial's next run on GitHub.)
+Each product carries its icon in `resources/icons` (the icon, a small variant for 16 to 32 px and the mark without its tile, as SVG; PNGs from 16 to 512 px; a Windows `.ico` and the favicon), named in `product.json`'s `icons` and checked when the app starts. The app serves them at `/favicon.ico`, `/icons/<file>` and `/manifest.webmanifest`, also before setup, so a browser tab and an app window show the icon. The mark sits beside the product name on the sign-in, setup and error pages, and the small icon beside the name at the top of the rail; a business's uploaded logo takes the rail's place. The desktop installs show it too: the Windows installer, its Start-menu and desktop shortcuts and the Installed apps entry use the program folder's `.ico`, and on Linux the tarball's `install.sh` and the AUR package put the PNGs and the SVG in the hicolor icon theme, named by the app id, which is the icon the menu entry names. (The desktop trials check the files are installed and named; that check waits for the desktop trial's next run on GitHub.)
 
 ## Planned
 

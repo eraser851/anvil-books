@@ -1,0 +1,458 @@
+/*
+ * The look of the app's pages (plan decision F25, December 2026): white cards
+ * with a hairline border, the theme's own corners and almost no shadow; stat
+ * cards; segmented tabs (.tabs); tables with a soft head; tinted notices with the words
+ * first; dot chips; 40 px controls, and 44 px on a phone.
+ *
+ * Written for Anvil's own components from the measurements in the approved
+ * Books 0.6 mockups; no other product's file is copied. It changes only the
+ * pages drawn in the app layout (.app-shell): setup, sign-in and the error
+ * pages keep the base look of components.css. Screen only: a printed page keeps
+ * print.css.
+ *
+ * Corners are each theme's own: a card takes --radius; what sits inside a card
+ * (a stat tile, a notice, a table's box, the tab track, chips) takes --radius-md;
+ * a control (a field, a button, the current tab, the table head's ends) takes
+ * --radius-sm. Only the avatar and the dots are round.
+ *
+ * Every color is a token, or a mix of two tokens, so every theme stays itself,
+ * light and dark. Where a mix puts words on a tint, the words are pulled toward
+ * --ink, so they keep at least the contrast the theme already promises.
+ */
+
+@media screen {
+  /* ===== The few mixes the look needs ===== */
+  .app-shell {
+    --look-card-line: var(--line);
+    --look-field-line: color-mix(in srgb, var(--line) 62%, var(--muted));
+    --look-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent);
+    --look-head: color-mix(in srgb, var(--surface) 72%, var(--paper));
+    --look-track: color-mix(in srgb, var(--ink) 5%, var(--surface));
+    --look-muted-strong: color-mix(in srgb, var(--muted) 62%, var(--ink));
+    --look-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+    background: var(--surface);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Dark: cards lift on a lighter hairline instead of a shadow. */
+  [data-theme="dark"] .app-shell {
+    --look-card-line: color-mix(in srgb, var(--line) 78%, var(--ink));
+    --look-field-line: color-mix(in srgb, var(--line) 55%, var(--muted));
+    --look-shadow: 0 0 0 0 transparent;
+    --look-head: color-mix(in srgb, var(--paper) 72%, var(--surface));
+    --look-track: color-mix(in srgb, var(--ink) 7%, var(--surface));
+    --look-hover: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+
+  /* ===== Cards ===== */
+  .app-shell .panel {
+    margin-bottom: 0;
+    padding: 20px;
+    border: 1px solid var(--look-card-line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    box-shadow: var(--look-shadow);
+  }
+
+  .app-shell .page-content .stack-lg {
+    gap: 16px;
+  }
+
+  .app-shell .grid-2 {
+    gap: 16px;
+  }
+
+  .app-shell .panel-heading {
+    align-items: flex-start;
+    gap: 10px 16px;
+    margin-bottom: 14px;
+  }
+
+  .app-shell .panel h2 {
+    margin: 2px 0 0;
+    font-size: 1.0625rem;
+    letter-spacing: -0.015em;
+  }
+
+  .app-shell .panel-heading p.muted {
+    margin: 4px 0 0;
+    font-size: 0.8125rem;
+  }
+
+  .app-shell .panel-inset {
+    padding: 14px 16px;
+    border: 1px solid var(--look-card-line);
+    border-radius: var(--radius-md);
+    background: var(--look-head);
+  }
+
+  /* The line under a page's title (Home's "Setup is done ..."). */
+  .app-shell .page-lead {
+    margin: -8px 0 18px;
+    color: var(--muted);
+  }
+
+  /* ===== Stat cards: a label with a small icon, then a large figure ===== */
+  .app-shell .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 12px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .app-shell .stat-strip > *,
+  .app-shell .stat-strip > :last-child {
+    padding: 16px 18px;
+    border: 1px solid var(--look-card-line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+  }
+
+  .app-shell .stat-strip p {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .app-shell .stat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+  }
+
+  .app-shell .stat-strip strong {
+    display: block;
+    margin: 8px 0 0;
+    color: var(--heading);
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+  }
+
+  /* ===== Facts ===== */
+  .app-shell .facts {
+    gap: 8px 20px;
+  }
+
+  .app-shell .facts dt {
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  /* ===== Tables: a soft head with rounded ends, hairlines between rows ===== */
+  .app-shell .table-wrap {
+    border-radius: var(--radius-md);
+  }
+
+  .app-shell table {
+    font-size: 0.875rem;
+  }
+
+  .app-shell thead th {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--look-head);
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .app-shell thead th:first-child {
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  }
+
+  .app-shell thead th:last-child {
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+
+  .app-shell td,
+  .app-shell tbody th,
+  .app-shell tfoot th {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app-shell tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .app-shell tbody tr:hover > * {
+    background-color: color-mix(in srgb, var(--surface) 45%, var(--paper));
+  }
+
+  .app-shell :is(tbody, tfoot) th {
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-align: left;
+    text-transform: none;
+    vertical-align: top;
+  }
+
+  .app-shell tfoot td,
+  .app-shell tfoot th {
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+    font-weight: 700;
+  }
+
+  /* ===== Forms and buttons ===== */
+  .app-shell .field {
+    gap: 6px;
+  }
+
+  .app-shell .field > label,
+  .app-shell .field-label {
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .app-shell :where(input, select, textarea):not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]) {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--look-field-line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+  }
+
+  .app-shell :where(input, select, textarea)[aria-invalid="true"] {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 1px var(--danger);
+  }
+
+  .app-shell input[type="file"]::file-selector-button {
+    min-height: 40px;
+    border-color: var(--look-field-line);
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+  }
+
+  .app-shell .button {
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .app-shell .button.secondary {
+    border-color: var(--look-field-line);
+    background: var(--paper);
+  }
+
+  .app-shell .button.secondary:hover {
+    background: var(--look-head);
+  }
+
+  .app-shell .button.small {
+    min-height: 34px;
+    padding: 5px 12px;
+    font-size: 0.8125rem;
+  }
+
+  .app-shell input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* ===== Notices: a tinted box with the words first ===== */
+  .app-shell .notice {
+    --tone: var(--line);
+    padding: 14px 16px;
+    border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--paper));
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--tone) 7%, var(--paper));
+    color: var(--ink);
+  }
+
+  .app-shell .notice.danger {
+    --tone: var(--danger);
+  }
+
+  .app-shell .notice.warning {
+    --tone: var(--warning);
+  }
+
+  .app-shell .notice.success {
+    --tone: var(--success);
+  }
+
+  .app-shell .notice.info {
+    --tone: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .app-shell .notice > strong:first-child {
+    color: color-mix(in srgb, var(--tone) 78%, var(--ink));
+  }
+
+  .app-shell .notice.info > strong:first-child {
+    color: var(--ink);
+  }
+
+  /* ===== Segmented tabs: a track, the current tab a raised card ===== */
+  .app-shell .tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 100%;
+    margin: 0;
+    padding: 4px;
+    overflow: visible;
+    border-radius: var(--radius-md);
+    background: var(--look-track);
+    box-shadow: none;
+    list-style: none;
+  }
+
+  .app-shell .tabs a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 6px 16px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--look-muted-strong);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .app-shell .tabs a:hover {
+    background: var(--look-hover);
+    color: var(--ink);
+  }
+
+  .app-shell .tabs a[aria-current="page"] {
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 700;
+    box-shadow: 0 0 0 1px var(--look-card-line);
+  }
+
+  /* The links to a page's parts or to the other settings pages: a row of links, as the mockups draw it. */
+  .app-shell .on-this-page {
+    margin: 0 0 20px;
+  }
+
+  .app-shell .on-this-page ul {
+    gap: 6px 18px;
+  }
+
+  .app-shell .on-this-page a {
+    font-weight: 600;
+  }
+
+  /* ===== Empty states ===== */
+  .app-shell .panel.empty-state {
+    padding: 36px 24px;
+  }
+
+  .app-shell .empty-state strong {
+    color: var(--heading);
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+
+  /* ===== Phone: up to 760 px. 44 px controls ===== */
+  @media (max-width: 760px) {
+    .app-shell .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+
+    .app-shell .tabs a {
+      min-height: 44px;
+      padding: 6px 4px;
+    }
+
+    .app-shell .panel {
+      padding: 16px 14px;
+    }
+
+    .app-shell .panel.empty-state {
+      padding: 28px 16px;
+    }
+
+    .app-shell .stat-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .app-shell .stat-strip > :first-child {
+      grid-column: 1 / -1;
+    }
+
+    .app-shell .stat-strip > *,
+    .app-shell .stat-strip > :last-child {
+      padding: 14px;
+    }
+
+    .app-shell .stat-strip strong {
+      font-size: 1.5rem;
+    }
+
+    .app-shell :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+      min-height: 44px;
+      font-size: 1rem;
+    }
+
+    .app-shell input[type="file"]::file-selector-button {
+      min-height: 44px;
+    }
+
+    .app-shell .button,
+    .app-shell .button.small {
+      min-height: 44px;
+    }
+  }
+
+  /* Phone tables (.table-stack): each row a small block, its labels in sentence case. */
+  @media (max-width: 700px) {
+    .app-shell .table-stack tr {
+      padding: 12px 0;
+    }
+
+    .app-shell .table-stack :is(td, th) {
+      padding: 2px 0;
+      border-bottom: 0;
+    }
+
+    .app-shell .table-stack td[data-label]::before {
+      color: var(--look-muted-strong);
+      font-size: 0.8125rem;
+    }
+
+    .app-shell .table-stack tbody tr:hover > * {
+      background-color: transparent;
+    }
+  }
+}
+
+/* ===== Printing: what this look adds is left off the paper ===== */
+@media print {
+  .top-line,
+  .stat-icon,
+  .nav-glyph,
+  .page-wrap > .phone-alert {
+    display: none;
+  }
+}

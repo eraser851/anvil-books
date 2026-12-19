@@ -39,7 +39,7 @@ class ProductDefinitionTest extends TestCase
         $this->assertSame('anvil-books', $product->id);
         $this->assertSame(48080, $product->port);
         $this->assertSame('anvil-books', $product->dataFolder);
-        $this->assertSame(['chart' => ['chart' => 'template']], $product->trialSetup, 'The desktop trial answers the chart step.');
+        $this->assertSame(['currency' => ['currency' => 'USD'], 'fiscal-year' => ['fiscal_year_start_month' => '1'], 'chart' => ['chart' => 'template']], $product->trialSetup, 'The desktop trial answers the currency, the fiscal year and the chart, in the order setup asks them.');
         $this->assertSame('harbor', $product->palette);
 
         $this->assertSame('books', Product::key());

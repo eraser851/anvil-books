@@ -14,7 +14,7 @@
     $summaryFields = $fields ?? [];
 @endphp
 @if ($summaryBag->any())
-    <div class="notice danger" role="alert">
+    <div class="notice danger error-summary" role="alert">
         <strong>{{ $title ?? 'Some answers need fixing' }}</strong>
         <ul>
             @foreach ($summaryBag->messages() as $key => $messages)
