@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Release;
 
+use Anvil\Platform\Update\TrustedKeys;
 use Anvil\Platform\Update\UpdateException;
 use Anvil\Platform\Update\UpdatePackage;
 use Anvil\Platform\Update\UpdateSignature;
@@ -267,5 +268,25 @@ class SignReleaseScriptTest extends TestCase
         $changed = $this->script(['verify', $this->release, 'release-public-key.txt']);
         $this->assertSame(1, $changed->exitCode());
         $this->assertStringContainsString('does not match SHA256SUMS', $changed->errorOutput());
+    }
+
+    public function test_a_key_whose_id_is_only_digits_signs_and_verifies(): void
+    {
+        // About one key in 1,800 has an id with no letter in it. PHP keeps such an id as a number when it is an
+        // array's key, and verify once refused its own signature for it ("signed with key N, not with the key
+        // given (N)").
+        do {
+            $this->releaseKey = UpdateSignature::generate();
+        } while (! is_int(array_key_first(TrustedKeys::parse($this->releaseKey['public']))));
+
+        file_put_contents($this->secretFile, $this->releaseKey['secret']."\n");
+        $this->makeRelease();
+
+        $signed = $this->script(['sign', $this->release, $this->secretFile]);
+        $this->assertSame(0, $signed->exitCode(), $signed->errorOutput());
+
+        $verified = $this->script(['verify', $this->release, 'release-public-key.txt']);
+        $this->assertSame(0, $verified->exitCode(), $verified->errorOutput());
+        $this->assertStringContainsString('PASS: SHA256SUMS is signed with key', $verified->output());
     }
 }

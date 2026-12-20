@@ -188,7 +188,8 @@ function readPublicKey(string $file): array
         throw new RuntimeException($file.' does not hold exactly one public key ("'.UpdateSignature::PUBLIC_PREFIX.'...").');
     }
 
-    return [array_key_first($keys), reset($keys)];
+    // PHP turns an array key made only of digits into a number; a key id is always text.
+    return [(string) array_key_first($keys), reset($keys)];
 }
 
 /** Opens a package as the updater does, unpacks it into a temporary folder to check every byte, and closes it. */
