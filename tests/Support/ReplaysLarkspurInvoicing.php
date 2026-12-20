@@ -22,7 +22,8 @@ use App\Models\InvoiceDraft;
  * nothing, so they are left out, and nothing is compared here
  * (InvoicingFixtureReplayTest compares every row the events write).
  * $afterEach, when given, is called after each event and each close with the
- * event's key and the day it was done on.
+ * event's key and the day it was done on. $without names events left out
+ * (for "the books without that document"); the closes still happen.
  */
 trait ReplaysLarkspurInvoicing
 {
@@ -34,14 +35,17 @@ trait ReplaysLarkspurInvoicing
     /** @var array<string, int> payment event key => customer_payments id */
     protected array $replayedPayments = [];
 
-    protected function replayLarkspurInvoicing(?\Closure $afterEach = null): void
+    /** @param list<string> $without event keys not replayed */
+    protected function replayLarkspurInvoicing(?\Closure $afterEach = null, array $without = []): void
     {
         $this->setUpLarkspurInvoicing(withCarriedIn: true);
         $fixture = self::invoicingFixture();
         $drafts = [];
 
         foreach ($fixture['events'] as $event) {
-            $this->replayEvent($event, $drafts);
+            if (! in_array($event['key'], $without, true)) {
+                $this->replayEvent($event, $drafts);
+            }
 
             if ($afterEach !== null) {
                 $afterEach($event['key'], $event['done_on']);

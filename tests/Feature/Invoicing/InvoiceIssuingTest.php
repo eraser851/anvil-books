@@ -35,6 +35,7 @@ use App\Models\SalesTaxRate;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Closure;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
@@ -182,6 +183,23 @@ class InvoiceIssuingTest extends TestCase
         // Too large to keep: refused at issue, never an overflow.
         $figures = InvoiceArithmetic::figures([['quantity' => '9999999999.9999', 'unit_price_minor' => 99999999999, 'taxable' => false, 'account_id' => 1]], false, null);
         $this->assertTrue($figures->tooLarge);
+    }
+
+    public function test_a_credit_notes_tax_never_passes_the_tax_left_on_its_invoice(): void
+    {
+        // 0.50 taxable at 5% is 0.025, so 0.03 of tax; three credit notes of 0.10 take 0.005 each, rounded up to 0.01.
+        $this->assertSame('3', (string) InvoiceArithmetic::tax(50, 50000));
+        $this->assertSame(1, InvoiceArithmetic::creditNoteTax(10, 50000, 50, 3));
+        $this->assertSame(1, InvoiceArithmetic::creditNoteTax(10, 50000, 40, 2));
+        $this->assertSame(1, InvoiceArithmetic::creditNoteTax(10, 50000, 30, 1));
+        // A fourth 0.10 would be 0.01 more, but no tax is left: it takes none.
+        $this->assertSame(0, InvoiceArithmetic::creditNoteTax(10, 50000, 20, 0), 'capped at the tax left');
+        // The last of the taxable amount takes exactly the tax left, whatever its own rounding.
+        $this->assertSame(0, InvoiceArithmetic::creditNoteTax(20, 50000, 20, 0));
+        $this->assertSame(2, InvoiceArithmetic::creditNoteTax(30, 50000, 30, 2), '0.015 would round to 0.02 too');
+        $this->assertSame(1, InvoiceArithmetic::creditNoteTax(30, 50000, 30, 1), 'the tax left, not 0.02');
+        $this->assertSame(0, InvoiceArithmetic::creditNoteTax(0, 50000, 30, 1));
+        $this->assertSame(0, InvoiceArithmetic::creditNoteTax(10, null, 30, 1));
     }
 
     // Drafts ----------------------------------------------------------------------------------------------
@@ -473,6 +491,39 @@ class InvoiceIssuingTest extends TestCase
         $other = $this->westbrookDraft();
         $this->expectException(UniqueConstraintViolationException::class);
         DB::table('invoice_drafts')->where('id', $other->id)->update(['issued_invoice_id' => $first->id]);
+    }
+
+    public function test_issuing_reads_the_lock_date_and_the_invoicing_start_date_under_the_ledgers_lock(): void
+    {
+        // In the lock order: the draft, the invoice sequence, the ledger (the journal sequence's row); only then
+        // the dates that could refuse it, so a close or a start date set at the same moment cannot pass it by.
+        $draft = $this->westbrookDraft();
+        $queries = [];
+        DB::listen(static function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = [$query->sql, $query->bindings];
+        });
+
+        $this->invoices()->issue($draft);
+
+        $first = static function (Closure $matches) use (&$queries): ?int {
+            foreach ($queries as $at => [$sql, $bindings]) {
+                if ($matches(strtolower($sql), $bindings)) {
+                    return $at;
+                }
+            }
+
+            return null;
+        };
+        $draftLock = $first(static fn (string $sql): bool => str_contains($sql, 'from "invoice_drafts"') || str_contains($sql, 'from `invoice_drafts`'));
+        $invoiceSequence = $first(static fn (string $sql, array $bindings): bool => str_contains($sql, 'sequences') && in_array(DocumentNumbers::INVOICE, $bindings, true));
+        $ledger = $first(static fn (string $sql, array $bindings): bool => str_contains($sql, 'sequences') && in_array('journal', $bindings, true));
+        $startDate = $first(static fn (string $sql): bool => str_contains($sql, 'invoicing_settings'));
+        $lockDate = $first(static fn (string $sql): bool => str_contains($sql, 'lock_changes'));
+
+        $this->assertNotContains(null, [$draftLock, $invoiceSequence, $ledger, $startDate, $lockDate]);
+        $this->assertTrue($draftLock < $invoiceSequence && $invoiceSequence < $ledger, 'the draft, then the invoice sequence, then the ledger');
+        $this->assertGreaterThan($ledger, $startDate, 'the invoicing start date is read after the ledger\'s lock is held');
+        $this->assertGreaterThan($ledger, $lockDate, 'and so is the lock date');
     }
 
     public function test_a_failed_render_refuses_the_issue_and_writes_nothing(): void

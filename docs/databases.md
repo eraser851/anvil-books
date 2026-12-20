@@ -305,6 +305,8 @@ Tests that need a migrated database use the trait `Tests\Concerns\RunsOnEngines`
 
 The ledger's stress test (`tests/Feature/Ledger/LedgerStressTest.php`) makes random books from eight fixed seeds, 160 steps each. Two shell variables make it longer, for a nightly run: `ANVIL_STRESS_SEEDS` (a comma-separated list of seeds that replaces the fixed list) and `ANVIL_STRESS_STEPS` (steps for each seed). A failure prints its seed, so `ANVIL_STRESS_SEEDS=<seed>` runs it again.
 
+Invoicing's stress test (`tests/Feature/Invoicing/InvoicingStressTest.php`) makes random invoicing books from six fixed seeds, 120 steps each. `ANVIL_INVOICING_SEEDS` (a comma-separated list that replaces the fixed seeds) and `ANVIL_INVOICING_STEPS` (steps for each seed) make it longer; 1,000 steps take about a minute for each seed on SQLite. `ANVIL_INVOICING_REPORT=1` prints what each seed made. A failure prints its seed, so `ANVIL_INVOICING_SEEDS=<seed>` runs it again.
+
 `scripts/ci-local.ps1` and `scripts/ci-local.sh` run the suite on SQLite, and on MySQL and MariaDB when you set `ANVIL_CI_MYSQL_*` and `ANVIL_CI_MARIADB_*` variables. See [the local CI scripts](../scripts/README.md#local-ci-scripts).
 
 ## See also

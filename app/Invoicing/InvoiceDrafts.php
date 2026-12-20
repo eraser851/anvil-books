@@ -178,8 +178,10 @@ final class InvoiceDrafts
     /**
      * The draft as the server reads it: its lines, terms, due date, the rate in
      * force on its issue date, its figures and what would stop it issuing now.
+     * $locking reads the invoicing start date with a shared lock (Invoices::issue(),
+     * which holds the ledger's lock first).
      */
-    public function view(InvoiceDraft|int $draft): DraftView
+    public function view(InvoiceDraft|int $draft, bool $locking = false): DraftView
     {
         $draft = $draft instanceof InvoiceDraft ? $draft : InvoiceDraft::query()->findOrFail($draft);
         $contact = $draft->contact_id === null ? null : Contact::query()->find($draft->contact_id);
@@ -212,7 +214,7 @@ final class InvoiceDrafts
             dueDate: $dueDate,
             rate: $rate,
             figures: $figures,
-            refusals: $this->refusals($contact, $lines, $issueDate, $dueDate, $figures),
+            refusals: $this->refusals($contact, $lines, $issueDate, $dueDate, $figures, $locking),
         );
     }
 
@@ -264,14 +266,14 @@ final class InvoiceDrafts
      * @param  list<array<string, mixed>>  $lines
      * @return list<Refusal>
      */
-    private function refusals(?Contact $contact, array $lines, ?string $issueDate, ?string $dueDate, InvoiceFigures $figures): array
+    private function refusals(?Contact $contact, array $lines, ?string $issueDate, ?string $dueDate, InvoiceFigures $figures, bool $locking = false): array
     {
         $refusals = self::customerRefusals($contact);
 
         if ($issueDate === null) {
             $refusals[] = Refusal::of(Reasons::DATE_REQUIRED, 'The invoice needs an issue date.');
         } else {
-            array_push($refusals, ...$this->dateRefusals($issueDate));
+            array_push($refusals, ...$this->dateRefusals($issueDate, $locking));
 
             if ($dueDate !== null && $dueDate < $issueDate) {
                 $refusals[] = Refusal::of(Reasons::DUE_BEFORE_ISSUE, sprintf('The due date, %s, is before the issue date, %s.', Dates::words($dueDate), Dates::words($issueDate)));
@@ -330,12 +332,12 @@ final class InvoiceDrafts
     }
 
     /** @return list<Refusal> the lock date, the books' start and the invoicing start date */
-    private function dateRefusals(string $issueDate): array
+    private function dateRefusals(string $issueDate, bool $locking = false): array
     {
         $refusals = [];
         $through = $this->lock->closedThrough();
         $booksStart = $this->lock->booksStart();
-        $invoicingStart = $this->settings->startDate();
+        $invoicingStart = $this->settings->startDate($locking);
 
         if ($through !== null && $issueDate <= $through) {
             $refusals[] = Refusal::of(Reasons::DATE_IN_CLOSED_BOOKS, sprintf('The books are closed through %s. Date the invoice after it.', Dates::words($through)));

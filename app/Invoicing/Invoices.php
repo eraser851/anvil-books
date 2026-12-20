@@ -8,6 +8,7 @@ use App\History\Action;
 use App\History\History;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
+use App\Ledger\Numbering;
 use App\Ledger\Posting;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
@@ -72,6 +73,7 @@ final class Invoices
         private readonly DocumentNumbers $numbers,
         private readonly Posting $posting,
         private readonly InvoicePdfs $pdfs,
+        private readonly Numbering $numbering,
     ) {}
 
     /**
@@ -93,7 +95,12 @@ final class Invoices
                 throw Refused::because(Reasons::DRAFT_CHANGED_ELSEWHERE);
             }
 
-            $view = $this->drafts->view($draft);
+            // The lock date and the invoicing start date are read under the ledger's lock, taken in the lock order
+            // (the draft, the invoice sequence, the ledger), so a close or a start date set at the same moment
+            // waits for this issue or is seen by it: the very first invoice cannot pass a start date by.
+            $this->numbering->holdSequence(DocumentNumbers::INVOICE);
+            $this->numbering->holdLedger();
+            $view = $this->drafts->view($draft, locking: true);
 
             if (! $view->canIssue()) {
                 throw new Refused($view->refusals);
