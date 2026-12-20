@@ -95,7 +95,9 @@ class LedgerConcurrencyTest extends TestCase
         try {
             $this->asTheSecondWriter($do);
             $this->fail("{$what}: the second writer must wait for the first.");
-        } catch (QueryException $waited) {
+        } catch (\PDOException $waited) {
+            // A QueryException, or Laravel's DeadlockException when the wait ended inside a
+            // transaction within a transaction (a reversal posts inside its own): both are these.
             $this->assertStringContainsStringIgnoringCase('lock wait timeout', $waited->getMessage(), $what);
         }
 

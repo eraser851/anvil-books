@@ -668,6 +668,15 @@ class CreditNotesAndVoidsTest extends TestCase
         $this->assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', RequestKeys::make());
         $this->assertSame('0123abcd-0123-4567-89ab-cdef01234567', RequestKeys::asFormKey('0123abcd0123456789abcdef01234567'));
 
+        // MariaDB's uuid column refuses a version digit of 8 or above with a variant digit below 8
+        // (this key, as it stood, was refused there on December 20, 2026): the form key never has that shape.
+        $this->assertSame('d9488c32-2912-40c2-8817-3bc4c8862cd9', RequestKeys::asFormKey('d9488c32291280c208173bc4c8862cd9'));
+        $this->assertSame('ffffffff-ffff-4fff-bfff-ffffffffffff', RequestKeys::asFormKey(str_repeat('f', 32)));
+
+        for ($i = 0; $i < 200; $i++) {
+            $this->assertMatchesRegularExpression('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', RequestKeys::asFormKey(RequestKeys::make()));
+        }
+
         foreach (['', 'ABCDEF0123456789ABCDEF0123456789', str_repeat('a', 31), str_repeat('g', 32)] as $bad) {
             try {
                 app(DocumentVoids::class)->voidInvoice($invoice, '2027-02-12', 'Wrong', $bad);

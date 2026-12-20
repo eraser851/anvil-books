@@ -119,8 +119,10 @@ class InvoiceConcurrencyTest extends TestCase
         $this->assertTheSecondWriterWaits(fn () => app(Invoices::class)->issue($two->id), 'a second draft while the first holds the number');
         DB::rollBack();
 
+        // No gap in the numbers. The row's id is not promised: MySQL and MariaDB do not give
+        // back an id a rolled-back insert took, so only its order is checked.
         $second = $this->asTheSecondWriter(fn () => app(Invoices::class)->issue($two->id));
-        $this->assertSame(['INV-1045', 5], [$second->number, $second->id], 'no gap in the numbers or the ids');
+        $this->assertSame('INV-1045', $second->number, 'no gap in the numbers');
 
         // The first commits: the second takes the next number.
         $three = $this->draft();
@@ -130,7 +132,8 @@ class InvoiceConcurrencyTest extends TestCase
         DB::commit();
 
         $third = $this->asTheSecondWriter(fn () => app(Invoices::class)->issue($three->id));
-        $this->assertSame(['INV-1047', 7], [$third->number, $third->id]);
+        $this->assertSame('INV-1047', $third->number);
+        $this->assertSame(['INV-1045', 'INV-1046', 'INV-1047'], Invoice::query()->where('kind', 'invoice')->where('id', '>=', $second->id)->orderBy('id')->pluck('number')->all(), 'the ids rise with the numbers');
         $this->assertSame(['J-0112', 'J-0113', 'J-0114'], LedgerEntry::query()->where('source_type', 'invoice')->orderBy('id')->pluck('number')->all());
     }
 }

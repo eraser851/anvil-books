@@ -115,6 +115,8 @@ class VoidAndCreditNoteConcurrencyTest extends TestCase
     public function test_the_same_invoice_voided_twice_at_once_gives_one_void(): void
     {
         $this->books();
+        // The sample year has reversals of its own; the void adds one.
+        $reversals = LedgerEntry::query()->where('kind', 'reversal')->count();
 
         DB::beginTransaction();
         $first = $this->void('void');
@@ -128,7 +130,7 @@ class VoidAndCreditNoteConcurrencyTest extends TestCase
         }
 
         $this->assertSame(1, DocumentVoid::query()->count());
-        $this->assertSame(1, LedgerEntry::query()->where('kind', 'reversal')->count());
+        $this->assertSame($reversals + 1, LedgerEntry::query()->where('kind', 'reversal')->count());
     }
 
     public function test_the_same_credit_note_sent_twice_at_once_gives_one_credit_note(): void
