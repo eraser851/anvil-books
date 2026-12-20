@@ -21,6 +21,12 @@
  *   .doc-actions      what can happen next on an issued invoice: buttons, then the
  *                     words (and, for an action refused on the date, .action-off
  *                     and the reason)
+ *   .pager            the pages of a long list (a customer's open invoices, the aging's)
+ *   .aging            the aging table: a narrower figure column, seven of them
+ *   .customer-statement  a customer's statement (its dates kept on one line)
+ *
+ * Print (the one block outside the screen rules): the aging and a statement as reports
+ * print, the figures right-aligned in their columns.
  */
 
 @media screen {
@@ -514,6 +520,134 @@
     .app-shell .doc-actions .button {
       flex: 1 1 auto;
     }
+  }
+
+  /* ===== The one question before something final ===== */
+  /* Its last sentence (that it is recorded) keeps room above the buttons. */
+  .app-shell .defs + .form-actions {
+    margin-top: 20px;
+  }
+
+  /* ===== A customer's statement and the sales tax summary ===== */
+  /* A statement's dates stay on one line; the summary's definitions keep room under its tables. */
+  .app-shell .customer-statement td time {
+    white-space: nowrap;
+  }
+
+  .app-shell .table-wrap + .defs,
+  .app-shell .defs + .notice {
+    margin-top: 14px;
+  }
+
+  /* "Balance on Apr 30, 2027", under the Date column, stays on one line. */
+  .app-shell .customer-statement tfoot td.full {
+    white-space: nowrap;
+  }
+
+  /* ===== Pages of a long list ===== */
+  .app-shell .pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-top: 14px;
+  }
+
+  .app-shell .pager p {
+    margin: 0;
+    color: var(--look-muted-strong);
+    font-size: 0.875rem;
+  }
+
+  /* ===== The aging: seven figure columns ===== */
+  /* As a table only: up to 900 px its rows are labelled lists, whose cells take their grid's width. */
+  @media (min-width: 901px) {
+    .app-shell .aging :is(th, td).num {
+      width: 6.6rem;
+    }
+  }
+
+  /* At 320 px a long customer's name fits its list (Statement's "Customer"). */
+  @media (max-width: 360px) {
+    .app-shell .report-controls.panel-inset {
+      padding-inline: 10px;
+    }
+  }
+
+  /* A link in a figure's note (Home's "J-0133 to J-0140") is a target of 24 px. */
+  .app-shell .stat-note a {
+    display: inline-block;
+    padding-block: 4px;
+  }
+}
+
+/* Print: the aging and a statement print as reports do, the figures in their columns;
+   the tabs, the paging and the date form are left off (figures.css leaves off the form). */
+@media print {
+  .app-shell .subnav,
+  .app-shell .pager,
+  .app-shell .page-lead {
+    display: none;
+  }
+
+  .app-shell .amount-table {
+    width: 100%;
+    font-size: 9.5pt;
+  }
+
+  .app-shell .amount-table :is(th, td) {
+    padding: 3pt 4pt;
+    vertical-align: top;
+  }
+
+  .app-shell .amount-table :is(th, td).num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .app-shell .amount-table .total-row :is(th, td) {
+    border-top: 1pt solid var(--ink);
+    font-weight: 700;
+  }
+
+  .app-shell .statement-head {
+    margin: 0 0 10pt;
+    text-align: center;
+  }
+
+  .app-shell .statement-head p {
+    margin: 0;
+  }
+
+  .app-shell .statement-head .business {
+    font-size: 13pt;
+    font-weight: 700;
+  }
+
+  /* "Amount due" under a statement: the label at the left, the figure at the right. */
+  .app-shell .figure-rows {
+    margin: 6pt 0 0;
+  }
+
+  .app-shell .figure-rows > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12pt;
+    padding: 3pt 4pt;
+  }
+
+  .app-shell .figure-rows dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-shell .chip {
+    border: 0.75pt solid var(--ink);
+    background: none;
+    color: var(--ink);
   }
 }
 

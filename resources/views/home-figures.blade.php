@@ -12,10 +12,14 @@
       byContact      App\Ledger\Reports\ByContactReport today
       latest         the three entries posted last; totals their debits by id
       backupReminder for the owner, while backups need something
+      sales          App\Invoicing\SalesHome::on(today) once invoicing is in use, or null
+      issued         whether any invoice has been issued (carried-in ones aside)
 --}}
 
 @use('Anvil\Core\Clock')
+@use('Anvil\Core\Money')
 @use('Anvil\Ui\Icon')
+@use('App\Support\BooksIcons')
 @use('App\Http\Books\Figures')
 @use('App\Ledger\Dates')
 
@@ -28,8 +32,14 @@
 @section('heading', 'Home')
 
 @section('actions')
+    @if ($sales !== null)
+        @can('manage-sales')
+            <a class="button primary" href="{{ route('sales.drafts.create') }}">New invoice</a>
+            <a class="button secondary" href="{{ route('sales.payments.create') }}">Record a payment</a>
+        @endcan
+    @endif
     @can('post-entries')
-        <a class="button primary" href="{{ route('journal.create') }}">New journal entry</a>
+        <a @class(['button', 'primary' => $sales === null || ! (auth()->user()?->can('manage-sales') ?? false), 'secondary' => $sales !== null && (auth()->user()?->can('manage-sales') ?? false)]) href="{{ route('journal.create') }}">New journal entry</a>
     @endcan
 @endsection
 
@@ -43,6 +53,10 @@
             <div class="notice danger" role="alert"><strong>That did not work</strong> {{ $message }}</div>
         @enderror
         @include('anvil-platform::partials.backup-reminder', ['reminder' => $backupReminder])
+
+        @if ($sales !== null)
+            <p class="lock-line"><span>Owed to you <strong>{{ Figures::money(Money::ofMinor($sales['owed_minor'])) }}</strong> · Overdue <strong>{{ Figures::money(Money::ofMinor($sales['overdue_minor'])) }}</strong> · Credits <strong>{{ Figures::money(Money::ofMinor($sales['credits_minor'])) }}</strong></span></p>
+        @endif
 
         <div class="stat-strip" role="list">
             <div role="listitem"><p>{{ Icon::svg('lock', 'stat-icon') }}Closed through</p>
@@ -68,6 +82,43 @@
                 @endif
             </div>
         </div>
+
+        @if ($sales !== null && ! $issued)
+            <section class="panel empty-state" aria-label="No invoices yet">
+                {{ BooksIcons::svg('sales') }}
+                <p><strong>No invoices yet</strong></p>
+                <p>Write your first invoice: choose the customer, add lines from your items or type them, and issue it. It takes its number and goes into the books only when you issue it.</p>
+                @can('manage-sales')
+                    <div class="cluster"><a class="button primary" href="{{ route('sales.drafts.create') }}">New invoice</a><a class="button secondary" href="{{ route('sales.items') }}">Items</a></div>
+                @endcan
+            </section>
+        @endif
+
+        @if ($sales !== null && ($issued || $sales['most_overdue'] !== []))
+            <section class="panel" aria-labelledby="home-overdue">
+                <div class="panel-heading"><div><p class="eyebrow">Receivables</p><h2 id="home-overdue">Most overdue</h2></div><a class="button secondary small" href="{{ route('sales') }}">Invoices</a></div>
+                @if ($sales['most_overdue'] === [])
+                    <p>Nothing is overdue on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
+                @else
+                    <table class="amount-table rtable">
+                        <caption class="visually-hidden">The invoices most overdue on {{ Figures::words($today) }}, the longest overdue first</caption>
+                        <thead><tr><th scope="col">Invoice</th><th scope="col">Customer</th><th scope="col">Due</th><th scope="col" class="num">Days past due</th><th scope="col" class="num">Open</th></tr></thead>
+                        <tbody>
+                            @foreach ($sales['most_overdue'] as $invoice)
+                                <tr>
+                                    <td class="lead"><a class="entry-no" href="{{ route('sales.invoice', $invoice['invoice_id']) }}">{{ $invoice['number'] }}</a>@if ($invoice['carried_in']) <span class="chip">Carried in</span>@endif</td>
+                                    <td data-label="Customer"><a href="{{ route('sales.customer', $invoice['contact_id']) }}">{{ $invoice['customer'] }}</a></td>
+                                    <td data-label="Due"><time datetime="{{ $invoice['due_date'] }}">{{ Figures::short($invoice['due_date']) }}</time></td>
+                                    <td class="num" data-label="Days past due">{{ $invoice['days_past_due'] }}</td>
+                                    <td class="num" data-label="Open">{{ Money::ofMinor($invoice['open_minor'])->plain() }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+                <p class="card-foot muted small">Up to five, the longest overdue first. An invoice is <span class="term">overdue</span> from the day after its due date.@if (! $issued) A <span class="term">carried-in</span> invoice is one from before you started invoicing here, entered so it can be paid and aged. It posts nothing: your opening balances already hold it.@endif <a href="{{ route('sales.receivables') }}">Receivables and aging</a></p>
+            </section>
+        @endif
 
         <div class="grid-2">
             @foreach (['owed-to-you' => ['Receivables', 'Owed to you', $byContact->receivables, 'No one owes the business anything today.'], 'you-owe' => ['Payables', 'You owe', $byContact->payables, 'The business owes no one today.']] as $id => [$eyebrow, $heading, $part, $none])

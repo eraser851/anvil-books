@@ -26,19 +26,32 @@
  *       database with no entries, and either no chart (setup's "Import my own chart")
  *       or the fixture's chart from an earlier run (a day before the opening entry
  *       loads the chart and the contacts only).
+ *
+ *   php tests/browser/helper.php replay-invoicing
+ *       The invoicing fixture (tests/Support/LarkspurInvoicing) replayed through the
+ *       services, as the PHP tests replay it: the ledger year, the customers, items,
+ *       rates and carried-in items, then every invoice, payment, credit note, refund,
+ *       void and write-off on its own day, up to April 30, 2027. The app is marked as
+ *       set up and the owner (owner@example.test) gets the password in
+ *       ANVIL_BROWSER_PASSWORD. It refuses unless the data folder is one the browser
+ *       test made for this run (see isTheTestsDataFolder below) and its database is
+ *       empty: no person, no entry, no invoice.
  */
 
 use Anvil\Core\Clock;
 use Anvil\Platform\Backup\BackupRuns;
+use Anvil\Platform\InstallState;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithAuthentication;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Tests\Support\ReplaysLarkspurInvoicing;
 use Tests\Support\ReplaysTheLarkspurYear;
 
 require __DIR__.'/../../vendor/autoload.php';
+require __DIR__.'/test-folder.php';
 
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
@@ -148,5 +161,53 @@ if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || pr
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today>\n");
+if ($command === 'replay-invoicing') {
+    if (! isTheTestsDataFolder()) {
+        fwrite(STDERR, "replay-invoicing runs only on a data folder the browser test made for this run (tests/browser/app.cjs): the folder's .anvil-browser-test file must hold this run's ANVIL_BROWSER_TOKEN, and the database must be SQLite in that folder.\n");
+        exit(2);
+    }
+
+    $password = (string) getenv('ANVIL_BROWSER_PASSWORD');
+
+    if (strlen($password) < 12) {
+        fwrite(STDERR, "ANVIL_BROWSER_PASSWORD must hold a password of 12 characters or more.\n");
+        exit(2);
+    }
+
+    if (DB::table('users')->exists() || DB::table('ledger_entries')->exists() || DB::table('invoices')->exists()) {
+        fwrite(STDERR, "The database is not empty; replay-invoicing starts on a new one.\n");
+        exit(2);
+    }
+
+    $replay = new class($app)
+    {
+        use InteractsWithAuthentication;
+        use InteractsWithTime;
+        use ReplaysLarkspurInvoicing;
+
+        public function __construct(public $app) {}
+
+        public function run(): void
+        {
+            $this->replayLarkspurInvoicing();
+            $this->travelBack();
+        }
+    };
+    $replay->run();
+    DB::table('users')->where('id', 1)->update(['password' => Hash::make($password)]);
+    app(InstallState::class)->markInstalled();
+    // The ids the browser test opens pages by.
+    $ids = fn (string $table): array => DB::table($table)->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    echo json_encode([
+        'invoices' => DB::table('invoices')->whereNotNull('number')->orderBy('id')->pluck('id', 'number')->map(fn ($id): int => (int) $id)->all(),
+        'creditNotes' => DB::table('credit_notes')->orderBy('id')->pluck('id', 'number')->map(fn ($id): int => (int) $id)->all(),
+        'contacts' => DB::table('contacts')->orderBy('id')->pluck('id', 'name')->map(fn ($id): int => (int) $id)->all(),
+        'payments' => $ids('customer_payments'),
+        'refunds' => $ids('customer_refunds'),
+        'writeOffs' => $ids('write_offs'),
+    ], JSON_THROW_ON_ERROR)."\n";
+    exit(0);
+}
+
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing\n");
 exit(2);

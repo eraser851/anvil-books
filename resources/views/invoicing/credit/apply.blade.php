@@ -28,13 +28,13 @@
         <section class="panel empty-state" aria-label="No credit to apply">
             <p><strong>No credit to apply</strong></p>
             <p>{{ $contact->name }} has no credit on {{ Figures::words($date) }}. Credit comes from a payment kept as credit, a void that released a payment, or a credit note larger than what was owed.</p>
-            <div class="cluster"><a class="button primary" href="{{ route('sales.payments.create', ['customer' => $contact->id]) }}">Record a payment</a><a class="button secondary" href="{{ route('contacts.show', $contact) }}">Back to the customer</a></div>
+            <div class="cluster"><a class="button primary" href="{{ route('sales.payments.create', ['customer' => $contact->id]) }}">Record a payment</a><a class="button secondary" href="{{ route('sales.customer', $contact) }}">Back to the customer</a></div>
         </section>
     @elseif ($contact !== null && $open === [] && ! $problems->any())
         <section class="panel empty-state" aria-label="No open invoice">
             <p><strong>No open invoice</strong></p>
             <p>{{ \App\Ledger\Reasons::sentence(\App\Ledger\Reasons::NO_OPEN_INVOICE) }} {{ $contact->name }} has {{ Settling::words($credit) }} of credit on {{ Figures::words($date) }}: it can pay a later invoice, or be refunded.</p>
-            <div class="cluster"><a class="button primary" href="{{ route('sales.refunds.create', ['customer' => $contact->id]) }}">Refund credit</a><a class="button secondary" href="{{ route('contacts.show', $contact) }}">Back to the customer</a></div>
+            <div class="cluster"><a class="button primary" href="{{ route('sales.refunds.create', ['customer' => $contact->id]) }}">Refund credit</a><a class="button secondary" href="{{ route('sales.customer', $contact) }}">Back to the customer</a></div>
         </section>
     @else
         <p class="page-lead">Use the customer's credit to pay open invoices. Nothing posts: the money lowered receivables when it was received.</p>
@@ -90,7 +90,7 @@
                 <div class="cluster form-actions">
                     <button type="submit" class="button primary" name="action" value="apply">Apply credit</button>
                     <button type="submit" class="button secondary" name="action" value="update">Update</button>
-                    <a class="button secondary" href="{{ $contact === null ? route('sales') : route('contacts.show', $contact) }}">Cancel</a>
+                    <a class="button secondary" href="{{ $contact === null ? route('sales') : route('sales.customer', $contact) }}">Cancel</a>
                 </div>
             </form>
         </div>

@@ -121,9 +121,9 @@ class CreditController extends Controller
         $done = $this->applications->applicationsOf($applied);
         $total = array_sum(array_map(static fn (InvoiceApplication $row): int => $row->amount_minor, $done));
         $numbers = Invoice::query()->whereIn('id', array_map(static fn (InvoiceApplication $row): int => $row->invoice_id, $done) ?: [0])->orderBy('number')->pluck('number')->all();
-        $first = $done[0]->invoice_id ?? null;
 
-        return redirect()->to($first === null ? route('sales') : route('sales.invoice', $first))->with('news', [
+        // To the customer's page: credit may pay several invoices, and that page lists them all with what the customer still holds.
+        return redirect()->to($contact === null ? route('sales') : route('sales.customer', $contact))->with('news', [
             'done' => 'Credit of '.Settling::words($total).' was applied to '.implode(', ', $numbers), 'entry' => null, 'entry_id' => null, 'again' => ! $applied->wasRecentlyCreated,
         ]);
     }

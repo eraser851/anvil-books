@@ -20,6 +20,12 @@ class SalesTaxWordingTest extends TestCase
         'resources/pdf',
         'docs/sales-tax.md',
         'app/Invoicing/SalesTaxSummary.php',
+        // The screens (order step 12): the customer's page, receivables, the statement and the
+        // sales tax summary are under resources/views/invoicing; these are the rest.
+        'app/Http/Sales/SalesTaxCsv.php',
+        'app/Http/Controllers/Sales/SalesTaxController.php',
+        'resources/views/home-figures.blade.php',
+        'resources/views/books/contacts/retire-refused.blade.php',
     ];
 
     public const FORBIDDEN = [
@@ -41,6 +47,10 @@ class SalesTaxWordingTest extends TestCase
         $this->assertNotSame([], $files, 'the gate reads something');
         $this->assertContains('resources/views/invoicing/pdf/invoice.blade.php', $files, 'the invoice PDF template is read');
         $this->assertContains('resources/views/invoicing/pdf/credit-note.blade.php', $files, 'the credit note PDF template is read');
+
+        foreach (['resources/views/invoicing/tax/index.blade.php', 'resources/views/invoicing/receivables/index.blade.php', 'resources/views/invoicing/statements/show.blade.php', 'resources/views/invoicing/customers/show.blade.php', 'resources/views/home-figures.blade.php', 'app/Http/Sales/SalesTaxCsv.php'] as $screen) {
+            $this->assertContains($screen, $files, "{$screen} is read");
+        }
 
         foreach ($files as $file) {
             $found = self::forbiddenIn((string) file_get_contents(base_path($file)));

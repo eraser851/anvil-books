@@ -362,9 +362,9 @@ class SettlingScreensTest extends TestCase
 
         // Applied once, even sent twice.
         $sent = ['action' => 'apply', 'customer' => (string) $hollis, 'date' => '2027-04-30', 'key' => self::KEY, 'apply' => [$one042 => '150.00']];
-        $this->post(route('sales.credit.apply.store'), $sent)->assertRedirect(route('sales.invoice', $one042));
-        $this->assertPageSays((string) $this->get(route('sales.invoice', $one042))->getContent(), 'Credit of $150.00 was applied to 1042.');
-        $this->post(route('sales.credit.apply.store'), $sent)->assertRedirect(route('sales.invoice', $one042));
+        $this->post(route('sales.credit.apply.store'), $sent)->assertRedirect(route('sales.customer', $hollis));
+        $this->assertPageSays((string) $this->get(route('sales.customer', $hollis))->getContent(), 'Credit of $150.00 was applied to 1042.');
+        $this->post(route('sales.credit.apply.store'), $sent)->assertRedirect(route('sales.customer', $hollis));
         $this->assertSame(1, CreditApplication::query()->where('request_key', self::KEY)->count());
 
         // Westbrook: refund the credit. More than it: refused on the amount.

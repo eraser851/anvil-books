@@ -6,6 +6,7 @@ use Anvil\Core\Clock;
 use App\Contacts\Contacts;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
+use App\Invoicing\CustomerPage;
 use App\Invoicing\Customers;
 use App\Invoicing\InvoicingSettings;
 use App\Invoicing\Receivables;
@@ -14,6 +15,7 @@ use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Models\Contact;
+use App\Models\Invoice;
 use App\Models\LedgerAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,13 +27,17 @@ use Illuminate\Support\Facades\DB;
  * customer-form): the customers with what each owes, is overdue and holds as
  * credit today (Receivables, Settlements), and a customer's form: the
  * contact's details (App\Contacts\Contacts) and its invoicing terms and tax
- * exemption (App\Invoicing\Customers), saved together or not at all. A
- * customer is a contact marked as one; its own page is the contact's.
+ * exemption (App\Invoicing\Customers), saved together or not at all; and a
+ * customer's own page (App\Invoicing\CustomerPage). A customer is a contact
+ * marked as one; its details are also on the contact's page.
  */
 class CustomersController extends Controller
 {
     /** The fields of the form, by the id each has on the page. */
     private const FIELDS = ['name' => 'ct-name', 'email' => 'ct-email', 'phone' => 'ct-phone', 'address' => 'ct-address'];
+
+    /** How many open invoices the customer's page lists at once; more are on further pages. */
+    public const OPEN_PER_PAGE = 50;
 
     public function __construct(
         private readonly Contacts $contacts,
@@ -84,6 +90,44 @@ class CustomersController extends Controller
         ]);
     }
 
+    /**
+     * A customer's own page (mockups/books-0.7: customer, customer-credit):
+     * its figures today, its open invoices (OPEN_PER_PAGE to a page, the
+     * oldest due first), its latest invoices, payments, credit notes and
+     * refunds, and what can be done for it. Each row links to its document,
+     * whose page offers that document's own actions, so the rows' actions are
+     * not asked here and the page is a fixed number of queries however many
+     * invoices the customer has.
+     */
+    public function show(Request $request, Contact $contact, CustomerPage $pages): Response|RedirectResponse
+    {
+        if (! $contact->is_customer && ! Invoice::query()->where('contact_id', $contact->id)->exists()) {
+            return redirect()->route('contacts.show', $contact);
+        }
+
+        $today = Clock::date();
+        $page = $pages->on($contact->id, $today, false);
+        $open = $page['open_invoices'];
+        usort($open, static fn (array $a, array $b): int => [$a['due_date'], $a['issue_date'], $a['invoice_id']] <=> [$b['due_date'], $b['issue_date'], $b['invoice_id']]);
+        $last = max(1, (int) ceil(count($open) / self::OPEN_PER_PAGE));
+        $asked = $request->query('open');
+        $at = is_string($asked) && ctype_digit($asked) ? min(max(1, (int) $asked), $last) : 1;
+
+        return response()->view('invoicing.customers.show', [
+            'contact' => $contact,
+            'page' => $page,
+            'open' => array_slice($open, ($at - 1) * self::OPEN_PER_PAGE, self::OPEN_PER_PAGE),
+            'openCount' => count($open),
+            'openPage' => $at,
+            'openPages' => $last,
+            'perPage' => self::OPEN_PER_PAGE,
+            'listLimit' => CustomerPage::LIST_LIMIT,
+            'invoiceCount' => Invoice::query()->where('contact_id', $contact->id)->where('issue_date', '<=', $today)->count(),
+            'news' => session('news'),
+            'startDate' => $this->settings->startDate(),
+        ]);
+    }
+
     public function create(): Response
     {
         return $this->form(null, self::values(null), new Problems);
@@ -109,7 +153,7 @@ class CustomersController extends Controller
             return $this->form(null, $values, self::problems($refused->refusals()), 422);
         }
 
-        return redirect()->route('contacts.show', $contact)->with('status', "{$contact->name} is added.");
+        return redirect()->route($contact->is_customer ? 'sales.customer' : 'contacts.show', $contact)->with('status', "{$contact->name} is added.");
     }
 
     public function edit(Contact $contact): Response
@@ -151,7 +195,7 @@ class CustomersController extends Controller
             return $this->form($contact, $values, self::problems($refused->refusals()), 422);
         }
 
-        return redirect()->route('contacts.show', $contact)->with('status', 'Saved.');
+        return redirect()->route($contact->refresh()->is_customer ? 'sales.customer' : 'contacts.show', $contact)->with('status', 'Saved.');
     }
 
     /** @param array<string, mixed> $values */

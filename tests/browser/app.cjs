@@ -6,7 +6,10 @@
 // the system's temporary folder (or ANVIL_BROWSER_DATA_DIR, which must be empty and
 // outside the repository), and it is removed at the end unless --keep is given.
 // Every setting the app reads is set in the environment of the processes started
-// here, so a developer's own .env file cannot change what is tested.
+// here, so a developer's own .env file cannot change what is tested. The folder holds
+// a token new for each run (.anvil-browser-test), given only to the processes started
+// here: the invoicing fixture's replay (helper.php) and the held clock (router.php)
+// refuse any folder without it, so neither can reach a real install.
 //
 // It can also be run on its own, to look at a fresh install by hand or to take
 // pictures of it:
@@ -51,14 +54,20 @@ function makeDataFolder() {
     fs.mkdirSync(path.join(real, sub), { recursive: true });
   }
   fs.writeFileSync(path.join(real, 'database.sqlite'), '');
+  // This run's token: what only the browser test may do (helper.php replay-invoicing,
+  // router.php's clock) checks that the folder holds it and the process was given it.
+  fs.writeFileSync(path.join(real, MARKER), crypto.randomBytes(32).toString('hex'));
   return real;
 }
+
+/** The file that marks a data folder as this run's (see test-folder.php). */
+const MARKER = '.anvil-browser-test';
 
 /**
  * The environment of every process: the desktop app's settings (production, SQLite in
  * the data folder, the storage folder moved there too) plus what the test needs.
  */
-function environment(data, port) {
+function environment(data, port, today) {
   const key = 'base64:' + crypto.randomBytes(32).toString('base64');
   return {
     ...process.env,
@@ -81,7 +90,12 @@ function environment(data, port) {
     ANVIL_BACKUP_SCHEDULE: 'false',
     DB_CONNECTION: 'sqlite',
     DB_DATABASE: path.join(data, 'database.sqlite'),
-    SESSION_DRIVER: 'file',
+    ANVIL_BROWSER_TOKEN: fs.readFileSync(path.join(data, MARKER), 'utf8'),
+    // With the clock held on another day (router.php), sessions are kept in the database,
+    // whose last-activity times come from the same clock; the file driver would compare
+    // the held day with the files' real times and forget every session at once.
+    SESSION_DRIVER: today ? 'database' : 'file',
+    ANVIL_BROWSER_TODAY: today || '',
     // The rate limits keep their counts in the cache. The array cache forgets them after
     // each request, so the hundreds of page loads a minute this test makes are not
     // limited. The limits themselves have their own PHP tests.
@@ -130,18 +144,20 @@ function assertPortFree(port) {
   });
 }
 
-/** One PHP built-in server on the loopback address. */
+/** One PHP built-in server on the loopback address (with the clock held, router.php). */
 function startServer(env, port, logFile) {
   const out = fs.openSync(logFile, 'a');
-  const child = spawn(php(), ['-S', `127.0.0.1:${port}`, SERVER_PHP], { cwd: path.join(REPO, 'public'), env, stdio: ['ignore', out, out], windowsHide: true });
+  const router = env.ANVIL_BROWSER_TODAY ? path.join(__dirname, 'router.php') : SERVER_PHP;
+  const child = spawn(php(), ['-S', `127.0.0.1:${port}`, router], { cwd: path.join(REPO, 'public'), env, stdio: ['ignore', out, out], windowsHide: true });
   return { child, base: `http://127.0.0.1:${port}`, port };
 }
 
 /**
  * The app: a data folder, the migrations, and `count` servers (PHP's server answers
- * one request at a time, so each worker of the test gets its own).
+ * one request at a time, so each worker of the test gets its own). With `today`
+ * (YYYY-MM-DD) the servers hold the clock on that day (router.php).
  */
-async function start({ count = 1, port = 48180 } = {}) {
+async function start({ count = 1, port = 48180, today = null } = {}) {
   if (!fs.existsSync(path.join(REPO, 'public', 'build', 'manifest.json'))) {
     throw new Error('There is no front-end build. Run "npm run build" first.');
   }
@@ -149,7 +165,7 @@ async function start({ count = 1, port = 48180 } = {}) {
     await assertPortFree(port + i);
   }
   const data = makeDataFolder();
-  const env = environment(data, port);
+  const env = environment(data, port, today);
   artisan(env, ['migrate', '--force', '--no-interaction']);
   // The setup code, made once here as the desktop launcher does, so the servers
   // never race to make it.

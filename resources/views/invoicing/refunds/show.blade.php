@@ -49,7 +49,7 @@
         <section class="panel" aria-labelledby="facts-r{{ $refund->id }}">
             <h2 id="facts-r{{ $refund->id }}" class="visually-hidden">About refund {{ $refund->id }}</h2>
             <dl class="entry-facts">
-                <div><dt>Customer</dt><dd>@if ($contact !== null)<a href="{{ route('contacts.show', $contact) }}">{{ $customer }}</a>@endif</dd></div>
+                <div><dt>Customer</dt><dd>@if ($contact !== null)<a href="{{ route('sales.customer', $contact) }}">{{ $customer }}</a>@endif</dd></div>
                 <div><dt>Date</dt><dd><time datetime="{{ $date }}">{{ Figures::words($date) }}</time></dd></div>
                 <div><dt>Amount</dt><dd>{{ Settling::words($refund->amount_minor) }}</dd></div>
                 <div><dt>Method</dt><dd>{{ Settling::method($refund->method, $refund->reference) }}</dd></div>

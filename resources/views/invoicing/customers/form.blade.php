@@ -41,7 +41,7 @@
                 <fieldset class="field span-all"><legend class="field-label">Sales tax</legend><label class="choice"><input type="checkbox" id="ct-exempt" name="tax_exempt" value="1" @checked($values['tax_exempt'])> Tax-exempt: charge this customer no sales tax</label></fieldset>
                 <div class="field span-all"><label for="ct-exempt-note">Exemption note</label><textarea id="ct-exempt-note" name="tax_exempt_note" maxlength="200" rows="2" {!! $problems->attributesWithHelp('ct-exempt-note') !!}>{{ $values['tax_exempt_note'] }}</textarea><p class="help" id="ct-exempt-note-help">Up to 200 characters, printed on every invoice to this customer. Their taxable lines are reported as exempt sales.</p>@include('books.partials.field-error', ['id' => 'ct-exempt-note'])</div>
             </div>
-            <div class="cluster form-actions"><button type="submit" class="button primary">Save</button><a class="button secondary" href="{{ $contact === null ? route('sales.customers') : route('contacts.show', $contact) }}">Cancel</a></div>
+            <div class="cluster form-actions"><button type="submit" class="button primary">Save</button><a class="button secondary" href="{{ $contact === null ? route('sales.customers') : route('sales.customer', $contact) }}">Cancel</a></div>
         </form>
     </div>
 @endsection

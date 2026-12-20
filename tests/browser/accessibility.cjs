@@ -43,7 +43,11 @@
 // The run walks the setup wizard (checking each step on the way), finishes setup,
 // signs in as the owner (the ledger's pages empty, then with the ledger fixture posted up
 // to today by tests/browser/helper.php), then as a second person who is not the owner,
-// and last puts the app in maintenance mode for the 503 page.
+// and last puts the app in maintenance mode for the 503 page. Then a second throwaway app
+// (on the ports after the first's) has the invoicing fixture replayed into it by
+// helper.php replay-invoicing, with its clock held on April 30, 2027 (router.php), for
+// the pages about issued invoices and the reading pages of Sales ("sales, invoicing
+// fixture: ..."). Both refuse any data folder but the one made for this run.
 
 'use strict';
 
@@ -582,7 +586,7 @@ async function worker(w, sync, app) {
   await each(w, 'sales: settings, invoicing with errors', cells, async (pg) => { await go(pg, '/settings/invoicing'); return submit(pg, 'Save', { terms_days: 'soon', invoice_next: 'next' }); });
   // Settling, with customers and no invoice yet: each form, its errors and its empty states. The
   // pages about an issued document (a payment's, a credit note's, a void, a write-off, an
-  // invoice's actions) need the invoicing fixture, which this run does not load.
+  // invoice's actions) are drawn on the invoicing fixture's own app (invoicingWorker, below).
   const firstCustomer = async (pg, name) => pg.locator(`main select[name="${name}"]`).evaluate((el) => [...el.options].filter((o) => o.value !== '')[0].value);
   await each(w, 'sales: record a payment', cells, at('/sales/payments/new'));
   await each(w, 'sales: record a payment with errors', cells, async (pg) => { await go(pg, '/sales/payments/new'); return submit(pg, 'Record the payment', { date: '', amount: '1.2.3' }); });
@@ -634,6 +638,91 @@ async function worker(w, sync, app) {
   await each(w, 'error 503 (maintenance)', cells, at('/'));
   await sync();
   if (w.index === 0 && wanted('error 503')) App.artisan(app.env, ['up']);
+}
+
+/**
+ * Sales on the invoicing fixture (tests/Support/LarkspurInvoicing): a second throwaway app,
+ * replayed by tests/browser/helper.php replay-invoicing, its servers holding the clock on
+ * April 30, 2027 (router.php), the fixture's last day. The pages about issued documents:
+ * each document's page and action panel, the forms that settle and correct them (filled,
+ * refused, and at their question, which writes nothing), the customer's page, receivables,
+ * the statement, the sales tax summary and Home. Nothing here is saved: every form sent
+ * stops at a refusal or at its question.
+ */
+const INVOICING_TODAY = '2027-04-30';
+const INVOICING_PREFIX = 'sales, invoicing fixture: ';
+
+async function invoicingWorker(w, ids) {
+  const cells = CELLS.filter((_, i) => i % WORKERS === w.index);
+  const at = (p) => async (pg) => go(pg, p);
+  const inv = ids.invoices;
+  const person = ids.contacts;
+  const hollis = person['Hollis Academy of Music'];
+  const okafor = person['Tamsin Okafor'];
+  const westbrook = person['Westbrook Community Choir'];
+  const payment = ids.payments[2];
+  const voidablePayment = ids.payments[9];
+  const name = (s) => INVOICING_PREFIX + s;
+
+  await signIn(w.page, OWNER);
+  await each(w, name('home'), cells, at('/'));
+  await each(w, name('invoices'), cells, at('/sales'));
+  await each(w, name('an open invoice and its actions'), cells, at(`/sales/invoices/${inv['INV-1054']}`));
+  await each(w, name('a part-paid invoice and its actions'), cells, at(`/sales/invoices/${inv['INV-1046']}`));
+  await each(w, name('a written-off invoice and its actions'), cells, at(`/sales/invoices/${inv['INV-1053']}`));
+  await each(w, name('customer page, owes'), cells, at(`/sales/customers/${okafor}`));
+  await each(w, name('customer page, owes and holds credit'), cells, at(`/sales/customers/${hollis}`));
+  await each(w, name('customer page, nothing open'), cells, at(`/sales/customers/${westbrook}`));
+  await each(w, name('customer, retire refused'), cells, async (pg) => { await go(pg, `/contacts/${hollis}`); return submit(pg, 'Retire Hollis Academy of Music'); });
+  await each(w, name('receivables'), cells, at('/sales/receivables'));
+  await each(w, name('receivables, an earlier month end'), cells, at('/sales/receivables?date=2027-02-28'));
+  await each(w, name('receivables, a date that cannot be read'), cells, at('/sales/receivables?date=2027-02-30'));
+  await each(w, name('statement'), cells, at(`/sales/statement?customer=${westbrook}&from=2027-02-01&to=2027-04-30`));
+  await each(w, name('statement, from after to'), cells, at(`/sales/statement?customer=${hollis}&from=2027-04-30&to=2027-02-01`));
+  await each(w, name('sales tax, the quarter'), cells, at('/sales/tax?from=2027-01-01&to=2027-03-31'));
+  await each(w, name('sales tax, a month below zero'), cells, at('/sales/tax?from=2027-03-01&to=2027-03-31'));
+  await each(w, name('sales tax, a date that cannot be read'), cells, at('/sales/tax?from=soon&to=2027-03-31'));
+  await each(w, name('record a payment, from an invoice'), cells, at(`/sales/payments/new?invoice=${inv['INV-1054']}`));
+  await each(w, name('record a payment, in closed books'), cells, async (pg) => { await go(pg, `/sales/payments/new?invoice=${inv['INV-1054']}`); return submit(pg, 'Record the payment', { date: '2027-03-30' }); });
+  await each(w, name('a payment'), cells, at(`/sales/payments/${payment}`));
+  await each(w, name('void a payment'), cells, at(`/sales/payments/${voidablePayment}/void`));
+  await each(w, name('void a payment, the question'), cells, async (pg) => { await go(pg, `/sales/payments/${voidablePayment}/void`); return submit(pg, `Void payment ${voidablePayment}`, { reason: 'Recorded to the wrong customer' }); });
+  await each(w, name('apply credit'), cells, at(`/sales/credit/apply?customer=${hollis}`));
+  await each(w, name('refund credit'), cells, at(`/sales/refunds/new?customer=${hollis}`));
+  await each(w, name('refund credit, the question'), cells, async (pg) => { await go(pg, `/sales/refunds/new?customer=${hollis}`); return submit(pg, 'Record the refund', { reference: '1302' }); });
+  await each(w, name('a refund'), cells, at(`/sales/refunds/${ids.refunds[0]}`));
+  await each(w, name('void a refund'), cells, at(`/sales/refunds/${ids.refunds[0]}/void`));
+  await each(w, name('credit note'), cells, at(`/sales/invoices/${inv['INV-1054']}/credit-note`));
+  await each(w, name('credit note, larger than the invoice'), cells, async (pg) => {
+    await go(pg, `/sales/invoices/${inv['INV-1054']}/credit-note`);
+    const income = await pg.locator('main select[name="lines[1][account]"]').evaluate((el) => [...el.options].filter((o) => o.value !== '')[0].value);
+    return submit(pg, 'Issue the credit note', { reason: 'Key leads returned unused', 'lines[1][description]': 'Key leads, returned', 'lines[1][quantity]': '30', 'lines[1][unit_price]': '15.50', 'lines[1][account]': income });
+  });
+  await each(w, name('a credit note'), cells, at(`/sales/credit-notes/${ids.creditNotes['CN-0001']}`));
+  await each(w, name('a carried-in credit'), cells, at(`/sales/credit-notes/${ids.creditNotes['CI-0001']}`));
+  await each(w, name('void a credit note'), cells, at(`/sales/credit-notes/${ids.creditNotes['CN-0001']}/void`));
+  await each(w, name('write off'), cells, at(`/sales/invoices/${inv['INV-1054']}/write-off`));
+  await each(w, name('write off, the question'), cells, async (pg) => { await go(pg, `/sales/invoices/${inv['INV-1054']}/write-off`); return submit(pg, 'Write off', { reason: 'Customer moved away, no forwarding address' }); });
+  await each(w, name('undo a write-off'), cells, at(`/sales/write-offs/${ids.writeOffs[0]}/undo`));
+  await each(w, name('void an invoice'), cells, at(`/sales/invoices/${inv['INV-1054']}/void`));
+  await each(w, name('void an invoice, refused'), cells, async (pg) => { await go(pg, `/sales/invoices/${inv['INV-1047']}/void`); return submit(pg, 'Void INV-1047', { reason: 'Billed twice' }); });
+}
+
+/** A browser context and page for one worker, on one server. */
+async function makeWorker(browser, index, base, customCookie) {
+  const context = await browser.newContext({ baseURL: base, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  await context.addInitScript(() => {
+    window.__anvilCsp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__anvilCsp.push(`${e.violatedDirective} ${e.blockedURI || 'inline'}`));
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30000);
+  const w = { index, base, context, page, customCookie, look: null, log: { console: [], errors: [], failed: [] } };
+  page.on('console', (m) => { if (m.type() === 'error') w.log.console.push({ text: m.text(), url: (m.location() || {}).url || '' }); });
+  page.on('pageerror', (e) => w.log.errors.push(e.message));
+  page.on('requestfailed', (r) => { if (!/^data:/.test(r.url())) w.log.failed.push({ method: r.method(), url: r.url(), text: `${r.method()} ${new URL(r.url()).pathname} ${r.failure() ? r.failure().errorText : ''}` }); });
+  page.on('response', (r) => { if (r.request().resourceType() !== 'document' && r.status() >= 400) w.log.failed.push({ method: r.request().method(), url: r.url(), text: `${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}` }); });
+  return w;
 }
 
 function summarise(meta) {
@@ -706,29 +795,25 @@ function summarise(meta) {
   const startedAt = new Date();
   const app = await App.start({ count: WORKERS, port: PORT });
   let browser;
+  let invoicingApp = null;
   let exitCode = 1;
   try {
     const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
     browser = await chromium.launch(process.env.ANVIL_CHROME ? { executablePath: process.env.ANVIL_CHROME } : { channel: 'chrome' });
     const workers = [];
-    for (let index = 0; index < WORKERS; index++) {
-      const base = app.servers[index].base;
-      const context = await browser.newContext({ baseURL: base, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
-      await context.addInitScript(() => {
-        window.__anvilCsp = [];
-        document.addEventListener('securitypolicyviolation', (e) => window.__anvilCsp.push(`${e.violatedDirective} ${e.blockedURI || 'inline'}`));
-      });
-      const page = await context.newPage();
-      page.setDefaultTimeout(30000);
-      const w = { index, base, context, page, customCookie, look: null, log: { console: [], errors: [], failed: [] } };
-      page.on('console', (m) => { if (m.type() === 'error') w.log.console.push({ text: m.text(), url: (m.location() || {}).url || '' }); });
-      page.on('pageerror', (e) => w.log.errors.push(e.message));
-      page.on('requestfailed', (r) => { if (!/^data:/.test(r.url())) w.log.failed.push({ method: r.method(), url: r.url(), text: `${r.method()} ${new URL(r.url()).pathname} ${r.failure() ? r.failure().errorText : ''}` }); });
-      page.on('response', (r) => { if (r.request().resourceType() !== 'document' && r.status() >= 400) w.log.failed.push({ method: r.request().method(), url: r.url(), text: `${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}` }); });
-      workers.push(w);
-    }
+    for (let index = 0; index < WORKERS; index++) workers.push(await makeWorker(browser, index, app.servers[index].base, customCookie));
     const sync = barrier(WORKERS);
     await Promise.all(workers.map((w) => worker(w, sync, app)));
+
+    // Sales on the invoicing fixture, in a second throwaway app on the ports after the first's.
+    if (!PAGES || PAGES.some((p) => p.startsWith(INVOICING_PREFIX) || INVOICING_PREFIX.startsWith(p))) {
+      invoicingApp = await App.start({ count: WORKERS, port: PORT + WORKERS, today: INVOICING_TODAY });
+      const ids = JSON.parse(App.helper(invoicingApp.env, ['replay-invoicing'], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
+      const invoicingCookie = App.helper(invoicingApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
+      const invoicingWorkers = [];
+      for (let index = 0; index < WORKERS; index++) invoicingWorkers.push(await makeWorker(browser, index, invoicingApp.servers[index].base, invoicingCookie));
+      await Promise.all(invoicingWorkers.map((w) => invoicingWorker(w, ids)));
+    }
     const finishedAt = new Date();
     const pageStates = new Set(findings.map((f) => f.page)).size;
     const run = (cmd) => { try { return require('node:child_process').execFileSync('git', cmd, { cwd: App.REPO }).toString().trim(); } catch { return ''; } };
@@ -752,7 +837,8 @@ function summarise(meta) {
   } finally {
     if (browser) await browser.close();
     await App.stop({ ...app, keep: KEEP });
-    if (KEEP) console.log(`Data folder kept: ${app.data}`);
+    if (invoicingApp) await App.stop({ ...invoicingApp, keep: KEEP });
+    if (KEEP) console.log(`Data folder kept: ${app.data}${invoicingApp ? ` and ${invoicingApp.data}` : ''}`);
   }
   process.exit(exitCode);
 })().catch((error) => { console.error(error); process.exit(2); });

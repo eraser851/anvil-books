@@ -24,7 +24,7 @@
         <section class="panel empty-state" aria-label="No credit to refund">
             <p><strong>No credit to refund</strong></p>
             <p>{{ $contact->name }} has no credit on {{ Figures::words($date) }}. A refund pays back credit only: a payment kept as credit, a void that released a payment, or a credit note larger than what was owed.</p>
-            <div class="cluster"><a class="button secondary" href="{{ route('contacts.show', $contact) }}">Back to the customer</a></div>
+            <div class="cluster"><a class="button secondary" href="{{ route('sales.customer', $contact) }}">Back to the customer</a></div>
         </section>
     @else
         <p class="page-lead">A <span class="term">refund</span> pays money back to a customer out of their credit. It can't refund what is not credit.</p>
@@ -70,7 +70,7 @@
                 <div class="cluster form-actions">
                     <button type="submit" class="button primary" name="step" value="check">Record the refund</button>
                     <button type="submit" class="button secondary" name="step" value="update">Show the credit</button>
-                    <a class="button secondary" href="{{ $contact === null ? route('sales') : route('contacts.show', $contact) }}">Cancel</a>
+                    <a class="button secondary" href="{{ $contact === null ? route('sales') : route('sales.customer', $contact) }}">Cancel</a>
                 </div>
                 <p class="help">Next, one question says what will be recorded and what it posts, before anything is.</p>
             </form>

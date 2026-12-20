@@ -110,7 +110,7 @@
                                         $dated = Dates::plain((string) $note->credit_date);
                                     @endphp
                                     <tr>
-                                        <td class="lead">{{ $note->number }}</td>
+                                        <td class="lead"><a href="{{ route('sales.credit-note', $note) }}">{{ $note->number }}</a></td>
                                         <td data-label="Customer">{{ $note->bill_to_name }}</td>
                                         <td data-label="Date"><time datetime="{{ $dated }}">{{ Figures::short($dated) }}</time></td>
                                         <td data-label="Note">{{ $note->reason }}</td>

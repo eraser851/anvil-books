@@ -4,13 +4,18 @@ namespace App\Http\Controllers\Sales;
 
 use Anvil\Core\Clock;
 use App\Http\Books\Problems;
+use App\Http\Controllers\Books\JournalController;
 use App\Http\Controllers\Controller;
+use App\Http\Sales\ReadingDates;
+use App\Http\Sales\SalesTaxCsv;
 use App\Invoicing\InvoiceArithmetic;
 use App\Invoicing\InvoicingSettings;
 use App\Invoicing\SalesTaxRates;
+use App\Invoicing\SalesTaxSummary;
 use App\Ledger\Dates;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
+use App\Models\LedgerEntry;
 use App\Models\SalesTaxRate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +26,9 @@ use Illuminate\Http\Response;
  * (mockups/books-0.7: sales-tax, sales-tax-empty, sales-tax-rate). A change
  * of rate is a new rate from a date; a rate entered by mistake can be
  * removed while no invoice was issued at it. The rules are SalesTaxRates'.
+ * Under them, the summary of the tax charged for chosen dates and its check
+ * against the sales tax payable account (mockups/books-0.7: sales-tax,
+ * sales-tax-negative, sales-tax-empty).
  */
 class SalesTaxController extends Controller
 {
@@ -29,12 +37,62 @@ class SalesTaxController extends Controller
         private readonly InvoicingSettings $settings,
     ) {}
 
-    public function index(): Response
+    /**
+     * The rates, and the summary for the dates asked for (the quarter so far
+     * when none are): by rate, by month, and checked against the sales tax
+     * payable account (App\Invoicing\SalesTaxSummary). ?format=csv is the
+     * summary as a CSV (App\Http\Sales\SalesTaxCsv).
+     */
+    public function index(Request $request, SalesTaxSummary $summaries): Response
     {
+        $today = Clock::date();
+        $quarterStart = substr($today, 0, 5).str_pad((string) (intdiv((int) substr($today, 5, 2) - 1, 3) * 3 + 1), 2, '0', STR_PAD_LEFT).'-01';
+        $problems = new Problems;
+        [$from, $to] = ReadingDates::between($request, $quarterStart, $today, 'tx-from', 'tx-to', $problems);
+        $summary = null;
+        $months = [];
+
+        if ($from !== null && $to !== null) {
+            $summary = $summaries->between($from, $to);
+            $months = $summaries->byMonth($from, $to);
+
+            if ($request->query('format') === 'csv') {
+                return JournalController::csv(SalesTaxCsv::contents($summary, $months), "sales-tax-{$from}-to-{$to}.csv");
+            }
+        }
+
+        $numbers = $summary === null ? [] : array_column($summary['other_entries'], 'entry');
+
         return response()->view('invoicing.tax.index', [
             'rates' => self::rows($this->rates->all()),
             'startDate' => $this->settings->startDate(),
-        ]);
+            'summary' => $summary,
+            'months' => $months,
+            'from' => ReadingDates::shown($request, 'from', $from ?? (ReadingDates::typed($request, 'from') === null ? $quarterStart : null)),
+            'to' => ReadingDates::shown($request, 'to', $to ?? (ReadingDates::typed($request, 'to') === null ? $today : null)),
+            'title' => $summary === null ? null : self::period($from, $to),
+            'entryIds' => $numbers === [] ? [] : LedgerEntry::query()->whereIn('number', $numbers)->pluck('id', 'number')->all(),
+            'problems' => $problems,
+        ], $problems->any() ? 422 : 200);
+    }
+
+    /** "January to March 2027", "March 2027", or the two dates in words when they are not whole months. */
+    public static function period(string $from, string $to): string
+    {
+        $whole = substr($from, 8) === '01' && Dates::isMonthEnd($to);
+
+        if (! $whole) {
+            return Dates::words($from).' to '.Dates::words($to);
+        }
+
+        $first = Dates::parse($from);
+        $last = Dates::parse($to);
+
+        return match (true) {
+            substr($from, 0, 7) === substr($to, 0, 7) => $first->format('F Y'),
+            $first->year === $last->year => $first->format('F').' to '.$last->format('F Y'),
+            default => $first->format('F Y').' to '.$last->format('F Y'),
+        };
     }
 
     public function create(): Response

@@ -25,7 +25,9 @@ use App\Http\Controllers\Sales\InvoicesController;
 use App\Http\Controllers\Sales\InvoicingSettingsController;
 use App\Http\Controllers\Sales\ItemsController;
 use App\Http\Controllers\Sales\PaymentsController;
+use App\Http\Controllers\Sales\ReceivablesController;
 use App\Http\Controllers\Sales\SalesTaxController;
+use App\Http\Controllers\Sales\StatementsController;
 use App\Http\Controllers\Sales\VoidsController;
 use App\Http\Controllers\Sales\WriteOffsController;
 use Illuminate\Support\Facades\Route;
@@ -134,14 +136,19 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // Sales (the invoicing plan's section M; the approved 0.7 mockups): the invoices, a
-    // draft to issued, customers, items and sales tax rates, and Settings › Invoicing with
-    // its carried-in items. Reading asks view-books; every change asks manage-sales (and a
-    // customer's details manage-contacts too). Every change is a POST with the page's token.
+    // draft to issued, customers and a customer's page, receivables and statements, items,
+    // sales tax rates and the summary, and Settings › Invoicing with its carried-in items.
+    // Reading asks view-books; every change asks manage-sales (and a customer's details
+    // manage-contacts too). Every change is a POST with the page's token.
     Route::middleware('can:view-books')->group(function (): void {
         Route::get('/sales', [InvoicesController::class, 'index'])->name('sales');
         Route::get('/sales/invoices/{invoice}', [InvoicesController::class, 'show'])->name('sales.invoice')->whereNumber('invoice');
         Route::get('/sales/invoices/{invoice}/pdf', [InvoicesController::class, 'pdf'])->name('sales.invoice.pdf')->whereNumber('invoice');
         Route::get('/sales/customers', [CustomersController::class, 'index'])->name('sales.customers');
+        Route::get('/sales/customers/{contact}', [CustomersController::class, 'show'])->name('sales.customer')->whereNumber('contact');
+        Route::get('/sales/receivables', [ReceivablesController::class, 'index'])->name('sales.receivables');
+        Route::get('/sales/statement', [StatementsController::class, 'show'])->name('sales.statement');
+        Route::get('/sales/statement/pdf', [StatementsController::class, 'pdf'])->name('sales.statement.pdf');
         Route::get('/sales/items', [ItemsController::class, 'index'])->name('sales.items');
         Route::get('/sales/tax', [SalesTaxController::class, 'index'])->name('sales.tax');
         Route::get('/sales/payments/{payment}', [PaymentsController::class, 'show'])->name('sales.payment')->whereNumber('payment');
@@ -203,7 +210,7 @@ Route::middleware('auth')->group(function (): void {
         Route::middleware('can:manage-contacts')->group(function (): void {
             Route::get('/sales/customers/new', [CustomersController::class, 'create'])->name('sales.customers.create');
             Route::post('/sales/customers/new', [CustomersController::class, 'store'])->name('sales.customers.store');
-            Route::get('/sales/customers/{contact}', [CustomersController::class, 'edit'])->name('sales.customers.edit')->whereNumber('contact');
+            Route::get('/sales/customers/{contact}/edit', [CustomersController::class, 'edit'])->name('sales.customers.edit')->whereNumber('contact');
             Route::post('/sales/customers/{contact}', [CustomersController::class, 'update'])->name('sales.customers.update')->whereNumber('contact');
         });
     });

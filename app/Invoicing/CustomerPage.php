@@ -40,7 +40,9 @@ use App\Models\InvoiceApplication;
  * (Receivables and Settlements' grouped reads); each listed row's actions are
  * asked of their services, so the cost grows with the rows listed (at most
  * the open invoices and LIST_LIMIT of each list), never with the customer's
- * whole history.
+ * whole history. A page that does not draw the rows' actions (the customer's
+ * own page: each row links to its document, whose page offers them) asks
+ * on() without them, and then the whole page is a fixed number of queries.
  */
 final class CustomerPage
 {
@@ -74,7 +76,7 @@ final class CustomerPage
      *     actions: array<string, array{allowed: bool, refusals: list<Refusal>}>,
      * }
      */
-    public function on(int $contactId, string $date): array
+    public function on(int $contactId, string $date, bool $rowActions = true): array
     {
         Dates::require($date);
         $contact = Contact::query()->findOrFail($contactId);
@@ -88,7 +90,7 @@ final class CustomerPage
         $latest = $all;
         usort($latest, static fn (array $a, array $b): int => [$b['issue_date'], $b['invoice_id']] <=> [$a['issue_date'], $a['invoice_id']]);
         $latest = array_slice($latest, 0, self::LIST_LIMIT);
-        $withActions = fn (array $invoice): array => $invoice + ['label' => $invoice['carried_in'] ? "Invoice {$invoice['number']}" : $invoice['number'], 'actions' => $this->invoiceActions($invoice, $date)];
+        $withActions = fn (array $invoice): array => $invoice + ['label' => $invoice['carried_in'] ? "Invoice {$invoice['number']}" : $invoice['number'], 'actions' => $rowActions ? $this->invoiceActions($invoice, $date) : []];
 
         return [
             'customer' => ['contact_id' => $contact->id, 'name' => $contact->name, 'retired' => $contact->retired_at !== null, 'tax_exempt' => (bool) $contact->tax_exempt, 'tax_exempt_note' => $contact->tax_exempt_note],
@@ -100,9 +102,9 @@ final class CustomerPage
             'oldest_due' => $dues[0] ?? null,
             'open_invoices' => array_map($withActions, $open),
             'invoices' => array_map($withActions, $latest),
-            'payments' => $this->payments($contactId, $date),
-            'credit_notes' => $this->creditNotesOf($contactId, $date),
-            'refunds' => $this->refundsOf($contactId, $date),
+            'payments' => $this->payments($contactId, $date, $rowActions),
+            'credit_notes' => $this->creditNotesOf($contactId, $date, $rowActions),
+            'refunds' => $this->refundsOf($contactId, $date, $rowActions),
             'actions' => $this->pageActions($contact, $date, $open, $credit),
         ];
     }
@@ -127,7 +129,7 @@ final class CustomerPage
     }
 
     /** @return list<array<string, mixed>> the latest payments, newest first, each with what it paid and kept as credit, and its actions */
-    private function payments(int $contactId, string $date): array
+    private function payments(int $contactId, string $date, bool $rowActions): array
     {
         $payments = CustomerPayment::query()->where('contact_id', $contactId)->where('payment_date', '<=', $date)
             ->orderByDesc('payment_date')->orderByDesc('id')->limit(self::LIST_LIMIT)->get(['id', 'payment_date', 'amount_minor', 'method', 'reference']);
@@ -142,15 +144,15 @@ final class CustomerPage
             'amount_minor' => $payment->amount_minor,
             'kept_as_credit' => $payment->amount_minor - ($applied[$payment->id] ?? 0) > 0,
             'void_date' => $voids[$payment->id] ?? null,
-            'actions' => [
+            'actions' => $rowActions ? [
                 'receipt' => self::action([]),
                 'void' => self::action($this->voids->refusals(DocumentVoids::CUSTOMER_PAYMENT, $payment->id, $date)),
-            ],
+            ] : [],
         ])->values()->all();
     }
 
     /** @return list<array<string, mixed>> the latest credit notes (issued and carried in), newest first, with their actions */
-    private function creditNotesOf(int $contactId, string $date): array
+    private function creditNotesOf(int $contactId, string $date, bool $rowActions): array
     {
         $notes = CreditNote::query()->where('contact_id', $contactId)->where('credit_date', '<=', $date)
             ->orderByDesc('credit_date')->orderByDesc('id')->limit(self::LIST_LIMIT)->get(['id', 'kind', 'number', 'invoice_id', 'credit_date', 'total_minor']);
@@ -165,12 +167,12 @@ final class CustomerPage
             'date' => Dates::plain((string) $note->credit_date),
             'total_minor' => $note->total_minor,
             'void_date' => $voids[$note->id] ?? null,
-            'actions' => ['void' => self::action($this->voids->refusals(DocumentVoids::CREDIT_NOTE, $note->id, $date))],
+            'actions' => $rowActions ? ['void' => self::action($this->voids->refusals(DocumentVoids::CREDIT_NOTE, $note->id, $date))] : [],
         ])->values()->all();
     }
 
     /** @return list<array<string, mixed>> the latest refunds, newest first, with their actions */
-    private function refundsOf(int $contactId, string $date): array
+    private function refundsOf(int $contactId, string $date, bool $rowActions): array
     {
         $refunds = CustomerRefund::query()->where('contact_id', $contactId)->where('refund_date', '<=', $date)
             ->orderByDesc('refund_date')->orderByDesc('id')->limit(self::LIST_LIMIT)->get(['id', 'refund_date', 'amount_minor', 'method', 'reference']);
@@ -183,7 +185,7 @@ final class CustomerPage
             'method_and_reference' => substr(SettlementForms::methodAndReference($refund->method, $refund->reference), 2),
             'amount_minor' => $refund->amount_minor,
             'void_date' => $voids[$refund->id] ?? null,
-            'actions' => ['void' => self::action($this->voids->refusals(DocumentVoids::CUSTOMER_REFUND, $refund->id, $date))],
+            'actions' => $rowActions ? ['void' => self::action($this->voids->refusals(DocumentVoids::CUSTOMER_REFUND, $refund->id, $date))] : [],
         ])->values()->all();
     }
 

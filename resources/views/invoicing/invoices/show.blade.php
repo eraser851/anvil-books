@@ -99,7 +99,7 @@
         <section class="panel" aria-labelledby="facts-{{ $key }}">
             <h2 id="facts-{{ $key }}" class="visually-hidden">About {{ $number }}</h2>
             <dl class="entry-facts">
-                <div><dt>Customer</dt><dd>@if ($contact !== null)<a href="{{ route('contacts.show', $contact) }}">{{ $invoice->bill_to_name }}</a>@else{{ $invoice->bill_to_name }}@endif</dd></div>
+                <div><dt>Customer</dt><dd>@if ($contact !== null)<a href="{{ route('sales.customer', $contact) }}">{{ $invoice->bill_to_name }}</a>@else{{ $invoice->bill_to_name }}@endif</dd></div>
                 @if ($carriedIn)
                     <div><dt>Old number</dt><dd>{{ $number }}</dd></div>
                 @endif

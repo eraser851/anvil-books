@@ -291,7 +291,10 @@ class PaymentsController extends Controller
                 $fieldText = $refusal->reason === Reasons::APPLICATION_OVER_OPEN_BALANCE && isset($open[$row['invoice_id']])
                     ? sprintf('More than the open balance, %s, by %s.', Money::ofMinor($open[$row['invoice_id']])->format(), Money::ofMinor(max(0, $row['amount_minor'] - $open[$row['invoice_id']]))->format())
                     : null;
-                $problems->add($refusal->sentence, "a-{$row['invoice_id']}", $fieldText, null, $refusal->line);
+                // An invoice not open on the date chosen (issued after it, say) has no row on
+                // the form drawn for that date: the sentence goes on the date instead.
+                $listed = ! (ctype_digit($form['customer']) && Dates::isDate($form['date'])) || isset($open[$row['invoice_id']]);
+                $problems->add($refusal->sentence, $listed ? "a-{$row['invoice_id']}" : 'p-date', $fieldText, null, $listed ? $refusal->line : null);
 
                 continue;
             }

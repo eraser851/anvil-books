@@ -55,7 +55,7 @@
         <section class="panel" aria-labelledby="facts-p{{ $payment->id }}">
             <h2 id="facts-p{{ $payment->id }}" class="visually-hidden">About payment {{ $payment->id }}</h2>
             <dl class="entry-facts">
-                <div><dt>Customer</dt><dd>@if ($contact !== null)<a href="{{ route('contacts.show', $contact) }}">{{ $customer }}</a>@endif</dd></div>
+                <div><dt>Customer</dt><dd>@if ($contact !== null)<a href="{{ route('sales.customer', $contact) }}">{{ $customer }}</a>@endif</dd></div>
                 <div><dt>Date received</dt><dd><time datetime="{{ $date }}">{{ Figures::words($date) }}</time></dd></div>
                 <div><dt>Amount</dt><dd>{{ Settling::words($payment->amount_minor) }}</dd></div>
                 <div><dt>Method</dt><dd>{{ Settling::method($payment->method, $payment->reference) }}</dd></div>

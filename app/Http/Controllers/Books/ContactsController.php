@@ -90,9 +90,14 @@ class ContactsController extends Controller
         return redirect()->route('contacts.show', $contact)->with('status', 'Saved.');
     }
 
-    public function retire(Contact $contact): RedirectResponse
+    public function retire(Contact $contact): RedirectResponse|Response
     {
-        $this->contacts->retire($contact);
+        try {
+            $this->contacts->retire($contact);
+        } catch (Refused $refused) {
+            // A customer that owes or holds credit (mockups/books-0.7, customer-retire-refused).
+            return response()->view('books.contacts.retire-refused', ['contact' => $contact, 'refused' => $refused], 422);
+        }
 
         return redirect()->route('contacts.show', $contact)->with('status', "{$contact->name} is retired: no longer offered on new lines.");
     }

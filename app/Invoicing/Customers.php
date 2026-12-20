@@ -2,6 +2,7 @@
 
 namespace App\Invoicing;
 
+use Anvil\Core\Money;
 use App\History\Action;
 use App\History\History;
 use App\Ledger\Dates;
@@ -9,6 +10,13 @@ use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Models\Contact;
+use App\Models\CreditNote;
+use App\Models\CustomerPayment;
+use App\Models\CustomerRefund;
+use App\Models\DocumentVoid;
+use App\Models\Invoice;
+use App\Models\InvoiceApplication;
+use App\Models\WriteOff;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,6 +32,10 @@ use Illuminate\Support\Facades\DB;
  * longer than 200 characters (too_long), and a note on a customer that is not
  * exempt (note_without_exemption: clear the note when the exemption ends).
  * A retired customer's fields can still change: it stays on every report.
+ *
+ * Retiring a customer is App\Contacts\Contacts'; it asks retireRefusals()
+ * first, and a customer that owes something or holds credit is not retired
+ * (customer_has_balance).
  *
  * Each change is one transaction and one history line (customer.changed,
  * only what changed); nothing changed, nothing written.
@@ -72,6 +84,93 @@ final class Customers
 
             return $contact;
         });
+    }
+
+    /**
+     * Why a customer may not be retired on a date (section M, "Retire with a
+     * balance refused"): it owes something on its invoices, or holds credit.
+     * Read on the date and, when one of its documents or applications is
+     * dated later, on the latest such date too, so a balance waiting in a
+     * later document still holds it back. One refusal (customer_has_balance)
+     * that names what is owed, on which invoices, and the credit. A contact
+     * that never had an invoice or credit has nothing to settle; what the
+     * ledger alone holds for it (a journal line before invoicing started) is
+     * the ledger's, and does not hold it back here.
+     *
+     * @return list<Refusal>
+     */
+    public function retireRefusals(Contact $contact, string $date): array
+    {
+        Dates::require($date);
+        $receivables = app(Receivables::class);
+        $settlements = app(Settlements::class);
+
+        foreach (array_unique([$date, max($date, $this->latestDate($contact->id))]) as $on) {
+            $open = array_values(array_filter($receivables->invoicesOn($on, $contact->id), static fn (array $invoice): bool => $invoice['open_minor'] !== 0));
+            $owed = array_sum(array_column($open, 'open_minor'));
+            $credit = (int) ($settlements->creditsOn($on, [$contact->id])[$contact->id] ?? 0);
+
+            if ($owed === 0 && $credit === 0) {
+                continue;
+            }
+
+            $said = [];
+
+            if ($owed !== 0) {
+                $said[] = sprintf('It owes %s on %s, on %s.', Money::ofMinor($owed)->formatUnsigned(), Dates::words($on), self::invoiceList($open));
+            }
+
+            if ($credit !== 0) {
+                $said[] = sprintf($owed === 0 ? 'It holds %s of credit on %s.' : 'It holds %s of credit too.', Money::ofMinor($credit)->formatUnsigned(), Dates::words($on));
+            }
+
+            $then = match (true) {
+                $owed !== 0 && $credit !== 0 => 'Apply its credit or refund it, record its payments, or write off what can\'t be collected, then retire it.',
+                $owed !== 0 => 'Record its payments, or write off what can\'t be collected, then retire it.',
+                default => 'Apply the credit to an invoice or refund it, then retire it.',
+            };
+
+            return [Refusal::of(Reasons::CUSTOMER_HAS_BALANCE, "{$contact->name} wasn't retired. ".implode(' ', $said).' '.$then)];
+        }
+
+        return [];
+    }
+
+    /** "invoice 1042 and INV-1046": up to three, then how many more; a carried-in invoice's old number is called an invoice. @param list<array<string, mixed>> $open */
+    private static function invoiceList(array $open): string
+    {
+        usort($open, static fn (array $a, array $b): int => [$a['issue_date'], $a['invoice_id']] <=> [$b['issue_date'], $b['invoice_id']]);
+        $names = array_map(static fn (array $invoice): string => $invoice['carried_in'] ? "invoice {$invoice['number']}" : (string) $invoice['number'], $open);
+        $more = count($names) - 3;
+
+        if ($more > 0) {
+            return implode(', ', array_slice($names, 0, 3)).' and '.$more.' more';
+        }
+
+        return count($names) === 1 ? $names[0] : implode(', ', array_slice($names, 0, -1)).' and '.end($names);
+    }
+
+    /** The latest date among the customer's documents, applications, write-offs and voids, or the earliest possible date when it has none. */
+    private function latestDate(int $contactId): string
+    {
+        $invoiceIds = Invoice::query()->where('contact_id', $contactId)->pluck('id')->all() ?: [0];
+        $dates = [
+            Invoice::query()->where('contact_id', $contactId)->max('issue_date'),
+            CustomerPayment::query()->where('contact_id', $contactId)->max('payment_date'),
+            CreditNote::query()->where('contact_id', $contactId)->max('credit_date'),
+            CustomerRefund::query()->where('contact_id', $contactId)->max('refund_date'),
+            InvoiceApplication::query()->whereIn('invoice_id', $invoiceIds)->max('applied_date'),
+            WriteOff::query()->whereIn('invoice_id', $invoiceIds)->max('write_off_date'),
+            DocumentVoid::query()->where(static function ($query) use ($contactId, $invoiceIds): void {
+                $query->where(static fn ($q) => $q->where('document_type', DocumentVoids::INVOICE)->whereIn('document_id', $invoiceIds))
+                    ->orWhere(static fn ($q) => $q->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->whereIn('document_id', CustomerPayment::query()->where('contact_id', $contactId)->select('id')))
+                    ->orWhere(static fn ($q) => $q->where('document_type', DocumentVoids::CREDIT_NOTE)->whereIn('document_id', CreditNote::query()->where('contact_id', $contactId)->select('id')))
+                    ->orWhere(static fn ($q) => $q->where('document_type', DocumentVoids::CUSTOMER_REFUND)->whereIn('document_id', CustomerRefund::query()->where('contact_id', $contactId)->select('id')));
+            })->max('void_date'),
+        ];
+        $dates = array_map(static fn (mixed $date): string => Dates::plain((string) $date), array_filter($dates, static fn (mixed $date): bool => $date !== null && $date !== ''));
+
+        return $dates === [] ? '0001-01-01' : max($dates);
     }
 
     /** The customer's payment terms in days: its own, or the install's default. */

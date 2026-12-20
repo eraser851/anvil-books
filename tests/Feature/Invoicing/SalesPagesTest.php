@@ -54,6 +54,10 @@ class SalesPagesTest extends TestCase
             route('sales.customers'),
             route('sales.customers.create'),
             route('sales.customers.edit', $contact),
+            route('sales.customer', $contact),
+            route('sales.receivables'),
+            route('sales.statement'),
+            route('sales.statement', ['customer' => $contact->id, 'from' => '2027-02-01', 'to' => '2027-04-30']),
             route('sales.items'),
             route('sales.items.create'),
             route('sales.items.edit', $item),
@@ -72,7 +76,6 @@ class SalesPagesTest extends TestCase
         foreach ($urls as $url) {
             $html = (string) $this->get($url)->assertOk()->getContent();
             $this->assertStrictMarkup($html, $url);
-            $this->assertStringNotContainsString('/sales/receivables', $html, "{$url} links to no Receivables page, which does not exist");
         }
     }
 
@@ -191,12 +194,13 @@ class SalesPagesTest extends TestCase
             ['Westbrook Community Choir', '0.00', '0.00', '0.00', 'Nothing open'],
         ], $this->tableRows($html, 'Customers and what each owes'));
         $this->assertSame([['Totals', '913.36', '714.80', '150.00', '']], $this->tableRows($html, 'Customers and what each owes', 'tfoot'));
-        $this->assertStringContainsString('href="'.route('contacts.show', $this->customerIds['hollis']).'"', $html);
+        $this->assertStringContainsString('href="'.route('sales.customer', $this->customerIds['hollis']).'"', $html);
 
-        // The customer's own page (the contact's) shows its invoicing and leads to its form.
+        // The contact's page shows its invoicing, leads to its form and to the customer's own page.
         $contact = (string) $this->get(route('contacts.show', $this->customerIds['hollis']))->assertOk()->getContent();
         $this->assertPageSays($contact, 'Invoicing', 'Tax-exempt', 'Exemption certificate on file, January 2027');
         $this->assertStringContainsString('href="'.route('sales.customers.edit', $this->customerIds['hollis']).'"', $contact);
+        $this->assertStringContainsString('href="'.route('sales.customer', $this->customerIds['hollis']).'"', $contact);
     }
 
     public function test_items_and_sales_tax_rates_are_listed_as_entered(): void
@@ -250,7 +254,7 @@ class SalesPagesTest extends TestCase
     public function test_every_sales_route_names_a_gate_and_someone_other_than_the_owner_gets_403(): void
     {
         $routes = self::salesRoutes();
-        $this->assertCount(56, $routes);
+        $this->assertCount(60, $routes);
 
         foreach ($routes as $route) {
             $middleware = $route->gatherMiddleware();

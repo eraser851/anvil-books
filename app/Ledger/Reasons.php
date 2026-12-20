@@ -362,6 +362,11 @@ final class Reasons
     /** Another carried-in invoice has that old number. */
     public const OLD_NUMBER_USED = 'old_number_used';
 
+    // The screens (the invoicing plan's order step 12, section M: "Retire with a balance refused").
+
+    /** A customer that owes something on its invoices, or holds credit, is not retired. */
+    public const CUSTOMER_HAS_BALANCE = 'customer_has_balance';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -477,6 +482,7 @@ final class Reasons
         self::CARRIED_IN_NOT_BEFORE_START => 'A carried-in item is dated before the invoicing start date.',
         self::OLD_NUMBER_REQUIRED => 'Give the invoice\'s number in the old books.',
         self::OLD_NUMBER_USED => 'Another carried-in invoice has that number.',
+        self::CUSTOMER_HAS_BALANCE => 'The customer wasn\'t retired: it owes something or holds credit. Settle its invoices and its credit, then retire it.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

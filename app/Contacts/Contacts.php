@@ -5,6 +5,7 @@ namespace App\Contacts;
 use Anvil\Core\Clock;
 use App\History\Action;
 use App\History\History;
+use App\Invoicing\Customers;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
@@ -23,7 +24,9 @@ use Illuminate\Support\Facades\DB;
  * Mutual a customer, a vendor or both."), a field longer than its column
  * (too_long). A retired contact stays on every line and report, and posting
  * may still name it (order step 7); retiring only takes it out of the lists
- * a person picks from, so it is never refused.
+ * a person picks from. It is refused for one thing only: a customer that
+ * owes something on its invoices or holds credit (customer_has_balance; the
+ * invoicing plan's section M).
  *
  * Each write is one history line. Each method joins the caller's transaction
  * when one is open.
@@ -34,6 +37,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class Contacts
 {
+    public function __construct(private readonly Customers $customers) {}
+
     /** Each text field and the most characters it holds. */
     public const LIMITS = ['name' => 200, 'email' => 255, 'phone' => 40, 'address' => 2000, 'note' => 2000];
 
@@ -86,7 +91,14 @@ final class Contacts
         });
     }
 
-    /** Retire a contact: it leaves the lists a person picks from. A retired contact is left as it is. */
+    /**
+     * Retire a contact: it leaves the lists a person picks from. A retired
+     * contact is left as it is. A customer that owes something on its
+     * invoices or holds credit today is not retired (customer_has_balance;
+     * App\Invoicing\Customers::retireRefusals() says what it owes and holds).
+     *
+     * @throws Refused nothing was written
+     */
     public function retire(Contact|int $contact): Contact
     {
         return DB::transaction(function () use ($contact): Contact {
@@ -94,6 +106,12 @@ final class Contacts
 
             if ($contact->retired_at !== null) {
                 return $contact;
+            }
+
+            $refusals = $this->customers->retireRefusals($contact, Clock::date());
+
+            if ($refusals !== []) {
+                throw new Refused($refusals);
             }
 
             $contact->forceFill(['retired_at' => Clock::utc()])->save();

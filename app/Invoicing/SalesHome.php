@@ -35,7 +35,7 @@ final class SalesHome
      * @return array{
      *     date: string, owed_minor: int, overdue_minor: int, overdue_count: int, credits_minor: int,
      *     receivables_minor: int, difference_minor: int,
-     *     most_overdue: list<array{invoice_id: int, number: string, label: string, carried_in: bool, customer: string, due_date: string, days_past_due: int, open_minor: int}>,
+     *     most_overdue: list<array{invoice_id: int, number: string, label: string, carried_in: bool, contact_id: int, customer: string, due_date: string, days_past_due: int, open_minor: int}>,
      *     closed_through: string|null,
      * }
      */
@@ -61,6 +61,7 @@ final class SalesHome
                 'number' => $invoice['number'],
                 'label' => $invoice['carried_in'] ? "Invoice {$invoice['number']}" : $invoice['number'],
                 'carried_in' => $invoice['carried_in'],
+                'contact_id' => $invoice['contact_id'],
                 'customer' => (string) ($names[$invoice['contact_id']] ?? ''),
                 'due_date' => $invoice['due_date'],
                 'days_past_due' => $invoice['days_past_due'],

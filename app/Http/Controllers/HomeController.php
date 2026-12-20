@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
 use Anvil\Platform\Backup\KeyCopy;
+use App\Invoicing\InvoicingSettings;
+use App\Invoicing\SalesHome;
 use App\Ledger\Balances;
 use App\Ledger\FiscalYear;
 use App\Ledger\LedgerCheckRecord;
 use App\Ledger\Lock;
 use App\Ledger\Reports\ByContact;
+use App\Models\Invoice;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\LockChange;
@@ -30,6 +33,8 @@ use Illuminate\Support\Facades\Gate;
  * date, the entries dated this month, the first bank account's balance, the
  * ledger check's last result, who owes the business and whom it owes, and
  * the latest entries. Every figure is read from the ledger's own services.
+ * Once invoicing is in use, its sales panel too (mockups/books-0.7, home and
+ * home-first): owed, overdue and credits, and the most overdue invoices.
  *
  * The owner (and no one else) is reminded here about backups until they are
  * set up: no backup key yet, or a key file whose copy has not been confirmed
@@ -116,6 +121,25 @@ class HomeController extends Controller
             'byContact' => app(ByContact::class)->on($today),
             'latest' => $latest,
             'totals' => $totals,
+        ] + $this->sales($today);
+    }
+
+    /**
+     * Home's sales panel (mockups/books-0.7: home, home-first), once invoicing
+     * is in use (a start date set, or an invoice carried in): owed to you,
+     * overdue and credits on one line, and the five most overdue invoices
+     * (App\Invoicing\SalesHome); before the first issued invoice, "No
+     * invoices yet". Only ever drawn for someone who may view the books.
+     *
+     * @return array{sales: array<string, mixed>|null, issued: bool}
+     */
+    private function sales(string $today): array
+    {
+        $inUse = app(InvoicingSettings::class)->startDate() !== null || Invoice::query()->exists();
+
+        return [
+            'sales' => $inUse ? app(SalesHome::class)->on($today) : null,
+            'issued' => $inUse && Invoice::query()->where('kind', 'invoice')->exists(),
         ];
     }
 

@@ -63,7 +63,7 @@
         <section class="panel" aria-labelledby="facts-cn">
             <h2 id="facts-cn" class="visually-hidden">About {{ $number }}</h2>
             <dl class="entry-facts">
-                <div><dt>Customer</dt><dd>@if ($contact !== null)<a href="{{ route('contacts.show', $contact) }}">{{ $note->bill_to_name }}</a>@else{{ $note->bill_to_name }}@endif</dd></div>
+                <div><dt>Customer</dt><dd>@if ($contact !== null)<a href="{{ route('sales.customer', $contact) }}">{{ $note->bill_to_name }}</a>@else{{ $note->bill_to_name }}@endif</dd></div>
                 @if ($invoice !== null)<div><dt>On invoice</dt><dd><a class="entry-no" href="{{ route('sales.invoice', $invoice) }}">{{ $invoice->number }}</a></dd></div>@endif
                 <div><dt>Date</dt><dd><time datetime="{{ $date }}">{{ Figures::words($date) }}</time></dd></div>
                 @if ($note->reason !== null && $note->reason !== '')<div><dt>Reason</dt><dd>{{ $note->reason }}</dd></div>@endif

@@ -39,7 +39,7 @@
                     @foreach ($customers as $customer)
                         @php($row = $figures[$customer->id])
                         <tr>
-                            <td class="lead"><a href="{{ route('contacts.show', $customer) }}">{{ $customer->name }}</a>@if ($customer->tax_exempt) <span class="chip accent">Tax-exempt</span>@endif @if ($customer->retired_at !== null)<span class="chip warn">Retired</span>@endif</td>
+                            <td class="lead"><a href="{{ route('sales.customer', $customer) }}">{{ $customer->name }}</a>@if ($customer->tax_exempt) <span class="chip accent">Tax-exempt</span>@endif @if ($customer->retired_at !== null)<span class="chip warn">Retired</span>@endif</td>
                             <td class="num" data-label="Owed">{{ $plain($row['owed']) }}</td>
                             <td class="num" data-label="Overdue">{{ $plain($row['overdue']) }}</td>
                             <td class="num" data-label="Credit">{{ $plain($row['credit']) }}</td>

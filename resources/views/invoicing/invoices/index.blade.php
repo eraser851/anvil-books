@@ -79,7 +79,7 @@
                                         <a class="entry-no" href="{{ route('sales.invoice', $row['invoice_id']) }}">{{ $row['number'] }}</a>@if ($row['carried_in']) <span class="chip">Carried in</span>@endif
                                     @endif
                                 </td>
-                                <td data-label="Customer">@if ($name === null)<span class="muted-cell">No customer yet</span>@else<a href="{{ route('contacts.show', $row['contact_id']) }}">{{ $name }}</a>@endif</td>
+                                <td data-label="Customer">@if ($name === null)<span class="muted-cell">No customer yet</span>@else<a href="{{ route('sales.customer', $row['contact_id']) }}">{{ $name }}</a>@endif</td>
                                 <td data-label="Issued">@if ($row['issue_date'] !== null)<time datetime="{{ $row['issue_date'] }}">{{ Figures::short($row['issue_date']) }}</time>@else<span class="muted-cell">No date yet</span>@endif</td>
                                 <td data-label="Due">@if ($row['due_date'] !== null)<time datetime="{{ $row['due_date'] }}">{{ Figures::short($row['due_date']) }}</time>@endif</td>
                                 <td class="num" data-label="Total">@if ($row['total_minor'] !== null){{ $money($row['total_minor']) }}@else<span class="muted-cell">Not worked out</span>@endif</td>
