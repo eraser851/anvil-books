@@ -278,9 +278,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && github.event_name != 'push' && (github.event_name != 'schedule' || needs.changes.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
-    # 20 minutes; 60 for the nightly's PHP 8.4 database legs, which also run the longer
-    # generated books (the last two steps below).
-    timeout-minutes: ${{ (github.event_name == 'schedule' && matrix.php == '8.4' && matrix.database != 'sqlite') && 60 || 20 }}
+    # 20 minutes on SQLite. 60 on the MySQL and MariaDB legs: in the nightly of December 20,
+    # 2026, with invoicing's tests in the suite, the MariaDB legs were within a dozen test
+    # classes of the end when they were stopped at 20 minutes, and the MySQL legs were about
+    # two thirds through. 90 for the nightly's PHP 8.4 database legs, which also run the
+    # longer generated books (the last two steps below).
+    timeout-minutes: ${{ matrix.database == 'sqlite' && 20 || ((github.event_name == 'schedule' && matrix.php == '8.4') && 90 || 60) }}
 
     strategy:
       fail-fast: false

@@ -119,10 +119,12 @@ A newer run of the same kind for the same branch or pull request cancels the one
 | Before: a push to `main` | checks (20), six test legs (6 × 20), the whole browser test (45; 32 on record) | 185 minutes |
 | Before: a push to a branch with a pull request | the same, twice: once for the push, once for the pull request (the browser test as its sample) | about 370 minutes |
 | Now: a push to `main` | checks (20) | 20 minutes |
-| Now: a pull request | checks (20), five test legs (5 × 20), the browser test's sample (45), the sign-off check (5) | 170 minutes |
-| Now: nightly, when `main` changed that day | the small `changes` job (5), checks (20), three test legs (3 × 20), the two PHP 8.4 database legs with the longer generated books (2 × 60) | 205 minutes |
+| Now: a pull request | checks (20), the SQLite test leg (20), four MySQL and MariaDB test legs (4 × 60), the browser test's sample (45), the sign-off check (5) | 330 minutes |
+| Now: nightly, when `main` changed that day | the small `changes` job (5), checks (20), the SQLite test leg (20), the two PHP 8.3 database legs (2 × 60), the two PHP 8.4 database legs with the longer generated books (2 × 90) | 345 minutes |
 | Now: nightly, when `main` did not change | the small `changes` job (5) | 5 minutes |
-| Now: by hand | checks (20), five test legs (5 × 20), the browser test's sample (45); with the box ticked, the whole browser test instead (120) | 165 minutes, or 240 |
-| Now: before a release | checks (20), five test legs (5 × 20), the whole browser test (120) | 240 minutes |
+| Now: by hand | checks (20), the SQLite test leg (20), four MySQL and MariaDB test legs (4 × 60), the browser test's sample (45); with the box ticked, the whole browser test instead (120) | 325 minutes, or 400 |
+| Now: before a release | checks (20), the SQLite test leg (20), four MySQL and MariaDB test legs (4 × 60), the whole browser test (120) | 400 minutes |
+
+The MySQL and MariaDB legs' limit went from 20 to 60 minutes on December 20, 2026 (90 for the nightly's two PHP 8.4 legs): with invoicing's tests in the suite, that day's nightly was stopped at 20 minutes on all four, the MariaDB legs within a dozen test classes of the end (about 19 minutes in) and the MySQL legs about two thirds through. These are limits, not what a run costs: a MariaDB leg should take a little over 20 minutes; how long a MySQL leg takes is not known yet, because none has finished.
 
 See also: [CHANGELOG](../CHANGELOG.md), [updates](updates.md), [upgrading](upgrade.md), [SECURITY](../SECURITY.md), [the desktop build](../packages/platform/desktop/README.md#the-install-paths-04).
