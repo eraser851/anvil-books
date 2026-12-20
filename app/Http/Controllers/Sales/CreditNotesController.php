@@ -136,6 +136,7 @@ class CreditNotesController extends Controller
         return response()->view('invoicing.credit-notes.show', [
             'note' => $creditNote,
             'carriedIn' => $carriedIn,
+            'inClosedBooks' => ($closedThrough = $this->lock->closedThrough()) !== null && Dates::plain((string) $creditNote->credit_date) <= $closedThrough,
             'contact' => Contact::query()->find($creditNote->contact_id),
             'invoice' => $creditNote->invoice_id === null ? null : Invoice::query()->find($creditNote->invoice_id),
             'lines' => $carriedIn ? collect() : CreditNoteLine::query()->where('credit_note_id', $creditNote->id)->orderBy('line_no')->get(),

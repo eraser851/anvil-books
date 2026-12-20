@@ -1,10 +1,10 @@
 # Databases
 
-Status: partly built. The database scaffold, the ledger's tables and invoicing's tables exist. The suite as it stood before the ledger passed on SQLite, MySQL 8.0 and MariaDB 11.8, on a developer machine (October 16, 2026) and in CI's nightly run on GitHub. The ledger's and invoicing's tests, and the guard pack, have been run on SQLite only: never on a MySQL or MariaDB server.
+Status: partly built. The database scaffold, the ledger's tables and invoicing's tables exist. The suite as it stood before the ledger passed on SQLite, MySQL 8.0 and MariaDB 11.8, on a developer machine (October 16, 2026) and in CI's nightly run on GitHub. The ledger's tests and the guard pack ran on MySQL 8.0 and MariaDB 11.8 once, in CI's nightly run of December 19, 2026, and failed on faults in two tests and in the CI set-up; those are corrected and have not run on a server again. Invoicing's tests are not yet run on MySQL or MariaDB.
 
 Anvil Books runs on three databases. **SQLite** is the default: it is a single file on your computer and needs no server, and it suits one person on one machine. **MySQL 8** and **MariaDB 11.8** are database servers, and they are the recommended choice for web hosting and for several people using one install. Other databases are not part of the plan for the first full release.
 
-This page describes what exists today in the repository, and what has and has not been checked. The ledger's tables exist (see [the ledger's tables](#the-ledgers-tables)); services post to them and report from them, and the ledger's pages (December 2026, unreleased) post through those services: see [accounting](accounting.md). The pages have been tested on SQLite only, not on MySQL or MariaDB. Anvil's other table records the schema fingerprint, described below.
+This page describes what exists today in the repository, and what has and has not been checked. The ledger's tables exist (see [the ledger's tables](#the-ledgers-tables)); services post to them and report from them, and the ledger's pages (December 2026, unreleased) post through those services: see [accounting](accounting.md). Invoicing's tables exist too (see [invoicing's tables](#invoicings-tables)), with its pages: see [invoicing](invoicing.md). The pages have been tested on SQLite and have not yet passed on MySQL or MariaDB. Anvil's other table records the schema fingerprint, described below.
 
 ## What exists, and what has been checked
 
@@ -12,9 +12,9 @@ This page describes what exists today in the repository, and what has and has no
 |---|---|---|---|
 | Portable migrations | Laravel schema-builder migrations only, with a test that rejects raw SQL | Yes | No |
 | Schema fingerprint | A hash of the live database layout, an expected copy committed in the repository, and a command to compare them | Yes | No |
-| Ledger tables | The tables of the ledger, its chart and contacts, journal drafts, the lock and the history, with a test that the whole sample year fits them and travels through a backup and an export | Yes | No: those tests are written for CI's nightly server legs and have never been run on a server |
-| Invoicing tables | The tables of invoicing (items, sales tax rates, invoices, drafts, credit notes, payments, refunds, write-offs, applications, voids, applied credit, refund draws, and the invoicing settings), with tests of their keys, of quantities read exactly, and of a backup and an export carrying them and the stored PDFs | Yes | No: those tests are written for CI's nightly server legs and have never been run on a server |
-| Guard packs | Folders for optional MySQL-only and MariaDB-only SQL, and a command to apply them. Each holds the ledger's and invoicing's triggers and CHECK constraints. | The command does nothing, as designed | No: the pack has never been applied to a server; its tests skip until one is configured |
+| Ledger tables | The tables of the ledger, its chart and contacts, journal drafts, the lock and the history, with a test that the whole sample year fits them and travels through a backup and an export | Yes | Not yet passed: those tests ran once in CI's nightly server legs and failed on faults since corrected |
+| Invoicing tables | The tables of invoicing (items, sales tax rates, invoices, drafts, credit notes, payments, refunds, write-offs, applications, voids, applied credit, refund draws, and the invoicing settings), with tests of their keys, of quantities read exactly, and of a backup and an export carrying them and the stored PDFs | Yes | No: those tests are written for CI's nightly server legs and are not yet run on MySQL or MariaDB |
+| Guard packs | Folders for optional MySQL-only and MariaDB-only SQL, and a command to apply them. Each holds the ledger's and invoicing's triggers and CHECK constraints. | The command does nothing, as designed | Not yet passed: its tests ran once, in CI's nightly run of December 19, 2026; on MySQL the test user could not create triggers (corrected since, not yet run again); they skip until a server is configured |
 | Three-engine test switch | `ANVIL_TEST_DB` chooses SQLite, MySQL or MariaDB for the test suite | Yes | No: those legs skip until a server is configured |
 | Local CI script | `scripts/ci-local.ps1` and `scripts/ci-local.sh` run every check in order | Yes | The MySQL and MariaDB legs skip until a server is configured |
 | Export and import | A ZIP of every table, found from the live schema, that an install of the same version imports in foreign-key order | Yes | No: those legs have not been run for this change |
@@ -150,7 +150,7 @@ The app itself never changes or deletes a ledger row, so with the pack in place 
 
 ### What has been checked
 
-The file selection and the refusal to cross engines are tested without a server. Applying the pack to a real MySQL or MariaDB server, the app's own posting, reversal and closing with the pack in place, and a backup restore and an import into a database with the pack applied, are tested (`tests/Feature/Ledger/LedgerGuardPackTest.php`, `LedgerConcurrencyTest.php` and `LedgerTransferTest.php`, and for invoicing's half `tests/Feature/Invoicing/InvoicingGuardPackTest.php` and `InvoicingTransferTest.php`), but those tests skip until a server is configured and have never been run on one. Until they pass on both engines, treat the pack as untested.
+The file selection and the refusal to cross engines are tested without a server. Applying the pack to a real MySQL or MariaDB server, the app's own posting, reversal and closing with the pack in place, and a backup restore and an import into a database with the pack applied, are tested (`tests/Feature/Ledger/LedgerGuardPackTest.php`, `LedgerConcurrencyTest.php` and `LedgerTransferTest.php`, and for invoicing's half `tests/Feature/Invoicing/InvoicingGuardPackTest.php` and `InvoicingTransferTest.php`), but those tests skip until a server is configured. The ledger's ran once, in CI's nightly run of December 19, 2026, and failed (the MySQL test user could not create triggers; corrected since); invoicing's are not yet run on MySQL or MariaDB. Until they pass on both engines, treat the pack as untested.
 
 ## The ledger's tables
 
@@ -175,7 +175,7 @@ The ledger's tables are part of every export and backup like any other table, in
 
 ## Invoicing's tables
 
-These tables hold invoicing: what the business sells, what it has invoiced and credited, what customers paid and were refunded, what was written off, and how each of those was applied. They exist and are migrated on all three engines; the services that write the setup tables, the drafts, the issued invoices, the credit notes, the payments, applied credit, the refunds, the write-offs, the carried-in invoices and credits, and the voids of all of these are below, with the services that read them; no page writes or shows these tables yet. Amounts are whole cents in signed 64-bit integers, read through `Anvil\Core\Money`. A quantity is a decimal of up to 10 digits before the point and exactly 4 after, read as text through brick/math (`App\Invoicing\Quantity`), never as floating point, so `2.2500` comes back as `2.2500` on every engine.
+These tables hold invoicing: what the business sells, what it has invoiced and credited, what customers paid and were refunded, what was written off, and how each of those was applied. They exist, written for all three engines and migrated in the tests on SQLite (not yet on MySQL or MariaDB); the services that write the setup tables, the drafts, the issued invoices, the credit notes, the payments, applied credit, the refunds, the write-offs, the carried-in invoices and credits, and the voids of all of these are below, with the services that read them; no page writes or shows these tables yet. Amounts are whole cents in signed 64-bit integers, read through `Anvil\Core\Money`. A quantity is a decimal of up to 10 digits before the point and exactly 4 after, read as text through brick/math (`App\Invoicing\Quantity`), never as floating point, so `2.2500` comes back as `2.2500` on every engine.
 
 | Table | What it holds | Rule |
 |---|---|---|
@@ -307,8 +307,10 @@ The ledger's stress test (`tests/Feature/Ledger/LedgerStressTest.php`) makes ran
 
 Invoicing's stress test (`tests/Feature/Invoicing/InvoicingStressTest.php`) makes random invoicing books from six fixed seeds, 120 steps each. `ANVIL_INVOICING_SEEDS` (a comma-separated list that replaces the fixed seeds) and `ANVIL_INVOICING_STEPS` (steps for each seed) make it longer; 1,000 steps take about a minute for each seed on SQLite. `ANVIL_INVOICING_REPORT=1` prints what each seed made. A failure prints its seed, so `ANVIL_INVOICING_SEEDS=<seed>` runs it again.
 
+The nightly run on GitHub (`.github/workflows/ci.yml`) runs both stress tests again on its PHP 8.4 MySQL and MariaDB legs, after the suite, with four other seeds of 1,000 steps each for each test.
+
 `scripts/ci-local.ps1` and `scripts/ci-local.sh` run the suite on SQLite, and on MySQL and MariaDB when you set `ANVIL_CI_MYSQL_*` and `ANVIL_CI_MARIADB_*` variables. See [the local CI scripts](../scripts/README.md#local-ci-scripts).
 
 ## See also
 
-[Shared hosting](install/shared-hosting.md), [backup and restore](backup-restore.md), [architecture](architecture.md).
+[Shared hosting](install/shared-hosting.md), [backup and restore](backup-restore.md), [architecture](architecture.md), [invoicing](invoicing.md), [sales tax](sales-tax.md).

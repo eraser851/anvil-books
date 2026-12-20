@@ -4,6 +4,7 @@
     A credit note (CreditNotesController@show; mockups/books-0.7, credit-note), or a carried-in
     credit (not drawn: the same page without lines, entry or PDF, NOTES.md section 5).
       note          App\Models\CreditNote; carriedIn: whether it is a carried-in credit
+      inClosedBooks whether its date is on or before the date the books are closed through
       contact       App\Models\Contact, or null; invoice: the invoice it names, or null
       lines         its lines, in order; accounts: account id => LedgerAccount
       entry         its entry (id, number), or null; reversal: its void's entry, or null
@@ -45,7 +46,7 @@
         @else
             <span class="chip ok">Applied</span>
         @endif
-        @if ($carriedIn)<span class="chip">Carried in</span>@endif
+        @if ($carriedIn)<span class="chip">Carried in</span>@elseif ($inClosedBooks)<span class="chip">In closed books</span>@endif
     </div>
 @endsection
 
@@ -93,6 +94,7 @@
                     @endif
                     <div class="total-fig"><dt>Total credit</dt><dd>{{ Settling::plain((int) $note->total_minor) }}</dd></div>
                 </dl>
+                <p class="final-line">{{ Icon::svg('lock') }}<span>Issued credit notes are final. A mistake is corrected by voiding it.</span></p>
             @endif
         </section>
 

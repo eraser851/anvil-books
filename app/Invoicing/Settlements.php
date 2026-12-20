@@ -351,6 +351,41 @@ final class Settlements
         return [$draws, $uncovered];
     }
 
+    /**
+     * How much of a customer's credit can be used on a date, in a sentence for
+     * the owner: "Westbrook Community Choir's credit on March 25, 2027 is
+     * $300.00." When some of the credit held that day is already taken by
+     * something dated later (credit applied, a refund, a void), the sentence
+     * says how much is left to use; with no credit at all it says so.
+     *
+     * @param  int  $onDate  the credit held on the date (creditOn)
+     * @param  int  $usable  what can be drawn on the date and every later date
+     * @param  string  $used  "applied" or "refunded"
+     */
+    public static function creditWords(string $name, string $date, int $onDate, int $usable, string $used): string
+    {
+        $words = Dates::words($date);
+        $usable = max(0, $usable);
+
+        if ($onDate <= 0 && $usable === 0) {
+            return "{$name} has no credit on {$words}.";
+        }
+
+        if ($usable < $onDate) {
+            return sprintf(
+                '%s\'s credit on %s is %s, and %s can be %s on that date: %s taken by something dated later (credit applied, a refund or a void).',
+                $name,
+                $words,
+                Money::ofMinor($onDate)->format(),
+                $usable === 0 ? 'none of it' : 'only '.Money::ofMinor($usable)->format(),
+                $used,
+                $usable === 0 ? 'it is' : 'the rest is',
+            );
+        }
+
+        return sprintf('%s\'s credit on %s is %s.', $name, $words, Money::ofMinor($usable)->format());
+    }
+
     /** The void of a document, if it has one. */
     public function voidOf(string $documentType, int $documentId): ?DocumentVoid
     {

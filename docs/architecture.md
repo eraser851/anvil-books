@@ -1,6 +1,6 @@
 # Architecture
 
-Status: partly built. The shared platform is built and Anvil Books runs on it. Money is in the shared core; the ledger, its history and its pages are built in Books' own `app/` (unreleased, tested on SQLite only).
+Status: partly built. The shared platform is built and Anvil Books runs on it. Money is in the shared core; the ledger, invoicing, their history and their pages are built in Books' own `app/` (unreleased; tested on SQLite, not yet passed on MySQL or MariaDB).
 
 This page describes how the code of Anvil Books is organized, for people who want to read or change it. The project is a Laravel application (Laravel is a popular PHP framework) with pages built from Blade templates, assets built with Vite, and hand-written CSS.
 

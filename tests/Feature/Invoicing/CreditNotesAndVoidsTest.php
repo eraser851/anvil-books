@@ -6,6 +6,8 @@ use Anvil\Platform\Branding;
 use Anvil\Platform\Pdf\PdfException;
 use App\History\Action;
 use App\Invoicing\CreditNotes;
+use App\Invoicing\CustomerPayments;
+use App\Invoicing\CustomerRefunds;
 use App\Invoicing\DocumentStore;
 use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoiceDrafts;
@@ -35,25 +37,23 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ReadsPdfText;
 use Tests\Support\SetsUpLarkspurInvoicing;
-use Tests\Support\WritesSettlementStandIns;
 use Tests\TestCase;
 
 /**
  * Voids, "Void and copy to a new draft" and credit notes (the invoicing
  * plan's order step 8; sections C, D, G, H and I), through
  * App\Invoicing\DocumentVoids and App\Invoicing\CreditNotes, on the invoicing
- * fixture's start. The write-offs these need are made through WriteOffs; the
- * payments, refunds and the one application they need are written as rows
- * (WritesSettlementStandIns), the application being one no service makes (a
- * customer's credit applied to another customer's invoice). Those services
- * are tested in CustomerSettlementsTest and WriteOffsAndCarriedInTest.
+ * fixture's start. The write-offs, payments and refunds these need are made
+ * through WriteOffs, CustomerPayments and CustomerRefunds (tested in
+ * WriteOffsAndCarriedInTest and CustomerSettlementsTest); one application is
+ * written as a row, because no service makes it (a customer's credit applied
+ * to another customer's invoice).
  */
 class CreditNotesAndVoidsTest extends TestCase
 {
     use ReadsPdfText;
     use RunsOnEngines;
     use SetsUpLarkspurInvoicing;
-    use WritesSettlementStandIns;
 
     protected function setUp(): void
     {
@@ -70,6 +70,42 @@ class CreditNotesAndVoidsTest extends TestCase
     private function key(string $name): string
     {
         return md5($name);
+    }
+
+    /**
+     * A payment into 1010 through CustomerPayments, applied as given, by check.
+     *
+     * @param  list<array{0: int, 1: int}>  $applications  [invoice id, amount]
+     * @return int the payment's id
+     */
+    private function payment(string $customer, string $date, int $amount, array $applications): int
+    {
+        return app(CustomerPayments::class)->record([
+            'contact_id' => $this->customerIds[$customer], 'payment_date' => $date, 'amount_minor' => $amount, 'method' => 'check', 'reference' => null,
+            'account_id' => (int) DB::table('ledger_accounts')->where('code', '1010')->value('id'),
+            'applications' => array_map(static fn (array $row): array => ['invoice_id' => $row[0], 'amount_minor' => $row[1]], $applications),
+            'keep_credit' => false,
+        ], $this->key("payment {$customer} {$date} {$amount}"))->id;
+    }
+
+    /** A refund out of 1010 through CustomerRefunds, by check. @return int the refund's id */
+    private function refund(string $customer, string $date, int $amount): int
+    {
+        return app(CustomerRefunds::class)->pay($this->customerIds[$customer], [
+            'refund_date' => $date, 'amount_minor' => $amount, 'account_id' => (int) DB::table('ledger_accounts')->where('code', '1010')->value('id'), 'method' => 'check',
+        ], $this->key("refund {$customer} {$date} {$amount}"))->id;
+    }
+
+    /**
+     * One application row written straight into its table: a customer's credit applied to another customer's
+     * invoice, which no service makes, so a void's release is seen to follow the row whatever made it.
+     */
+    private function applicationRow(int $invoiceId, string $fromType, int $fromId, int $amount, string $date): void
+    {
+        DB::table('applications')->insert([
+            'invoice_id' => $invoiceId, 'from_type' => $fromType, 'from_id' => $fromId, 'amount_minor' => $amount, 'applied_date' => $date,
+            'reason' => null, 'releases_application_id' => null, 'request_key' => null, 'recorded_at' => $date.' 12:00:00', 'recorded_by' => 1,
+        ]);
     }
 
     /** INV-1047's shape for Tamsin Okafor: 2.25 hours of repair (195.01) and a damper part (23.80, taxable); tax 1.90, total 220.71. */
@@ -387,7 +423,7 @@ class CreditNotesAndVoidsTest extends TestCase
     public function test_what_a_credit_note_cannot_apply_is_kept_as_credit_and_a_failed_render_writes_nothing(): void
     {
         $invoice = $this->okaforInvoice();
-        $this->paymentStandIn($this->customerIds['okafor'], '2027-02-20', 20000, [[$invoice->id, 20000]]);
+        $this->payment('okafor', '2027-02-20', 20000, [[$invoice->id, 20000]]);
 
         // A failed render refuses the issue, with nothing written and no number taken.
         $failing = new class(app(Branding::class)) extends InvoicePdfs
@@ -416,8 +452,8 @@ class CreditNotesAndVoidsTest extends TestCase
     {
         $invoice = $this->okaforInvoice('2027-02-18');
         $credit = (int) $this->carriedInCreditIds['ci-credit-pinecrest'];
-        $payment = $this->paymentStandIn($this->customerIds['okafor'], '2027-02-20', 10000, [[$invoice->id, 10000]]);
-        $this->applicationStandIn($invoice->id, 'credit_note', $credit, 5000, '2027-02-21');
+        $payment = $this->payment('okafor', '2027-02-20', 10000, [[$invoice->id, 10000]]);
+        $this->applicationRow($invoice->id, 'credit_note', $credit, 5000, '2027-02-21');
 
         // February closes; the void is dated in March, in open books.
         $this->day('2027-03-12');
@@ -492,7 +528,7 @@ class CreditNotesAndVoidsTest extends TestCase
         $this->assertSame([Reasons::DATE_INVALID], $this->refusedBy($void('next week')));
 
         // Something applied after the void's date would be released before it was applied.
-        $this->paymentStandIn($this->customerIds['okafor'], '2027-03-01', 1000, [[$invoice->id, 1000]]);
+        $this->payment('okafor', '2027-03-01', 1000, [[$invoice->id, 1000]]);
         $this->assertSame([Reasons::VOID_BEFORE_APPLICATION], $this->refusedBy($void('2027-02-20')));
 
         // A credit note names it: void the credit note first.
@@ -592,13 +628,13 @@ class CreditNotesAndVoidsTest extends TestCase
     public function test_a_credit_note_void_that_would_leave_credit_below_zero_is_refused_on_its_date_and_later(): void
     {
         $invoice = $this->okaforInvoice();
-        $this->paymentStandIn($this->customerIds['okafor'], '2027-02-20', $invoice->total_minor, [[$invoice->id, $invoice->total_minor]]);
+        $this->payment('okafor', '2027-02-20', $invoice->total_minor, [[$invoice->id, $invoice->total_minor]]);
 
         // The invoice is paid, so the whole credit note is credit, and it is refunded on March 24.
         $note = $this->creditNote($invoice, '2027-03-05', $this->damper(), 'cn');
         $this->assertSame([], InvoiceApplication::query()->where('from_type', 'credit_note')->pluck('id')->all());
         $this->assertSame(2570, app(Settlements::class)->creditOn($this->customerIds['okafor'], '2027-03-05'));
-        $this->refundStandIn($this->customerIds['okafor'], '2027-03-24', 2570);
+        $refund = $this->refund('okafor', '2027-03-24', 2570);
         $this->day('2027-03-24');
 
         $reasons = $this->refusedBy(fn () => app(DocumentVoids::class)->voidCreditNote($note, '2027-03-24', 'Issued in error', $this->key('void')), $message);
@@ -609,7 +645,7 @@ class CreditNotesAndVoidsTest extends TestCase
         $this->assertSame([Reasons::CREDIT_BELOW_ZERO], $this->refusedBy(fn () => app(DocumentVoids::class)->voidCreditNote($note, '2027-03-20', 'Issued in error', $this->key('void early'))));
 
         // Once the refund is voided, the credit note can be.
-        $this->voidStandIn('customer_refund', 1, '2027-03-25', 'Check not sent');
+        app(DocumentVoids::class)->voidRefund($refund, '2027-03-25', 'Check not sent', $this->key('void refund'));
         $this->day('2027-03-25');
         $this->assertTrue(app(DocumentVoids::class)->voidCreditNote($note, '2027-03-25', 'Issued in error', $this->key('void late'))->wasRecentlyCreated);
         $this->assertSame(0, app(Settlements::class)->creditOn($this->customerIds['okafor'], '2027-03-25'));

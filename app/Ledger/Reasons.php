@@ -445,7 +445,7 @@ final class Reasons
         self::TAXABLE_BELOW_ZERO => 'The taxable lines add up to less than zero.',
         self::AMOUNT_TOO_LARGE => 'An amount is too large: a line or a total is at most $999,999,999,999.99.',
         self::DUE_BEFORE_ISSUE => 'The due date is before the issue date.',
-        self::NO_TAX_RATE => 'A line is taxable and no sales tax rate is in force on the issue date. Add a rate in Settings, or mark the line not taxable.',
+        self::NO_TAX_RATE => 'A line is taxable and no sales tax rate is in force on the issue date. Add the rate under Sales › Sales tax, or mark the line not taxable.',
         self::BEFORE_INVOICING_START => 'The invoice is dated before the invoicing start date.',
         self::NO_RECEIVABLES_ACCOUNT => 'No account holds the receivables role, so the invoice has nowhere to post what is owed.',
         self::NO_SALES_TAX_ACCOUNT => 'No account holds the sales tax payable role, so the invoice has nowhere to post its sales tax.',

@@ -57,10 +57,10 @@ final class InvoiceActions
             $credit = $this->settlements->lowestCreditFrom($contact->id, $date);
 
             if ($credit <= 0) {
-                // No credit at all: said as the Apply credit page says it, not as "$0.01 is $0.01 more".
+                // No credit at all: said as the Apply credit page says it.
                 $apply[] = Refusal::of('no_credit', sprintf('%s has no credit on %s.', $contact->name, Dates::words($date)));
             } else {
-                [$over] = $this->credit->overCredit($contact, $date, [[$invoice->id, min($credit, $open)]]);
+                [$over] = $this->credit->overCredit($contact, $date, [[$invoice->id, min($credit, $open)]], asked: false);
 
                 if ($over !== null) {
                     $apply[] = $over;

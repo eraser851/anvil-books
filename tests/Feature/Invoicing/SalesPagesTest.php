@@ -150,7 +150,7 @@ class SalesPagesTest extends TestCase
 
         $void = (string) $this->get(route('sales.invoice', $this->invoiceId('INV-1048')))->assertOk()->getContent();
         $reversal = LedgerEntry::query()->where('reverses_entry_id', Invoice::query()->findOrFail($this->invoiceId('INV-1048'))->entry_id)->firstOrFail();
-        $this->assertPageSays($void, 'Void', "Reversed by {$reversal->number}", "Voided on March 16, 2027 by {$reversal->number}:", 'INV-1048 keeps its number and its stored PDF.', 'Its date is in closed books, so the void is dated in open books.', "The \$330.00 carried-in credit CI-0001 had paid on it became Pinecrest Senior Living's credit.", 'The stored PDF is unchanged by the void; this page marks it void.');
+        $this->assertPageSays($void, 'Void', "Reversed by {$reversal->number}", "Voided on March 16, 2027 by {$reversal->number}:", 'INV-1048 keeps its number and its stored PDF.', 'Its date is in closed books, so the void is dated in open books: the closed months keep their figures, and the void lowers income in the month it is dated.', "The \$330.00 carried-in credit CI-0001 had paid on it became Pinecrest Senior Living's credit.", 'The stored PDF is unchanged by the void; this page marks it void.');
         $this->assertSame([
             ['Feb 18, 2027', 'Carried-in credit CI-0001', '330.00'],
             ['Mar 16, 2027', "Released: invoice voided. Carried-in credit CI-0001 keeps it as the customer's credit.", '(330.00)'],

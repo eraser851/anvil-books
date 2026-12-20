@@ -6,7 +6,6 @@ use Anvil\Core\Clock;
 use Anvil\Core\Money;
 use App\History\Action;
 use App\History\History;
-use App\Ledger\Dates;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\Numbering;
@@ -139,12 +138,18 @@ final class CustomerRefunds
         [$draws, $uncovered] = $this->settlements->planDraws($contact->id, $date, [['refund', $amount]]);
 
         if ($amount > $credit || $uncovered > 0) {
-            return [Refusal::of(Reasons::REFUND_OVER_CREDIT, sprintf(
-                '%s\'s credit is %s on %s or later. A refund can be at most the credit.',
-                $contact->name,
-                Money::ofMinor(max(0, min($credit, $amount - $uncovered)))->format(),
-                Dates::words($date),
-            )), $draws];
+            // What can be drawn on the date and every later date.
+            $usable = max(0, min($credit, $amount - $uncovered));
+            $onDate = $this->settlements->creditOn($contact->id, $date);
+            $sentence = Settlements::creditWords($contact->name, $date, $onDate, $usable, 'refunded');
+
+            $sentence .= match (true) {
+                $usable === 0 => '',
+                $usable < $onDate => ' A refund can be at most '.Money::ofMinor($usable)->format().'.',
+                default => ' A refund can be at most the credit.',
+            };
+
+            return [Refusal::of(Reasons::REFUND_OVER_CREDIT, $sentence), $draws];
         }
 
         return [null, $draws];

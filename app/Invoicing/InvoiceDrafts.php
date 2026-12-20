@@ -289,7 +289,7 @@ final class InvoiceDrafts
         }
 
         if ($figures->rateMissing && $issueDate !== null) {
-            $refusals[] = Refusal::of(Reasons::NO_TAX_RATE, sprintf('A line is taxable and no sales tax rate is in force on %s. Add a rate in Settings, or mark the line not taxable.', Dates::words($issueDate)));
+            $refusals[] = Refusal::of(Reasons::NO_TAX_RATE, sprintf('A line is taxable and no sales tax rate is in force on %s. Add the rate under Sales › Sales tax, or mark the line not taxable.', Dates::words($issueDate)));
         }
 
         if ($lines !== [] && $figures->complete && ! $figures->tooLarge && $figures->totalMinor <= 0) {

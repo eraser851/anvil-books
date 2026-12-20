@@ -6,7 +6,6 @@ use Anvil\Core\Clock;
 use Anvil\Core\Money;
 use App\History\Action;
 use App\History\History;
-use App\Ledger\Dates;
 use App\Ledger\Numbering;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
@@ -114,26 +113,28 @@ final class CreditApplications
      * The refusal of applying more than the customer's credit on the date or
      * any later date (null when it fits), and the credit each row would be
      * drawn from. Reads only; a page asks it to say why Apply credit is not
-     * offered.
+     * offered, with $asked false: the rows are then the page's own trial, not
+     * amounts anyone typed, and the sentence does not name them.
      *
      * @param  list<array{0: int|null, 1: int|null}>  $rows  [invoice id, amount]
      * @return array{0: Refusal|null, 1: list<array{for: int|string, type: string, id: int, amount: int}>}
      */
-    public function overCredit(Contact $contact, string $date, array $rows): array
+    public function overCredit(Contact $contact, string $date, array $rows, bool $asked = true): array
     {
         $wanted = array_sum(array_map(static fn (array $row): int => max(0, (int) $row[1]), $rows));
         $credit = $this->settlements->lowestCreditFrom($contact->id, $date);
         [$draws, $uncovered] = $this->settlements->planDraws($contact->id, $date, array_map(static fn (array $row): array => [(int) $row[0], max(0, (int) $row[1])], $rows));
 
         if ($wanted > $credit || $uncovered > 0) {
-            return [Refusal::of(Reasons::APPLICATION_OVER_CREDIT, sprintf(
-                '%s\'s credit is %s on %s or later. %s is %s more.',
-                $contact->name,
-                Money::ofMinor(min($credit, $wanted - $uncovered))->format(),
-                Dates::words($date),
-                Money::ofMinor($wanted)->format(),
-                Money::ofMinor(max($wanted - $credit, $uncovered))->format(),
-            )), $draws];
+            // What can be drawn on the date and every later date; the rest of what was asked is over it.
+            $usable = max(0, min($credit, $wanted - $uncovered));
+            $sentence = Settlements::creditWords($contact->name, $date, $this->settlements->creditOn($contact->id, $date), $usable, 'applied');
+
+            if ($asked && $usable > 0) {
+                $sentence .= sprintf(' The amounts applied add up to %s, %s more than that.', Money::ofMinor($wanted)->format(), Money::ofMinor($wanted - $usable)->format());
+            }
+
+            return [Refusal::of(Reasons::APPLICATION_OVER_CREDIT, $sentence), $draws];
         }
 
         return [null, $draws];

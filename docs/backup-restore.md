@@ -25,7 +25,8 @@ This page is about keeping your books safe and moving them. Two different jobs a
 | Restoring from the browser on an install you can sign in to | Never, by design: a restore goes into an install that holds no data |
 | Copying backups to another place by itself | Not built: see [copying backups away](#copying-backups-away-from-this-computer) |
 | A practice restore on the desktop app | Planned with the desktop app. The setup pages' restore is what it will use |
-| Uploaded documents and attachments in a backup or export | Planned: the app does not store any yet |
+| Issued invoices' and credit notes' PDFs in a backup or export (the `documents` store) | Built. See [checking the documents after a restore](#checking-the-documents-after-a-restore) |
+| Attachments (receipts and the like) in a backup or export | Planned: Books keeps none yet |
 | Secrets an application keeps, carried sealed inside its backups and never in an export | Built in the shared platform. Books keeps none. See [application secrets in a backup](#application-secrets-in-a-backup) |
 
 A backup and an export hold the same things (see [what an export holds](#what-an-export-holds)); a backup is that export sealed with encryption. Both go between **the same version** only. A restore, like an import, refuses a file made by a different version instead of guessing. Upgrading to a newer version (see [upgrading](upgrade.md)) is a separate job.
@@ -150,6 +151,37 @@ The check works out every entry's fingerprint again and compares the chain, chec
 3. If no backup passes, compare the faulted entries with your own records (statements, receipts, printed reports), and ask your accountant how to correct the books. A corrected ledger is made by new entries, never by editing rows.
 
 The ledger's own tables are in every backup and export like any other table. A test backs up and restores, and exports and imports, a whole sample year and compares every ledger row; it has been run on SQLite only.
+
+#### Checking the documents after a restore
+
+Every issued invoice and credit note has its PDF stored once, when it is issued, in the `documents` store of the data folder, and keeps that file's SHA-256 (see [the stored PDF](invoicing.md#the-stored-pdf)). The PDFs are part of every backup and every export, like the tables: a backup restored, or an export imported, puts back the same files under the same names, each checked against its SHA-256 as it is written. Nothing is made again on the way.
+
+After a restore (or an import), run **both** checks before you issue, receive or void anything:
+
+```
+php artisan anvil:ledger:check
+php artisan anvil:documents:check
+```
+
+The documents check reads every issued invoice and credit note and changes nothing. It checks that each one's stored PDF is in the store and matches the SHA-256 the document keeps, and that its totals are what its lines add up to.
+
+- **A pass** is one line, starting with `PASS:` and naming how many invoices and credit notes it checked; it exits 0.
+- **A fault** is one line for each problem, then a line starting with `FAIL:`; it exits 1. The faults are:
+  - `FAULT (pdf_missing): INV-1045: its stored PDF is missing from the documents store.`
+  - `FAULT (pdf_changed): INV-1045: its stored PDF no longer matches the SHA-256 the document keeps.`
+  - `FAULT (totals_differ): INV-1045: its totals are not what its lines add up to.`
+  - `FAULT (line_amount_differs): INV-1045: line 2's amount is not its quantity times its unit price.`
+
+The document's own page says the same: "The stored PDF of INV-1045 is missing or has changed.", and Download and Print are off for it. Anvil Books never makes an issued document's PDF again, because a new file would not be the one you sent.
+
+**On a fault, stop.** A restore refuses a backup whose files do not match, so a fault after a restore means the files or rows were changed before the backup was made (or the data folder was changed since). Then:
+
+1. Keep the install and the backup as they are. Do not void or reissue documents to make the check pass.
+2. Restore an earlier backup into another new install of the same version and run both checks there. The newest backup on which both pass is the one to use.
+3. A PDF alone that is missing or changed can be put back from an export: in the ZIP it is `files/documents/<sha256>`, the same name it has in the store. Copy that file, as it is, into the `documents` folder of the data folder, and run the check again.
+4. A `totals_differ` or `line_amount_differs` fault means rows were changed outside the app, as a ledger fault does: use an earlier backup, and ask your accountant if no backup passes.
+
+A test backs up the invented sample business's three months of invoicing, restores it into a new install, and checks that every PDF is there byte for byte under the same name, that the rows are the same, and that both checks pass; another does the same with an export and an import. They have been run on SQLite; they are not yet run on MySQL or MariaDB.
 
 #### Restoring on the setup pages
 
@@ -350,7 +382,7 @@ An export is a copy in plain files that you can open and read, and an import bri
 - **Every table the migrations create.** They are found by looking at the live database, not from a list, so a table that a later version adds travels with no change to the export. Rows are in primary key order. All the tables are read inside one database transaction, so they agree with each other even while people are working.
 - **The accounts, password hashes included.** This is deliberate: you move your own install and must be able to sign in afterwards.
 - **From the data folder:** `settings.json` *without its database section*, `branding.json` (the accent color) and the logo, when they exist.
-- **Stored files,** when the product keeps any (see [stored files](#stored-files)). Books keeps none yet, so its exports and backups hold none.
+- **Stored files,** when the product keeps any (see [stored files](#stored-files)). Books keeps one store, `documents`: the PDF of every issued invoice and credit note.
 - **Never the database password** or any other database setting. The install that imports keeps its own.
 
 Some tables are left out on purpose, because they hold the state of one running install and moving them would do harm or nothing:
@@ -380,7 +412,7 @@ files/<store>/<sha256>   a stored file, named by the SHA-256 of its bytes (when 
 data/secrets.json        only inside a backup, and only when the application keeps secrets (version 3)
 ```
 
-**Version 2** added the stored files. An import reads version 1 and version 2, so an export or a backup made before the change still imports and restores. An install that keeps no stored files (Books, today) writes exactly what version 1 wrote, apart from the number. An older install refuses a version 2 export, as it refuses any version it does not know.
+**Version 2** added the stored files. An import reads version 1 and version 2, so an export or a backup made before the change still imports and restores. An install that keeps no stored files writes exactly what version 1 wrote, apart from the number. An older install refuses a version 2 export, as it refuses any version it does not know.
 
 **Version 3** is version 2 with `data/secrets.json`, the application's [secrets](#application-secrets-in-a-backup), and is only ever found sealed inside a backup. The entry is one line of JSON: each secret's name and its bytes in base64, names in byte order, and a line break (`{"vault_key":"q2Fb...="}`). A version 3 archive always holds the entry and a version 1 or 2 archive never does; anything else is damaged. A restore reads versions 1, 2 and 3; an import reads 1 and 2 only. Every export, and every backup with no secret in it, is still version 2.
 
@@ -540,7 +572,8 @@ Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, 
 - **The desktop scheduler:** the loop alone against a fast clock (a run on each minute and never in the minute it starts in; no minute twice; a run longer than a minute and a computer that slept an hour not making runs pile up; the stop request seen within a tick, a stale one ignored, the run in progress told; a second scheduler refused while the lock is held and the lock let go however the loop ends; waiting for a slow server, ending when it never comes up, ending after three looks in a row without an answer and not after one; the status file; a quiet minute writing nothing; output and failures written down, a repeating problem once an hour); the files, the lock, the log (rotation, one line, nothing runaway) and the look at the port; and the real command run as its own process: it starts and writes itself down, stops when the stop file appears, a second one for the same data folder ends and the first goes on, it ends by itself when the server it watches is ended, and the process that runs `schedule:run` (its exit code and output, and the grace time after a stop).
 - **Live, on PHP's built-in server with a scratch install:** the setup wizard to the sign-in page; a key made on the page, the one free copy (headers, bytes identical to the key file), none for a second request, a wrong and a right password, the log lines, the reminder and its confirmation; "Back up now"; then on a second, new install the restore page with real uploads: the limit shown (2 MB, PHP's default), a file over `upload_max_filesize` and a request over `post_max_size` (both answered with the message and the limit), the wrong key (refused, database file still empty, nothing in `tmp`), no key, the right key (restored, signed in as the old owner, no key in the new install, nothing left in `tmp` or in PHP's upload folder), and the page closed afterwards; and the same with a passphrase that ends in a space (refused without the space, restored with it, and found nowhere in the data folder or the logs).
 - **Export and import:** the round trip (export, then a wiped database and data folder, then import, then every row of every table compared as text, and the data files compared byte for byte), including with tables that exist only in the test, a table that points at itself, text that looks like numbers, binary columns, empty text next to null, and failures half-way.
-- **Stored files** (with a store that exists only in the tests, because Books keeps none): an export and a backup with three files (one bigger than a 64 KiB block) imported and restored byte for byte, and the backup's own check counting them; the same bytes stored once; refused, with nothing changed: a file whose bytes are not its name, two files swapped, a file the manifest does not list or one it lists that is missing, a store this install does not keep, a damaged copy already in the data folder, a version 1 manifest that names stored files; a failure while the files are written undoing the rows and the files; an export and a backup refused while a file in the data folder is damaged; names in a store that are not a checksum left behind; a file over its store's limit of today (stored under a higher one) still backed up and restored, and imported; and an export and a backup in version 1 still imported and restored.
+- **Stored files** (with a store that exists only in the tests): an export and a backup with three files (one bigger than a 64 KiB block) imported and restored byte for byte, and the backup's own check counting them; the same bytes stored once; refused, with nothing changed: a file whose bytes are not its name, two files swapped, a file the manifest does not list or one it lists that is missing, a store this install does not keep, a damaged copy already in the data folder, a version 1 manifest that names stored files; a failure while the files are written undoing the rows and the files; an export and a backup refused while a file in the data folder is damaged; names in a store that are not a checksum left behind; a file over its store's limit of today (stored under a higher one) still backed up and restored, and imported; and an export and a backup in version 1 still imported and restored.
+- **Invoicing's stored PDFs** (on SQLite): the sample business's three months of invoicing backed up and restored into a new install, and exported and imported, with every invoicing row the same and every PDF the same bytes under the same name; the documents check and the ledger check passing afterwards.
 - **Application secrets** (with a keeper that exists only in the tests, because Books keeps none; on SQLite): a secret of every byte value backed up (found nowhere in the sealed file, in the clear or in base64), restored into a wiped install on the command line and on the setup pages, and handed over byte for byte, once, inside the transaction with every row in place; a file the keeper writes kept; a backup with no secret (with no keeper, and with a keeper that has nothing) the same archive as before, version 2, and restored with the keeper told "none"; the check of a backup naming the secret; refused, with nothing changed and the keeper never called: a secret this install has no keeper for, sixteen kinds of damaged entry (not JSON, a list, empty, bad names, not base64, too large, too many, out of order, spaces, a name twice, too large an entry), an entry swapped with the manifest left as it was, the entry missing from a version 3 archive, the entry in a version 2 archive, and a changed byte in the sealed data; a keeper that fails undoing the rows and the file it wrote; an import refusing an archive that carries secrets; an export (the command and the page) holding none, with a keeper that has one, and never asking it.
 
 **Not checked:**
@@ -555,12 +588,12 @@ Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, 
 - Time zone differences between servers for `timestamp` columns on MySQL (values are carried as the text the application wrote).
 - Stored files in large numbers or sizes: the tests store three small files. Memory stays flat (every file is copied as a stream), but the time an export with thousands of files takes was not measured.
 - Application secrets on MySQL and MariaDB: their tests were run on SQLite only so far. They use the same restore as every other backup test.
-- The ledger on MySQL and MariaDB: the backup and export round trip of a sample year, and a restore and an import into a database with the guard pack applied, are tested on SQLite (the round trip) or written for a server (the guard pack), and have never been run on MySQL or MariaDB.
+- The ledger and invoicing on MySQL and MariaDB: the backup and export round trips of the sample year and of its invoicing, and a restore into a database with the guard pack applied, are tested on SQLite (the round trips) or written for a server (the guard pack). Invoicing is not yet run on MySQL or MariaDB; the ledger's tests ran there once, in a nightly run on GitHub, and failed on faults in the tests and the CI set-up that have been corrected since but not yet run again.
 - Windows file modes: Windows has no modes, so the data folder's own permissions protect the files there; the checks of Unix modes are skipped on Windows.
 
 ## Planned
 
-- Books' own attachments. The platform carries stored files (above), but Books keeps none yet.
+- Books' own attachments. The platform carries stored files (above); Books keeps only its issued PDFs so far.
 - Keeping a passphrase for new backups after a restore (today only a key file can be kept; a passphrase is set in the environment by the person).
 - Putting "a copy of the key was sent" into the audit trail, once the application has one.
 

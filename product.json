@@ -30,7 +30,7 @@
         "data": "books",
         "organization": "business",
         "organization_help": "As you want it to appear on your documents later.",
-        "prerelease": "Only the ledger is built: invoicing and the rest are not built yet.",
+        "prerelease": "The ledger and invoicing are built; expenses, bank import and the rest are not built yet.",
         "summary_accent": "own"
     },
     "transfer": {

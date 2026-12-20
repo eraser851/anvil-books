@@ -86,7 +86,7 @@
             @php
                 $voidDate = Dates::plain((string) $void->void_date);
             @endphp
-            <div class="notice warning" role="status"><strong>Voided on <time datetime="{{ $voidDate }}">{{ Figures::words($voidDate) }}</time>@if ($reversal !== null) by <a class="entry-no" href="{{ route('journal.entry', $reversal->id) }}">{{ $reversal->number }}</a>@endif:</strong> {{ $sentence($void->reason) }} {{ $number }} keeps its number and its stored PDF.@if ($inClosedBooks) Its date is in closed books, so the void is dated in open books.@endif @foreach ($voidCredit as $credit) The {{ Money::ofMinor($credit['amount_minor'])->format() }} {{ lcfirst($credit['source']) }} had paid on it became {{ $invoice->bill_to_name }}'s credit.@endforeach</div>
+            <div class="notice warning" role="status"><strong>Voided on <time datetime="{{ $voidDate }}">{{ Figures::words($voidDate) }}</time>@if ($reversal !== null) by <a class="entry-no" href="{{ route('journal.entry', $reversal->id) }}">{{ $reversal->number }}</a>@endif:</strong> {{ $sentence($void->reason) }} {{ $number }} keeps its number and its stored PDF.@if ($inClosedBooks) Its date is in closed books, so the void is dated in open books: the closed months keep their figures, and the void lowers income in the month it is dated.@endif @foreach ($voidCredit as $credit) The {{ Money::ofMinor($credit['amount_minor'])->format() }} {{ lcfirst($credit['source']) }} had paid on it became {{ $invoice->bill_to_name }}'s credit.@endforeach</div>
         @endif
         @if ($writeOff !== null)
             @php
@@ -153,6 +153,9 @@
                     'customer' => $invoice->bill_to_name,
                     'open' => ['date' => $on, 'minor' => (int) ($row['open_minor'] ?? 0)],
                 ])
+                @if ($invoice->tax_exempt && $invoice->tax_exempt_note !== null && $invoice->tax_exempt_note !== '')
+                    <p class="lock-line">{{ Icon::svg('info') }}<span><strong>Tax-exempt.</strong> {{ rtrim(trim((string) $invoice->tax_exempt_note), '.') }}. Printed on the invoice.</span></p>
+                @endif
                 <p class="final-line">{{ Icon::svg('lock') }}<span>Issued invoices are final: nothing changes them. A mistake is corrected by a void, or a change after the fact by a credit note.</span></p>
             @endif
         </section>

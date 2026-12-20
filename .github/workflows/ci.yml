@@ -30,7 +30,10 @@
 #                              the sample.
 #   nightly                    the checks and every test leg (SQLite, MySQL and MariaDB), but
 #                              only when main has a commit from the last 24 hours (the changes
-#                              job); otherwise nothing else runs. Never the browser job.
+#                              job); otherwise nothing else runs. Never the browser job. The
+#                              PHP 8.4 MySQL and MariaDB legs also run the ledger's and
+#                              invoicing's generated books longer (four seeds of 1,000 steps
+#                              each).
 #   a release build            everything, with the whole browser matrix:
 #                              .github/workflows/release.yml calls this workflow (workflow_call,
 #                              whole_browser_matrix: true) and builds nothing unless it passes.
@@ -275,7 +278,9 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && github.event_name != 'push' && (github.event_name != 'schedule' || needs.changes.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 20 minutes; 60 for the nightly's PHP 8.4 database legs, which also run the longer
+    # generated books (the last two steps below).
+    timeout-minutes: ${{ (github.event_name == 'schedule' && matrix.php == '8.4' && matrix.database != 'sqlite') && 60 || 20 }}
 
     strategy:
       fail-fast: false
@@ -384,6 +389,47 @@ jobs:
           DB_USERNAME: anvil
           DB_PASSWORD: ci-only-password
         run: php artisan test
+
+      # Nightly only, on the PHP 8.4 database legs: the two generated sets again, longer than
+      # the normal suite's (tests/Feature/Ledger/LedgerStressTest.php, eight seeds of 160 steps;
+      # tests/Feature/Invoicing/InvoicingStressTest.php, six seeds of 120 steps). Four other
+      # seeds of 1,000 steps each; the seeds replace the fixed lists, so a failure names a seed
+      # that runs again by itself (ANVIL_STRESS_SEEDS=<seed> or ANVIL_INVOICING_SEEDS=<seed>).
+      - name: Longer generated books on MySQL 8.0 (nightly)
+        if: github.event_name == 'schedule' && matrix.php == '8.4' && matrix.database == 'mysql'
+        env:
+          ANVIL_TEST_DB: mysql
+          ANVIL_TEST_DB_ALLOW_WIPE: '1'
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_DATABASE: anvil_books_test
+          DB_USERNAME: anvil
+          DB_PASSWORD: ci-only-password
+          ANVIL_STRESS_SEEDS: '5,128,4099,70001'
+          ANVIL_STRESS_STEPS: '1000'
+          ANVIL_INVOICING_SEEDS: '19,256,6007,90001'
+          ANVIL_INVOICING_STEPS: '1000'
+        run: |
+          php artisan test --filter LedgerStressTest
+          php artisan test --filter InvoicingStressTest
+
+      - name: Longer generated books on MariaDB 11.8 (nightly)
+        if: github.event_name == 'schedule' && matrix.php == '8.4' && matrix.database == 'mariadb'
+        env:
+          ANVIL_TEST_DB: mariadb
+          ANVIL_TEST_DB_ALLOW_WIPE: '1'
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3307'
+          DB_DATABASE: anvil_books_test
+          DB_USERNAME: anvil
+          DB_PASSWORD: ci-only-password
+          ANVIL_STRESS_SEEDS: '5,128,4099,70001'
+          ANVIL_STRESS_STEPS: '1000'
+          ANVIL_INVOICING_SEEDS: '19,256,6007,90001'
+          ANVIL_INVOICING_STEPS: '1000'
+        run: |
+          php artisan test --filter LedgerStressTest
+          php artisan test --filter InvoicingStressTest
 
   # The standing browser test, on the built app with SQLite: on pull requests and by hand a
   # fixed sample (Harbor, Glacier, High contrast and Custom; light and dark; 320 and 1280 px);

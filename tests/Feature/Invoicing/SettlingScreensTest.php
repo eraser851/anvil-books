@@ -372,7 +372,8 @@ class SettlingScreensTest extends TestCase
         $credit = app(Settlements::class)->creditOn($westbrook, '2027-04-30');
         $pay = ['customer' => (string) $westbrook, 'date' => '2027-04-30', 'amount' => '9999.00', 'method' => 'check', 'reference' => '1310', 'account' => (string) $this->bank(), 'memo' => '', 'key' => 'dddddddddddddddddddddddddddddddd'];
         $html = (string) $this->post(route('sales.refunds.store'), [...$pay, 'step' => 'check'])->assertStatus(422)->getContent();
-        $this->assertPageSays($html, 'The refund wasn\'t recorded.', 'A refund can be at most the credit.');
+        $this->assertPageSays($html, 'The refund wasn\'t recorded.', $credit <= 0 ? 'Westbrook Community Choir has no credit on April 30, 2027.' : 'A refund can be at most the credit.');
+        $this->assertStringNotContainsString('or later.', $html, 'no "credit is $0.00 on ... or later"');
         $this->assertStringContainsString('href="#r-amount"', $html);
 
         if ($credit <= 0) {
@@ -433,6 +434,25 @@ class SettlingScreensTest extends TestCase
 
         // A written-off invoice has nothing to write off.
         $this->assertPageSays((string) $this->get(route('sales.write-offs.create', $this->invoice('INV-1053')))->getContent(), 'Nothing to write off');
+    }
+
+    public function test_issued_pages_say_the_exemption_note_the_closed_books_and_what_a_void_in_open_books_does(): void
+    {
+        $this->replayed();
+
+        // A tax-exempt customer's invoice shows the note its PDF prints (mockups/books-0.7, invoice-overdue).
+        $this->assertPageSays((string) $this->get(route('sales.invoice', $this->invoice('INV-1046')))->assertOk()->getContent(), 'Tax-exempt. Exemption certificate on file, January 2027. Printed on the invoice.');
+        $this->assertStringNotContainsString('Tax-exempt.', (string) $this->get(route('sales.invoice', $this->invoice('INV-1054')))->getContent());
+
+        // A void of an invoice dated in closed books (mockups/books-0.7, invoice-void).
+        $this->assertPageSays((string) $this->get(route('sales.invoice', $this->invoice('INV-1048')))->assertOk()->getContent(), 'Its date is in closed books, so the void is dated in open books: the closed months keep their figures, and the void lowers income in the month it is dated.');
+
+        // A credit note in closed books, final (mockups/books-0.7, credit-note); a carried-in credit has its own final line.
+        $html = (string) $this->get(route('sales.credit-note', CreditNote::query()->where('number', 'CN-0001')->value('id')))->assertOk()->getContent();
+        $this->assertPageSays($html, 'In closed books', 'Issued credit notes are final. A mistake is corrected by voiding it.');
+        $html = (string) $this->get(route('sales.credit-note', CreditNote::query()->where('number', 'CI-0001')->value('id')))->assertOk()->getContent();
+        $this->assertStringNotContainsString('In closed books', $html);
+        $this->assertStringNotContainsString('Issued credit notes are final.', $html);
     }
 
     public function test_an_issued_invoice_offers_each_action_or_says_why_not_and_links_what_paid_it(): void

@@ -105,7 +105,7 @@ GitHub counts Actions minutes for each job, rounded up to the whole minute. The 
 | A push to `main` | The checks job only. It runs the tests on SQLite with PHP 8.4, and every check. A push to any other branch runs nothing. |
 | A pull request | Everything, once: the checks, the other five test legs (PHP 8.3 on SQLite, MySQL and MariaDB; PHP 8.4 on MySQL and MariaDB), the browser test's sample, and the sign-off check. Only the `pull_request` event runs it, so a branch with a pull request is not run twice. |
 | By hand (Actions › CI › Run workflow) | The checks, every test leg and the browser test's sample. With the box "whole_browser_matrix" ticked ("Also run the whole browser matrix"), the whole matrix instead of the sample. |
-| Nightly (06:17 UTC) | The checks and every test leg (SQLite, MySQL and MariaDB), but only when `main` has a commit from the last 24 hours; otherwise one small job finds that out and nothing else runs. Never the browser job. |
+| Nightly (06:17 UTC) | The checks and every test leg (SQLite, MySQL and MariaDB), but only when `main` has a commit from the last 24 hours; otherwise one small job finds that out and nothing else runs. The PHP 8.4 MySQL and MariaDB legs also run the ledger's and invoicing's generated books longer (four seeds of 1,000 steps each; see [databases.md](databases.md)). Never the browser job. |
 | Before a release | Everything, with the whole browser test: the release workflow calls CI first and asks for the whole matrix. |
 
 The whole matrix is run on a developer's computer before each commit that touches the screens (`npm run build`, then `npm run test:browser`, with `ANVIL_PHP` naming PHP if it is not on your PATH; about 20 to 25 minutes); that, and the sample on pull requests, is what catches a problem now.
@@ -120,7 +120,7 @@ A newer run of the same kind for the same branch or pull request cancels the one
 | Before: a push to a branch with a pull request | the same, twice: once for the push, once for the pull request (the browser test as its sample) | about 370 minutes |
 | Now: a push to `main` | checks (20) | 20 minutes |
 | Now: a pull request | checks (20), five test legs (5 × 20), the browser test's sample (45), the sign-off check (5) | 170 minutes |
-| Now: nightly, when `main` changed that day | the small `changes` job (5), checks (20), five test legs (5 × 20) | 125 minutes |
+| Now: nightly, when `main` changed that day | the small `changes` job (5), checks (20), three test legs (3 × 20), the two PHP 8.4 database legs with the longer generated books (2 × 60) | 205 minutes |
 | Now: nightly, when `main` did not change | the small `changes` job (5) | 5 minutes |
 | Now: by hand | checks (20), five test legs (5 × 20), the browser test's sample (45); with the box ticked, the whole browser test instead (120) | 165 minutes, or 240 |
 | Now: before a release | checks (20), five test legs (5 × 20), the whole browser test (120) | 240 minutes |

@@ -240,7 +240,8 @@ class CustomerSettlementsTest extends TestCase
         $this->assertSame([$form->id, false], [$again->id, $again->wasRecentlyCreated], 'the same form sent twice applies once');
         $this->assertSame($before, $this->footprint());
 
-        $this->assertSame(['application_over_credit'], $this->refusedBy(fn () => $this->applyCredit('pinecrest', '2027-02-21', [[$invoice->id, 10600]], 'more')));
+        $this->assertSame(['application_over_credit'], $this->refusedBy(fn () => $this->applyCredit('pinecrest', '2027-02-21', [[$invoice->id, 10600]], 'more'), $message));
+        $this->assertStringContainsString("Pinecrest Senior Living's credit on February 21, 2027 is \$105.00. The amounts applied add up to \$106.00, \$1.00 more than that.", (string) $message);
         $this->assertSame(['nothing_applied'], $this->refusedBy(fn () => $this->applyCredit('pinecrest', '2027-02-21', [], 'none')));
     }
 
@@ -253,7 +254,8 @@ class CustomerSettlementsTest extends TestCase
         $this->applyCredit('westbrook', '2027-02-20', [[$other->id, 8667]], 'later');
 
         // On February 15 alone 200.00 is there; from February 20 only 113.33.
-        $this->assertSame(['application_over_credit'], $this->refusedBy(fn () => $this->applyCredit('westbrook', '2027-02-15', [[$invoice->id, 20000]], 'earlier')));
+        $this->assertSame(['application_over_credit'], $this->refusedBy(fn () => $this->applyCredit('westbrook', '2027-02-15', [[$invoice->id, 20000]], 'earlier'), $message));
+        $this->assertStringContainsString("Westbrook Community Choir's credit on February 15, 2027 is \$200.00, and only \$113.33 can be applied on that date: the rest is taken by something dated later (credit applied, a refund or a void). The amounts applied add up to \$200.00, \$86.67 more than that.", (string) $message);
         $this->applyCredit('westbrook', '2027-02-15', [[$invoice->id, 11333]], 'fits');
         $this->assertSame(0, app(Settlements::class)->lowestCreditFrom($this->customerIds['westbrook'], '2027-02-15'));
     }
@@ -272,12 +274,17 @@ class CustomerSettlementsTest extends TestCase
         $this->assertSame(30000, app(Settlements::class)->creditOn($this->customerIds['westbrook'], '2027-03-24'));
 
         $this->assertSame(['refund_over_credit'], $this->refusedBy(fn () => $this->refund('westbrook', '2027-03-25', 30001, 'more'), $message));
-        $this->assertStringContainsString("Westbrook Community Choir's credit is \$300.00 on March 25, 2027 or later. A refund can be at most the credit.", (string) $message);
+        $this->assertStringContainsString("Westbrook Community Choir's credit on March 25, 2027 is \$300.00. A refund can be at most the credit.", (string) $message);
 
         // A refund dated before a later application is measured against that later date too.
         $invoice = $this->invoice('westbrook', '2027-03-26');
         $this->applyCredit('westbrook', '2027-03-26', [[$invoice->id, 8667]]);
-        $this->assertSame(['refund_over_credit'], $this->refusedBy(fn () => $this->refund('westbrook', '2027-03-25', 30000, 'before')));
+        $this->assertSame(['refund_over_credit'], $this->refusedBy(fn () => $this->refund('westbrook', '2027-03-25', 30000, 'before'), $message));
+        $this->assertStringContainsString("Westbrook Community Choir's credit on March 25, 2027 is \$300.00, and only \$213.33 can be refunded on that date: the rest is taken by something dated later (credit applied, a refund or a void). A refund can be at most \$213.33.", (string) $message);
+
+        // No credit, or credit on the day that something later takes all of: said plainly, with no amount nobody asked for.
+        $this->assertSame('Westbrook Community Choir has no credit on March 25, 2027.', Settlements::creditWords('Westbrook Community Choir', '2027-03-25', 0, 0, 'refunded'));
+        $this->assertSame("Westbrook Community Choir's credit on March 25, 2027 is \$300.00, and none of it can be applied on that date: it is taken by something dated later (credit applied, a refund or a void).", Settlements::creditWords('Westbrook Community Choir', '2027-03-25', 30000, 0, 'applied'));
     }
 
     public function test_a_payment_void_releases_what_it_paid_on_the_void_date(): void

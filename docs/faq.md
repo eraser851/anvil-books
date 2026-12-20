@@ -32,6 +32,18 @@ Yes. A backup is sealed with authenticated encryption (libsodium, XChaCha20-Poly
 
 Every day at a time you choose (02:30 unless you change it), as long as something runs Laravel's scheduler (a cron line on a server) and a backup key is set. If the computer was switched off at that time, a catch-up check makes the missed backup when it is next on (every hour while the scheduler runs, which on the desktop app is its own, and each time the desktop app starts), but only if there is no backup from the last 24 hours; so a server still gets one a day. Each run is recorded, and a failed one shows on Settings > Backups. The app does not copy backups off the computer; do that yourself. See [scheduling](backup-restore.md#scheduling) and [copying backups away](backup-restore.md#copying-backups-away-from-this-computer).
 
+## Does it send invoices by email?
+
+No. An issued invoice has a PDF to download or print, and a message to copy into your own email; you attach the PDF yourself. See [invoicing](invoicing.md#copy-message).
+
+## Can I change an invoice after it is issued?
+
+No. An issued invoice, its entry and its stored PDF never change. A mistake is corrected by voiding it (and, if you like, copying it to a new draft); a change after the fact is a credit note. See [invoicing](invoicing.md#an-issued-invoice-never-changes).
+
+## Does it work out sales tax for me?
+
+It works out sales tax at the rate you enter, on the lines you mark taxable, for customers you have not marked exempt, and shows a summary. It does not choose rates, file returns or give tax advice. See [sales tax](sales-tax.md).
+
 ## Does it use AI?
 
 Only if you turn it on. AI is optional and hidden until you set it up, and it only makes drafts. It never posts, finalizes, sends, pays, voids or deletes anything.

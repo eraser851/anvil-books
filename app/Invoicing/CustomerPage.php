@@ -207,7 +207,7 @@ final class CustomerPage
             $apply[] = Refusal::of(Reasons::NO_OPEN_INVOICE, "Apply credit needs an open invoice: {$contact->name} has none.");
         } else {
             $first = $open[0];
-            [$over] = $this->creditApplications->overCredit($contact, $date, [[$first['invoice_id'], max(1, min($credit, $first['open_minor']))]]);
+            [$over] = $this->creditApplications->overCredit($contact, $date, [[$first['invoice_id'], max(1, min($credit, $first['open_minor']))]], asked: false);
 
             if ($over !== null) {
                 $apply[] = $over;
