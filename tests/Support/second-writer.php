@@ -1,0 +1,115 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| The second writer of the two-process tests
+|--------------------------------------------------------------------------
+|
+| Started by Tests\Support\StartsASecondWriter as a process of its own, as a
+| second request would be: its own PHP, its own application and its own
+| database connection to the test's database (the connection values come from
+| the environment, as the test's own do).
+|
+| It takes one argument, a JSON object: what to do ("do"), the moment the
+| clock stands at ("now", UTC), the signed-in account's id ("user"), and what
+| the action needs. It prints READY on a line of its own once the application
+| has started and the database has answered, does the one thing through the
+| app's own service, and prints one line of JSON: whether it went through
+| ("ok"), what was written ("result"), the reasons when the service refused
+| it ("refused"), any other error with its class, message and the database's
+| own error number ("error"), how long the service call took ("waited_ms"),
+| and the transaction level it was left at. It exits 0 whenever it could
+| answer.
+|
+| Nothing in the app uses this file.
+|
+*/
+
+use App\Invoicing\DocumentVoids;
+use App\Ledger\EntryInput;
+use App\Ledger\LineInput;
+use App\Ledger\Posting;
+use App\Ledger\Refused;
+use App\Ledger\Reversal;
+use App\Ledger\Source;
+use App\Models\DocumentVoid;
+use App\Models\LedgerEntry;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+
+require __DIR__.'/../../vendor/autoload.php';
+
+$order = json_decode((string) ($argv[1] ?? ''), true);
+
+if (! is_array($order) || ! is_string($order['do'] ?? null)) {
+    fwrite(STDERR, "second-writer.php takes one argument: a JSON object with \"do\".\n");
+
+    exit(2);
+}
+
+$app = require __DIR__.'/../../bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+
+if (is_string($order['now'] ?? null)) {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse($order['now'], 'UTC'));
+}
+
+// The database answers before READY is said, so the wait measured below is the service's own.
+$engine = DB::connection()->getDriverName();
+DB::select('select 1');
+
+if (is_int($order['user'] ?? null)) {
+    auth()->setUser(User::query()->findOrFail($order['user']));
+}
+
+$entry = static fn (LedgerEntry $entry): array => [
+    'id' => $entry->id,
+    'number' => $entry->number,
+    'kind' => $entry->kind,
+    'created' => $entry->wasRecentlyCreated,
+];
+
+$void = static fn (DocumentVoid $void): array => [
+    'id' => $void->id,
+    'created' => $void->wasRecentlyCreated,
+];
+
+fwrite(STDOUT, "READY\n");
+fflush(STDOUT);
+
+$started = hrtime(true);
+
+try {
+    $result = match ($order['do']) {
+        'ping' => ['engine' => $engine],
+        'post' => $entry(app(Posting::class)->post(new EntryInput(
+            new Source((string) $order['source_type'], (int) $order['source'], 'posted'),
+            (string) $order['date'],
+            (string) $order['memo'],
+            'journal',
+            array_map(static fn (array $line): LineInput => new LineInput((int) $line[0], (int) $line[1], $line[2] ?? null), $order['lines']),
+        ))),
+        'reverse' => $entry(app(Reversal::class)->reverse((int) $order['entry'], (string) $order['date'], $order['memo'] ?? null)),
+        'void_invoice' => $void(app(DocumentVoids::class)->voidInvoice((int) $order['invoice'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),
+    };
+
+    $answer = ['ok' => true, 'result' => $result];
+} catch (Refused $refused) {
+    $answer = ['ok' => false, 'refused' => $refused->reasons()];
+} catch (Throwable $error) {
+    $answer = ['ok' => false, 'error' => [
+        'class' => $error::class,
+        'message' => mb_substr($error->getMessage(), 0, 700),
+        'database_error' => $error instanceof PDOException ? ($error->errorInfo[1] ?? null) : null,
+    ]];
+}
+
+$answer['waited_ms'] = intdiv(hrtime(true) - $started, 1_000_000);
+$answer['transaction_level'] = DB::transactionLevel();
+
+fwrite(STDOUT, json_encode($answer, JSON_INVALID_UTF8_SUBSTITUTE)."\n");
+
+exit(0);

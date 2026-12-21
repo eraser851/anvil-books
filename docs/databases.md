@@ -309,6 +309,8 @@ Invoicing's stress test (`tests/Feature/Invoicing/InvoicingStressTest.php`) make
 
 The nightly run on GitHub (`.github/workflows/ci.yml`) runs both stress tests again on its PHP 8.4 MySQL and MariaDB legs, after the suite, with four other seeds of 1,000 steps each for each test. They first passed there on December 21, 2026.
 
+Two requests at the same moment are tested in two ways, on MySQL and MariaDB only. Most tests (`LedgerConcurrencyTest` and invoicing's `*ConcurrencyTest` classes) use a second connection in the same PHP process: it must wait for the first, and its wait is cut to one second, so it shows the wait and nothing after it. `LedgerTwoProcessTest` and `InvoicingTwoProcessTest` start a second PHP process (`tests/Support/second-writer.php`), which waits for the first writer's open transaction and carries on when it commits, as a second request does. That is the case in which the engines differ: MariaDB 11.8 has `innodb_snapshot_isolation` on by default, and may refuse a request that read a row before it began to wait ("Record has changed since last read", error 1020), where MySQL lets it go on. The two-process tests were written on December 21, 2026 and have not run on a server yet.
+
 `scripts/ci-local.ps1` and `scripts/ci-local.sh` run the suite on SQLite, and on MySQL and MariaDB when you set `ANVIL_CI_MYSQL_*` and `ANVIL_CI_MARIADB_*` variables. See [the local CI scripts](../scripts/README.md#local-ci-scripts).
 
 ## See also

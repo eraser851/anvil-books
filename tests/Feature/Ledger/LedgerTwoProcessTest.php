@@ -1,0 +1,193 @@
+<?php
+
+namespace Tests\Feature\Ledger;
+
+use App\Ledger\EntryInput;
+use App\Ledger\LineInput;
+use App\Ledger\Lock;
+use App\Ledger\Posting;
+use App\Ledger\Reasons;
+use App\Ledger\Reversal;
+use App\Ledger\Source;
+use App\Models\LedgerEntry;
+use App\Opening\OpeningBalances;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\RunsOnEngines;
+use Tests\Support\ChecksLedgerInvariants;
+use Tests\Support\ReplaysTheLarkspurYear;
+use Tests\Support\StartsASecondWriter;
+use Tests\TestCase;
+
+/**
+ * Two writers that are two processes (see Tests\Support\StartsASecondWriter),
+ * on MySQL and MariaDB: the first works inside an open transaction here; the
+ * second, a PHP process of its own, does its one thing through the same
+ * service, waits for the first, and goes on when the first commits. Unlike
+ * LedgerConcurrencyTest's second connection, it is not cut off after a
+ * second, so these show what a waiting request does next.
+ *
+ * Covered: a posting behind a posting (the next number); a reversal behind a
+ * posting, which reads the entry it reverses before it waits for the
+ * ledger's lock; the same reversal from both (one reversal); a different
+ * reversal of the same entry (refused, already reversed); and a reversal
+ * dated in a month the first writer is closing (refused, closed books).
+ *
+ * The first test runs on every engine and only proves the second process
+ * starts and answers. The rest need a server and skip on SQLite.
+ */
+class LedgerTwoProcessTest extends TestCase
+{
+    use ChecksLedgerInvariants;
+    use ReplaysTheLarkspurYear;
+    use RunsOnEngines;
+    use StartsASecondWriter;
+
+    protected function tearDown(): void
+    {
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+
+        parent::tearDown();
+    }
+
+    /** The fixture's chart and opening entry (which takes no journal number), with the owner signed in. */
+    private function books(): void
+    {
+        $this->requireMysqlFamily();
+        $this->signInTheOwner();
+        $this->loadTheLarkspurChart();
+        $this->stepOn('2026-01-01');
+        $opening = self::larkspurYear()['entries'][0];
+        app(OpeningBalances::class)->enter($opening['date'], $this->larkspurLines($opening['lines']), $opening['memo']);
+    }
+
+    /** @return list<array{0: int, 1: int, 2: int|null}> */
+    private function rentLines(): array
+    {
+        return [
+            [$this->accountIds['6010'], 85000, $this->contactIds['cedar']],
+            [$this->accountIds['1010'], -85000, null],
+        ];
+    }
+
+    private function rent(int $source, string $date = '2026-01-15'): LedgerEntry
+    {
+        return app(Posting::class)->post(new EntryInput(
+            new Source('two_process', $source, 'posted'),
+            $date,
+            'Workshop rent',
+            'journal',
+            array_map(static fn (array $line): LineInput => new LineInput($line[0], $line[1], $line[2]), $this->rentLines()),
+        ));
+    }
+
+    public function test_the_second_writer_starts_and_answers(): void
+    {
+        $process = $this->startTheSecondWriter(['do' => 'ping', 'user' => null]);
+        $answer = $this->theSecondWritersAnswer($process);
+
+        $this->assertTrue($answer['ok'], json_encode($answer));
+        $this->assertSame(DB::connection()->getDriverName(), $answer['result']['engine']);
+        $this->assertSame(0, $answer['transaction_level']);
+    }
+
+    public function test_a_posting_from_a_second_process_waits_and_takes_the_next_number(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-15');
+
+        DB::beginTransaction();
+        $first = $this->rent(1);
+        $this->assertSame('J-0001', $first->number);
+
+        $answer = $this->answerAfterCommitting([
+            'do' => 'post', 'source_type' => 'two_process', 'source' => 2, 'date' => '2026-01-15', 'memo' => 'Workshop rent', 'lines' => $this->rentLines(),
+        ]);
+
+        $second = $this->assertTheSecondWriterWentThrough($answer, 'a posting behind a posting');
+        $this->assertSame(['J-0002', true], [$second['number'], $second['created']]);
+        $this->assertSame(3, LedgerEntry::query()->count());
+        $this->assertSame(3, (int) DB::table('sequences')->where('key', 'journal')->value('next_number'));
+        $this->assertTheLedgerInvariantsHold(['2026-01-31']);
+    }
+
+    public function test_a_reversal_from_a_second_process_goes_through_after_an_open_posting(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-15');
+        $rent = $this->rent(1);
+        $this->stepOn('2026-01-16');
+
+        // The first writer posts and holds the ledger. The second reads the entry it
+        // reverses, then waits for the ledger, whose row the first has changed by then.
+        DB::beginTransaction();
+        $this->assertSame('J-0002', $this->rent(2, '2026-01-16')->number);
+
+        $answer = $this->answerAfterCommitting(['do' => 'reverse', 'entry' => $rent->id, 'date' => '2026-01-16']);
+
+        $reversal = $this->assertTheSecondWriterWentThrough($answer, 'a reversal behind a posting');
+        $this->assertSame(['J-0003', 'reversal', true], [$reversal['number'], $reversal['kind'], $reversal['created']]);
+        $this->assertSame($rent->id, (int) LedgerEntry::query()->whereKey($reversal['id'])->value('reverses_entry_id'));
+        $this->assertSame(4, LedgerEntry::query()->count());
+        $this->assertSame(4, (int) DB::table('sequences')->where('key', 'journal')->value('next_number'), 'no number lost or taken twice');
+        $this->assertTheLedgerInvariantsHold(['2026-01-31']);
+    }
+
+    public function test_the_same_reversal_from_two_processes_is_posted_once(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-15');
+        $rent = $this->rent(1);
+        $this->stepOn('2026-01-16');
+
+        DB::beginTransaction();
+        $first = app(Reversal::class)->reverse($rent->id, '2026-01-16');
+        $this->assertSame('J-0002', $first->number);
+
+        $answer = $this->answerAfterCommitting(['do' => 'reverse', 'entry' => $rent->id, 'date' => '2026-01-16']);
+
+        $again = $this->assertTheSecondWriterWentThrough($answer, 'the same reversal');
+        $this->assertSame([$first->id, 'J-0002', false], [$again['id'], $again['number'], $again['created']]);
+        $this->assertSame(1, LedgerEntry::query()->where('reverses_entry_id', $rent->id)->count());
+        $this->assertSame(3, (int) DB::table('sequences')->where('key', 'journal')->value('next_number'), 'no number taken by the second');
+        $this->assertTheLedgerInvariantsHold(['2026-01-31']);
+    }
+
+    public function test_a_different_reversal_from_a_second_process_is_refused_as_already_reversed(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-15');
+        $rent = $this->rent(1);
+        $this->stepOn('2026-01-17');
+
+        DB::beginTransaction();
+        app(Reversal::class)->reverse($rent->id, '2026-01-16');
+
+        $answer = $this->answerAfterCommitting(['do' => 'reverse', 'entry' => $rent->id, 'date' => '2026-01-17', 'memo' => 'Entered twice']);
+
+        $this->assertTheSecondWriterWasRefused([Reasons::ALREADY_REVERSED], $answer, 'a different reversal of the same entry');
+        $this->assertSame(1, LedgerEntry::query()->where('reverses_entry_id', $rent->id)->count());
+        $this->assertSame(3, (int) DB::table('sequences')->where('key', 'journal')->value('next_number'), 'no number taken by the second');
+        $this->assertTheLedgerInvariantsHold(['2026-01-31']);
+    }
+
+    public function test_a_reversal_from_a_second_process_waits_for_a_close_and_is_refused_when_the_close_covers_its_date(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-15');
+        $rent = $this->rent(1);
+        $this->stepOn('2026-02-03');
+
+        // The close writes a new row the second has not seen when it began.
+        DB::beginTransaction();
+        app(Lock::class)->close('2026-01-31');
+
+        $answer = $this->answerAfterCommitting(['do' => 'reverse', 'entry' => $rent->id, 'date' => '2026-01-20']);
+
+        $this->assertTheSecondWriterWasRefused([Reasons::DATE_IN_CLOSED_BOOKS], $answer, 'a reversal dated in the month being closed');
+        $this->assertSame(0, LedgerEntry::query()->where('reverses_entry_id', $rent->id)->count());
+        $this->assertSame(2, LedgerEntry::query()->count(), 'the opening entry and the rent');
+        $this->assertTheLedgerInvariantsHold(['2026-01-31', '2026-02-03']);
+    }
+}
