@@ -28,6 +28,7 @@
 use App\Invoicing\DocumentVoids;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
+use App\Ledger\LockingReads;
 use App\Ledger\Posting;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
@@ -83,7 +84,7 @@ $started = hrtime(true);
 
 try {
     $result = match ($order['do']) {
-        'ping' => ['engine' => $engine],
+        'ping' => ['engine' => $engine, 'snapshot_isolation' => LockingReads::setting(DB::connection())],
         'post' => $entry(app(Posting::class)->post(new EntryInput(
             new Source((string) $order['source_type'], (int) $order['source'], 'posted'),
             (string) $order['date'],

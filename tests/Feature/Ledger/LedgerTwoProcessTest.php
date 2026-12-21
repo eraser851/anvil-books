@@ -89,6 +89,7 @@ class LedgerTwoProcessTest extends TestCase
 
         $this->assertTrue($answer['ok'], json_encode($answer));
         $this->assertSame(DB::connection()->getDriverName(), $answer['result']['engine']);
+        $this->assertNotSame('ON', $answer['result']['snapshot_isolation'], 'on MariaDB the second process turned the setting off for itself too (see LockingReads)');
         $this->assertSame(0, $answer['transaction_level']);
     }
 

@@ -12,10 +12,14 @@ use App\Ledger\Checks\EntriesCorrectedFromTheirDocument;
 use App\Ledger\EntrySources;
 use App\Ledger\FiscalYear;
 use App\Ledger\Gates;
+use App\Ledger\LockingReads;
 use App\Ledger\PostingChecks;
 use App\Ledger\Sequences;
 use App\Ledger\YearCloseChecks;
 use App\Support\BooksSettings;
+use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -63,6 +67,13 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gates::define();
+
+        // On MariaDB, each connection has its locking reads see the newest rows, as on MySQL (see LockingReads).
+        Event::listen(ConnectionEstablished::class, static fn (ConnectionEstablished $event) => LockingReads::seeNewestRows($event->connection));
+
+        foreach (DB::getConnections() as $connection) {
+            LockingReads::seeNewestRows($connection);
+        }
 
         // The books' one currency, as setup saved it (US dollars when none was saved; see BooksSettings).
         Currency::currencyFrom(static fn (): string => (new BooksSettings)->currency());
