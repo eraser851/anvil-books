@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing and their pages are built in the repository for version 0.6, which is unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), and its sales tax in [sales tax](sales-tax.md); this page describes each page and each refusal. They have been tested on SQLite. Invoicing is not yet run on MySQL or MariaDB; the ledger's tests ran on them once, in a nightly run on GitHub, and failed on faults in the tests and the CI set-up, which are corrected and not yet run again. Bills, bank statements and tax returns are not built.
+Status: partly built. The ledger, invoicing and their pages are built in the repository for version 0.6, which is unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), and its sales tax in [sales tax](sales-tax.md); this page describes each page and each refusal. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where their tests first passed on December 21, 2026 (see [databases](databases.md)). Bills, bank statements and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -177,7 +177,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 - No editing or deleting a posted entry, ever; and no closing entries.
 - No automatic posting: nothing is posted except by the owner choosing Post (or the opening entry and a reversal, each on its own page).
 - It does not decide how your transactions should be recorded, which accounts you need, or what your taxes are. It is not tax or accounting advice.
-- It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment ran once, for the ledger, in a nightly run on GitHub, and failed on faults in the tests and the CI set-up; those are corrected and not yet run again. Invoicing is not yet run on MySQL or MariaDB. It is not released.
+- It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment first passed on December 21, 2026, for the ledger and for invoicing, in a CI run on GitHub; they run nowhere else. It is not released.
 
 ## An install from an earlier version
 

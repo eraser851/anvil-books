@@ -181,7 +181,7 @@ The document's own page says the same: "The stored PDF of INV-1045 is missing or
 3. A PDF alone that is missing or changed can be put back from an export: in the ZIP it is `files/documents/<sha256>`, the same name it has in the store. Copy that file, as it is, into the `documents` folder of the data folder, and run the check again.
 4. A `totals_differ` or `line_amount_differs` fault means rows were changed outside the app, as a ledger fault does: use an earlier backup, and ask your accountant if no backup passes.
 
-A test backs up the invented sample business's three months of invoicing, restores it into a new install, and checks that every PDF is there byte for byte under the same name, that the rows are the same, and that both checks pass; another does the same with an export and an import. They have been run on SQLite; they are not yet run on MySQL or MariaDB.
+A test backs up the invented sample business's three months of invoicing, restores it into a new install, and checks that every PDF is there byte for byte under the same name, that the rows are the same, and that both checks pass; another does the same with an export and an import. They pass on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub (first on December 21, 2026).
 
 #### Restoring on the setup pages
 
@@ -588,7 +588,7 @@ Checked, by the test suite, which passes on SQLite, MySQL 8.0 and MariaDB 11.8, 
 - Time zone differences between servers for `timestamp` columns on MySQL (values are carried as the text the application wrote).
 - Stored files in large numbers or sizes: the tests store three small files. Memory stays flat (every file is copied as a stream), but the time an export with thousands of files takes was not measured.
 - Application secrets on MySQL and MariaDB: their tests were run on SQLite only so far. They use the same restore as every other backup test.
-- The ledger and invoicing on MySQL and MariaDB: the backup and export round trips of the sample year and of its invoicing, and a restore into a database with the guard pack applied, are tested on SQLite (the round trips) or written for a server (the guard pack). Invoicing is not yet run on MySQL or MariaDB; the ledger's tests ran there once, in a nightly run on GitHub, and failed on faults in the tests and the CI set-up that have been corrected since but not yet run again.
+- The ledger and invoicing on MySQL and MariaDB: the backup and export round trips of the sample year and of its invoicing, and a restore into a database with the guard pack applied, are tested on SQLite (the round trips) and on a server (the round trips and the guard pack). The server tests run only in CI on GitHub, where they first passed on both engines on December 21, 2026; no restore of the ledger or of invoicing has been done on a real host's MySQL or MariaDB.
 - Windows file modes: Windows has no modes, so the data folder's own permissions protect the files there; the checks of Unix modes are skipped on Windows.
 
 ## Planned

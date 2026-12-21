@@ -1,6 +1,6 @@
 # Invoicing
 
-Status: built, unreleased. Invoicing and its pages are built in the repository with the ledger, for version 0.6, which is unreleased. They have been tested on SQLite; they are not yet run on MySQL or MariaDB.
+Status: built, unreleased. Invoicing and its pages are built in the repository with the ledger, for version 0.6, which is unreleased. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where their tests first passed on December 21, 2026.
 
 This page is for the owner of a small business who bills customers with Anvil Books, and for whoever looks after the install. It says how invoicing works from the first setting to a written-off invoice, what each step puts in the books, what Anvil Books refuses and what to do then, and what it does not do. Each page is described in [accounting](accounting.md#sales); sales tax has [a page of its own](sales-tax.md). This page is not accounting advice: ask your accountant how your own books should be kept. Nothing here is tax advice.
 

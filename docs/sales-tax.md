@@ -1,6 +1,6 @@
 # Sales tax
 
-Status: built, unreleased. Sales tax on invoices is built with invoicing, for version 0.6, which is unreleased. It has been tested on SQLite; it is not yet run on MySQL or MariaDB.
+Status: built, unreleased. Sales tax on invoices is built with invoicing, for version 0.6, which is unreleased. It has been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where its tests first passed on December 21, 2026.
 
 This page says exactly what Anvil Books does about sales tax, and as plainly what it does not do. In one sentence: **Anvil works out sales tax at the rate you enter, on the lines you mark taxable, for customers you have not marked exempt. Whether that is right for your sales is for your state's rules or your accountant.** Nothing here is tax advice.
 

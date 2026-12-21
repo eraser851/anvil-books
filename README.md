@@ -44,7 +44,7 @@ You cannot download Anvil Books today: nothing has been released. These are the 
 | Web-host ZIP | A ZIP file for ordinary web hosting. You upload it, then finish setup in your browser with a setup wizard. | Planned |
 | Docker Compose | An optional file for people who already run containers, with the data in a volume and the port on this computer only. It will never be required. | Built, not yet released, and not in a release; its image was built on GitHub by the release workflow (October 2026) |
 
-Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests run on all three, on a developer machine and in CI on GitHub. The ledger's tests ran on MySQL and MariaDB once, in a nightly run, and failed on faults in the tests and the CI set-up that are corrected and not yet run again; invoicing's tests are not yet run on MySQL or MariaDB.
+Databases: SQLite (the default, for one person on one computer), MySQL 8 and MariaDB 11.8 (for web hosting and for several users). The tests run on all three, on a developer machine and in CI on GitHub. The ledger's and invoicing's tests first passed on MySQL 8.0 and MariaDB 11.8 on December 21, 2026, in a CI run on GitHub; on those two engines they run only there.
 
 ## Documentation
 
