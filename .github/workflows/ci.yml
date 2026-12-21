@@ -281,9 +281,14 @@ jobs:
     # 20 minutes on SQLite. 60 on the MySQL and MariaDB legs: in the nightly of December 20,
     # 2026, with invoicing's tests in the suite, the MariaDB legs were within a dozen test
     # classes of the end when they were stopped at 20 minutes, and the MySQL legs were about
-    # two thirds through. 90 for the nightly's PHP 8.4 database legs, which also run the
+    # two thirds through. 90 on the MySQL legs: the same suite took 32, 36 and 37 minutes
+    # there in the two runs by hand of December 20 and 21, 2026, and once was stopped at 60 with
+    # no test failing (PHP 8.4, every test taking about twice as long as on the other leg).
+    # MySQL's data folder is also kept in memory now (the service's --tmpfs below): the time goes
+    # to MySQL 8.0 writing every table change to disk, and nothing in a throwaway test database
+    # needs to survive. 30 more (120 and 90) for the nightly's PHP 8.4 database legs, which also run the
     # longer generated books (the last two steps below).
-    timeout-minutes: ${{ matrix.database == 'sqlite' && 20 || ((github.event_name == 'schedule' && matrix.php == '8.4') && 90 || 60) }}
+    timeout-minutes: ${{ matrix.database == 'sqlite' && 20 || (matrix.database == 'mysql' && ((github.event_name == 'schedule' && matrix.php == '8.4') && 120 || 90) || ((github.event_name == 'schedule' && matrix.php == '8.4') && 90 || 60)) }}
 
     strategy:
       fail-fast: false
@@ -316,6 +321,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
+          --tmpfs=/var/lib/mysql:rw,size=2g
           --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval=10s
           --health-timeout=5s
