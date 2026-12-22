@@ -399,11 +399,13 @@ jobs:
           DB_PASSWORD: ci-only-password
         run: php artisan test
 
-      # Nightly only, on the PHP 8.4 database legs: the two generated sets again, longer than
+      # Nightly only, on the PHP 8.4 database legs: the three generated sets again, longer than
       # the normal suite's (tests/Feature/Ledger/LedgerStressTest.php, eight seeds of 160 steps;
-      # tests/Feature/Invoicing/InvoicingStressTest.php, six seeds of 120 steps). Four other
+      # tests/Feature/Invoicing/InvoicingStressTest.php and
+      # tests/Feature/Expenses/ExpensesStressTest.php, six seeds of 120 steps each). Four other
       # seeds of 1,000 steps each; the seeds replace the fixed lists, so a failure names a seed
-      # that runs again by itself (ANVIL_STRESS_SEEDS=<seed> or ANVIL_INVOICING_SEEDS=<seed>).
+      # that runs again by itself (ANVIL_STRESS_SEEDS=<seed>, ANVIL_INVOICING_SEEDS=<seed> or
+      # ANVIL_EXPENSES_SEEDS=<seed>).
       - name: Longer generated books on MySQL 8.0 (nightly)
         if: github.event_name == 'schedule' && matrix.php == '8.4' && matrix.database == 'mysql'
         env:
@@ -418,9 +420,12 @@ jobs:
           ANVIL_STRESS_STEPS: '1000'
           ANVIL_INVOICING_SEEDS: '19,256,6007,90001'
           ANVIL_INVOICING_STEPS: '1000'
+          ANVIL_EXPENSES_SEEDS: '31,1023,5003,80021'
+          ANVIL_EXPENSES_STEPS: '1000'
         run: |
           php artisan test --filter LedgerStressTest
           php artisan test --filter InvoicingStressTest
+          php artisan test --filter ExpensesStressTest
 
       - name: Longer generated books on MariaDB 11.8 (nightly)
         if: github.event_name == 'schedule' && matrix.php == '8.4' && matrix.database == 'mariadb'
@@ -436,9 +441,12 @@ jobs:
           ANVIL_STRESS_STEPS: '1000'
           ANVIL_INVOICING_SEEDS: '19,256,6007,90001'
           ANVIL_INVOICING_STEPS: '1000'
+          ANVIL_EXPENSES_SEEDS: '31,1023,5003,80021'
+          ANVIL_EXPENSES_STEPS: '1000'
         run: |
           php artisan test --filter LedgerStressTest
           php artisan test --filter InvoicingStressTest
+          php artisan test --filter ExpensesStressTest
 
   # The standing browser test, on the built app with SQLite: on pull requests and by hand a
   # fixed sample (Harbor, Glacier, High contrast and Custom; light and dark; 320 and 1280 px);
