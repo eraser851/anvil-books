@@ -29,8 +29,10 @@ use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
 use App\Expenses\Transfers;
 use App\Expenses\VendorRefunds;
+use App\Invoicing\CreditNotes;
 use App\Invoicing\CustomerPayments;
 use App\Invoicing\DocumentVoids;
+use App\Invoicing\Invoices;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\LockingReads;
@@ -38,13 +40,16 @@ use App\Ledger\Posting;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
+use App\Models\CreditNote;
 use App\Models\CustomerPayment;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
+use App\Models\Invoice;
 use App\Models\LedgerEntry;
 use App\Models\Receipt;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Opening\OpeningBalances;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
@@ -84,6 +89,12 @@ $entry = static fn (LedgerEntry $entry): array => [
 $void = static fn (DocumentVoid $void): array => [
     'id' => $void->id,
     'created' => $void->wasRecentlyCreated,
+];
+
+$document = static fn (Invoice|CreditNote $document): array => [
+    'id' => $document->id,
+    'number' => $document->number,
+    'created' => $document->wasRecentlyCreated,
 ];
 
 $payment = static fn (CustomerPayment $payment): array => [
@@ -130,9 +141,16 @@ try {
         'void_payment' => $void(app(DocumentVoids::class)->voidPayment((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'void_refund' => $void(app(DocumentVoids::class)->voidRefund((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'void_write_off' => $void(app(DocumentVoids::class)->voidWriteOff((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'issue_invoice' => $document(app(Invoices::class)->issue((int) $order['draft'])),
+        'credit_note' => $document(app(CreditNotes::class)->issue((int) $order['invoice'], $order['fields'], (string) $order['key'])),
+        'correct_opening' => $entry(app(OpeningBalances::class)->correct(
+            (string) $order['date'],
+            array_map(static fn (array $line): LineInput => new LineInput((int) $line[0], (int) $line[1], $line[2] ?? null), $order['lines']),
+        )),
         'payment' => $payment(app(CustomerPayments::class)->record($order['fields'], (string) $order['key'])),
         'void_expense' => $void(app(ExpenseVoids::class)->voidExpense((int) $order['expense'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'transfer' => $transfer(app(Transfers::class)->record($order['fields'], (string) $order['key'])),
+        'void_transfer' => $void(app(ExpenseVoids::class)->voidTransfer((int) $order['transfer'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'attach_receipt' => $receipt(app(Receipts::class)->attach(Expense::query()->findOrFail((int) $order['expense']), (string) $order['name'], (string) file_get_contents((string) $order['file']), (string) $order['key'])),
         'vendor_refund' => $expense(app(VendorRefunds::class)->record($order['fields'], (string) $order['key'])),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),

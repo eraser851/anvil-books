@@ -116,6 +116,8 @@ final class OpeningBalances
             $lines = $this->withEquity($lines, $equityDifference);
             $current = $this->opening->current() ?? throw Refused::because(Reasons::NO_OPENING_ENTRY, 'There is no opening entry to correct; enter one.');
 
+            // Before the lock date is read: a close, which holds the ledger, writes the next row after the one read.
+            $this->opening->hold($current, $lines);
             $locked = $this->lockedRefusal($current);
 
             if ($locked !== null) {

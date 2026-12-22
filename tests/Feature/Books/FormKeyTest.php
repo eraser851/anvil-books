@@ -123,4 +123,27 @@ class FormKeyTest extends TestCase
         $entry = LedgerEntry::query()->firstOrFail();
         $this->assertNull(app(JournalDrafts::class)->copyFromEntry($entry)->form_key);
     }
+
+    public function test_a_key_the_app_would_not_make_is_replaced_and_an_upper_case_key_finds_its_draft(): void
+    {
+        // Refused by MariaDB's uuid column; a version 1 UUID; not a UUID. Each makes a draft, under a key of the app's own.
+        foreach (['0123abcd-0123-8123-0123-0123456789ab', '6ba7b810-9dad-11d1-80b4-00c04fd430c8', 'not-a-key'] as $index => $bad) {
+            $this->post(route('journal.store'), $this->form($bad, 'save'))->assertRedirect();
+            $this->flushSession();
+            $kept = (string) JournalDraft::query()->orderByDesc('id')->value('form_key');
+            $this->assertSame($index + 1, JournalDraft::query()->count());
+            $this->assertNotSame($bad, $kept);
+            $this->assertTrue(Str::isUuid($kept, 4), $kept);
+        }
+
+        $key = 'abcdef01-2345-4678-9abc-def012345678';
+
+        foreach ([$key, strtoupper($key), $key] as $sent) {
+            $this->post(route('journal.store'), $this->form($sent, 'save'))->assertRedirect();
+            $this->flushSession();
+        }
+
+        $this->assertSame(1, JournalDraft::query()->where('form_key', $key)->count());
+        $this->assertSame(4, JournalDraft::query()->count(), 'one draft for the three');
+    }
 }

@@ -123,6 +123,7 @@ class LedgerInvariantsTest extends TestCase
         $call(Posting::class, 'post', static fn () => app(Posting::class)->post(new EntryInput(new Source('journal_draft', 4, 'posted'), '2027-01-25', 'The same source again', 'journal', [new LineInput($rent, 1), new LineInput($cash, -1)])));
         $call(Posting::class, 'post', static fn () => app(Posting::class)->post(new EntryInput(new Source('test', 1, 'posted'), '2027-01-25', 'A new entry', 'journal', [new LineInput($rent, 100, $cedar), new LineInput($cash, -100)])));
         $call(Posting::class, 'post', static fn () => app(Posting::class)->post(new EntryInput(new Source('test', 2, 'posted'), '2026-06-30', 'Into closed books', 'journal', [new LineInput($rent, 100), new LineInput($cash, -100)])));
+        $call(Posting::class, 'hold', static fn () => DB::transaction(static fn () => app(Posting::class)->hold([$cedar, null])));
         $call(Reversal::class, 'reverse', static fn () => app(Reversal::class)->reverse(50, '2027-01-26', 'An entry in closed books, reversed in open books'));
         $call(Reversal::class, 'reverse', static fn () => app(Reversal::class)->reverse(23, '2027-01-26'));
         $call(Reversal::class, 'reverse', static fn () => app(Reversal::class)->reverse(1, '2027-01-26'));
@@ -152,6 +153,7 @@ class LedgerInvariantsTest extends TestCase
         $call(JournalDrafts::class, 'create', static fn () => $drafts->post($drafts->create('2027-02-01', 'Rent', [['account_id' => $rent, 'amount_minor' => 85000, 'contact_id' => $cedar], ['account_id' => $cash, 'amount_minor' => -85000]])));
         $call(OpeningEntry::class, 'enter', static fn () => app(OpeningEntry::class)->enter('2026-01-01', []));
         $call(OpeningEntry::class, 'current', static fn () => app(OpeningEntry::class)->current());
+        $call(OpeningEntry::class, 'hold', static fn () => DB::transaction(static fn () => app(OpeningEntry::class)->hold(LedgerEntry::query()->findOrFail(1), [new LineInput($rent, 1, $cedar)])));
         $call(OpeningEntry::class, 'correct', static fn () => app(OpeningEntry::class)->correct('2026-01-01', []));
 
         // Every public method of every service was called.

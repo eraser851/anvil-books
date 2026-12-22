@@ -13,6 +13,7 @@ use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
 use App\Invoicing\Settlements;
 use App\Invoicing\WriteOffs;
+use App\Ledger\Refused;
 use App\Ledger\Sequences;
 use App\Models\Invoice;
 use Closure;
@@ -29,9 +30,7 @@ use Tests\TestCase;
  * each writer that takes a request key holds the ledger (the journal
  * sequence's row) before it reads the key, so two copies of one form wait
  * for each other and the second finds the first (the invoicing plan's
- * section K). A credit note reads its key once the credit note sequence is
- * held, which every writer of credit_notes takes first, and holds the ledger
- * after it (CreditNotes::issue()). Read from the queries each write sends, so it holds on SQLite
+ * section K). Read from the queries each write sends, so it holds on SQLite
  * too, where the locks themselves are not taken; that two writes at once
  * really wait is SettlementConcurrencyTest's and
  * VoidAndCreditNoteConcurrencyTest's, on MySQL and MariaDB.
@@ -43,6 +42,10 @@ use Tests\TestCase;
  * the lock that has the table's writers take turns, or the plain read could
  * miss a row written while this one waited. That the two really do not stop
  * each other is InvoicingTwoProcessTest's.
+ *
+ * And what a writer must not leave until it holds the ledger, or must not ask
+ * for once it does: its customer's row, a document sequence's row, the lock
+ * date, and a row another request may hold while it waits for the ledger.
  */
 class InvoicingLockOrderTest extends TestCase
 {
@@ -66,15 +69,14 @@ class InvoicingLockOrderTest extends TestCase
         return $queries;
     }
 
-    /** $held: the sequence whose row serializes this writer (the journal's, the ledger, unless said). */
-    private function assertTheKeyIsReadUnderTheLedgersLock(string $what, string $key, Closure $write, string $held = Sequences::JOURNAL): void
+    private function assertTheKeyIsReadUnderTheLedgersLock(string $what, string $key, Closure $write): void
     {
         $queries = $this->queriesOf($write);
         $ledger = null;
         $keyRead = null;
 
         foreach ($queries as $at => [$sql, $bindings]) {
-            if ($ledger === null && str_contains($sql, 'sequences') && in_array($held, $bindings, true)) {
+            if ($ledger === null && str_contains($sql, 'sequences') && in_array(Sequences::JOURNAL, $bindings, true)) {
                 $ledger = $at;
             }
 
@@ -83,9 +85,9 @@ class InvoicingLockOrderTest extends TestCase
             }
         }
 
-        $this->assertNotNull($ledger, "{$what} holds the {$held} sequence");
+        $this->assertNotNull($ledger, "{$what} holds the ledger");
         $this->assertNotNull($keyRead, "{$what} reads its request key");
-        $this->assertGreaterThan($ledger, $keyRead, "{$what} reads its request key only once the {$held} sequence is held");
+        $this->assertGreaterThan($ledger, $keyRead, "{$what} reads its request key only once the ledger is held");
     }
 
     public function test_every_writer_reads_its_request_key_only_once_the_ledger_is_held(): void
@@ -112,7 +114,7 @@ class InvoicingLockOrderTest extends TestCase
         $refund = (int) DB::table('customer_refunds')->where('request_key', $key)->value('id');
         $this->assertTheKeyIsReadUnderTheLedgersLock('a credit note', $key = md5('lock order credit note'), fn () => app(CreditNotes::class)->issue(
             $invoice->id, ['credit_date' => self::DATE, 'reason' => 'Lock order', 'lines' => [['item_id' => null, 'description' => 'Credit', 'quantity' => '1', 'unit_price_minor' => 100, 'account_id' => $line->account_id, 'taxable' => false]]], $key,
-        ), DocumentNumbers::CREDIT_NOTE);
+        ));
         $this->assertTheKeyIsReadUnderTheLedgersLock('a write-off', $key = md5('lock order write-off'), fn () => app(WriteOffs::class)->record(
             $invoice->id, ['write_off_date' => self::DATE, 'reason' => 'Cannot be collected'], $key,
         ));
@@ -123,14 +125,13 @@ class InvoicingLockOrderTest extends TestCase
 
     /**
      * The write chooses its new row's id once, as the next after the table's
-     * largest: plainly with the ledger held, or (a credit note) by a locking
-     * read before it asks for the ledger, never by a locking read under it.
+     * largest, by a plain read with the ledger held.
      * Every read in the transaction before $turns, the sequence whose row has
      * the table's writers take turns, asks for a lock.
      *
      * @param  Closure(): Model  $write
      */
-    private function assertItsIdIsChosenSafely(string $what, string $table, Closure $write, string $turns = Sequences::JOURNAL, bool $beforeTheLedger = false): void
+    private function assertItsIdIsChosenSafely(string $what, string $table, Closure $write, string $turns = Sequences::JOURNAL): void
     {
         $last = (int) DB::table($table)->max('id');
         $row = null;
@@ -170,12 +171,8 @@ class InvoicingLockOrderTest extends TestCase
         [$chosenAt, $locking] = $chosen[0];
         $this->assertGreaterThan($turnsAt, $chosenAt, "{$what} chooses its id once the {$turns} sequence is held");
 
-        if ($beforeTheLedger) {
-            $this->assertLessThan($ledgerAt, $chosenAt, "{$what} may ask for the last row only while it does not hold the ledger");
-        } else {
-            $this->assertGreaterThan($ledgerAt, $chosenAt, "{$what} chooses its id with the ledger held");
-            $this->assertFalse($locking, "{$what} does not ask for the table's last row, which a void waiting for the ledger may hold");
-        }
+        $this->assertGreaterThan($ledgerAt, $chosenAt, "{$what} chooses its id with the ledger held");
+        $this->assertFalse($locking, "{$what} does not ask for the table's last row, which a void waiting for the ledger may hold");
     }
 
     public function test_every_writer_chooses_its_id_without_waiting_for_a_void_that_waits_for_the_ledger(): void
@@ -204,10 +201,60 @@ class InvoicingLockOrderTest extends TestCase
             $this->carriedInIds['ci-1041'], ['write_off_date' => '2027-03-05', 'reason' => 'Cannot be collected'], md5('id write-off'),
         ));
 
-        // A credit note asks for the ledger only when it posts, after its id is chosen, so its locking read makes no circle.
         $invoice = (int) Invoice::query()->where('kind', Invoice::KIND_INVOICE)->value('id');
         $this->assertItsIdIsChosenSafely('a credit note', 'credit_notes', fn () => app(CreditNotes::class)->issue(
             $invoice, ['credit_date' => '2027-03-05', 'reason' => 'Id', 'lines' => [['item_id' => null, 'description' => 'Credit', 'quantity' => '1', 'unit_price_minor' => 100, 'account_id' => $this->accountId('4010'), 'taxable' => false]]], md5('id credit note'),
-        ), DocumentNumbers::CREDIT_NOTE, beforeTheLedger: true);
+        ), DocumentNumbers::CREDIT_NOTE);
+    }
+
+    public function test_the_customer_comes_before_the_ledger_and_the_lock_date_after_it(): void
+    {
+        $this->setUpLarkspurInvoicing(withCarriedIn: true);
+        $this->travelTo('2027-03-05 10:00:00');
+        $this->showLocksInQueries();
+        $contact = $this->customerIds['westbrook'];
+        $draft = app(InvoiceDrafts::class)->create(['contact_id' => $contact, 'lines' => [['item_id' => $this->itemIds['tuning'], 'quantity' => '2']]]);
+
+        $this->assertTheContactsAreHeldBeforeTheLedger('an invoice', [$contact], fn () => app(Invoices::class)->issue($draft->id, 1));
+        $invoice = (int) Invoice::query()->where('kind', Invoice::KIND_INVOICE)->value('id');
+        $this->assertTheContactsAreHeldBeforeTheLedger('a credit note', [$contact], fn () => app(CreditNotes::class)->issue(
+            $invoice, ['credit_date' => '2027-03-05', 'reason' => 'Order', 'lines' => [['item_id' => null, 'description' => 'Credit', 'quantity' => '1', 'unit_price_minor' => 100, 'account_id' => $this->accountId('4010'), 'taxable' => false]]], md5('order credit note'),
+        ));
+    }
+
+    public function test_the_settings_take_the_document_sequences_before_the_ledger(): void
+    {
+        $this->setUpLarkspurInvoicing(withCarriedIn: true);
+        $this->showLocksInQueries();
+
+        $sequences = [];
+        foreach ($this->locksOf(fn () => $this->post(route('invoicing-settings.update'), ['terms_days' => '14', 'note' => 'Thanks!', 'invoice_next' => '1100', 'credit_next' => '1', 'carried_in_next' => '2'])->assertRedirect()) as [$table, $key]) {
+            if ($table === 'sequences') {
+                $sequences[] = $key;
+            }
+        }
+
+        $this->assertSame([DocumentNumbers::INVOICE, DocumentNumbers::CREDIT_NOTE, DocumentNumbers::CARRIED_IN_CREDIT, Sequences::JOURNAL], array_values(array_unique($sequences)));
+    }
+
+    public function test_a_row_that_may_wait_for_the_ledger_is_read_without_asking_for_it(): void
+    {
+        $this->setUpLarkspurInvoicing(withCarriedIn: true);
+        $this->travelTo('2027-03-05 10:00:00');
+        $draft = app(InvoiceDrafts::class)->create(['contact_id' => $this->customerIds['westbrook'], 'lines' => [['item_id' => $this->itemIds['tuning'], 'quantity' => '2']]]);
+        $invoice = app(Invoices::class)->issue($draft->id, 1)->id;
+        $again = fn () => app(DocumentVoids::class)->voidAndCopy($invoice, '2027-03-05', 'Wrong lines', md5('order copy'));
+        $copy = $again()->draft->id;
+        $this->showLocksInQueries();
+
+        $oldNumber = $this->locksOf(fn () => $this->assertThrows(fn () => app(CarriedIn::class)->invoice(
+            ['contact_id' => $this->customerIds['okafor'], 'old_number' => '1041', 'issue_date' => '2027-01-15', 'due_date' => '2027-02-14', 'amount_minor' => 1000],
+        ), Refused::class));
+        $this->assertContains('sequences', array_column($oldNumber, 0));
+        $this->assertNotContains('invoices', array_column($oldNumber, 0), 'an old number is looked for without asking for its invoice');
+
+        $resent = $this->locksOf(fn () => $this->assertSame($copy, $again()->draft->id));
+        $this->assertContains('invoices', array_column($resent, 0));
+        $this->assertNotContains('invoice_drafts', array_column($resent, 0), 'the copy made the first time is read without asking for it');
     }
 }

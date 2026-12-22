@@ -8,6 +8,7 @@ use Anvil\Core\Money;
 use App\Http\Books\Problems;
 use App\Invoicing\DraftView;
 use App\Invoicing\InvoiceArithmetic;
+use App\Invoicing\RequestKeys;
 use App\Ledger\Dates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -97,7 +98,7 @@ final class InvoiceForm
             is_string($request->input('memo')) ? trim((string) $request->input('memo')) : '',
             $rows,
             is_string($version) && ctype_digit($version) ? (int) $version : null,
-            Str::isUuid($key) ? $key : (string) Str::uuid(),
+            RequestKeys::postedFormKey($key) ?? (string) Str::uuid(),
         );
     }
 

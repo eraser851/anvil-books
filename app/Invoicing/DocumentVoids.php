@@ -20,6 +20,7 @@ use App\Models\CustomerRefund;
 use App\Models\DocumentVoid;
 use App\Models\Invoice;
 use App\Models\InvoiceApplication;
+use App\Models\InvoiceDraft;
 use App\Models\InvoiceLine;
 use App\Models\LedgerEntry;
 use App\Models\RefundDraw;
@@ -184,8 +185,11 @@ final class DocumentVoids
         return DB::transaction(function () use ($invoiceId, $contactId, $date, $reason, $requestKey): VoidedAndCopied {
             $void = $this->voidInvoiceOf($invoiceId, $contactId, $date, $reason, $requestKey);
             $invoice = Invoice::query()->findOrFail($void->document_id);
+            $formKey = RequestKeys::asFormKey($void->request_key);
 
-            $draft = $this->drafts->create([
+            // Asked for again: the draft made the first time. Read plainly, since issuing or saving that draft holds
+            // its row while it waits for the customer's, which this request has (create() would ask for the row).
+            $draft = InvoiceDraft::query()->where('form_key', $formKey)->first() ?? $this->drafts->create([
                 'contact_id' => $invoice->contact_id,
                 'note' => $invoice->note,
                 'memo' => $invoice->memo,
@@ -198,7 +202,7 @@ final class DocumentVoids
                     'account_id' => $line->account_id,
                     'taxable' => (bool) $line->taxable,
                 ])->all(),
-            ], RequestKeys::asFormKey($void->request_key));
+            ], $formKey);
 
             return new VoidedAndCopied($void, $draft);
         });

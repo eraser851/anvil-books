@@ -30,7 +30,8 @@ use LogicException;
  *  1. The draft's row is locked. A draft already issued returns its invoice:
  *     issuing twice (a double click, a retried request, two requests at
  *     once) gives one invoice. The second request waits on the lock and then
- *     reads the invoice the first one wrote.
+ *     reads the invoice the first one wrote. Then the customer's row is
+ *     locked, before the invoice sequence and the ledger.
  *  2. Every reason in InvoiceDrafts::view() refuses it (Refused, with all of
  *     them), and so does a draft changed since the version the person saw.
  *  3. The next number of the "invoice" sequence is taken, only now.
@@ -95,9 +96,16 @@ final class Invoices
                 throw Refused::because(Reasons::DRAFT_CHANGED_ELSEWHERE);
             }
 
+            // The customer's row, before the sequence and the ledger: the invoice's and its entry's foreign keys ask
+            // for it, and a payment or a void of the same customer's holds it while it waits for the ledger. After
+            // the draft, as saving a draft asks for the two (the draft, then its customer by foreign key).
+            if ($draft->contact_id !== null) {
+                Contact::query()->whereKey($draft->contact_id)->lockForUpdate()->first();
+            }
+
             // The lock date and the invoicing start date are read under the ledger's lock, taken in the lock order
-            // (the draft, the invoice sequence, the ledger), so a close or a start date set at the same moment
-            // waits for this issue or is seen by it: the very first invoice cannot pass a start date by.
+            // (the draft, the customer, the invoice sequence, the ledger), so a close or a start date set at the same
+            // moment waits for this issue or is seen by it: the very first invoice cannot pass a start date by.
             $this->numbering->holdSequence(DocumentNumbers::INVOICE);
             $this->numbering->holdLedger();
             $view = $this->drafts->view($draft, locking: true);

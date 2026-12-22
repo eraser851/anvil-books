@@ -32,9 +32,6 @@ final class DocumentIds
      * that rule, the id could be one already used, which the posting and the
      * primary key both refuse.
      *
-     * CreditNotes::issue() does not use this: it takes the ledger only after
-     * it has chosen the id, so a void it waits for can still finish.
-     *
      * @param  class-string<Invoice|CreditNote|CustomerPayment|CustomerRefund|WriteOff>  $model
      */
     public static function next(string $model): int

@@ -48,6 +48,36 @@ class Posting
     ) {}
 
     /**
+     * Hold what a posting needs, in the lock order: the contacts its lines
+     * name, in id order, then the ledger. Must be called inside a transaction.
+     *
+     * A line's foreign key has MySQL and MariaDB ask for its contact's row when
+     * the line is written, with the ledger held. A payment, an expense or a
+     * void of that contact's holds the row and waits for the ledger, so each
+     * would wait for the other were the row not asked for first. The lock is a
+     * shared one, all the foreign key asks for: two entries, or an entry and a
+     * draft being saved, that name the same contacts in another order never
+     * wait for each other. A document's own writer holds its contact already.
+     *
+     * post() calls this. A writer that posts more than one entry, or reads the
+     * lock date before it posts, calls it first with every contact it will name.
+     *
+     * @param  list<int|null>  $contactIds
+     */
+    public function hold(array $contactIds): void
+    {
+        $ids = array_values(array_unique(array_filter($contactIds, static fn (?int $id): bool => $id !== null)));
+        sort($ids);
+
+        // One at a time: on a small table a server may read (and lock) every row to find several.
+        foreach ($ids as $id) {
+            Contact::query()->whereKey($id)->sharedLock()->first(['id']);
+        }
+
+        $this->numbering->holdLedger();
+    }
+
+    /**
      * Post an entry, or return the one this source event already posted.
      *
      * @param  list<PostingCheck>  $extraChecks  rules for this posting only (Reversal's own)
@@ -59,7 +89,7 @@ class Posting
     {
         try {
             return DB::transaction(function () use ($entry, $extraChecks, $batch): LedgerEntry {
-                $this->numbering->holdLedger();
+                $this->hold(array_map(static fn (LineInput $line): ?int => $line->contactId, $entry->lines));
 
                 $existing = $this->existing($entry->source);
 

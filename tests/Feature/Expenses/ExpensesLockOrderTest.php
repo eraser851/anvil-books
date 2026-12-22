@@ -24,8 +24,10 @@ use Tests\TestCase;
  * and only then the request key; nothing else is read before them. A transfer
  * names no contact, so it takes the ledger first. A receipt added or taken off
  * locks the contact and the document, takes no ledger, and reads its key
- * plainly. Each of the first reads must also ask for a lock: a plain read
- * first, then a wait, is refused by MariaDB once the first writer commits.
+ * plainly. Each of the reads before the key must also ask for a lock: a plain read
+ * first, then a wait, is refused by MariaDB once the first writer commits. The
+ * key of an expense or a transfer is read plainly, since a void of that
+ * document may hold its row while it waits for the ledger.
  * SQLite has no such words in its SQL, so here a comment says where a query
  * asked for one, and a lock left out is seen on every engine. That two writes
  * at once really wait is ExpensesConcurrencyTest's and ExpensesTwoProcessTest's.
@@ -66,8 +68,13 @@ class ExpensesLockOrderTest extends TestCase
             [$sql, $bindings] = $first[$index];
             $this->assertMatchesRegularExpression('/^select \* from [`"]'.$table.'[`"]/', $sql, "read {$index}");
 
-            // The request key is read with a shared lock, the rest to be written after.
-            $this->assertMatchesRegularExpression($index === count($tables) - 1 ? '/(for update|lock in share mode|for share)/' : '/for update/', $sql, "read {$index} asks for a lock");
+            if ($index < count($tables) - 1) {
+                $this->assertMatchesRegularExpression('/for update/', $sql, "read {$index} asks for a lock");
+            } elseif ($table === 'voids') {
+                $this->assertMatchesRegularExpression(self::LOCKS, $sql, 'a void is looked for by its key with a shared lock');
+            } else {
+                $this->assertDoesNotMatchRegularExpression(self::LOCKS, $sql, 'a document is looked for by its key without asking for its row');
+            }
 
             if ($index === count($tables) - 1) {
                 $this->assertSame(md5($key), $bindings[0], 'the request key');

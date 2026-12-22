@@ -46,8 +46,10 @@ use LogicException;
  *     second request at the same moment waits on it and then reads it).
  *  2. The customer's row and then the invoice's are locked (the order every
  *     invoicing writer keeps), so two credit notes or a credit note and a
- *     void of one invoice never cross; then the credit note sequence's row,
- *     before the request key is read (step 1 happens after the locks).
+ *     void of one invoice never cross; then the credit note sequence's row
+ *     and the ledger's, before the request key is read (step 1 happens after
+ *     the locks) and before the lock date is: a close, which holds the
+ *     ledger, writes the next row after the one that is read.
  *  3. Every refusal is named at once and nothing is written: a carried-in
  *     invoice (carried_in_item), a void invoice (invoice_void), a write-off
  *     standing (write_off_stands); a date in closed books or before the
@@ -72,7 +74,7 @@ use LogicException;
  *     date, from_type "credit_note"), the stored PDF, and one history line.
  *
  * The credit note's id is chosen before it is written, as the next after the
- * largest, read locked, so its entry can name it. **Every writer of
+ * largest (DocumentIds::next()), so its entry can name it. **Every writer of
  * credit_notes takes the credit note sequence's lock first**
  * (Numbering::holdSequence(), before its request key is read), carried-in
  * credits included, so no two writers choose the same id.
@@ -126,6 +128,7 @@ final class CreditNotes
                 // The credit note sequence, which every writer of credit_notes takes before it reads a key or writes
                 // a row (a carried-in credit too), so no two of them hold a lock on the gap a key would go into.
                 $this->numbering->holdSequence(DocumentNumbers::CREDIT_NOTE);
+                $this->numbering->holdLedger();
                 $existing = $this->byRequestKey($requestKey);
 
                 if ($existing !== null) {
@@ -298,8 +301,8 @@ final class CreditNotes
         }
 
         // Insert-only, so written once, whole. The id is chosen first, so the entry can name it; the credit note
-        // sequence's row, locked when the number was taken, keeps every other writer of credit_notes waiting.
-        $creditNote->id = (int) CreditNote::query()->lockForUpdate()->max('id') + 1;
+        // sequence's row, locked before anything was read, keeps every other writer of credit_notes waiting.
+        $creditNote->id = DocumentIds::next(CreditNote::class);
         $creditNote->pdf_sha256 = hash('sha256', $pdf);
 
         $batch = History::batch();

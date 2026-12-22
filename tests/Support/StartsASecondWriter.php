@@ -3,7 +3,9 @@
 namespace Tests\Support;
 
 use Anvil\Core\Clock;
+use App\Ledger\Sequences;
 use Closure;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use PDOException;
 use Symfony\Component\Process\Process;
@@ -33,6 +35,12 @@ use Symfony\Component\Process\Process;
  * for, the second takes its own locks and waits, and only then does the first
  * write. If it asks for a row the second holds, the database ends one of them
  * (error 1213), and the test fails whichever it was.
+ *
+ * answerAtTheLedger() is for a row the first should have asked for before the
+ * ledger, not under it: the first runs its whole write, and the second is
+ * started at the moment the first has the ledger. A first writer that holds
+ * the row already makes the second wait for it; one that does not lets the
+ * second take the row and wait for the ledger, and then asks for the row.
  */
 trait StartsASecondWriter
 {
@@ -160,6 +168,53 @@ trait StartsASecondWriter
         DB::commit();
 
         return [$written, $this->theSecondWritersAnswer($process)];
+    }
+
+    /**
+     * With no transaction open: run the first writer's write, which opens its
+     * own, and start the second writer at the moment the first has the
+     * ledger's lock; give the second time to take what locks it can and wait;
+     * then let the first go on. Returns what the first returned and the
+     * second's answer. A database error in the first (a deadlock) fails the test.
+     *
+     * @template T
+     *
+     * @param  array<string, mixed>  $order
+     * @param  Closure(): T  $write
+     * @return array{0: T, 1: array{ok: bool, result?: array<string, mixed>, refused?: list<string>, error?: array<string, mixed>, waited_ms: int, transaction_level: int}}
+     */
+    protected function answerAtTheLedger(array $order, Closure $write, string $what): array
+    {
+        $this->assertSame(0, DB::transactionLevel(), 'the first writer opens its own transaction');
+        $process = null;
+        $this->onceTheLedgerIsHeld(function () use ($order, &$process): void {
+            $process = $this->startTheSecondWriter($order);
+            usleep(self::HELD_MS * 1000);
+            $this->assertTrue($process->isRunning(), "The second writer did not wait for the first:\n".$process->getOutput().$process->getErrorOutput());
+        });
+
+        try {
+            $written = $write();
+        } catch (PDOException $error) {
+            $this->fail("{$what}: the first writer, holding the ledger, must not wait for a row the second holds. The database answered: ".$error->getMessage());
+        }
+
+        $this->assertNotNull($process, "{$what}: the first writer took the ledger");
+
+        return [$written, $this->theSecondWritersAnswer($process)];
+    }
+
+    /** Call this once, right after the first read of the ledger's row (the journal sequence's) in a transaction. */
+    protected function onceTheLedgerIsHeld(Closure $then): void
+    {
+        $held = false;
+        DB::listen(static function (QueryExecuted $query) use (&$held, $then): void {
+            if (! $held && $query->connection->transactionLevel() > 0 && str_starts_with(strtolower($query->sql), 'select')
+                && str_contains($query->sql, 'sequences') && in_array(Sequences::JOURNAL, $query->bindings, true)) {
+                $held = true;
+                $then();
+            }
+        });
     }
 
     /**

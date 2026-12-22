@@ -4,9 +4,11 @@ namespace Tests\Feature\Expenses;
 
 use App\Expenses\Receipts;
 use App\Expenses\VendorRefunds;
+use App\Ledger\Numbering;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\LedgerEntry;
+use App\Models\Transfer;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesReceiptFiles;
@@ -28,6 +30,9 @@ use Tests\TestCase;
  * once it sees the refund), and behind the same void (it answers with the
  * first); a transfer behind an expense being recorded, with only the ledger to
  * wait for; and the same file added behind itself (it answers with the first).
+ * Then two that could each wait for the other: an expense, and a transfer,
+ * beside a void of the last one; and a form sent again beside a void of what
+ * it made.
  * The file's bytes are made in MakesReceiptFiles and handed over as a file.
  */
 class ExpensesTwoProcessTest extends TestCase
@@ -162,5 +167,72 @@ class ExpensesTwoProcessTest extends TestCase
         $receipt = $this->assertTheSecondWriterWentThrough($answer, 'the same file behind itself');
         $this->assertSame([$first->id, false], [$receipt['id'], $receipt['created']]);
         $this->assertCount(1, Receipts::of($this->expense));
+    }
+
+    /** @return array<string, mixed> */
+    private function transferVoid(Transfer $transfer): array
+    {
+        return ['do' => 'void_transfer', 'transfer' => $transfer->id, 'date' => '2027-05-10', 'reason' => 'Entered twice', 'key' => md5('second')];
+    }
+
+    /** @param array<string, mixed> $answer */
+    private function assertTheVoidWentThrough(array $answer, string $what): void
+    {
+        $this->assertTrue($this->assertTheSecondWriterWentThrough($answer, $what)['created']);
+        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+        $this->assertSame(0, $exit, $output);
+    }
+
+    public function test_an_expense_and_a_void_of_the_last_expense_both_go_through(): void
+    {
+        $this->books();
+        $form = $this->expenseForm(['contact_id' => $this->vendor('Corliss Fuel and Auto')->id], [['6030', 5000]]);
+        $this->assertSame($this->expense->id, (int) Expense::query()->max('id'), 'the expense being voided is the last');
+
+        // The void locks the last expense and waits for the ledger; then the first chooses the next id (ExpenseWriter::nextId()).
+        DB::beginTransaction();
+        app(Numbering::class)->holdLedger();
+        [$next, $answer] = $this->answerAfterWriting($this->voidOrder('second'), fn () => $this->recordExpense($form, 'first'), 'an expense and a void of the last one');
+
+        $this->assertSame($this->expense->id + 1, $next->id);
+        $this->assertTheVoidWentThrough($answer, 'a void of the last expense');
+    }
+
+    public function test_a_transfer_and_a_void_of_the_last_transfer_both_go_through(): void
+    {
+        $this->books();
+        $last = $this->recordTransfer($this->transferForm(), 'last');
+        $form = $this->transferForm();
+
+        DB::beginTransaction();
+        app(Numbering::class)->holdLedger();
+        [$next, $answer] = $this->answerAfterWriting($this->transferVoid($last), fn () => $this->recordTransfer($form, 'first'), 'a transfer and a void of the last one');
+
+        $this->assertSame($last->id + 1, $next->id);
+        $this->assertTheVoidWentThrough($answer, 'a void of the last transfer');
+    }
+
+    public function test_a_form_sent_again_and_a_void_of_what_it_made_both_go_through(): void
+    {
+        $this->books();
+        // With no vendor, only the ledger has the two take turns.
+        $form = $this->expenseForm(['contact_id' => null], [['3020', 5000]]);
+        $draw = $this->recordExpense($form, 'draw');
+        $order = ['expense' => $draw->id] + $this->voidOrder('second');
+
+        [$again, $answer] = $this->answerAtTheLedger($order, fn () => $this->recordExpense($form, 'draw'), 'an expense form sent again');
+        $this->assertSame([$draw->id, false], [$again->id, $again->wasRecentlyCreated]);
+        $this->assertTheVoidWentThrough($answer, 'a void of the expense');
+    }
+
+    public function test_a_transfer_form_sent_again_and_a_void_of_what_it_made_both_go_through(): void
+    {
+        $this->books();
+        $transfer = $this->recordTransfer($this->transferForm(), 'transfer');
+        $form = $this->transferForm();
+
+        [$again, $answer] = $this->answerAtTheLedger($this->transferVoid($transfer), fn () => $this->recordTransfer($form, 'transfer'), 'a transfer form sent again');
+        $this->assertSame([$transfer->id, false], [$again->id, $again->wasRecentlyCreated]);
+        $this->assertTheVoidWentThrough($answer, 'a void of the transfer');
     }
 }

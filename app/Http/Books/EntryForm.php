@@ -5,6 +5,7 @@ namespace App\Http\Books;
 use Anvil\Core\AmountException;
 use Anvil\Core\AmountParser;
 use Anvil\Core\Money;
+use App\Invoicing\RequestKeys;
 use App\Ledger\Dates;
 use App\Models\JournalDraft;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ final class EntryForm
             self::text($request->input('memo', '')),
             $rows === [] ? [self::emptyRow(), self::emptyRow()] : $rows,
             is_numeric($version) ? (int) $version : null,
-            Str::isUuid($key) ? $key : (string) Str::uuid(),
+            RequestKeys::postedFormKey($key) ?? (string) Str::uuid(),
         );
     }
 

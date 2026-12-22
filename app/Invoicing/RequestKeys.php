@@ -2,6 +2,7 @@
 
 namespace App\Invoicing;
 
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -27,6 +28,19 @@ final class RequestKeys
         }
 
         return $key;
+    }
+
+    /**
+     * A draft form's own key (form_key) as it was posted, in the one form it
+     * is kept in, or null when it is not a key the app makes: a random UUID,
+     * lower-case. MariaDB's uuid column refuses some other shapes with an
+     * error, and SQLite tells upper case from lower where the servers do not.
+     */
+    public static function postedFormKey(string $posted): ?string
+    {
+        $key = strtolower($posted);
+
+        return Str::isUuid($key) && self::asFormKey(str_replace('-', '', $key)) === $key ? $key : null;
     }
 
     /**

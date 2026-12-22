@@ -46,13 +46,18 @@ final class ExpenseWriter
     ) {}
 
     /**
-     * The document a form already made, if any (a locking read). Every kind is
-     * a row of one table with one unique key, so a key another kind of form
-     * used is a fault, never an answer.
+     * The document a form already made, if any. Every kind is a row of one
+     * table with one unique key, so a key another kind of form used is a fault,
+     * never an answer.
+     *
+     * A plain read: every writer of the table holds the ledger by now and has
+     * read nothing plainly before it, so it sees the newest. A void of the
+     * document may hold its row while it waits for the ledger (with no vendor,
+     * nothing else has the two take turns), so its lock is not asked for.
      */
     public function byRequestKey(string $requestKey, string $kind): ?Expense
     {
-        $found = Expense::query()->where('request_key', $requestKey)->sharedLock()->first();
+        $found = Expense::query()->where('request_key', $requestKey)->first();
 
         if ($found !== null && $found->kind !== $kind) {
             throw new LogicException("The request key was used by another kind of document ({$found->kind}).");

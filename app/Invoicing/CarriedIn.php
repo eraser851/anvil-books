@@ -191,10 +191,16 @@ final class CarriedIn
         }
     }
 
-    /** The carried-in invoice with this old number, if any (a locking read). */
+    /**
+     * The carried-in invoice with this old number, if any. A plain read: every
+     * writer of invoices takes the invoice sequence and the ledger before it
+     * reads anything plainly, as invoice() does, so it sees the newest. The
+     * number may be another customer's invoice, whose row a payment of it may
+     * hold while it waits for the ledger, so its lock is not asked for.
+     */
     public function byOldNumber(string $number): ?Invoice
     {
-        return Invoice::query()->where('kind', Invoice::KIND_CARRIED_IN)->where('number', $number)->sharedLock()->first();
+        return Invoice::query()->where('kind', Invoice::KIND_CARRIED_IN)->where('number', $number)->first();
     }
 
     /** The carried-in credit a form entered, if any (a locking read). */

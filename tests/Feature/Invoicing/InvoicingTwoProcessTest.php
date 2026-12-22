@@ -10,7 +10,10 @@ use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
 use App\Invoicing\WriteOffs;
+use App\Ledger\Lock;
 use App\Ledger\Numbering;
+use App\Ledger\Reasons;
+use App\Ledger\Refused;
 use App\Models\CustomerPayment;
 use App\Models\CustomerRefund;
 use App\Models\DocumentVoid;
@@ -43,6 +46,12 @@ use Tests\TestCase;
  * the id of the table's next row. Every writer that chooses one under the
  * ledger's lock has a test: both must go through (DocumentIds::next()). The
  * two are always different customers' documents.
+ *
+ * And the same where the first should have asked for a row before the ledger,
+ * or not at all: an invoice beside a payment from the same customer, an old
+ * number beside a payment of its invoice, "Void and copy" sent again beside
+ * the issue of its copy, the settings' next numbers beside an issue, and a
+ * close beside a credit note.
  */
 class InvoicingTwoProcessTest extends TestCase
 {
@@ -242,5 +251,87 @@ class InvoicingTwoProcessTest extends TestCase
         $last = $writeOff($this->invoice->id);
 
         $this->assertBothGoThrough('a write-off and the undoing of the last one', $last, $this->documentVoid('void_write_off', $last->id), fn () => $writeOff($this->carriedInIds['ci-1041']));
+    }
+
+    /**
+     * The first writer has the ledger when the second starts, takes what it
+     * can and waits; both go through, and the ledger holds.
+     *
+     * @template T
+     *
+     * @param  array<string, mixed>  $order
+     * @param  Closure(): T  $write
+     * @return T
+     */
+    private function assertBothGoThroughFromTheLedger(string $what, array $order, Closure $write): mixed
+    {
+        [$first, $answer] = $this->answerAtTheLedger($order, $write, $what);
+        $this->assertTrue($this->assertTheSecondWriterWentThrough($answer, $what)['created']);
+        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+        $this->assertSame(0, $exit, $output);
+
+        return $first;
+    }
+
+    public function test_an_invoice_being_issued_and_a_payment_from_the_same_customer_both_go_through(): void
+    {
+        $this->books();
+        $draft = $this->draftForWestbrook();
+        $order = ['do' => 'payment', 'fields' => $this->paymentFields('westbrook'), 'key' => md5('second')];
+
+        $invoice = $this->assertBothGoThroughFromTheLedger('an invoice and a payment from its customer', $order, fn () => app(Invoices::class)->issue($draft->id, 1));
+        $this->assertTrue($invoice->wasRecentlyCreated);
+    }
+
+    public function test_an_old_number_used_already_is_refused_beside_a_payment_of_the_invoice_that_has_it(): void
+    {
+        $this->books();
+        $order = ['do' => 'payment', 'fields' => $this->paymentFields('westbrook', $this->carriedInIds['ci-1041']), 'key' => md5('second')];
+
+        $reasons = $this->assertBothGoThroughFromTheLedger('an old number and a payment of its invoice', $order, function (): array {
+            try {
+                app(CarriedIn::class)->invoice(['contact_id' => $this->customerIds['okafor'], 'old_number' => '1041', 'issue_date' => '2027-01-15', 'due_date' => '2027-02-14', 'amount_minor' => 1000]);
+            } catch (Refused $refused) {
+                return $refused->reasons();
+            }
+
+            return [];
+        });
+        $this->assertSame([Reasons::OLD_NUMBER_USED], $reasons);
+    }
+
+    public function test_void_and_copy_sent_again_and_the_issue_of_its_copy_both_go_through(): void
+    {
+        $this->books();
+        $again = fn () => app(DocumentVoids::class)->voidAndCopy($this->invoice->id, '2027-03-05', 'Wrong lines', md5('void and copy'));
+        $draft = $again()->draft;
+
+        $made = $this->assertBothGoThroughFromTheLedger('void and copy sent again, and the issue of its copy', ['do' => 'issue_invoice', 'draft' => $draft->id], $again);
+        $this->assertSame($draft->id, $made->draft->id);
+        $this->assertSame(1, DocumentVoid::query()->count());
+    }
+
+    public function test_the_invoicing_settings_and_an_invoice_being_issued_both_go_through(): void
+    {
+        $this->books();
+        $draft = $this->draftForWestbrook();
+        $this->withoutExceptionHandling();
+
+        $this->assertBothGoThroughFromTheLedger('the invoicing settings and an invoice', ['do' => 'issue_invoice', 'draft' => $draft->id], fn () => $this->post(
+            route('invoicing-settings.update'), ['terms_days' => '14', 'note' => 'Thanks!', 'invoice_next' => '1100', 'credit_next' => '1', 'carried_in_next' => '2'],
+        )->assertRedirect(route('invoicing-settings.edit')));
+        $this->assertSame('INV-1100', Invoice::query()->orderByDesc('id')->value('number'));
+    }
+
+    public function test_a_close_and_a_credit_note_both_go_through(): void
+    {
+        $this->books();
+        $order = ['do' => 'credit_note', 'invoice' => $this->invoice->id, 'key' => md5('second'), 'fields' => ['credit_date' => '2027-03-05', 'reason' => 'Part returned', 'lines' => [
+            ['item_id' => null, 'description' => 'Damper part', 'quantity' => '1', 'unit_price_minor' => 1000, 'account_id' => $this->accountId('4010'), 'taxable' => false],
+        ]]];
+
+        // The credit note must not read the lock date before it waits: the close writes the row after the one it would read.
+        $this->assertBothGoThroughFromTheLedger('a close and a credit note', $order, fn () => app(Lock::class)->close('2027-01-31'));
+        $this->assertSame('2027-01-31', app(Lock::class)->closedThrough());
     }
 }

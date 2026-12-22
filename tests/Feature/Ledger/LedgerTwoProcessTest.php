@@ -2,15 +2,18 @@
 
 namespace Tests\Feature\Ledger;
 
+use App\Journal\JournalDrafts;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\Lock;
+use App\Ledger\Numbering;
 use App\Ledger\Posting;
 use App\Ledger\Reasons;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Models\LedgerEntry;
 use App\Opening\OpeningBalances;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ChecksLedgerInvariants;
@@ -31,6 +34,10 @@ use Tests\TestCase;
  * ledger's lock; the same reversal from both (one reversal); a different
  * reversal of the same entry (refused, already reversed); and a reversal
  * dated in a month the first writer is closing (refused, closed books).
+ *
+ * And two writers that could each wait for the other: a journal entry, a
+ * reversal, the opening entry and its correction, each beside a document of a
+ * contact its lines name; and a close beside a correction.
  *
  * The first test runs on every engine and only proves the second process
  * starts and answers. The rest need a server and skip on SQLite.
@@ -190,5 +197,99 @@ class LedgerTwoProcessTest extends TestCase
         $this->assertSame(0, LedgerEntry::query()->where('reverses_entry_id', $rent->id)->count());
         $this->assertSame(2, LedgerEntry::query()->count(), 'the opening entry and the rent');
         $this->assertTheLedgerInvariantsHold(['2026-01-31', '2026-02-03']);
+    }
+
+    /** @return array<string, mixed> a vendor's refund of $50.00 with no entry of its own yet: it holds the vendor's row, then waits for the ledger */
+    private function vendorOrder(string $vendor): array
+    {
+        return ['do' => 'vendor_refund', 'key' => md5('second'), 'fields' => [
+            'expense_date' => '2026-01-16', 'contact_id' => $this->contactIds[$vendor], 'account_id' => $this->accountIds['2010'], 'amount_minor' => 5000,
+            'method' => 'card', 'reference' => null, 'memo' => null, 'lines' => [['account_id' => $this->accountIds['5010'], 'amount_minor' => 5000, 'memo' => null]],
+        ]];
+    }
+
+    /**
+     * The first writer has the ledger, and the second then asks for a contact
+     * the first's lines name. Both go through (Posting::hold()).
+     *
+     * @param  Closure(): LedgerEntry  $write
+     */
+    private function assertBothGoThrough(string $what, string $vendor, Closure $write): void
+    {
+        $entries = LedgerEntry::query()->count();
+        [$first, $answer] = $this->answerAtTheLedger($this->vendorOrder($vendor), $write, $what);
+
+        $this->assertTrue($first->wasRecentlyCreated);
+        $this->assertTrue($this->assertTheSecondWriterWentThrough($answer, $what)['created']);
+        $this->assertGreaterThanOrEqual($entries + 2, LedgerEntry::query()->count());
+        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+        $this->assertSame(0, $exit, $output);
+    }
+
+    public function test_a_journal_entry_goes_through_beside_a_document_of_the_same_contact(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-16');
+        $draft = app(JournalDrafts::class)->create('2026-01-16', 'Workshop rent', array_map(
+            static fn (array $line): array => ['account_id' => $line[0], 'amount_minor' => $line[1], 'contact_id' => $line[2]], $this->rentLines(),
+        ));
+
+        $this->assertBothGoThrough('a journal entry beside a refund from the same vendor', 'cedar', fn () => app(JournalDrafts::class)->post($draft));
+    }
+
+    public function test_a_reversal_goes_through_beside_a_document_of_the_same_contact(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-15');
+        $rent = $this->rent(1);
+        $this->stepOn('2026-01-16');
+
+        $this->assertBothGoThrough('a reversal beside a refund from the same vendor', 'cedar', fn () => app(Reversal::class)->reverse($rent->id, '2026-01-16'));
+    }
+
+    public function test_the_opening_entry_goes_through_beside_a_document_of_a_contact_it_names(): void
+    {
+        $this->requireMysqlFamily();
+        $this->signInTheOwner();
+        $this->loadTheLarkspurChart();
+        $this->stepOn('2026-01-16');
+        // The ledger's row is there already, as it is once anything has posted: this is not a test of the first use of it.
+        DB::transaction(static fn () => app(Numbering::class)->holdLedger());
+        $opening = self::larkspurYear()['entries'][0];
+
+        $this->assertBothGoThrough('the opening entry beside a refund from a vendor it names', 'keyline', fn () => app(OpeningBalances::class)->enter($opening['date'], $this->larkspurLines($opening['lines'])));
+    }
+
+    /** @return list<LineInput> the opening entry's lines, with the bill owed to another vendor */
+    private function correctedLines(): array
+    {
+        return $this->larkspurLines(array_map(
+            static fn (array $line): array => $line['account'] === '2100' ? ['contact' => 'cedar'] + $line : $line,
+            self::larkspurYear()['entries'][0]['lines'],
+        ));
+    }
+
+    public function test_a_correction_of_the_opening_entry_goes_through_beside_a_document_of_a_contact_only_the_new_lines_name(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-16');
+
+        $this->assertBothGoThrough('a correction beside a refund from a vendor it names', 'cedar', fn () => app(OpeningBalances::class)->correct('2026-01-01', $this->correctedLines()));
+    }
+
+    public function test_a_close_goes_through_beside_a_correction_of_the_opening_entry_which_is_then_refused(): void
+    {
+        $this->books();
+        $this->stepOn('2026-02-03');
+        $order = ['do' => 'correct_opening', 'date' => '2026-01-01', 'lines' => array_map(
+            static fn (LineInput $line): array => [$line->account, $line->amountMinor, $line->contactId], $this->correctedLines(),
+        )];
+
+        // The correction must not read the lock date before it waits: the close writes the row after the one it would read.
+        [$close, $answer] = $this->answerAtTheLedger($order, fn () => app(Lock::class)->close('2026-01-31'), 'a close beside a correction');
+
+        $this->assertTrue($close->wasRecentlyCreated);
+        $this->assertTheSecondWriterWasRefused([Reasons::OPENING_ENTRY_LOCKED], $answer, 'a correction behind the close of its month');
+        $this->assertSame(1, LedgerEntry::query()->count());
     }
 }

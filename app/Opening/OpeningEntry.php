@@ -9,6 +9,7 @@ use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Models\LedgerEntry;
+use App\Models\LedgerLine;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -67,6 +68,21 @@ final class OpeningEntry
     }
 
     /**
+     * Hold what a correction posts to, before it reads the lock date or posts
+     * its first entry: the contacts the standing entry and the new lines name,
+     * then the ledger (Posting::hold()). Inside a transaction.
+     *
+     * @param  list<LineInput>  $lines
+     */
+    public function hold(LedgerEntry $current, array $lines): void
+    {
+        $this->posting->hold([
+            ...LedgerLine::query()->where('entry_id', $current->id)->whereNotNull('contact_id')->pluck('contact_id')->map(static fn (mixed $id): int => (int) $id)->all(),
+            ...array_map(static fn (LineInput $line): ?int => $line->contactId, $lines),
+        ]);
+    }
+
+    /**
      * Correct the opening entry while its date is open: reverse the one that
      * stands (dated $reversalDate, its own date by default) and enter the
      * corrected one, together. Returns the new opening entry.
@@ -79,6 +95,7 @@ final class OpeningEntry
     {
         return DB::transaction(function () use ($date, $lines, $memo, $reversalDate): LedgerEntry {
             $current = $this->current() ?? throw new \LogicException('There is no opening entry to correct; enter one.');
+            $this->hold($current, $lines);
             $this->reversal->reverse($current, $reversalDate ?? (string) $current->entry_date, "Reverses the opening entry {$current->number}, to enter it again");
 
             return $this->enter($date, $lines, $memo);

@@ -107,6 +107,32 @@ class SalesFormsTest extends TestCase
         $this->get(route('sales.drafts.edit', $draft))->assertRedirect(route('sales.invoice', $invoice));
     }
 
+    public function test_a_form_key_the_app_would_not_make_is_replaced_and_an_upper_case_key_finds_its_draft(): void
+    {
+        $this->setUpLarkspurInvoicing();
+        $this->on('2027-02-03');
+
+        // Refused by MariaDB's uuid column; a version 1 UUID. Each makes a draft, under a key of the app's own.
+        foreach (['0123abcd-0123-8123-0123-0123456789ab', '6ba7b810-9dad-11d1-80b4-00c04fd430c8'] as $index => $bad) {
+            $this->post(route('sales.drafts.store'), $this->draftForm(['form_key' => $bad]))->assertRedirect();
+            $this->flushSession();
+            $kept = (string) InvoiceDraft::query()->orderByDesc('id')->value('form_key');
+            $this->assertSame($index + 1, InvoiceDraft::query()->count());
+            $this->assertNotSame($bad, $kept);
+            $this->assertTrue(Str::isUuid($kept, 4), $kept);
+        }
+
+        $key = 'abcdef01-2345-4678-9abc-def012345678';
+
+        foreach ([$key, strtoupper($key), $key] as $sent) {
+            $this->post(route('sales.drafts.store'), $this->draftForm(['form_key' => $sent]))->assertRedirect();
+            $this->flushSession();
+        }
+
+        $this->assertSame(1, InvoiceDraft::query()->where('form_key', $key)->count());
+        $this->assertSame(3, InvoiceDraft::query()->count(), 'one draft for the three');
+    }
+
     public function test_lines_are_added_and_removed_without_a_script_and_the_preview_is_a_pdf(): void
     {
         $this->setUpLarkspurInvoicing(withCarriedIn: true);

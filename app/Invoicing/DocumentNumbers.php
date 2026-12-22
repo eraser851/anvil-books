@@ -56,6 +56,16 @@ final class DocumentNumbers
         return $this->numbering->next(self::known($key));
     }
 
+    /**
+     * Lock a document sequence's row without taking a number, for a writer
+     * that will also hold the ledger: every sequence comes before the ledger
+     * in the lock order. Inside the caller's transaction.
+     */
+    public function hold(string $key): void
+    {
+        $this->numbering->holdSequence(self::known($key));
+    }
+
     /** The number the next invoice, credit note or carried-in credit would take, without taking it (for a screen). */
     public function peek(string $key): string
     {

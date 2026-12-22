@@ -104,10 +104,10 @@ final class Transfers
         }
     }
 
-    /** The transfer a form already made, if any (a locking read). */
+    /** The transfer a form already made, if any (a plain read, under the ledger's lock: see ExpenseWriter::byRequestKey()). */
     public function byRequestKey(string $requestKey): ?Transfer
     {
-        return Transfer::query()->where('request_key', $requestKey)->sharedLock()->first();
+        return Transfer::query()->where('request_key', $requestKey)->first();
     }
 
     private static function account(mixed $id): ?LedgerAccount

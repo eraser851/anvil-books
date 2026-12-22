@@ -100,6 +100,12 @@ class InvoicingSettingsController extends Controller
             DB::transaction(function () use ($fields, $next, $problems): void {
                 $refusals = [];
 
+                // The sequences before the ledger, which changing the settings holds: a document being issued has
+                // its sequence and waits for the ledger.
+                foreach (array_keys($next) as $key) {
+                    $this->numbers->hold($key);
+                }
+
                 try {
                     $this->settings->change($fields);
                 } catch (Refused $refused) {
