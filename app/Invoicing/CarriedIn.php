@@ -230,8 +230,8 @@ final class CarriedIn
         ]);
 
         // Insert-only, so written once, whole, with an id chosen as every writer of invoices chooses it: the next
-        // after the largest, read locked, under the invoice sequence's lock, held since the start.
-        $invoice->id = (int) Invoice::query()->lockForUpdate()->max('id') + 1;
+        // after the largest, under the invoice sequence's lock and the ledger's, held since the start.
+        $invoice->id = DocumentIds::next(Invoice::class);
         $invoice->save();
 
         History::record(Action::CARRIED_IN_INVOICE_ADDED, Action::SUBJECT_INVOICE, $invoice->id, null, [
@@ -271,8 +271,8 @@ final class CarriedIn
         ]);
 
         // Insert-only, so written once, whole; the id is chosen under the credit note sequence's lock, as every
-        // writer of credit_notes chooses it.
-        $credit->id = (int) CreditNote::query()->lockForUpdate()->max('id') + 1;
+        // writer of credit_notes chooses it. The ledger is held too, so the last row itself is not asked for.
+        $credit->id = DocumentIds::next(CreditNote::class);
         $credit->save();
 
         History::record(Action::CARRIED_IN_CREDIT_ADDED, Action::SUBJECT_CREDIT_NOTE, $credit->id, null, [

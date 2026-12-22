@@ -2,12 +2,23 @@
 
 namespace Tests\Feature\Invoicing;
 
+use App\Invoicing\CarriedIn;
+use App\Invoicing\CreditNotes;
+use App\Invoicing\CustomerPayments;
+use App\Invoicing\CustomerRefunds;
 use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
+use App\Invoicing\WriteOffs;
+use App\Ledger\Numbering;
+use App\Models\CustomerPayment;
+use App\Models\CustomerRefund;
 use App\Models\DocumentVoid;
 use App\Models\Invoice;
+use App\Models\InvoiceDraft;
 use App\Models\LedgerEntry;
+use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\SetsUpLarkspurInvoicing;
@@ -25,6 +36,13 @@ use Tests\TestCase;
  * holds its customer and its invoice, then waits for the ledger, whose row
  * the first has changed by the time it gets it); and the same void from both
  * (one void, one reversal).
+ *
+ * And two writers that could each wait for the other: the second holds the
+ * last row of a document table (it voids that document, or pays that invoice)
+ * and waits for the ledger, while the first, which holds the ledger, chooses
+ * the id of the table's next row. Every writer that chooses one under the
+ * ledger's lock has a test: both must go through (DocumentIds::next()). The
+ * two are always different customers' documents.
  */
 class InvoicingTwoProcessTest extends TestCase
 {
@@ -100,5 +118,129 @@ class InvoicingTwoProcessTest extends TestCase
         $this->assertSame([$first->id, false], [$again['id'], $again['created']]);
         $this->assertSame(1, DocumentVoid::query()->count());
         $this->assertSame($reversals + 1, LedgerEntry::query()->where('kind', 'reversal')->count());
+    }
+
+    private function draftForWestbrook(): InvoiceDraft
+    {
+        return app(InvoiceDrafts::class)->create([
+            'contact_id' => $this->customerIds['westbrook'],
+            'lines' => [['item_id' => $this->itemIds['tuning'], 'quantity' => '2']],
+        ]);
+    }
+
+    /** @return array<string, mixed> a payment of $50.00, kept as credit unless it is applied to an invoice */
+    private function paymentFields(string $customer, ?int $invoice = null): array
+    {
+        return [
+            'contact_id' => $this->customerIds[$customer], 'payment_date' => '2027-03-05', 'amount_minor' => 5000, 'method' => 'check', 'reference' => null,
+            'account_id' => $this->accountId('1010'), 'applications' => $invoice === null ? [] : [['invoice_id' => $invoice, 'amount_minor' => 5000]], 'keep_credit' => $invoice === null,
+        ];
+    }
+
+    private function pay(string $customer): CustomerPayment
+    {
+        return app(CustomerPayments::class)->record($this->paymentFields($customer), md5("payment {$customer}"));
+    }
+
+    private function refund(string $customer): CustomerRefund
+    {
+        return app(CustomerRefunds::class)->pay($this->customerIds[$customer], [
+            'refund_date' => '2027-03-05', 'amount_minor' => 5000, 'account_id' => $this->accountId('1010'), 'method' => 'check', 'reference' => null,
+        ], md5("refund {$customer}"));
+    }
+
+    /** @return array<string, mixed> */
+    private function documentVoid(string $do, int $document): array
+    {
+        return ['do' => $do, 'document' => $document, 'date' => '2027-03-05', 'reason' => 'Entered twice', 'key' => md5('second')];
+    }
+
+    /**
+     * The second writer locks $last, the last row of its table, and waits for
+     * the ledger; the first, which holds the ledger, then writes the table's
+     * next row. Both go through, and the ledger holds.
+     *
+     * @param  array<string, mixed>  $order
+     * @param  Closure(): Model  $write
+     */
+    private function assertBothGoThrough(string $what, Model $last, array $order, Closure $write): void
+    {
+        $this->assertSame($last->getKey(), (int) $last->newQuery()->max('id'), "{$what}: the second writer's row is the table's last");
+
+        DB::beginTransaction();
+        app(Numbering::class)->holdLedger();
+        [$first, $answer] = $this->answerAfterWriting($order, $write, $what);
+
+        $this->assertTrue($this->assertTheSecondWriterWentThrough($answer, $what)['created']);
+        $this->assertTrue($first->wasRecentlyCreated);
+        $this->assertSame($last->getKey() + 1, $first->getKey(), "{$what}: the next id");
+
+        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+        $this->assertSame(0, $exit, $output);
+    }
+
+    public function test_an_invoice_being_issued_and_a_void_of_the_last_invoice_both_go_through(): void
+    {
+        $this->books();
+        $draft = $this->draftForWestbrook();
+
+        $this->assertBothGoThrough('an invoice and a void of the last one', $this->invoice, $this->voidOrder('second'), fn () => app(Invoices::class)->issue($draft->id, 1));
+    }
+
+    public function test_an_invoice_being_issued_and_a_payment_of_the_last_invoice_both_go_through(): void
+    {
+        $this->books();
+        $draft = $this->draftForWestbrook();
+        $order = ['do' => 'payment', 'fields' => $this->paymentFields('okafor', $this->invoice->id), 'key' => md5('second')];
+
+        $this->assertBothGoThrough('an invoice and a payment of the last one', $this->invoice, $order, fn () => app(Invoices::class)->issue($draft->id, 1));
+    }
+
+    public function test_a_carried_in_invoice_and_a_void_of_the_last_invoice_both_go_through(): void
+    {
+        $this->books();
+
+        $this->assertBothGoThrough('a carried-in invoice and a void of the last invoice', $this->invoice, $this->voidOrder('second'), fn () => app(CarriedIn::class)->invoice([
+            'contact_id' => $this->customerIds['westbrook'], 'old_number' => '1099', 'issue_date' => '2027-01-15', 'due_date' => '2027-02-14', 'amount_minor' => 1000,
+        ]));
+    }
+
+    public function test_a_carried_in_credit_and_a_void_of_the_last_credit_note_both_go_through(): void
+    {
+        $this->books();
+        $note = app(CreditNotes::class)->issue($this->invoice->id, ['credit_date' => '2027-03-05', 'reason' => 'Part returned', 'lines' => [
+            ['item_id' => null, 'description' => 'Damper part', 'quantity' => '1', 'unit_price_minor' => 1000, 'account_id' => $this->accountId('4010'), 'taxable' => false],
+        ]], md5('credit note'));
+
+        $this->assertBothGoThrough('a carried-in credit and a void of the last credit note', $note, $this->documentVoid('void_credit_note', $note->id), fn () => app(CarriedIn::class)->credit([
+            'contact_id' => $this->customerIds['westbrook'], 'credit_date' => '2027-01-15', 'amount_minor' => 1000,
+        ], md5('carried-in credit')));
+    }
+
+    public function test_a_payment_and_a_void_of_the_last_payment_both_go_through(): void
+    {
+        $this->books();
+        $last = $this->pay('okafor');
+
+        $this->assertBothGoThrough('a payment and a void of the last one', $last, $this->documentVoid('void_payment', $last->id), fn () => $this->pay('westbrook'));
+    }
+
+    public function test_a_refund_and_a_void_of_the_last_refund_both_go_through(): void
+    {
+        $this->books();
+        $this->pay('okafor');
+        $this->pay('westbrook');
+        $last = $this->refund('okafor');
+
+        $this->assertBothGoThrough('a refund and a void of the last one', $last, $this->documentVoid('void_refund', $last->id), fn () => $this->refund('westbrook'));
+    }
+
+    public function test_a_write_off_and_the_undoing_of_the_last_one_both_go_through(): void
+    {
+        $this->books();
+        $writeOff = fn (int $invoice) => app(WriteOffs::class)->record($invoice, ['write_off_date' => '2027-03-05', 'reason' => 'Cannot be collected'], md5("write-off {$invoice}"));
+        $last = $writeOff($this->invoice->id);
+
+        $this->assertBothGoThrough('a write-off and the undoing of the last one', $last, $this->documentVoid('void_write_off', $last->id), fn () => $writeOff($this->carriedInIds['ci-1041']));
     }
 }

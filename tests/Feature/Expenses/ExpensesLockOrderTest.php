@@ -9,12 +9,11 @@ use App\Models\Receipt;
 use App\Models\Transfer;
 use Closure;
 use Illuminate\Database\Events\QueryExecuted;
-use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesReceiptFiles;
 use Tests\Support\RecordsExpenses;
+use Tests\Support\ShowsLocksInQueries;
 use Tests\TestCase;
 
 /**
@@ -36,21 +35,13 @@ class ExpensesLockOrderTest extends TestCase
     use MakesReceiptFiles;
     use RecordsExpenses;
     use RunsOnEngines;
+    use ShowsLocksInQueries;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->startExpenseBooks();
-
-        if (! $this->onMysqlFamily()) {
-            DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
-            {
-                protected function compileLock(Builder $query, $value)
-                {
-                    return $value === true ? '/* for update */' : '/* for share */';
-                }
-            });
-        }
+        $this->showLocksInQueries();
     }
 
     /**

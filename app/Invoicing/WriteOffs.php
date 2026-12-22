@@ -50,9 +50,9 @@ use LogicException;
  *     bad_debts role when none is given); no reason, or one too long; and an
  *     open balance of $0.00 or less on the date or any later date
  *     (nothing_to_write_off).
- *  3. The write-off's id is chosen, the next after the largest, read locked,
- *     under the ledger's lock, so its entry can name it and the insert-only
- *     row is written once, whole.
+ *  3. The write-off's id is chosen, the next after the largest
+ *     (DocumentIds::next()), under the ledger's lock, so its entry can name
+ *     it and the insert-only row is written once, whole.
  *  4. The entry posts (section G): source ("write_off", its id,
  *     "written_off"), kind "write_off", dated the write-off's date: the
  *     expense account up by the amount, receivables down by it for the
@@ -247,7 +247,7 @@ final class WriteOffs
 
         // Insert-only, so written once, whole. The id is chosen first, so the entry can name it; the ledger's
         // writer lock, held since before the request key was read, keeps every other writer of write_offs waiting.
-        $writeOff->id = (int) WriteOff::query()->lockForUpdate()->max('id') + 1;
+        $writeOff->id = DocumentIds::next(WriteOff::class);
 
         $batch = History::batch();
         $receivables = (int) LedgerAccount::query()->where('role', 'receivables')->value('id');

@@ -44,9 +44,10 @@ use LogicException;
  *     method; the reference and memo not too long; and more than the
  *     customer's credit on the refund's date or any later date, in total or
  *     in what its credits, oldest first, can give (refund_over_credit).
- *  3. The refund's id is chosen, the next after the largest, read locked,
- *     under the ledger's lock, which every writer of customer_refunds holds
- *     first, so the entry can name it and the row is written once, whole.
+ *  3. The refund's id is chosen, the next after the largest
+ *     (DocumentIds::next()), under the ledger's lock, which every writer of
+ *     customer_refunds holds first, so the entry can name it and the row is
+ *     written once, whole.
  *  4. The entry posts (section G): source ("customer_refund", its id,
  *     "paid"), kind "customer_refund", dated the refund's date: receivables
  *     up by the amount for the customer, the bank-type account down. Its memo
@@ -178,7 +179,7 @@ final class CustomerRefunds
         ]);
 
         // Insert-only, so written once, whole; the id is chosen first under the ledger's lock (see the class).
-        $refund->id = (int) CustomerRefund::query()->lockForUpdate()->max('id') + 1;
+        $refund->id = DocumentIds::next(CustomerRefund::class);
 
         $batch = History::batch();
         $receivables = (int) LedgerAccount::query()->where('role', 'receivables')->value('id');

@@ -47,9 +47,9 @@ use LogicException;
  *     by its lines added up, in code order (none for an account they net to
  *     zero), sales tax payable down by the tax when there is any. The
  *     invoice's id is chosen before it is written (the next after the
- *     largest, read locked), so the entry can name it and the invoice can be
- *     written once, whole, with its entry. Every writer of invoices takes the
- *     invoice sequence's lock first.
+ *     largest, DocumentIds::next()), so the entry can name it and the invoice
+ *     can be written once, whole, with its entry. Every writer of invoices
+ *     holds the invoice sequence's lock and then the ledger's by then.
  *  7. The invoice and its lines are written. The PDF is stored in the
  *     "documents" store last, after everything that can be refused, so a
  *     refusal leaves no file behind.
@@ -157,10 +157,9 @@ final class Invoices
             }
 
             // The invoice is insert-only, so it is written once, whole: with its entry and its PDF's checksum.
-            // Its entry's source names the invoice's id, so the id is chosen first: the next after the largest,
-            // read locked. The invoice sequence's row, locked when the number was taken, keeps every other
-            // issue waiting until this one ends.
-            $invoice->id = (int) Invoice::query()->lockForUpdate()->max('id') + 1;
+            // Its entry's source names the invoice's id, so the id is chosen first. The invoice sequence's row,
+            // locked before anything was read, keeps every other writer of invoices waiting until this one ends.
+            $invoice->id = DocumentIds::next(Invoice::class);
             $invoice->pdf_sha256 = hash('sha256', $pdf);
 
             $batch = History::batch();

@@ -2,21 +2,26 @@
 
 namespace Tests\Feature\Invoicing;
 
+use App\Invoicing\CarriedIn;
 use App\Invoicing\CreditApplications;
 use App\Invoicing\CreditNotes;
 use App\Invoicing\CustomerPayments;
 use App\Invoicing\CustomerRefunds;
 use App\Invoicing\DocumentNumbers;
 use App\Invoicing\DocumentVoids;
+use App\Invoicing\InvoiceDrafts;
+use App\Invoicing\Invoices;
 use App\Invoicing\Settlements;
 use App\Invoicing\WriteOffs;
 use App\Ledger\Sequences;
 use App\Models\Invoice;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ReplaysLarkspurInvoicing;
+use Tests\Support\ShowsLocksInQueries;
 use Tests\TestCase;
 
 /**
@@ -30,20 +35,29 @@ use Tests\TestCase;
  * too, where the locks themselves are not taken; that two writes at once
  * really wait is SettlementConcurrencyTest's and
  * VoidAndCreditNoteConcurrencyTest's, on MySQL and MariaDB.
+ *
+ * And how each writer of a document table chooses its new row's id: with the
+ * ledger held, by a plain read, since a locking one asks for the table's last
+ * row, which a void may hold while it waits for the ledger
+ * (DocumentIds::next()); and nothing is read plainly in the transaction before
+ * the lock that has the table's writers take turns, or the plain read could
+ * miss a row written while this one waited. That the two really do not stop
+ * each other is InvoicingTwoProcessTest's.
  */
 class InvoicingLockOrderTest extends TestCase
 {
     use ReplaysLarkspurInvoicing;
     use RunsOnEngines;
+    use ShowsLocksInQueries;
 
     private const DATE = '2027-05-03';
 
-    /** The write's queries, in order. @return list<array{0: string, 1: array<int, mixed>}> */
+    /** The write's queries, in order, each with the transaction level it ran at. @return list<array{0: string, 1: array<int, mixed>, 2: int}> */
     private function queriesOf(Closure $write): array
     {
         $queries = [];
         DB::listen(static function (QueryExecuted $query) use (&$queries): void {
-            $queries[] = [strtolower($query->sql), $query->bindings];
+            $queries[] = [strtolower($query->sql), $query->bindings, $query->connection->transactionLevel()];
         });
 
         $write();
@@ -105,5 +119,95 @@ class InvoicingLockOrderTest extends TestCase
         $this->assertTheKeyIsReadUnderTheLedgersLock('a void', $key = md5('lock order void'), fn () => app(DocumentVoids::class)->voidRefund(
             $refund, self::DATE, 'Entered twice', $key,
         ));
+    }
+
+    /**
+     * The write chooses its new row's id once, as the next after the table's
+     * largest: plainly with the ledger held, or (a credit note) by a locking
+     * read before it asks for the ledger, never by a locking read under it.
+     * Every read in the transaction before $turns, the sequence whose row has
+     * the table's writers take turns, asks for a lock.
+     *
+     * @param  Closure(): Model  $write
+     */
+    private function assertItsIdIsChosenSafely(string $what, string $table, Closure $write, string $turns = Sequences::JOURNAL, bool $beforeTheLedger = false): void
+    {
+        $last = (int) DB::table($table)->max('id');
+        $row = null;
+        $queries = $this->queriesOf(static function () use ($write, &$row): void {
+            $row = $write();
+        });
+        $this->assertInstanceOf(Model::class, $row);
+        $this->assertTrue($row->wasRecentlyCreated, "{$what} is a new row");
+        $this->assertSame($last + 1, $row->getKey(), "{$what} takes the next id after the largest");
+
+        $turnsAt = null;
+        $ledgerAt = null;
+        $chosen = [];
+
+        foreach ($queries as $at => [$sql, $bindings, $level]) {
+            if ($level === 0) {
+                continue;
+            }
+
+            if ($turnsAt === null && str_starts_with($sql, 'select')) {
+                $this->assertMatchesRegularExpression(self::LOCKS, $sql, "{$what} reads nothing plainly before the {$turns} sequence is held");
+            }
+
+            if (str_contains($sql, 'sequences') && preg_match(self::LOCKS, $sql) === 1) {
+                $turnsAt ??= in_array($turns, $bindings, true) ? $at : null;
+                $ledgerAt ??= in_array(Sequences::JOURNAL, $bindings, true) ? $at : null;
+            }
+
+            if (preg_match('/^select max\([`"]id[`"]\) as [`"]?aggregate[`"]? from [`"]'.$table.'[`"]/', $sql) === 1) {
+                $chosen[] = [$at, preg_match(self::LOCKS, $sql) === 1];
+            }
+        }
+
+        $this->assertNotNull($turnsAt, "{$what} holds the {$turns} sequence");
+        $this->assertNotNull($ledgerAt, "{$what} holds the ledger");
+        $this->assertCount(1, $chosen, "{$what} chooses its id once");
+        [$chosenAt, $locking] = $chosen[0];
+        $this->assertGreaterThan($turnsAt, $chosenAt, "{$what} chooses its id once the {$turns} sequence is held");
+
+        if ($beforeTheLedger) {
+            $this->assertLessThan($ledgerAt, $chosenAt, "{$what} may ask for the last row only while it does not hold the ledger");
+        } else {
+            $this->assertGreaterThan($ledgerAt, $chosenAt, "{$what} chooses its id with the ledger held");
+            $this->assertFalse($locking, "{$what} does not ask for the table's last row, which a void waiting for the ledger may hold");
+        }
+    }
+
+    public function test_every_writer_chooses_its_id_without_waiting_for_a_void_that_waits_for_the_ledger(): void
+    {
+        $this->setUpLarkspurInvoicing(withCarriedIn: true);
+        $this->travelTo('2027-03-05 10:00:00');
+        $this->showLocksInQueries();
+        $contact = $this->customerIds['westbrook'];
+        $bank = $this->accountId('1010');
+        $draft = app(InvoiceDrafts::class)->create(['contact_id' => $contact, 'lines' => [['item_id' => $this->itemIds['tuning'], 'quantity' => '2']]]);
+
+        $this->assertItsIdIsChosenSafely('an invoice', 'invoices', fn () => app(Invoices::class)->issue($draft->id, 1), DocumentNumbers::INVOICE);
+        $this->assertItsIdIsChosenSafely('a carried-in invoice', 'invoices', fn () => app(CarriedIn::class)->invoice(
+            ['contact_id' => $contact, 'old_number' => '1099', 'issue_date' => '2027-01-15', 'due_date' => '2027-02-14', 'amount_minor' => 1000],
+        ), DocumentNumbers::INVOICE);
+        $this->assertItsIdIsChosenSafely('a carried-in credit', 'credit_notes', fn () => app(CarriedIn::class)->credit(
+            ['contact_id' => $contact, 'credit_date' => '2027-01-15', 'amount_minor' => 1000], md5('id carried-in credit'),
+        ), DocumentNumbers::CREDIT_NOTE);
+        $this->assertItsIdIsChosenSafely('a payment', 'customer_payments', fn () => app(CustomerPayments::class)->record(
+            ['contact_id' => $contact, 'payment_date' => '2027-03-05', 'amount_minor' => 5000, 'method' => 'check', 'reference' => null, 'account_id' => $bank, 'applications' => [], 'keep_credit' => true], md5('id payment'),
+        ));
+        $this->assertItsIdIsChosenSafely('a refund', 'customer_refunds', fn () => app(CustomerRefunds::class)->pay(
+            $contact, ['refund_date' => '2027-03-05', 'amount_minor' => 1000, 'account_id' => $bank, 'method' => 'check', 'reference' => null], md5('id refund'),
+        ));
+        $this->assertItsIdIsChosenSafely('a write-off', 'write_offs', fn () => app(WriteOffs::class)->record(
+            $this->carriedInIds['ci-1041'], ['write_off_date' => '2027-03-05', 'reason' => 'Cannot be collected'], md5('id write-off'),
+        ));
+
+        // A credit note asks for the ledger only when it posts, after its id is chosen, so its locking read makes no circle.
+        $invoice = (int) Invoice::query()->where('kind', Invoice::KIND_INVOICE)->value('id');
+        $this->assertItsIdIsChosenSafely('a credit note', 'credit_notes', fn () => app(CreditNotes::class)->issue(
+            $invoice, ['credit_date' => '2027-03-05', 'reason' => 'Id', 'lines' => [['item_id' => null, 'description' => 'Credit', 'quantity' => '1', 'unit_price_minor' => 100, 'account_id' => $this->accountId('4010'), 'taxable' => false]]], md5('id credit note'),
+        ), DocumentNumbers::CREDIT_NOTE, beforeTheLedger: true);
     }
 }

@@ -29,6 +29,7 @@ use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
 use App\Expenses\Transfers;
 use App\Expenses\VendorRefunds;
+use App\Invoicing\CustomerPayments;
 use App\Invoicing\DocumentVoids;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
@@ -37,6 +38,7 @@ use App\Ledger\Posting;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
+use App\Models\CustomerPayment;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\LedgerEntry;
@@ -84,6 +86,11 @@ $void = static fn (DocumentVoid $void): array => [
     'created' => $void->wasRecentlyCreated,
 ];
 
+$payment = static fn (CustomerPayment $payment): array => [
+    'id' => $payment->id,
+    'created' => $payment->wasRecentlyCreated,
+];
+
 $expense = static fn (Expense $document): array => [
     'id' => $document->id,
     'kind' => $document->kind,
@@ -119,6 +126,11 @@ try {
         ))),
         'reverse' => $entry(app(Reversal::class)->reverse((int) $order['entry'], (string) $order['date'], $order['memo'] ?? null)),
         'void_invoice' => $void(app(DocumentVoids::class)->voidInvoice((int) $order['invoice'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'void_credit_note' => $void(app(DocumentVoids::class)->voidCreditNote((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'void_payment' => $void(app(DocumentVoids::class)->voidPayment((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'void_refund' => $void(app(DocumentVoids::class)->voidRefund((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'void_write_off' => $void(app(DocumentVoids::class)->voidWriteOff((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'payment' => $payment(app(CustomerPayments::class)->record($order['fields'], (string) $order['key'])),
         'void_expense' => $void(app(ExpenseVoids::class)->voidExpense((int) $order['expense'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'transfer' => $transfer(app(Transfers::class)->record($order['fields'], (string) $order['key'])),
         'attach_receipt' => $receipt(app(Receipts::class)->attach(Expense::query()->findOrFail((int) $order['expense']), (string) $order['name'], (string) file_get_contents((string) $order['file']), (string) $order['key'])),

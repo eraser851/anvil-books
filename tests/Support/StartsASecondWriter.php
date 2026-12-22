@@ -3,7 +3,9 @@
 namespace Tests\Support;
 
 use Anvil\Core\Clock;
+use Closure;
 use Illuminate\Support\Facades\DB;
+use PDOException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -25,6 +27,12 @@ use Symfony\Component\Process\Process;
  * the second's answer. answerAfterCommitting() starts the second process,
  * waits until it says READY, keeps the transaction open a while longer so the
  * second reaches its wait, commits, and returns the answer.
+ *
+ * answerAfterWriting() turns the first two about, for two writers that could
+ * each wait for the other: the test holds only the lock the second will wait
+ * for, the second takes its own locks and waits, and only then does the first
+ * write. If it asks for a row the second holds, the database ends one of them
+ * (error 1213), and the test fails whichever it was.
  */
 trait StartsASecondWriter
 {
@@ -120,6 +128,38 @@ trait StartsASecondWriter
         DB::commit();
 
         return $this->theSecondWritersAnswer($process);
+    }
+
+    /**
+     * With this process's transaction open and holding what the second writer
+     * will wait for: start the second writer, let it take its own locks and
+     * reach its wait, then write, commit, and return what was written and the
+     * second's answer. A database error in the write (a deadlock, or a wait
+     * that ran out) fails the test.
+     *
+     * @template T
+     *
+     * @param  array<string, mixed>  $order
+     * @param  Closure(): T  $write
+     * @return array{0: T, 1: array{ok: bool, result?: array<string, mixed>, refused?: list<string>, error?: array<string, mixed>, waited_ms: int, transaction_level: int}}
+     */
+    protected function answerAfterWriting(array $order, Closure $write, string $what): array
+    {
+        $this->assertSame(1, DB::transactionLevel(), 'the first writer holds one open transaction');
+
+        $process = $this->startTheSecondWriter($order);
+        usleep(self::HELD_MS * 1000);
+        $this->assertTrue($process->isRunning(), "The second writer did not wait for the first:\n".$process->getOutput().$process->getErrorOutput());
+
+        try {
+            $written = $write();
+        } catch (PDOException $error) {
+            $this->fail("{$what}: the first writer, holding what the second waits for, must not wait for the second. The database answered: ".$error->getMessage());
+        }
+
+        DB::commit();
+
+        return [$written, $this->theSecondWritersAnswer($process)];
     }
 
     /**

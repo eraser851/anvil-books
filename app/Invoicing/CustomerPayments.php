@@ -49,10 +49,10 @@ use LogicException;
  *     date); the amounts applied not more than the payment
  *     (applications_over_payment); and a rest left over only when the form
  *     ticks "Keep as credit" (leftover_not_kept_as_credit, with the amount).
- *  3. The payment's id is chosen, the next after the largest, read locked,
- *     under the ledger's lock, which every writer of customer_payments holds
- *     first, so the entry can name it and the insert-only row is written
- *     once, whole, with its entry.
+ *  3. The payment's id is chosen, the next after the largest
+ *     (DocumentIds::next()), under the ledger's lock, which every writer of
+ *     customer_payments holds first, so the entry can name it and the
+ *     insert-only row is written once, whole, with its entry.
  *  4. The entry posts (section G): source ("customer_payment", its id,
  *     "received"), kind "customer_payment", dated the payment's date: the
  *     bank-type account up by the amount, receivables down by it for the
@@ -224,7 +224,7 @@ final class CustomerPayments
 
         // Insert-only, so written once, whole. The id is chosen first, so the entry can name it; the ledger's
         // writer lock, held since before the request key was read, keeps every other writer of customer_payments waiting.
-        $payment->id = (int) CustomerPayment::query()->lockForUpdate()->max('id') + 1;
+        $payment->id = DocumentIds::next(CustomerPayment::class);
 
         $batch = History::batch();
         $receivables = (int) LedgerAccount::query()->where('role', 'receivables')->value('id');
