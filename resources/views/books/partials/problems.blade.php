@@ -2,7 +2,8 @@
     What was refused, above a ledger form (mockups/books-0.6, NOTES.md section 3): a
     heading ("This entry wasn't posted.") and each problem, a link to its field. A
     problem that belongs to no field (a void refused because a credit note names the
-    invoice, say) is a sentence of its own under the heading, not a link.
+    invoice, say) is a sentence of its own under the heading, not a link; it may begin
+    with a link to what stands in the way.
       problems  App\Http\Books\Problems
       title     the heading
 --}}
@@ -13,7 +14,7 @@
     @endphp
     <div class="notice danger error-summary" role="alert"><strong>{{ $title }}</strong>
         @foreach ($alone as $problem)
-            <p>{{ $problem['text'] }}</p>
+            <p>@if ($problem['lead'] !== null)<a href="{{ $problem['lead']['href'] }}">{{ $problem['lead']['text'] }}</a>{{ mb_substr($problem['text'], mb_strlen($problem['lead']['text'])) }}@else{{ $problem['text'] }}@endif</p>
         @endforeach
         @if ($linked !== [])
             <ul>

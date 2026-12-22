@@ -4,6 +4,9 @@ namespace Tests\Feature\Expenses;
 
 use App\Models\DocumentVoid;
 use App\Models\Expense;
+use App\Models\Receipt;
+use App\Models\Transfer;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ReadsBookPages;
@@ -12,17 +15,15 @@ use Tests\Support\SendsExpenseForms;
 use Tests\TestCase;
 
 /**
- * The expenses fixture replayed with its expenses, voids and copy made through
- * the pages (the form, its question, yes) instead of the services: the books
- * come out as expected.json says, entry by entry. Expenses recorded with a
- * receipt go through the service, since the form takes none yet.
+ * The expenses fixture replayed with everything of expenses made through the
+ * pages (the form, its question, yes) instead of the services: its expenses and
+ * their receipts, its refund, its transfers, its sales tax payment, its voids
+ * and its copy. The books come out as expected.json says, entry by entry.
  */
 class ExpensesThroughThePagesTest extends TestCase
 {
     use ReadsBookPages;
-    use ReplaysLarkspurExpenses {
-        recordFromTheFixture as private throughTheService;
-    }
+    use ReplaysLarkspurExpenses;
     use RunsOnEngines;
     use SendsExpenseForms;
 
@@ -31,20 +32,47 @@ class ExpensesThroughThePagesTest extends TestCase
     /** @param array<string, mixed> $document */
     protected function recordFromTheFixture(string $kind, array $document, string $key): Expense
     {
-        if ($kind !== Expense::KIND_EXPENSE || ($document['receipts'] ?? []) !== []) {
-            return $this->throughTheService($kind, $document, $key);
-        }
-
-        $form = $this->typedExpense($document, $key);
+        $receipts = array_map(fn (string $file): UploadedFile => self::upload($this->receiptFile($file)), $document['receipts'] ?? []);
 
         if (isset($document['copied_from'])) {
-            $form['copied_from'] = (string) $this->replayedExpenses[$document['copied_from']];
+            $this->recordThroughThePages($this->typedExpense($document, $key) + ['copied_from' => (string) $this->replayedExpenses[$document['copied_from']]])->assertRedirect();
+        } else {
+            $this->recordDocumentThroughThePages($kind, $document, $key, $receipts)->assertRedirect();
         }
 
-        $this->recordThroughThePages($form)->assertRedirect();
         $this->sent++;
 
         return Expense::query()->where('request_key', md5($key))->sole();
+    }
+
+    /** @param array<string, mixed> $receipt */
+    protected function receiptFromTheFixture(array $receipt, string $key): Receipt
+    {
+        $id = $this->replayedExpenses[$receipt['document']];
+        $this->post(route('expenses.receipts.store', $id), ['key' => md5($key), 'file' => self::upload($this->receiptFile($receipt['file']))])->assertRedirect(route('expenses.show', $id));
+        $this->sent++;
+
+        return Receipt::query()->where('request_key', md5($key))->sole();
+    }
+
+    /**
+     * A card's balance is paid with "Pay this card" for that balance's date, and the form's own amount.
+     *
+     * @param  array<string, mixed>  $transfer
+     */
+    protected function transferFromTheFixture(array $transfer, string $key): Transfer
+    {
+        $form = $this->typedTransfer($transfer, $key);
+
+        if ($transfer['pays_card_balance_of'] !== null) {
+            $page = (string) $this->get(route('expenses.transfers.create', ['card' => $form['to'], 'on' => $transfer['pays_card_balance_of']]))->assertOk()->getContent();
+            $form = ['key' => $form['key'], 'from' => $form['from'], 'memo' => $form['memo']] + $this->formFields($page);
+        }
+
+        $this->recordThroughThePages($form, 'expenses.transfers.store')->assertRedirect();
+        $this->sent++;
+
+        return Transfer::query()->where('request_key', md5($key))->sole();
     }
 
     /** @param list<string> $copied */
@@ -61,7 +89,8 @@ class ExpensesThroughThePagesTest extends TestCase
     public function test_the_fixture_recorded_through_the_pages_is_the_books_expected(): void
     {
         $this->replayLarkspurExpenses();
-        $this->assertGreaterThan(15, $this->sent);
+        // Every event of the fixture but the invoicing ones: none went around the pages.
+        $this->assertSame(count(array_filter(self::expensesFixture()['events'], static fn (array $event): bool => ! in_array($event['type'], ['invoice', 'payment', 'journal'], true))), $this->sent);
         $expected = self::expensesExpected();
 
         foreach ($expected['entries'] as $entry) {
@@ -80,6 +109,12 @@ class ExpensesThroughThePagesTest extends TestCase
             $this->assertSame([$document['amount'], $document['method'], $document['reference'], $document['memo'], $document['entry']], [$row->amount_minor, $row->method, $row->reference, $row->memo, $row->entry->number], $document['label']);
         }
 
+        foreach ($expected['transfers'] as $document) {
+            $row = Transfer::query()->findOrFail($document['id']);
+            $this->assertSame([$document['amount'], $document['memo'], $document['entry']], [$row->amount_minor, $row->memo, $row->entry->number], $document['label']);
+        }
+
+        $this->assertSame([['expense', 4, 'application/pdf'], ['expense', 5, 'application/pdf'], ['expense', 6, 'image/jpeg']], Receipt::query()->orderBy('id')->get()->map(static fn (Receipt $receipt): array => [$receipt->document_type, $receipt->document_id, $receipt->media_type])->all());
         $this->assertSame('2027-06-03', substr((string) Expense::query()->findOrFail(14)->expense_date, 0, 10));
         $this->assertSame(13, Expense::query()->findOrFail(14)->copied_from_expense_id);
     }

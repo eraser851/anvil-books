@@ -58,7 +58,7 @@ final class Receipts
     /** The longest reason for taking one off. */
     public const REASON_LIMIT = 200;
 
-    public function __construct(private readonly ReceiptFiles $files) {}
+    public function __construct(private readonly ReceiptFiles $files, private readonly StoredReceipts $stored) {}
 
     /**
      * Add a file to a document, or return the receipt this form already added,
@@ -191,6 +191,49 @@ final class Receipts
         }
 
         return [array_values($files), $refusals];
+    }
+
+    /**
+     * The receipts of a voided expense its copy keeps too ("Void and copy"), as they are stored: not drawn again, since
+     * each was checked when it was first added. Only those that are the expense's own and were not taken off; a stored
+     * file that is missing or changed is refused, never copied. The same files may be given with the form: together they
+     * are at most LIMIT, each file once.
+     *
+     * @param  mixed  $ids  the form's 'keep_receipts': list<int>, or nothing
+     * @param  list<ReceiptFile>  $files  the files given with the form, as given() gives them
+     * @return array{0: list<ReceiptFile>, 1: list<Refusal>} those kept then those given, and every refusal
+     */
+    public function withKept(mixed $ids, ?Expense $copied, array $files): array
+    {
+        $ids = is_array($ids) ? array_values(array_unique(array_map(static fn (mixed $id): int => SettlementForms::integer($id) ?? 0, $ids))) : [];
+        $standing = $ids === [] || $copied === null ? [] : self::of($copied)->keyBy('id')->all();
+        [$kept, $refusals] = [[], []];
+
+        foreach ($ids as $id) {
+            $receipt = $standing[$id] ?? null;
+
+            if ($receipt === null) {
+                $refusals[] = Refusal::of(Reasons::RECEIPT_NOT_AVAILABLE, $copied === null ? 'Only a copy of a voided expense can keep its receipts.' : "A receipt chosen for the copy is not kept with {$copied->label()} any more.");
+
+                continue;
+            }
+
+            try {
+                $kept[$receipt->sha256] = new ReceiptFile($receipt->name, $receipt->media_type, $this->stored->read($receipt)->bytes);
+            } catch (ReceiptFault) {
+                $refusals[] = Refusal::of(Reasons::RECEIPT_NOT_AVAILABLE, "The stored file of {$receipt->name} is missing or has changed, so the copy can't keep it. Leave it out, or put the file back from a backup first.");
+            }
+        }
+
+        foreach ($files as $file) {
+            $kept[$file->sha256] ??= $file;
+        }
+
+        if (count($kept) > self::LIMIT) {
+            $refusals[] = Refusal::of(Reasons::RECEIPT_LIMIT, count($kept).' receipts were chosen, those of the voided expense included. A document keeps at most '.self::LIMIT.' receipts.');
+        }
+
+        return [array_values($kept), array_values(array_unique($refusals, SORT_REGULAR))];
     }
 
     /**

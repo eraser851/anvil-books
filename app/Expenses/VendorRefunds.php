@@ -7,6 +7,7 @@ use Anvil\Core\Money;
 use App\Invoicing\RequestKeys;
 use App\Invoicing\SettlementForms;
 use App\Ledger\Dates;
+use App\Ledger\LineInput;
 use App\Ledger\Numbering;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
@@ -76,34 +77,85 @@ final class VendorRefunds
                     return $existing;
                 }
 
-                $amount = SettlementForms::integer($fields['amount_minor'] ?? null);
-                $accountId = SettlementForms::integer($fields['account_id'] ?? null);
-                $method = SettlementForms::text($fields['method'] ?? null);
-                $reference = SettlementForms::text($fields['reference'] ?? null);
-                $memo = SettlementForms::text($fields['memo'] ?? null);
-                $rows = ExpenseForms::rows($fields['lines'] ?? null);
-
-                $refusals = [
-                    ...self::vendor($contactId, $contact),
-                    ...($expenseId === null ? [] : $this->link($expense, $contact, $amount, $date)),
-                    ...$this->forms->dates($date, 'a refund'),
-                    ...$this->forms->money($amount, $accountId, $method, $reference, $memo),
-                    ...$this->forms->lines($rows, $amount, false, 'refund'),
-                    ...$refusedFiles,
-                ];
+                [$values, $rows] = self::values($fields);
+                $refusals = [...$this->refusals($contactId, $contact, $expenseId, $expense, $date, $values, $rows), ...$refusedFiles];
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
                 }
 
                 return $this->writer->write(Expense::KIND_VENDOR_REFUND, $contact, [
-                    'expense_date' => $date, 'account_id' => $accountId, 'amount_minor' => $amount, 'method' => $method, 'reference' => $reference, 'memo' => $memo,
+                    'expense_date' => $date, ...$values,
                     'refunds_expense_id' => $expense?->id,
                 ], $rows, $files, $requestKey);
             });
         } catch (UniqueConstraintViolationException $collision) {
             return $this->writer->byRequestKey($requestKey, Expense::KIND_VENDOR_REFUND) ?? throw $collision;
         }
+    }
+
+    /**
+     * What record() would do with this form now, writing nothing and locking nothing, as Expenses::preview() says it for
+     * an expense: every refusal but the receipts', and the lines the entry would post when there is none.
+     *
+     * @param  array<string, mixed>  $fields  as record() takes them
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     */
+    public function preview(array $fields): array
+    {
+        try {
+            $date = SettlementForms::date($fields['expense_date'] ?? null, Clock::date());
+            $refusals = [];
+        } catch (Refused $refused) {
+            $date = null;
+            $refusals = $refused->refusals();
+        }
+
+        $contactId = ExpenseForms::id($fields['contact_id'] ?? null);
+        $expenseId = ExpenseForms::id($fields['refunds_expense_id'] ?? null);
+        [$values, $rows] = self::values($fields);
+        array_push($refusals, ...$this->refusals(
+            $contactId, $contactId === null ? null : Contact::query()->find($contactId),
+            $expenseId, $expenseId === null ? null : Expense::query()->find($expenseId), $date, $values, $rows,
+        ));
+
+        return ['refusals' => $refusals, 'lines' => $refusals === [] ? ExpenseWriter::lines(Expense::KIND_VENDOR_REFUND, $contactId, $values['account_id'], $values['amount_minor'], $rows) : []];
+    }
+
+    /**
+     * The form's money fields and its lines, read.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{0: array{account_id: int|null, amount_minor: int|null, method: string|null, reference: string|null, memo: string|null}, 1: list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>}
+     */
+    private static function values(array $fields): array
+    {
+        return [[
+            'account_id' => SettlementForms::integer($fields['account_id'] ?? null),
+            'amount_minor' => SettlementForms::integer($fields['amount_minor'] ?? null),
+            'method' => SettlementForms::text($fields['method'] ?? null),
+            'reference' => SettlementForms::text($fields['reference'] ?? null),
+            'memo' => SettlementForms::text($fields['memo'] ?? null),
+        ], ExpenseForms::rows($fields['lines'] ?? null)];
+    }
+
+    /**
+     * Every refusal but the receipts', in the order of the class's step 2.
+     *
+     * @param  string|null  $date  null when what was given is not a date (preview() has said so)
+     * @param  array{account_id: int|null, amount_minor: int|null, method: string|null, reference: string|null, memo: string|null}  $values
+     * @param  list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>  $rows
+     * @return list<Refusal>
+     */
+    private function refusals(?int $contactId, ?Contact $contact, ?int $expenseId, ?Expense $expense, ?string $date, array $values, array $rows): array
+    {
+        return [
+            ...self::vendor($contactId, $contact),
+            ...($expenseId === null ? [] : $this->link($expense, $contact, $values['amount_minor'], $date)),
+            ...($date === null ? [] : $this->forms->dates($date, 'a refund')),
+            ...$this->forms->money($values['amount_minor'], $values['account_id'], $values['method'], $values['reference'], $values['memo']),
+            ...$this->forms->lines($rows, $values['amount_minor'], false, 'refund'),
+        ];
     }
 
     /** What is left of an expense to refund, in cents: its amount less the refunds that name it and are not void. */
@@ -130,7 +182,7 @@ final class VendorRefunds
      *
      * @return list<Refusal>
      */
-    private function link(?Expense $expense, ?Contact $contact, ?int $amount, string $date): array
+    private function link(?Expense $expense, ?Contact $contact, ?int $amount, ?string $date): array
     {
         if ($expense === null) {
             return [Refusal::of(Reasons::REFUND_LINK_NOT_ALLOWED, 'The expense chosen does not exist.')];
@@ -158,7 +210,7 @@ final class VendorRefunds
         $mayName = $refusals === [];
         $paidOn = Dates::plain((string) $expense->expense_date);
 
-        if ($mayName && $date < $paidOn) {
+        if ($mayName && $date !== null && $date < $paidOn) {
             $refusals[] = Refusal::of(Reasons::REFUND_BEFORE_EXPENSE, sprintf('%s is dated %s, so a refund of it can\'t be dated %s. Date it on or after that.', $label, Dates::words($paidOn), Dates::words($date)));
         }
 

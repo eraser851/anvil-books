@@ -15,6 +15,8 @@ use App\Invoicing\SalesTaxSummary;
 use App\Ledger\Dates;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
+use App\Models\DocumentVoid;
+use App\Models\Expense;
 use App\Models\LedgerEntry;
 use App\Models\SalesTaxRate;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +63,7 @@ class SalesTaxController extends Controller
             }
         }
 
+        $asked = $summary !== null && ReadingDates::typed($request, 'from') !== null && ReadingDates::typed($request, 'to') !== null && $to <= $today;
         $numbers = $summary === null ? [] : array_column($summary['other_entries'], 'entry');
 
         return response()->view('invoicing.tax.index', [
@@ -72,8 +75,25 @@ class SalesTaxController extends Controller
             'to' => ReadingDates::shown($request, 'to', $to ?? (ReadingDates::typed($request, 'to') === null ? $today : null)),
             'title' => $summary === null ? null : self::period($from, $to),
             'entryIds' => $numbers === [] ? [] : LedgerEntry::query()->whereIn('number', $numbers)->pluck('id', 'number')->all(),
+            'paymentIds' => $summary === null || $summary['paid_over'] === [] ? [] : self::payments(array_column($summary['paid_over'], 'entry')),
+            'asked' => $asked ? ['from' => $from, 'to' => $to] : [],
             'problems' => $problems,
         ], $problems->any() ? 422 : 200);
+    }
+
+    /**
+     * The sales tax payments some entries recorded or voided.
+     *
+     * @param  list<string>  $numbers
+     * @return array<string, int> entry number => the payment's id
+     */
+    private static function payments(array $numbers): array
+    {
+        $entries = LedgerEntry::query()->whereIn('number', $numbers)->pluck('number', 'id');
+        $recorded = Expense::query()->whereIn('entry_id', $entries->keys())->pluck('id', 'entry_id');
+        $voided = DocumentVoid::query()->where('document_type', Expense::DOCUMENT_TYPE)->whereIn('reversal_entry_id', $entries->keys())->pluck('document_id', 'reversal_entry_id');
+
+        return collect($recorded->all() + $voided->all())->mapWithKeys(static fn (mixed $id, int $entry): array => [$entries[$entry] => (int) $id])->all();
     }
 
     /** "January to March 2027", "March 2027", or the two dates in words when they are not whole months. */

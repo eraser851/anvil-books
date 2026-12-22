@@ -10,14 +10,18 @@ use App\Http\Books\Problems;
 use App\Http\Sales\Settling;
 use App\Invoicing\RequestKeys;
 use App\Models\Contact;
+use App\Models\Expense;
 use Illuminate\Http\Request;
 
 /**
- * New expense's form as typed (mockups/books-0.8, BM132 to BM143 and BM158):
- * the date, the account it is paid from, the vendor, the method, the
- * reference, the amount, the memo and the lines (account, amount, memo), as
- * text, so a refused form is drawn again with exactly what was typed. The
- * lines are read from "lines[n][field]" (n from 1).
+ * A form for money out as typed (mockups/books-0.8): a new expense (BM132 to
+ * BM143 and BM158), a vendor refund (BM164, BM165) or a sales tax payment
+ * (BM173, BM174). The date, the account it is paid from or into, the vendor,
+ * the method, the reference, the amount, the memo and the lines (account,
+ * amount, memo), as text, so a refused form is drawn again with exactly what
+ * was typed; and what one kind alone has (MORE). The lines are read from
+ * "lines[n][field]" (n from 1). A tax payment's amount is worked out, so its
+ * form has none.
  *
  * Choosing a vendor fills line 1 with the vendor's default account
  * (withDefaultAccount()), here and never in the browser: the form comes back
@@ -27,13 +31,28 @@ use Illuminate\Http\Request;
  * A line with nothing typed in it is left out; rowOfLine() says which row each
  * line the service names was typed in. A line's memo is one line of text: a
  * break typed in its box is a space.
+ *
+ * A copy ("Void and copy") offers the voided expense's receipts, ticked: $kept
+ * is those still ticked. Files themselves are never part of a form: a browser
+ * can't be given one back, so they are chosen where the expense is recorded.
  */
 final class ExpenseForm
 {
     /** The most lines read from a form: more than an expense may have, so the service says when there are too many. */
     public const MOST_ROWS = 200;
 
-    /** @param list<array{account: string, amount: string, memo: string}> $rows */
+    /** The fields one kind of document alone has. */
+    public const MORE = [
+        Expense::KIND_EXPENSE => [],
+        Expense::KIND_VENDOR_REFUND => ['refunds'],
+        Expense::KIND_SALES_TAX_PAYMENT => ['tax_from', 'tax_to', 'tax_paid_over'],
+    ];
+
+    /**
+     * @param  list<array{account: string, amount: string, memo: string}>  $rows
+     * @param  array<string, string>  $more  the kind's own fields (MORE)
+     * @param  list<int>  $kept  the voided expense's receipts a copy keeps
+     */
     public function __construct(
         public readonly string $date,
         public readonly string $money,
@@ -47,20 +66,49 @@ final class ExpenseForm
         public readonly array $rows,
         public readonly ?int $copiedFrom,
         public readonly string $key,
+        public readonly string $kind = Expense::KIND_EXPENSE,
+        public readonly array $more = [],
+        public readonly array $kept = [],
     ) {}
 
-    /** A new expense's form: its date, one empty line, and the vendor it was opened for. */
-    public static function blank(string $date, string $vendor = ''): self
+    /** A new expense's form: its date, one empty line, and the vendor or the bank or card account it was opened for. */
+    public static function blank(string $date, string $vendor = '', string $money = ''): self
     {
-        return new self($date, '', $vendor, '', '', '', '', '', '', [self::emptyRow()], null, RequestKeys::make());
+        return new self($date, $money, $vendor, '', '', '', '', '', '', [self::emptyRow()], null, RequestKeys::make());
     }
 
     /**
-     * The form "Void and copy" gives (ExpenseVoids::copyForm()): the voided expense as it was.
+     * A vendor refund's form: empty, or for an expense, with its vendor, the account it was paid from, its method and,
+     * when it has one line, that line's account.
+     */
+    public static function refund(string $date, ?Expense $expense = null): self
+    {
+        $lines = $expense?->lines()->get();
+        $row = $lines?->count() === 1 ? ['account' => (string) $lines[0]->account_id] + self::emptyRow() : self::emptyRow();
+        $vendor = (string) $expense?->contact_id;
+
+        return new self(
+            $date, (string) $expense?->account_id, $vendor, $vendor, '', (string) $expense?->method, '', '', '', [$row], null, RequestKeys::make(),
+            Expense::KIND_VENDOR_REFUND, ['refunds' => (string) $expense?->id],
+        );
+    }
+
+    /** A sales tax payment's form: its date, the agency paid last, the dates it covers and the tax to pay over. */
+    public static function taxPayment(string $date, string $agency, string $from, string $to, string $paidOver): self
+    {
+        return new self(
+            $date, '', $agency, $agency, '', '', '', '', '', [self::emptyRow()], null, RequestKeys::make(),
+            Expense::KIND_SALES_TAX_PAYMENT, ['tax_from' => $from, 'tax_to' => $to, 'tax_paid_over' => $paidOver],
+        );
+    }
+
+    /**
+     * The form "Void and copy" gives (ExpenseVoids::copyForm()): the voided expense as it was, each of its receipts kept.
      *
      * @param  array<string, mixed>  $form
+     * @param  list<int>  $receipts
      */
-    public static function fromCopy(array $form): self
+    public static function fromCopy(array $form, array $receipts): self
     {
         $vendor = (string) $form['contact_id'];
 
@@ -68,11 +116,11 @@ final class ExpenseForm
             $form['expense_date'], (string) $form['account_id'], $vendor, $vendor, '', (string) $form['method'], (string) $form['reference'],
             Settling::typed($form['amount_minor']), (string) $form['memo'],
             array_map(static fn (array $line): array => ['account' => (string) $line['account_id'], 'amount' => Settling::typed($line['amount_minor']), 'memo' => (string) $line['memo']], $form['lines']),
-            $form['copied_from_expense_id'], RequestKeys::make(),
+            $form['copied_from_expense_id'], RequestKeys::make(), kept: $receipts,
         );
     }
 
-    public static function fromRequest(Request $request): self
+    public static function fromRequest(Request $request, string $kind = Expense::KIND_EXPENSE): self
     {
         $text = static fn (mixed $value): string => is_string($value) ? trim($value) : '';
         $rows = [];
@@ -93,6 +141,13 @@ final class ExpenseForm
 
         $copied = $text($request->input('copied_from'));
         $key = $text($request->input('key'));
+        $more = [];
+
+        foreach (self::MORE[$kind] as $field) {
+            $more[$field] = $text($request->input($field));
+        }
+
+        $kept = $request->input('keep');
 
         return new self(
             $text($request->input('date')),
@@ -107,6 +162,9 @@ final class ExpenseForm
             $rows === [] ? [self::emptyRow()] : $rows,
             ctype_digit($copied) ? (int) $copied : null,
             preg_match('/\A[0-9a-f]{32}\z/', $key) === 1 ? $key : RequestKeys::make(),
+            $kind,
+            $more,
+            array_values(array_map('intval', array_filter(is_array($kept) ? $kept : [], static fn (mixed $id): bool => is_string($id) && ctype_digit($id)))),
         );
     }
 
@@ -161,7 +219,8 @@ final class ExpenseForm
     }
 
     /**
-     * The fields as Expenses::record() takes them. An amount that can't be read is a problem on its field, and null.
+     * The fields as the kind's service takes them (Expenses, VendorRefunds, SalesTaxPayments). An amount that can't be
+     * read is a problem on its field, and null.
      *
      * @return array<string, mixed>
      */
@@ -182,13 +241,26 @@ final class ExpenseForm
             'expense_date' => $this->date,
             'contact_id' => $this->vendor,
             'account_id' => $this->money,
-            'amount_minor' => Settling::amount($this->amount, $problems, 'x-amount', 'the amount'),
             'method' => $this->method,
             'reference' => $this->reference,
             'memo' => $this->memo,
             'lines' => $lines,
-            'copied_from_expense_id' => $this->copiedFrom,
-        ];
+        ] + match ($this->kind) {
+            Expense::KIND_VENDOR_REFUND => [
+                'amount_minor' => Settling::amount($this->amount, $problems, 'x-amount', 'the amount'),
+                'refunds_expense_id' => $this->more['refunds'],
+            ],
+            Expense::KIND_SALES_TAX_PAYMENT => [
+                'tax_from' => $this->more['tax_from'],
+                'tax_to' => $this->more['tax_to'],
+                'tax_paid_over_minor' => Settling::amount($this->more['tax_paid_over'], $problems, 'x-over', 'the tax paid over'),
+            ],
+            default => [
+                'amount_minor' => Settling::amount($this->amount, $problems, 'x-amount', 'the amount'),
+                'copied_from_expense_id' => $this->copiedFrom,
+                'keep_receipts' => $this->copiedFrom === null ? [] : $this->kept,
+            ],
+        };
     }
 
     /**
@@ -225,16 +297,33 @@ final class ExpenseForm
         return ['payment' => $payment, 'lines' => $lines, 'left' => $payment === null ? null : $payment - $lines, 'unread' => in_array(null, $amounts, true)];
     }
 
+    /**
+     * A sales tax payment's parts and its total, in cents: the tax paid over, the other lines, and both. An amount that
+     * can't be read counts nothing.
+     *
+     * @return array{over: int, other: int, total: int}
+     */
+    public function taxTotals(): array
+    {
+        [$over, $other] = [self::read($this->more['tax_paid_over']) ?? 0, $this->placed()['lines']];
+
+        return ['over' => $over, 'other' => $other, 'total' => $over + $other];
+    }
+
     /** @return array<string, string> the whole form as hidden fields, for the question asked before it is recorded */
     public function hidden(): array
     {
         $hidden = [
             'key' => $this->key, 'date' => $this->date, 'account' => $this->money, 'vendor' => $this->vendor, 'vendor_shown' => $this->vendorShown, 'filled' => $this->filled,
             'method' => $this->method, 'reference' => $this->reference, 'amount' => $this->amount, 'memo' => $this->memo,
-        ];
+        ] + $this->more;
 
         if ($this->copiedFrom !== null) {
             $hidden['copied_from'] = (string) $this->copiedFrom;
+        }
+
+        foreach ($this->kept as $index => $id) {
+            $hidden["keep[{$index}]"] = (string) $id;
         }
 
         foreach ($this->rows as $index => $row) {
@@ -250,7 +339,7 @@ final class ExpenseForm
     private function with(array $rows, ?string $filled = null): self
     {
         // Once the vendor has been looked at ($filled is given), it is the one shown.
-        return new self($this->date, $this->money, $this->vendor, $filled === null ? $this->vendorShown : $this->vendor, $filled ?? $this->filled, $this->method, $this->reference, $this->amount, $this->memo, $rows, $this->copiedFrom, $this->key);
+        return new self($this->date, $this->money, $this->vendor, $filled === null ? $this->vendorShown : $this->vendor, $filled ?? $this->filled, $this->method, $this->reference, $this->amount, $this->memo, $rows, $this->copiedFrom, $this->key, $this->kind, $this->more, $this->kept);
     }
 
     private static function read(string $typed): ?int

@@ -23,6 +23,8 @@
 //     page, and without JavaScript does the same through the server, saving nothing;
 //     a double click on Post posts once; the reopen button names the date chosen;
 //     and at 320 px no ledger page scrolls sideways.
+//   - expenses with the keyboard and no JavaScript: an expense with a receipt chosen on
+//     its last step, a refund of it, and a card's balance filled in by the server.
 //
 //   npm run test:behaviours
 //   options: --port=48190   the server's port
@@ -538,16 +540,23 @@ function printedPage() {
       };
       const type = async (selector, text) => { await tabTo(selector); await plain.keyboard.type(text); };
       const press = async (selector) => { await tabTo(selector); await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.keyboard.press('Enter')]); };
+      // A vendor to pay, who can give money back.
+      await go(plain, '/contacts/new');
+      await type('#ct-name', 'Birch Lane Felts');
+      await tabTo('#ct-vendor');
+      await plain.keyboard.press('Space');
+      await press('main form button[type="submit"]');
       const accounts = await (async () => {
         await go(plain, '/expenses/new');
         return plain.evaluate(() => ({
-          money: document.querySelector('#x-money optgroup option').textContent.trim().split(' ')[0],
+          money: [...document.querySelectorAll('#x-money optgroup')].pop().querySelector('option').textContent.trim().split(' ')[0],
           lines: [...document.querySelectorAll('#l1-account optgroup[label="Expense"] option')].slice(0, 2).map((o) => o.textContent.trim().split(' ')[0]),
         }));
       })();
       const lines = () => plain.locator('main .exp-lines tbody tr').count();
 
       await type('#x-money', accounts.money);
+      await type('#x-vendor', 'Birch Lane Felts');
       await type('#x-amount', '10.00');
       await type('#l1-account', accounts.lines[0]);
       await type('#l1-amount', '7.50');
@@ -567,13 +576,44 @@ function printedPage() {
       check('expenses: Enter in a field only updates the totals', even.includes('nothing left to place') && (await plain.locator('h1').textContent()).trim() === 'New expense', even.trim());
       await press('button[value="record"]');
       check('expenses: the question comes before anything is recorded', (await plain.locator('main').textContent()).includes('Record this expense?'));
+      // A receipt is chosen on this last step: Enter on the field opens the browser's own chooser.
+      await tabTo('#x-files');
+      const [chooser] = await Promise.all([plain.waitForEvent('filechooser'), plain.keyboard.press('Enter')]);
+      await chooser.setFiles({ name: 'felts.pdf', mimeType: 'application/pdf', buffer: Buffer.from(App.helper(app.env, ['receipt-pdf']), 'base64') });
       await press('main button[name="step"][value="confirm"]');
       check('expenses: yes records it, and its page says so', /^\/expenses\/\d+$/.test(pathOf(plain)) && (await plain.locator('main').textContent()).includes('was recorded'), pathOf(plain));
+      const expense = pathOf(plain);
+      check('expenses: the receipt chosen on the last step is kept with it', (await plain.locator('#receipts .receipt-list').textContent()).includes('felts.pdf'));
+
+      // A refund of it, from its own page.
+      await press('main a[href*="/expenses/refunds/new"]');
+      check('expenses: "Record a refund" opens filled from the expense', (await plain.locator('h1').textContent()).trim() === 'Record a refund' && (await plain.locator('#x-refunds').inputValue()) === expense.split('/').pop());
+      await type('#x-amount', '4.00');
+      await type('#l1-account', accounts.lines[0]);
+      await type('#l1-amount', '4.00');
+      await press('button[value="record"]');
+      await press('main button[name="step"][value="confirm"]');
+      const refunded = pathOf(plain);
+      await go(plain, expense);
+      check('expenses: the refund is recorded and named on the expense', refunded !== expense && (await plain.locator(`main a[href$="${refunded}"]`).count()) > 0, refunded);
+      check('expenses: the expense says void the refund first', (await plain.locator('main').textContent()).replace(/\s+/g, ' ').includes('void the refund first'));
+
+      // Pay the card: the balance on another date, filled in by the server.
+      await go(plain, '/expenses/transfers');
+      const cards = await plain.locator('main a[href*="card="]').count();
+      if (cards > 0) {
+        await press('main a[href*="card="]');
+        const before = await plain.locator('#t-amount').inputValue();
+        await tabTo('#t-on');
+        await plain.locator('#t-on').fill('2020-01-01');
+        await press('main button[value="totals"]:not([tabindex="-1"])');
+        check('expenses: "Pay this card" fills in the balance of the date picked', before === '6.00' && (await plain.locator('#t-amount').inputValue()) === '' && (await plain.locator('main').textContent()).includes('Nothing was owed'), `from "${before}"`);
+      } else check('expenses: "Pay this card" is offered on Transfers', false);
 
       // At 320 px no expense page scrolls sideways.
       await plain.setViewportSize({ width: 320, height: 800 });
       const wide = [];
-      for (const url of ['/expenses', '/expenses/new', pathOf(plain), `${pathOf(plain)}/void`]) {
+      for (const url of ['/expenses', '/expenses/new', expense, `${refunded}/void`, `${expense}/receipts/1/remove`, '/expenses/refunds/new', '/expenses/transfers', '/expenses/transfers/new', '/sales/tax/payments/new']) {
         await go(plain, url);
         const over = await plain.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (over > 0) wide.push(`${url} ${over} px`);

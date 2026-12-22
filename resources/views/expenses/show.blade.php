@@ -1,8 +1,8 @@
 @extends('anvil-ui::layouts.app')
 
 {{--
-    An expense's own page (ExpensesController@show; mockups/books-0.8, BM146 to BM149); a vendor
-    refund's and a sales tax payment's are drawn the same way.
+    An expense's own page (ExpensesController@show; mockups/books-0.8, BM146 to BM149), a vendor
+    refund's (BM150) and a sales tax payment's (BM151).
       document                App\Models\Expense, with lines, contact, account
       entry                   the entry it posted
       void                    date, reason, entry, row; or null
@@ -12,7 +12,8 @@
       refunded                document, date, void_date: the expense a refund names, or null
       copied_from, copies     the voided expense it corrects; the expenses that correct it
       recordedBy              the name of who recorded it, or null
-      closedThrough           the lock date, or null
+      receipts                App\Http\Expenses\DocumentPages: the receipts panel
+      problems                App\Http\Books\Problems: a receipt that wasn't added
       voidRefusals            why it can't be voided now (empty when it can)
       news                    what was just recorded (invoicing.partials.news), or null
 --}}
@@ -32,6 +33,8 @@
     $isExpense = $document->kind === Expense::KIND_EXPENSE;
     $date = Dates::plain((string) $document->expense_date);
     $recordedOn = Clock::local($document->recorded_at)->format('Y-m-d');
+    $isTax = $document->kind === Expense::KIND_SALES_TAX_PAYMENT;
+    $canRefund = $isExpense && $document->contact !== null && $left_to_refund?->isPositive() === true;
     $how = ExpenseWords::method($document->method, null);
     $sentence = static fn (string $text): string => preg_match('/[.!?]$/', rtrim($text)) === 1 ? rtrim($text) : rtrim($text).'.';
 @endphp
@@ -53,7 +56,9 @@
 
 @section('content')
     <div class="stack-lg">
+        @include('books.partials.problems', ['title' => 'The receipt wasn\'t added.'])
         @include('invoicing.partials.news')
+        @include('expenses.partials.receipt-news')
         @if ($void !== null)
             <div class="notice warning" role="status"><strong>Voided on <time datetime="{{ $void['date'] }}">{{ Figures::words($void['date']) }}</time> by <a class="entry-no" href="{{ route('journal.entry', $void['entry']) }}">{{ $void['entry']->number }}</a>:</strong> {{ $sentence($void['reason']) }} {{ $name }} keeps its number; it counts nothing.@foreach ($copies as $copy) It was copied to <a class="entry-no" href="{{ route('expenses.show', $copy['document']) }}">{{ $copy['document']->label() }}</a>.@endforeach</div>
         @endif
@@ -66,11 +71,11 @@
             <dl class="entry-facts">
                 <div><dt>Date</dt><dd><time datetime="{{ $date }}">{{ Figures::words($date) }}</time></dd></div>
                 <div><dt>{{ $isRefund ? 'Paid into' : 'Paid from' }}</dt><dd>{{ ExpenseWords::account($document->account) }}</dd></div>
-                <div><dt>Vendor</dt><dd>{{ $document->contact?->name ?? 'No vendor' }}</dd></div>
+                <div><dt>{{ $isTax ? 'Tax agency' : 'Vendor' }}</dt><dd>{{ $document->contact?->name ?? 'No vendor' }}</dd></div>
                 @if ($how !== '')<div><dt>Method</dt><dd>{{ $how }}</dd></div>@endif
                 @if ($document->reference !== null)<div><dt>Reference</dt><dd>{{ $document->reference }}</dd></div>@endif
                 <div><dt>Amount</dt><dd>{{ Settling::words($document->amount_minor) }}</dd></div>
-                @if ($document->tax_from !== null && $document->tax_to !== null)<div><dt>Sales tax for</dt><dd>{{ Figures::words(Dates::plain((string) $document->tax_from)) }} to {{ Figures::words(Dates::plain((string) $document->tax_to)) }}</dd></div>@endif
+                @if ($document->tax_from !== null && $document->tax_to !== null)<div><dt>Covers</dt><dd><time datetime="{{ Dates::plain((string) $document->tax_from) }}">{{ Figures::words(Dates::plain((string) $document->tax_from)) }}</time> to <time datetime="{{ Dates::plain((string) $document->tax_to) }}">{{ Figures::words(Dates::plain((string) $document->tax_to)) }}</time></dd></div>@endif
                 @if ($document->memo !== null)<div><dt>Memo</dt><dd>{{ $document->memo }}</dd></div>@endif
                 <div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry) }}">{{ $entry->number }}</a></dd></div>
                 <div><dt>Recorded</dt><dd><time datetime="{{ $recordedOn }}">{{ Figures::words($recordedOn) }}</time>@if ($recordedBy !== null) by {{ $recordedBy }}@endif</dd></div>
@@ -83,7 +88,7 @@
                 <thead><tr><th scope="col">Account</th><th scope="col">Line memo</th><th scope="col" class="num">Amount</th></tr></thead>
                 <tbody>
                     @foreach ($document->lines as $line)
-                        @php($kind = ExpenseWords::lineKind($line->account))
+                        @php($kind = ExpenseWords::documentLineKind($document->kind, $line->account))
                         <tr><td class="lead"><span class="code">{{ $line->account->code }}</span> {{ $line->account->name }}@if ($kind !== null)@include('expenses.partials.line-kind', ['words' => $kind])@endif</td><td class="full" data-label="Line memo">{{ $line->memo }}</td><td class="num" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td></tr>
                     @endforeach
                 </tbody>
@@ -114,27 +119,24 @@
             </section>
         @endif
 
+        @include('expenses.partials.receipts')
+
         @can('record-expenses')
             @if ($void === null)
                 <section class="panel" aria-labelledby="act-{{ $key }}">
-                    <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="act-{{ $key }}">Correcting</h2></div></div>
+                    <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="act-{{ $key }}">{{ $canRefund ? 'Refunding, correcting' : 'Correcting' }}</h2></div></div>
                     <div class="doc-actions">
-                        <div>
-                            <div class="cluster">
-                                @if ($voidRefusals === [])
-                                    <a class="button secondary" href="{{ route('expenses.void', $document) }}">Void</a>
-                                    @if ($isExpense)<a class="button secondary" href="{{ route('expenses.void', ['expense' => $document->id, 'copy' => 1]) }}">Void and copy</a>@endif
-                                @else
-                                    <span class="action-off">Not available now</span>
-                                @endif
+                        @if ($canRefund)
+                            <div>
+                                <div class="cluster"><a class="button secondary" href="{{ route('expenses.refunds.create', ['expense' => $document->id]) }}">Record a refund</a></div>
+                                <p class="action-words">Money {{ $document->contact->name }} pays back on this expense: parts returned, a charge reversed.</p>
                             </div>
-                            <div class="action-words">
-                                <p>For a mistake: a wrong account, amount, vendor or date. A void turns its entry around, dated in open books; the {{ ExpenseWords::noun($document) }} keeps its number.@if ($isExpense) "Void and copy" then opens the form filled from it.@endif</p>
-                                @if ($voidRefusals !== [])
-                                    <p class="disabled-note">Void is not available: {{ implode(' ', array_map(static fn ($refusal): string => $refusal->sentence, $voidRefusals)) }}</p>
-                                @endif
-                            </div>
-                        </div>
+                        @endif
+                        @include('expenses.partials.void-action', [
+                            'words' => 'For a mistake: a wrong account, amount, vendor or date. A void turns its entry around, dated in open books; the '.ExpenseWords::noun($document).' keeps its number.'.($isExpense ? ' "Void and copy" then opens the form filled from it.' : ''),
+                            'void' => route('expenses.void', $document),
+                            'copy' => $isExpense ? route('expenses.void', ['expense' => $document->id, 'copy' => 1]) : null,
+                        ])
                     </div>
                 </section>
             @endif

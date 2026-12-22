@@ -254,7 +254,7 @@ class SalesPagesTest extends TestCase
     public function test_every_sales_route_names_a_gate_and_someone_other_than_the_owner_gets_403(): void
     {
         $routes = self::salesRoutes();
-        $this->assertCount(60, $routes);
+        $this->assertCount(62, $routes);
 
         foreach ($routes as $route) {
             $middleware = $route->gatherMiddleware();

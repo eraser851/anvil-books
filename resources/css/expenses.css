@@ -10,6 +10,13 @@
  *   .doc-ref        a document's method and reference under its name, in the list
  *   h2.field-label  the heading over the lines
  *   .void-notes     what a void form says between its fields and its buttons
+ *   .receipt-list   a document's receipts: the clip, the name, kind and size, when, View and Download
+ *   .receipt-add    the form under them that adds one
+ *   .receipt-field  the receipts chosen on an expense's question page
+ *   .kept-receipts  the voided expense's receipts a copy may keep
+ *   .after-text     fields or buttons that follow words in a panel
+ *   .card-lines     a card's lines: each date on one line
+ *   .tax-parts      the sales tax payment's tax paid over
  */
 
 @media screen {
@@ -93,6 +100,115 @@
 
   .app-shell .void-notes {
     margin-top: 18px;
+  }
+
+  .app-shell .receipt-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .app-shell .receipt-list > li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app-shell .receipt-list > li:first-child {
+    padding-top: 0;
+  }
+
+  .app-shell .receipt-list .receipt-name {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .app-shell .receipt-list .receipt-name .icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+  }
+
+  .app-shell .receipt-list .receipt-name strong {
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell .receipt-list .receipt-meta {
+    display: block;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+  }
+
+  .app-shell .receipt-list .cluster {
+    gap: 8px;
+  }
+
+  .app-shell .receipt-add {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .app-shell .receipt-add input[type="file"] {
+    max-width: 100%;
+  }
+
+  .app-shell .tax-parts {
+    display: grid;
+    gap: 14px 16px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    margin: 18px 0;
+  }
+
+  .app-shell .tax-parts .field input.amount-in {
+    font-family: var(--font-numbers);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .app-shell .kept-receipts {
+    margin: 18px 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .app-shell .kept-receipts legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  .app-shell .kept-receipts .choice span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell .after-text {
+    margin-top: 16px;
+  }
+
+  @media (min-width: 761px) {
+    .app-shell .card-lines time {
+      white-space: nowrap;
+    }
+  }
+
+  .app-shell .receipt-field {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
+  .app-shell .receipt-field input[type="file"] {
+    max-width: 100%;
   }
 }
 

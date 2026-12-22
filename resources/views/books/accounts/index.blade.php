@@ -48,7 +48,7 @@
                                         </div>
                                     @endif
                                 </td>
-                                <td data-label="Subtype" class="full inline-label">{{ Chart::SUBTYPE_LABELS[$account->subtype] ?? $account->subtype }}</td>
+                                <td data-label="Subtype" class="full inline-label">@if ($account->subtype === 'credit_card')<a href="{{ route('accounts.card', $account) }}">{{ Chart::SUBTYPE_LABELS[$account->subtype] }}<span class="visually-hidden">: what {{ $account->code }} {{ $account->name }} is owed</span></a>@else{{ Chart::SUBTYPE_LABELS[$account->subtype] ?? $account->subtype }}@endif</td>
                                 <td class="num" data-label="Debit">{{ Figures::cell($row['debit']) }}</td>
                                 <td class="num" data-label="Credit">{{ Figures::cell($row['credit']) }}</td>
                             </tr>

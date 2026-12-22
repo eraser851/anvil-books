@@ -64,7 +64,8 @@ final class Expenses
      * int, 'memo' => ?string], ...], 'copied_from_expense_id' => ?int (the
      * voided expense this one corrects), 'receipts' => [['name' => string,
      * 'bytes' => string], ...] (files kept with it; one refused refuses the
-     * whole form)].
+     * whole form), 'keep_receipts' => list<int> (a copy's: the receipts of the
+     * voided expense it keeps too)].
      *
      * @param  array<string, mixed>  $fields
      *
@@ -90,7 +91,8 @@ final class Expenses
                 }
 
                 [$values, $rows] = self::values($fields);
-                $refusals = [...$this->refusals($contactId, $contact, $copiedId, $copied, $date, $values, $rows), ...$refusedFiles];
+                [$files, $refusedKept] = $this->receipts->withKept($fields['keep_receipts'] ?? null, $copied, $files);
+                $refusals = [...$this->refusals($contactId, $contact, $copiedId, $copied, $date, $values, $rows), ...$refusedFiles, ...$refusedKept];
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -110,7 +112,7 @@ final class Expenses
      * What record() would do with this form now, writing nothing and locking nothing: every refusal, and, when there
      * is none, the lines its entry would post (ExpenseWriter::lines()), for the question a form asks before it records.
      * record() checks again. A date that is not one is a refusal like the others here, so a form is told everything at
-     * once; the receipts given with the form are not looked at.
+     * once. The files given with the form are not looked at; the receipts a copy keeps are.
      *
      * @param  array<string, mixed>  $fields  as record() takes them
      * @return array{refusals: list<Refusal>, lines: list<LineInput>}
@@ -129,7 +131,8 @@ final class Expenses
         $copiedId = ExpenseForms::id($fields['copied_from_expense_id'] ?? null);
         [$values, $rows] = self::values($fields);
         $contact = $contactId === null ? null : Contact::query()->find($contactId);
-        array_push($refusals, ...$this->refusals($contactId, $contact, $copiedId, $copiedId === null ? null : Expense::query()->find($copiedId), $date, $values, $rows));
+        $copied = $copiedId === null ? null : Expense::query()->find($copiedId);
+        array_push($refusals, ...$this->refusals($contactId, $contact, $copiedId, $copied, $date, $values, $rows), ...$this->receipts->withKept($fields['keep_receipts'] ?? null, $copied, [])[1]);
 
         return ['refusals' => $refusals, 'lines' => $refusals === [] ? ExpenseWriter::lines(Expense::KIND_EXPENSE, $contactId, $values['account_id'], $values['amount_minor'], $rows) : []];
     }

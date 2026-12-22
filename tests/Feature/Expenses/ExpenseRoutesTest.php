@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Expenses;
 
+use App\Expenses\Receipts;
 use App\Ledger\InsertOnlyTables;
 use App\Models\Expense;
 use App\Models\User;
@@ -9,6 +10,7 @@ use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\MakesReceiptFiles;
 use Tests\Support\RecordsExpenses;
 use Tests\Support\SendsExpenseForms;
 use Tests\TestCase;
@@ -20,6 +22,7 @@ use Tests\TestCase;
  */
 class ExpenseRoutesTest extends TestCase
 {
+    use MakesReceiptFiles;
     use RecordsExpenses;
     use RunsOnEngines;
     use SendsExpenseForms;
@@ -32,17 +35,49 @@ class ExpenseRoutesTest extends TestCase
         'expenses.store' => 'can:record-expenses',
         'expenses.void' => 'can:record-expenses',
         'expenses.void.store' => 'can:record-expenses',
+        'expenses.refunds.create' => 'can:record-expenses',
+        'expenses.refunds.store' => 'can:record-expenses',
+        'sales.tax.payments.create' => 'can:record-expenses',
+        'sales.tax.payments.store' => 'can:record-expenses',
+        'accounts.card' => 'can:view-books',
+        'expenses.receipt' => 'can:view-books',
+        'expenses.receipts.store' => 'can:record-expenses',
+        'expenses.receipt.remove' => 'can:record-expenses',
+        'expenses.receipt.remove.store' => 'can:record-expenses',
+        'expenses.transfers' => 'can:view-books',
+        'expenses.transfers.show' => 'can:view-books',
+        'expenses.transfers.create' => 'can:record-expenses',
+        'expenses.transfers.store' => 'can:record-expenses',
+        'expenses.transfers.void' => 'can:record-expenses',
+        'expenses.transfers.void.store' => 'can:record-expenses',
+        'expenses.transfers.receipt' => 'can:view-books',
+        'expenses.transfers.receipts.store' => 'can:record-expenses',
+        'expenses.transfers.receipt.remove' => 'can:record-expenses',
+        'expenses.transfers.receipt.remove.store' => 'can:record-expenses',
     ];
 
     /** @return list<RouteDefinition> */
     private static function expenseRoutes(): array
     {
-        return array_values(array_filter(Route::getRoutes()->getRoutes(), static fn (RouteDefinition $route): bool => preg_match('/^expenses(\.|$)/', (string) $route->getName()) === 1));
+        return array_values(array_filter(Route::getRoutes()->getRoutes(), static fn (RouteDefinition $route): bool => str_starts_with($route->getActionName(), 'App\\Http\\Controllers\\Expenses\\')));
     }
 
-    private static function url(RouteDefinition $route, int $id): string
+    /** A route's address with a document, an account and a receipt that are there: a transfer's receipt is the second. */
+    private function url(RouteDefinition $route): string
     {
-        return route((string) $route->getName(), array_fill_keys($route->parameterNames(), $id));
+        $ids = ['account' => $this->accountId('2010'), 'receipt' => str_starts_with((string) $route->getName(), 'expenses.transfers.') ? 2 : 1];
+
+        return route((string) $route->getName(), array_replace(array_fill_keys($route->parameterNames(), 1), array_intersect_key($ids, array_flip($route->parameterNames()))));
+    }
+
+    /** The name of the route a form's page sends to. */
+    private static function formOf(string $name): string
+    {
+        return match (true) {
+            str_ends_with($name, '.store') => $name,
+            str_ends_with($name, '.create') => substr($name, 0, -6).'store',
+            default => "{$name}.store",
+        };
     }
 
     /** @return array<string, list<string>> */
@@ -60,16 +95,34 @@ class ExpenseRoutesTest extends TestCase
     private function anExpense(): Expense
     {
         $this->startExpenseBooks();
+        $this->collectTax(100, '2027-05-01', 1);
+        $expense = $this->recordExpense($this->expenseForm(), 'an expense');
+        $transfer = $this->recordTransfer($this->transferForm(), 'a transfer');
+        app(Receipts::class)->attach($expense, 'expense.pdf', $this->receiptPdf(), md5('a receipt'));
+        app(Receipts::class)->attach($transfer, 'transfer.pdf', $this->receiptPdf(), md5('a receipt of a transfer'));
 
-        return $this->recordExpense($this->expenseForm(), 'an expense');
+        return $expense;
     }
 
     /** The forms that would work for the owner. @return array<string, array<string, mixed>> */
     private function workingForms(): array
     {
+        $document = ['date' => '2027-05-10', 'vendor' => 'Keyline Parts Supply', 'paid_from' => '1010', 'method' => 'cash', 'reference' => null, 'memo' => null, 'amount' => 100, 'lines' => [['account' => '6040', 'amount' => 100, 'memo' => null]]];
+        $yes = ['step' => 'confirm'];
+        $void = ['date' => '2027-05-10', 'reason' => 'Would work', 'key' => md5('a void that would work')];
+        $file = fn (string $words): array => ['key' => md5($words), 'file' => self::upload(['name' => "{$words}.pdf", 'bytes' => $this->receiptPdf($words)])];
+
         return [
-            'expenses.store' => ['step' => 'confirm'] + $this->typedExpense(['date' => '2027-05-10', 'vendor' => null, 'paid_from' => '1010', 'method' => 'cash', 'reference' => null, 'memo' => null, 'amount' => 100, 'lines' => [['account' => '6040', 'amount' => 100, 'memo' => null]]], 'would work'),
-            'expenses.void.store' => ['date' => '2027-05-10', 'reason' => 'Would work', 'key' => md5('a void that would work'), 'step' => 'confirm'],
+            'expenses.store' => $yes + $this->typedExpense($document, 'would work'),
+            'expenses.refunds.store' => $yes + $this->typedRefund(['refunds' => null] + $document, 'a refund would work'),
+            'sales.tax.payments.store' => $yes + $this->typedTaxPayment(['tax_from' => '2027-01-01', 'tax_to' => '2027-03-31', 'tax_paid_over' => 100] + $document, 'a tax payment would work'),
+            'expenses.transfers.store' => $yes + $this->typedTransfer(['date' => '2027-05-10', 'from' => '1010', 'to' => '2010', 'amount' => 100, 'reference' => null, 'memo' => null], 'a transfer would work'),
+            'expenses.receipts.store' => $file('one more'),
+            'expenses.transfers.receipts.store' => $file('another'),
+            'expenses.receipt.remove.store' => $yes + ['key' => md5('taken off'), 'reason' => ''],
+            'expenses.transfers.receipt.remove.store' => $yes + ['key' => md5('taken off too'), 'reason' => ''],
+            'expenses.void.store' => $yes + $void,
+            'expenses.transfers.void.store' => $yes + ['key' => md5('a void of a transfer')] + $void,
         ];
     }
 
@@ -91,15 +144,17 @@ class ExpenseRoutesTest extends TestCase
 
     public function test_every_route_with_every_method_changes_nothing_recorded_and_an_empty_form_writes_nothing(): void
     {
-        $id = $this->anExpense()->id;
+        $this->anExpense();
         $before = $this->insertOnlyRows();
         $written = $this->rowsWritten();
+        $forms = array_map(static fn (array $form): array => array_diff_key($form, ['file' => true]), $this->workingForms());
 
         foreach (self::expenseRoutes() as $route) {
             foreach (['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
-                $url = self::url($route, $id);
+                $url = $this->url($route);
                 // A working form sent by GET is still only read.
-                $response = $this->call($method, $url, $method === 'GET' ? ($this->workingForms()[$route->getName()] ?? []) : []);
+                $form = $method === 'GET' ? ($forms[self::formOf((string) $route->getName())] ?? []) : [];
+                $response = $this->call($method, $url, $form);
                 $this->assertLessThan(500, $response->getStatusCode(), "{$method} {$url}");
                 $this->assertSame($before, $this->insertOnlyRows(), "{$method} {$url}");
                 $this->assertSame($written, $this->rowsWritten(), "{$method} {$url}");
@@ -109,7 +164,7 @@ class ExpenseRoutesTest extends TestCase
 
     public function test_nobody_but_the_owner_reads_or_records_and_nothing_is_written(): void
     {
-        $id = $this->anExpense()->id;
+        $this->anExpense();
         $owner = User::query()->findOrFail(1);
         $other = User::query()->forceCreate(['id' => 2, 'name' => 'Someone else', 'email' => 'else@example.test', 'password' => 'not-a-real-hash']);
         $before = $this->rowsWritten();
@@ -119,7 +174,7 @@ class ExpenseRoutesTest extends TestCase
                 $this->flushSession();
                 $person === null ? auth()->logout() : $this->actingAs($person);
                 $post = in_array('POST', $route->methods(), true);
-                $response = $this->call($post ? 'POST' : 'GET', self::url($route, $id), $post ? $this->workingForms()[$route->getName()] : []);
+                $response = $this->call($post ? 'POST' : 'GET', $this->url($route), $post ? $this->workingForms()[$route->getName()] : []);
                 $person === null ? $response->assertRedirect(route('login')) : $response->assertForbidden();
                 $this->assertSame($before, $this->rowsWritten(), (string) $route->getName());
             }
@@ -128,19 +183,47 @@ class ExpenseRoutesTest extends TestCase
         // The same forms, from the owner, do record: the refusals above were the gate's.
         $this->actingAs($owner);
 
-        foreach ($this->workingForms() as $name => $form) {
-            $this->post(route($name, $name === 'expenses.store' ? [] : $id), $form)->assertRedirect();
+        $forms = $this->workingForms();
+
+        foreach (self::expenseRoutes() as $route) {
+            if (in_array('POST', $route->methods(), true)) {
+                $this->post($this->url($route), $forms[$route->getName()])->assertRedirect();
+                unset($forms[$route->getName()]);
+            }
         }
 
-        $this->assertSame([$before['expenses'] + 1, $before['voids'] + 1], [$this->rowsWritten()['expenses'], $this->rowsWritten()['voids']]);
+        $this->assertSame([], $forms);
+        $after = $this->rowsWritten();
+        $added = static fn (string $table): int => $after[$table] - $before[$table];
+        $this->assertSame([3, 1, 2, 2, 2], array_map($added, ['expenses', 'transfers', 'voids', 'receipts', 'receipt_removals']));
     }
 
     public function test_a_document_that_is_not_there_is_not_found(): void
     {
         $this->anExpense();
 
-        foreach ([route('expenses.show', 99), route('expenses.void', 99), route('expenses.create', ['copy' => 99])] as $url) {
+        foreach ([route('expenses.show', 99), route('expenses.void', 99), route('expenses.create', ['copy' => 99]), route('expenses.refunds.create', ['expense' => 99]),
+            route('expenses.transfers.show', 99), route('expenses.transfers.void', 99), route('expenses.transfers.create', ['card' => 99]), route('expenses.transfers.create', ['card' => $this->accountId('1010')]),
+            route('expenses.receipt', [1, 99]), route('expenses.receipt.remove', [1, 99]), route('expenses.receipt', [99, 1]), route('accounts.card', 9999), route('accounts.card', $this->accountId('1010'))] as $url) {
             $this->get($url)->assertNotFound();
+        }
+    }
+
+    public function test_each_page_is_under_its_own_part_of_the_rail(): void
+    {
+        $this->startExpenseBooks();
+        $this->recordTransfer($this->transferForm(), 'a transfer');
+        $pages = [
+            'Accounts' => [route('accounts.card', $this->accountId('2010'))],
+            'Sales' => [route('sales.tax.payments.create')],
+            'Expenses' => [route('expenses.refunds.create'), route('expenses.transfers'), route('expenses.transfers.create'), route('expenses.transfers.show', 1)],
+        ];
+
+        foreach ($pages as $part => $urls) {
+            foreach ($urls as $url) {
+                preg_match_all('~<a[^>]*aria-current="page"[^>]*>(.*?)</a>~s', (string) $this->get($url)->assertOk()->getContent(), $current);
+                $this->assertSame($part, trim(strip_tags($current[1][0] ?? '')), $url);
+            }
         }
     }
 }

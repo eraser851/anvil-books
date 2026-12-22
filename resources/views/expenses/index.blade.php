@@ -28,6 +28,7 @@
 @section('actions')
     @can('record-expenses')
         <a class="button primary" href="{{ route('expenses.create') }}">New expense</a>
+        <a class="button secondary" href="{{ route('expenses.refunds.create') }}">Record a refund</a>
     @endcan
 @endsection
 

@@ -259,6 +259,7 @@ async function submit(page, label, fields = {}) {
     const field = page.locator(`main [name="${name}"]`).first();
     const type = await field.getAttribute('type');
     if (type === 'radio') await page.locator(`main [name="${name}"][value="${value}"]`).check({ force: true });
+    else if (type === 'file') await field.setInputFiles(value);
     else if (await field.evaluate((el) => el.tagName === 'SELECT')) await field.selectOption(value);
     else await field.fill(value);
   }
@@ -761,6 +762,43 @@ async function expensesWorker(w, ids) {
   await each(w, name('void an expense in closed books'), cells, at('/expenses/6/void?copy=1'));
   await each(w, name('void an expense, refused'), cells, async (pg) => { await go(pg, '/expenses/6/void'); return submit(pg, 'Void Expense 6', { date: '2027-05-31' }); });
   await each(w, name('void an expense, the question'), cells, async (pg) => { await go(pg, '/expenses/6/void'); return submit(pg, 'Void and copy', { reason: 'Wrong vendor' }); });
+
+  // Receipts: a document's own page shows them; a file that is not what its name says, on the
+  // last step of a new expense and on a page; and the question before one is taken off.
+  const notAPdf = { name: 'receipt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('Paid, thank you.') };
+  await each(w, name('new expense, the question, a receipt refused'), cells, async (pg) => {
+    await submit(pg, 'Record the expense', await split(pg, '69.60'));
+    return submit(pg, 'Record the expense', { 'receipts[]': notAPdf });
+  });
+  await each(w, name('an expense, a receipt refused'), cells, async (pg) => { await go(pg, '/expenses/4'); return submit(pg, 'Add the receipt', { file: notAPdf }); });
+  await each(w, name('remove a receipt'), cells, at('/expenses/4/receipts/1/remove'));
+
+  // Vendor refunds.
+  const refund = (amount) => async (pg) => { await go(pg, '/expenses/refunds/new?expense=20'); return submit(pg, 'Record the refund', { amount, 'lines[1][account]': account('5010'), 'lines[1][amount]': amount }); };
+  await each(w, name('record a refund'), cells, at('/expenses/refunds/new?expense=20'));
+  await each(w, name('record a refund, over the expense'), cells, refund('500.00'));
+  await each(w, name('record a refund, the question'), cells, refund('25.00'));
+
+  // Transfers, "Pay this card" and the card.
+  const card = account('2010');
+  const transfer = (to) => async (pg) => { await go(pg, '/expenses/transfers/new'); return submit(pg, 'Record the transfer', { from: account('1010'), to: account(to), amount: '100.00', memo: 'To savings' }); };
+  await each(w, name('transfers'), cells, at('/expenses/transfers'));
+  await each(w, name('transfers, a date that cannot be read'), cells, at('/expenses/transfers?from=soon'));
+  await each(w, name('new transfer'), cells, at('/expenses/transfers/new'));
+  await each(w, name('new transfer, to itself'), cells, transfer('1010'));
+  await each(w, name('new transfer, the question'), cells, transfer('1020'));
+  await each(w, name('pay this card'), cells, at(`/expenses/transfers/new?card=${card}`));
+  await each(w, name('a transfer'), cells, at('/expenses/transfers/4'));
+  await each(w, name('void a transfer'), cells, at('/expenses/transfers/4/void'));
+  await each(w, name('void a transfer, the question'), cells, async (pg) => { await go(pg, '/expenses/transfers/4/void'); return submit(pg, 'Void Transfer 4', { reason: 'Entered twice' }); });
+  await each(w, name('a card'), cells, at(`/accounts/${card}/card?${months}`));
+
+  // Sales tax: a payment, and the summary that names one.
+  const payment = (over) => async (pg) => { await go(pg, '/sales/tax/payments/new'); return submit(pg, 'Record the payment', { account: account('1010'), tax_paid_over: over, 'lines[1][account]': account('7010'), 'lines[1][amount]': '1.65' }); };
+  await each(w, name('record a sales tax payment'), cells, at('/sales/tax/payments/new'));
+  await each(w, name('record a sales tax payment, over what is held'), cells, payment('900.00'));
+  await each(w, name('record a sales tax payment, the question'), cells, payment(''));
+  await each(w, name('sales tax, with a payment'), cells, at('/sales/tax?from=2027-04-01&to=2027-07-31'));
 }
 
 /** A browser context and page for one worker, on one server. */

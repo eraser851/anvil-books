@@ -33,32 +33,6 @@ class ExpenseFormsTest extends TestCase
     use RunsOnEngines;
     use SendsExpenseForms;
 
-    /** @param list<string> $says */
-    private function assertRefused(TestResponse $response, array $links, array $says, array $form, string $what): string
-    {
-        $html = (string) $response->assertStatus(422)->getContent();
-        $this->assertStrictMarkup($html, $what);
-        $xpath = new \DOMXPath($this->loadHtml($html));
-        $summary = [];
-
-        foreach ($xpath->query('//div[contains(@class, "error-summary")]//li/a') as $link) {
-            /** @var \DOMElement $link */
-            $field = substr($link->getAttribute('href'), 1);
-            $summary[$field] = trim($link->textContent);
-            $this->assertSame('true', $xpath->query("//*[@id='{$field}']")->item(0)?->attributes?->getNamedItem('aria-invalid')?->nodeValue, "{$what}: {$field} is marked");
-        }
-
-        $this->assertSame($links, $summary, $what);
-        $this->assertPageSays($html, ...$says);
-        $kept = $this->formFields($html);
-
-        foreach ($form as $name => $value) {
-            $this->assertEquals($value, $kept[$name] ?? null, "{$what}: {$name} is kept");
-        }
-
-        return $html;
-    }
-
     public function test_each_sheets_refusal_and_question_reads_as_approved(): void
     {
         $attempts = array_column(self::expensesFixture()['not_posted'], null, 'key');
@@ -171,6 +145,7 @@ class ExpenseFormsTest extends TestCase
         $before = $this->rowsWritten();
         $form = ['key' => md5('void 4'), 'date' => '2027-05-24', 'reason' => 'Tried to undo the whole charge.'];
         $this->assertRefused($this->post(route('expenses.void.store', 4), $form), [], ['Expense 4 wasn\'t voided.', 'Refund 7 (May 24, 2027, $69.60) refunds Expense 4. Void the refund first, then void the expense.'], $form, 'a void a refund stands in the way of');
+        $this->assertStringContainsString('<p><a href="'.route('expenses.show', 7).'">Refund 7</a> (May 24, 2027', (string) $this->post(route('expenses.void.store', 4), $form)->getContent());
         $this->assertSame($before, $this->rowsWritten());
     }
 

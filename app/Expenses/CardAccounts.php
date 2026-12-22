@@ -5,7 +5,9 @@ namespace App\Expenses;
 use Anvil\Core\Money;
 use App\Ledger\Balances;
 use App\Ledger\Dates;
+use App\Models\DocumentVoid;
 use App\Models\LedgerAccount;
+use App\Models\Transfer;
 use InvalidArgumentException;
 
 /**
@@ -49,6 +51,14 @@ final class CardAccounts
         }
 
         return ($this->balances->asOf($date)[$card->id] ?? Money::zero())->negated();
+    }
+
+    /** The last transfer to a card dated on or before a day and not void, by its date and then the order recorded; or none. */
+    public function lastPaid(LedgerAccount $card, string $date): ?Transfer
+    {
+        return Transfer::query()->where('to_account_id', $card->id)->where('transfer_date', '<=', $date)
+            ->whereNotIn('id', DocumentVoid::query()->where('document_type', Transfer::DOCUMENT_TYPE)->select('document_id'))
+            ->orderByDesc('transfer_date')->orderByDesc('id')->first();
     }
 
     /**

@@ -45,7 +45,14 @@ What 0.6 is now: the ledger and invoicing are built, with their pages. The ledge
 
 ### Added
 
-- **Expenses: the first pages (December 22, 2026).** Expenses is in the rail, third, after Sales. Tested on SQLite. Receipts on these pages, vendor refunds, transfers, sales tax payments, vendors and the year totals have no pages yet.
+- **Expenses: receipts, vendor refunds, transfers and sales tax payments on the pages (December 22, 2026).** Tested on SQLite.
+  - **Receipts.** Files are chosen on New expense's last step, with the question, because a browser can't keep a chosen file when a form is drawn again; one refused file refuses the expense, says why, and keeps everything else typed. A document's page lists its receipts with View, Download and Remove, takes a new one, and names those taken off. "Void and copy" offers the voided expense's receipts, ticked. A stored file that is missing or changed is said on the page and never sent. How a receipt is opened is in `docs/security-model.md`.
+  - **Vendor refunds:** "Record a refund" on an expense's page and on Expenses, linked to an expense or to none, with what is left to refund. Where a refund stands in the way of a void, the page and the refusal link to it.
+  - **Transfers:** a tab with the list, a new transfer, its page and its void. **A card account's page** (from Accounts) shows what is owed today and at the last month end, when it was last paid, and its lines. **"Pay this card"** fills in the balance owed on the date picked, such as the statement's closing date.
+  - **Sales › Sales tax › Record a payment:** the tax agency, the dates it covers with the summary's figures for them, the tax paid over, and other lines. The summary's payments now link to their pages.
+  - Each asks one question first, with the lines it would post, and a form sent twice records once. Everything works without JavaScript and without a mouse.
+  - Journal entries of transfers link to them.
+- **Expenses: the first pages (December 22, 2026).** Expenses is in the rail, third, after Sales. Tested on SQLite. Vendors and the year totals have no pages yet.
   - **The list** opens on the current month and is filtered by date, vendor, account, account paid from, kind and missing receipt, with its total and each bank and card account's. Voids are left out, or shown struck through and not counted; where a later void makes a month's list differ from its income statement, the page says which document and by how much.
   - **New expense:** one line or up to 100, with what is still left to place worked out by the server. A vendor's default account fills line 1. A line on an account that is not an expense says so. A refusal keeps everything typed and names every problem on its field.
   - **"What it posts"** before anything is recorded: the entry, line by line, from the same code that posts it. A form sent twice records once.

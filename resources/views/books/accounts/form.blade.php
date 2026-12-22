@@ -11,6 +11,7 @@
 --}}
 
 @use('Anvil\Core\Clock')
+@use('App\Expenses\CardAccounts')
 @use('App\Http\Books\Figures')
 @use('App\Ledger\Chart')
 
@@ -75,7 +76,7 @@
                         <div><dt>Balance on {{ Figures::words($date) }}</dt><dd>{{ Figures::money($balance) }}</dd></div>
                     @endforeach
                 </dl>
-                <p class="card-foot"><a class="button secondary small" href="{{ route('reports.ledger', ['account' => $account->id]) }}">General ledger</a></p>
+                <p class="card-foot"><a class="button secondary small" href="{{ route('reports.ledger', ['account' => $account->id]) }}">General ledger</a>@if ($account->subtype === CardAccounts::SUBTYPE) <a class="button secondary small" href="{{ route('accounts.card', $account) }}">What the card is owed</a>@endif</p>
             </section>
 
             <section class="panel" aria-labelledby="acc-retire">

@@ -5,6 +5,8 @@ namespace App\Http\Expenses;
 use Anvil\Core\Clock;
 use App\Expenses\ExpenseAccounts;
 use App\Expenses\ExpenseForms;
+use App\Expenses\SalesTaxPayments;
+use App\Expenses\VendorRefunds;
 use App\Http\Books\Problems;
 use App\Http\Sales\Settling;
 use App\Ledger\Chart;
@@ -13,6 +15,7 @@ use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Models\Expense;
 use App\Models\LedgerAccount;
+use App\Models\Transfer;
 use Illuminate\Support\Collection;
 
 /**
@@ -21,14 +24,21 @@ use Illuminate\Support\Collection;
  * for a line on an account that is not an expense, a method, and a kind of
  * document. No rule lives here: what is refused, and why, is the services'.
  *
- * FORM and VOID name every reason the services can give, with the id of the
+ * FORM, TRANSFER, VOID and RECEIPT name every reason the services can give, with the id of the
  * field it belongs to ("l{n}-..." is line n's; null is a sentence of its own).
- * A reason in neither would be shown in the service's own words, on no field;
+ * A reason in none would be shown in the service's own words, on no field;
  * a test walks the services' reasons so that none is.
  */
 final class ExpenseWords
 {
-    /** The reasons a new expense is refused for. */
+    /** What each kind of document's form calls it, and what its money does. */
+    private const KIND = [
+        Expense::KIND_EXPENSE => ['a' => 'an expense', 'the' => 'the expense', 'amount' => 'payment', 'account' => 'it was paid from', 'where' => 'Choose where the payment goes.'],
+        Expense::KIND_VENDOR_REFUND => ['a' => 'a refund', 'the' => 'the refund', 'amount' => 'refund', 'account' => 'it was paid into', 'where' => 'Choose what the refund lowers.'],
+        Expense::KIND_SALES_TAX_PAYMENT => ['a' => 'a sales tax payment', 'the' => 'the payment', 'amount' => 'payment', 'account' => 'it was paid from', 'where' => 'Give the tax paid over, or a line.'],
+    ];
+
+    /** The reasons a new expense, a refund or a sales tax payment is refused for. */
     public const FORM = [
         Reasons::DATE_INVALID => 'x-date',
         Reasons::DATE_IN_CLOSED_BOOKS => 'x-date',
@@ -50,12 +60,44 @@ final class ExpenseWords
         Reasons::AMOUNT_INVALID => 'l{n}-amount',
         Reasons::ZERO_LINE => 'l{n}-amount',
         Reasons::COPY_LINK_NOT_ALLOWED => null,
+        Reasons::VENDOR_REQUIRED => 'x-vendor',
+        Reasons::REFUND_LINK_NOT_ALLOWED => 'x-refunds',
+        Reasons::REFUND_BEFORE_EXPENSE => 'x-date',
+        Reasons::REFUND_OVER_EXPENSE => 'x-amount',
+        Reasons::TAX_PERIOD_INVALID => 'x-tax-from',
+        Reasons::TAX_PAYMENT_OVER_PAYABLE => 'x-over',
+        Reasons::NO_SALES_TAX_ACCOUNT => 'x-over',
+        // The receipts have no field on the form: they are chosen where the document is recorded (RECEIPT).
         Reasons::RECEIPT_KIND => null,
         Reasons::RECEIPT_LIMIT => null,
         Reasons::RECEIPT_NAME_DISAGREES => null,
         Reasons::RECEIPT_PICTURES_UNAVAILABLE => null,
         Reasons::RECEIPT_PICTURE_REFUSED => null,
         Reasons::RECEIPT_TOO_LARGE => null,
+        Reasons::RECEIPT_NOT_AVAILABLE => null,
+    ];
+
+    /** The reasons a transfer is refused for. */
+    public const TRANSFER = [
+        Reasons::DATE_INVALID => 't-date',
+        Reasons::DATE_IN_CLOSED_BOOKS => 't-date',
+        Reasons::BEFORE_BOOKS_START => 't-date',
+        Reasons::AMOUNT_NOT_ABOVE_ZERO => 't-amount',
+        Reasons::AMOUNT_TOO_LARGE => 't-amount',
+        Reasons::ACCOUNT_NOT_MONEY => 't-from',
+        Reasons::TRANSFER_SAME_ACCOUNT => 't-to',
+        Reasons::TOO_LONG => 't-memo',
+    ];
+
+    /** The reasons a file is refused for, each with the short words on its field (the reason in full is in the summary). */
+    public const RECEIPT = [
+        Reasons::RECEIPT_KIND => 'Not a PDF, JPEG, PNG or WebP file by its contents.',
+        Reasons::RECEIPT_NAME_DISAGREES => 'Its name says it is another kind of file.',
+        Reasons::RECEIPT_TOO_LARGE => 'Over 10 MB.',
+        Reasons::RECEIPT_LIMIT => 'More than 10 receipts.',
+        Reasons::RECEIPT_PICTURES_UNAVAILABLE => 'This server can\'t keep this picture. A PDF can be added.',
+        Reasons::RECEIPT_PICTURE_REFUSED => 'This picture can\'t be read.',
+        Reasons::RECEIPT_NO_DOCUMENT => 'What it is for does not exist.',
     ];
 
     /** The reasons a void is refused for. */
@@ -71,7 +113,7 @@ final class ExpenseWords
     ];
 
     /**
-     * A new expense's refusals, each on its field. One about a field that has a problem already (an amount that can't be
+     * A form's refusals, each on its field. One about a field that has a problem already (an amount that can't be
      * read) is left out: it says the same thing again.
      *
      * @param  list<Refusal>  $refusals
@@ -84,7 +126,7 @@ final class ExpenseWords
         foreach ($refusals as $refusal) {
             // The lines' total belongs to no one line: it is said on the first.
             $row = $refusal->line === null ? ($rows[1] ?? 1) : ($rows[$refusal->line] ?? $refusal->line);
-            $field = self::field($refusal, $row);
+            $field = self::field($refusal, $row, $form->kind);
 
             if ($field !== null && $problems->field($field) !== null && $refusal->reason !== Reasons::PAYABLES_NEEDS_VENDOR) {
                 continue;
@@ -102,11 +144,57 @@ final class ExpenseWords
     }
 
     /**
-     * A void's refusals, each on its field.
+     * A transfer's refusals, each on its field; one about a field that has a problem already is left out.
      *
      * @param  list<Refusal>  $refusals
      */
-    public static function voidRefused(array $refusals, Expense $document, string $date, Problems $problems, ?string $closedThrough): void
+    public static function transferRefused(array $refusals, TransferForm $form, Problems $problems, ?string $closedThrough): void
+    {
+        foreach ($refusals as $refusal) {
+            $field = match (true) {
+                $refusal->reason === Reasons::ACCOUNT_NOT_MONEY && str_contains($refusal->sentence, 'money to,') => 't-to',
+                $refusal->reason === Reasons::TOO_LONG && str_starts_with($refusal->sentence, 'The reference') => 't-ref',
+                default => self::TRANSFER[$refusal->reason] ?? null,
+            };
+
+            if ($field !== null && $problems->field($field) !== null) {
+                continue;
+            }
+
+            [$words, $short] = match ($refusal->reason) {
+                Reasons::DATE_INVALID => ['Enter the date as a whole date, such as 2027-06-15.', null],
+                Reasons::DATE_IN_CLOSED_BOOKS => self::closed('a transfer', 'the transfer', $form->date, (string) $closedThrough),
+                Reasons::AMOUNT_NOT_ABOVE_ZERO => [$form->amount === '' ? 'Enter the amount to move.' : 'The amount to move must be above $0.00.', null],
+                Reasons::ACCOUNT_NOT_MONEY => [match (true) {
+                    $field === 't-from' && $form->from === '' => 'Choose the bank or card account the money leaves.',
+                    $field === 't-to' && $form->to === '' => 'Choose the bank or card account the money goes to.',
+                    default => $refusal->sentence,
+                }, null],
+                Reasons::TRANSFER_SAME_ACCOUNT => [$refusal->sentence, 'The same account as From.'],
+                default => [$refusal->sentence, null],
+            };
+            $problems->add($words, $field, $short);
+        }
+    }
+
+    /**
+     * Why files weren't kept, on the field they are chosen in: each file's own sentence, and the short words beside the field.
+     *
+     * @param  list<Refusal>  $refusals
+     */
+    public static function receiptsRefused(array $refusals, Problems $problems, string $field): void
+    {
+        foreach ($refusals as $refusal) {
+            $problems->add($refusal->sentence, $field, self::RECEIPT[$refusal->reason] ?? null);
+        }
+    }
+
+    /**
+     * A void's refusals, each on its field. One a refund stands in the way of links to that refund.
+     *
+     * @param  list<Refusal>  $refusals
+     */
+    public static function voidRefused(array $refusals, Expense|Transfer $document, string $date, Problems $problems, ?string $closedThrough): void
     {
         foreach ($refusals as $refusal) {
             [$words, $short] = match ($refusal->reason) {
@@ -117,14 +205,36 @@ final class ExpenseWords
                 ],
                 default => [$refusal->sentence, null],
             };
-            $problems->add($words, self::VOID[$refusal->reason] ?? null, $short);
+            $problems->add($words, self::VOID[$refusal->reason] ?? null, $short, lead: self::refundInTheWay($refusal, $document));
         }
+    }
+
+    /**
+     * The refund a void's refusal begins with ("Refund 7 (May 24, 2027, $69.60) refunds Expense 4. ..."), to link to; or null.
+     *
+     * @return array{text: string, href: string}|null
+     */
+    public static function refundInTheWay(Refusal $refusal, Expense|Transfer $document): ?array
+    {
+        if ($refusal->reason !== Reasons::REFUND_NAMES_EXPENSE || ! $document instanceof Expense) {
+            return null;
+        }
+
+        $refund = $document->refunds->first(static fn (Expense $refund): bool => str_starts_with($refusal->sentence, "{$refund->label()} "));
+
+        return $refund === null ? null : ['text' => $refund->label(), 'href' => route('expenses.show', $refund)];
     }
 
     /** "3020 Owner's draws is equity: this line is not an expense." for an account that is not one, or null. */
     public static function lineKind(?LedgerAccount $account): ?string
     {
         return $account === null || $account->type === 'expense' ? null : self::account($account).' is '.self::kind($account).': this line is not an expense.';
+    }
+
+    /** lineKind(), but for a sales tax payment's own line: "Tax collected, paid over." */
+    public static function documentLineKind(string $kind, ?LedgerAccount $account): ?string
+    {
+        return $kind === Expense::KIND_SALES_TAX_PAYMENT && $account?->role === 'sales_tax_payable' ? 'Tax collected, paid over.' : self::lineKind($account);
     }
 
     /** "an asset", "a liability", "equity", "income". */
@@ -145,10 +255,11 @@ final class ExpenseWords
         return ucfirst(mb_substr(ExpenseForms::methodAndReference($method, $reference), 2));
     }
 
-    /** "expense", "refund", "sales tax payment": a document in a sentence. */
-    public static function noun(Expense $document): string
+    /** "expense", "refund", "sales tax payment", "transfer": a document in a sentence. */
+    public static function noun(Expense|Transfer $document): string
     {
-        return match ($document->kind) {
+        return match ($document instanceof Transfer ? Transfer::DOCUMENT_TYPE : $document->kind) {
+            Transfer::DOCUMENT_TYPE => 'transfer',
             Expense::KIND_VENDOR_REFUND => 'refund',
             Expense::KIND_SALES_TAX_PAYMENT => 'sales tax payment',
             default => 'expense',
@@ -170,11 +281,15 @@ final class ExpenseWords
     }
 
     /** The field a refusal belongs to: a line's own where it names one. */
-    private static function field(Refusal $refusal, int $row): ?string
+    private static function field(Refusal $refusal, int $row, string $kind): ?string
     {
         $field = self::FORM[$refusal->reason] ?? null;
+        // A tax payment's own amount is the tax paid over: its total is worked out.
+        $ofTheTax = $kind === Expense::KIND_SALES_TAX_PAYMENT && $refusal->line === null
+            && in_array($refusal->reason, [Reasons::AMOUNT_INVALID, Reasons::AMOUNT_NOT_ABOVE_ZERO, Reasons::AMOUNT_TOO_LARGE, Reasons::NO_LINES], true);
 
         return match (true) {
+            $ofTheTax => 'x-over',
             $refusal->reason === Reasons::TOO_LONG && $refusal->line !== null => "l{$row}-memo",
             $refusal->reason === Reasons::TOO_LONG && str_starts_with($refusal->sentence, 'The reference') => 'x-ref',
             $refusal->reason === Reasons::AMOUNT_TOO_LARGE && $refusal->line !== null => "l{$row}-amount",
@@ -186,17 +301,26 @@ final class ExpenseWords
     private static function words(Refusal $refusal, ExpenseForm $form, int $row, ?LedgerAccount $account, ?string $closedThrough): array
     {
         $name = $account === null ? '' : self::account($account);
+        $kind = self::KIND[$form->kind];
+
+        // The tax paid over and the total are the service's own sentences.
+        if ($form->kind === Expense::KIND_SALES_TAX_PAYMENT && $refusal->line === null && in_array($refusal->reason, [Reasons::AMOUNT_INVALID, Reasons::NO_LINES], true)) {
+            return [$refusal->sentence, $refusal->reason === Reasons::NO_LINES ? $kind['where'] : null];
+        }
 
         return match ($refusal->reason) {
             Reasons::DATE_INVALID => ['Enter the date as a whole date, such as 2027-05-07.', null],
-            Reasons::DATE_IN_CLOSED_BOOKS => [
-                sprintf('The books are closed through %s, so an expense can\'t be dated %s. Date it on a day after %s, or reopen %s first.', Dates::words((string) $closedThrough), Dates::words($form->date), Dates::words((string) $closedThrough), self::month($form->date, (string) $closedThrough)),
-                'The books are closed through '.Dates::words((string) $closedThrough).'. Date the expense after it.',
-            ],
-            Reasons::ACCOUNT_NOT_MONEY => $form->money === '' ? ['Choose the bank or card account it was paid from.', null] : [$refusal->sentence, null],
-            Reasons::AMOUNT_NOT_ABOVE_ZERO => $form->amount === '' ? ['Enter the amount of the payment.', null] : ['The amount of the payment must be above $0.00.', null],
-            Reasons::NO_LINES => ['The payment has no line. Choose an account and give an amount on line 1.', 'Choose where the payment goes.'],
-            Reasons::LINES_NOT_EQUAL_AMOUNT => [$refusal->sentence.' Change a line, or the amount, so they agree.', self::shortOf($form->placed()['left'] ?? 0)],
+            Reasons::DATE_IN_CLOSED_BOOKS => self::closed($kind['a'], $kind['the'], $form->date, (string) $closedThrough),
+            Reasons::ACCOUNT_NOT_MONEY => $form->money === '' ? ["Choose the bank or card account {$kind['account']}.", null] : [$refusal->sentence, null],
+            Reasons::AMOUNT_NOT_ABOVE_ZERO => match (true) {
+                $form->kind === Expense::KIND_SALES_TAX_PAYMENT => [str_starts_with($refusal->sentence, 'The tax') ? $refusal->sentence : 'The payment comes to '.Settling::words($form->taxTotals()['total']).'. It must be above $0.00.', null],
+                $form->amount === '' => ["Enter the amount of the {$kind['amount']}.", null],
+                default => ["The amount of the {$kind['amount']} must be above \$0.00.", null],
+            },
+            Reasons::REFUND_OVER_EXPENSE => [$refusal->sentence, self::moreThanLeft($form)],
+            Reasons::TAX_PAYMENT_OVER_PAYABLE => [$refusal->sentence, self::moreThanHeld($form)],
+            Reasons::NO_LINES => ["The {$kind['amount']} has no line. Choose an account and give an amount on line 1.", $kind['where']],
+            Reasons::LINES_NOT_EQUAL_AMOUNT => [$refusal->sentence.' Change a line, or the amount, so they agree.', self::shortOf($form->placed()['left'] ?? 0, $kind['amount'])],
             Reasons::UNKNOWN_ACCOUNT => ["Line {$row} has no account. Choose one.", 'Choose an account.'],
             Reasons::AMOUNT_INVALID => ["Line {$row} has no amount. Give it one, or remove the line.", 'Enter an amount.'],
             Reasons::ZERO_LINE => ["Line {$row} is \$0.00. A line may be a minus, but never \$0.00: remove line {$row}, or give it an amount.", 'A line can\'t be $0.00. Remove it, or give it an amount.'],
@@ -208,10 +332,36 @@ final class ExpenseWords
         };
     }
 
-    /** "The lines are $0.01 short of the payment." */
-    private static function shortOf(int $left): string
+    /** @return array{0: string, 1: string} a date in closed books, in the summary's words and the field's */
+    private static function closed(string $a, string $the, string $date, string $through): array
     {
-        return $left > 0 ? 'The lines are '.Settling::words($left).' short of the payment.' : 'The lines are '.Settling::words(-$left).' more than the payment.';
+        return [
+            sprintf('The books are closed through %s, so %s can\'t be dated %s. Date it on a day after %s, or reopen %s first.', Dates::words($through), $a, Dates::words($date), Dates::words($through), self::month($date, $through)),
+            'The books are closed through '.Dates::words($through).". Date {$the} after it.",
+        ];
+    }
+
+    /** "The lines are $0.01 short of the payment." */
+    private static function shortOf(int $left, string $amount): string
+    {
+        return $left > 0 ? 'The lines are '.Settling::words($left)." short of the {$amount}." : 'The lines are '.Settling::words(-$left)." more than the {$amount}.";
+    }
+
+    /** "More than Expense 4 can take back, $418.60." */
+    private static function moreThanLeft(ExpenseForm $form): ?string
+    {
+        $expense = Expense::query()->find((int) $form->more['refunds']);
+
+        return $expense === null ? null : "More than {$expense->label()} can take back, ".Settling::words(app(VendorRefunds::class)->leftToRefund($expense)).'.';
+    }
+
+    /** "More than 2200 holds on July 15, 2027, by $1.65." */
+    private static function moreThanHeld(ExpenseForm $form): ?string
+    {
+        $payable = SalesTaxPayments::payable();
+
+        return $payable === null || ! Dates::isDate($form->date) ? null
+            : "More than {$payable->code} holds on ".Dates::words($form->date).', by '.Settling::words($form->taxTotals()['over'] - max(0, SalesTaxPayments::holds($payable, $form->date))).'.';
     }
 
     /** @return array{0: string, 1: string|null} */
@@ -244,10 +394,17 @@ final class ExpenseWords
     }
 
     /** ": May keeps the $48.00, and the void lowers the month it is dated", for a document dated in the closed books. */
-    private static function monthKeeps(Expense $document, ?string $closedThrough, string $date): string
+    private static function monthKeeps(Expense|Transfer $document, ?string $closedThrough, string $date): string
     {
-        $dated = Dates::plain((string) $document->expense_date);
+        $dated = self::dated($document);
+        $lowers = $document instanceof Expense && $document->kind !== Expense::KIND_VENDOR_REFUND;
 
-        return $closedThrough === null || $dated > $closedThrough ? '' : sprintf(': %s keeps the %s, and the void %s the month it is dated', self::month($dated, $date), Settling::words($document->amount_minor), $document->kind === Expense::KIND_VENDOR_REFUND ? 'counts in' : 'lowers');
+        return $closedThrough === null || $dated > $closedThrough ? '' : sprintf(': %s keeps the %s, and the void %s the month it is dated', self::month($dated, $date), Settling::words($document->amount_minor), $lowers ? 'lowers' : 'counts in');
+    }
+
+    /** A document's own date. */
+    public static function dated(Expense|Transfer $document): string
+    {
+        return Dates::plain((string) ($document instanceof Transfer ? $document->transfer_date : $document->expense_date));
     }
 }

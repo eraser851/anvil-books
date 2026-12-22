@@ -148,15 +148,15 @@ final class ExpenseVoids
     }
 
     /**
-     * Why an expense, a vendor refund or a sales tax payment can't be voided on a date: every reason voidExpense() would
-     * give for it now, writing nothing and locking nothing, for its page and the void's form. voidExpense() checks again.
+     * Why a document can't be voided on a date: every reason voidExpense(), or voidTransfer(), would give for it now,
+     * writing nothing and locking nothing, for its page and the void's form. The void checks again.
      * With no reason given (null) the reason is not asked about.
      *
      * @return list<Refusal>
      */
-    public function refusalsOn(Expense $document, string $date, ?string $reason = null): array
+    public function refusalsOn(Expense|Transfer $document, string $date, ?string $reason = null): array
     {
-        $first = DocumentVoid::query()->where('document_type', Expense::DOCUMENT_TYPE)->where('document_id', $document->id)->first();
+        $first = DocumentVoid::query()->where('document_type', $document::DOCUMENT_TYPE)->where('document_id', $document->id)->first();
 
         if ($first !== null) {
             return self::alreadyVoid($first)->refusals();
@@ -165,7 +165,7 @@ final class ExpenseVoids
         return [
             ...($reason === null ? [] : self::reason(trim($reason))),
             ...$this->dateRefusals($document, $date),
-            ...$this->checks->run(Expense::DOCUMENT_TYPE, $document->id, $date),
+            ...$this->checks->run($document::DOCUMENT_TYPE, $document->id, $date),
         ];
     }
 

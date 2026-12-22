@@ -53,7 +53,7 @@ class LedgerGatesTest extends TestCase
     public function test_every_ledger_route_names_a_gate_and_changes_only_by_post_in_the_web_group(): void
     {
         $routes = self::ledgerRoutes();
-        $this->assertCount(47, $routes);
+        $this->assertCount(48, $routes);
 
         foreach ($routes as $route) {
             $middleware = $route->gatherMiddleware();
@@ -80,7 +80,7 @@ class LedgerGatesTest extends TestCase
             $checked++;
         }
 
-        $this->assertSame(47, $checked);
+        $this->assertSame(48, $checked);
 
         // The rail offers the ledger only to someone who may see it.
         $html = (string) $this->get(route('home'))->assertOk()->getContent();

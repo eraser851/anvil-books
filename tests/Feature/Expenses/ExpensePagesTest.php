@@ -85,7 +85,9 @@ class ExpensePagesTest extends TestCase
                 $this->assertSame([['May 24, 2027', 'Refund 7, Parts returned unused', '69.60']], $this->tableRows($html, 'Refunds linked to Expense 4'));
                 $this->assertPageSays($html, 'Refunded in part', 'Paid from 2010 Credit card', 'Vendor Keyline Parts Supply', 'Method Card', 'Amount $418.60', 'Memo Key-leveling tool and parts', 'Posted as J-0144', 'Recorded May 10, 2027 by Owner',
                     'Recorded documents are final: nothing changes them. A mistake is corrected by a void, or by "Void and copy".', 'Refunded −69.60', 'A refund linked to it can still be up to 349.00',
-                    'Void is not available: Refund 7 (May 24, 2027, $69.60) refunds Expense 4. Void the refund first, then void the expense.');
+                    'Refunding, correcting', 'Money Keyline Parts Supply pays back on this expense: parts returned, a charge reversed.', 'Not while Refund 7 links to it: void the refund first.');
+                $this->assertStringContainsString('Not while <a class="entry-no" href="'.route('expenses.show', 7).'">Refund 7</a> links to it', $html);
+                $this->assertStringContainsString(route('expenses.refunds.create', ['expense' => 4]), $html);
                 $this->assertStringNotContainsString(route('expenses.void', 4), $html, 'no button for a void that would be refused');
 
                 // Its refund, on the same page.

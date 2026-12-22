@@ -12,8 +12,13 @@ use App\Http\Controllers\Books\OpeningController;
 use App\Http\Controllers\Books\ReportsController;
 use App\Http\Controllers\BooksSettingsController;
 use App\Http\Controllers\DesignController;
+use App\Http\Controllers\Expenses\CardController;
 use App\Http\Controllers\Expenses\ExpensesController;
 use App\Http\Controllers\Expenses\ExpenseVoidsController;
+use App\Http\Controllers\Expenses\ReceiptsController;
+use App\Http\Controllers\Expenses\RefundsController;
+use App\Http\Controllers\Expenses\TaxPaymentsController;
+use App\Http\Controllers\Expenses\TransfersController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Install\ChartController;
 use App\Http\Controllers\Install\CurrencyController;
@@ -161,12 +166,18 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/sales/write-offs/{writeOff}', [WriteOffsController::class, 'show'])->name('sales.write-off')->whereNumber('writeOff');
     });
 
-    // Expenses (the expenses plan's section K; the approved 0.8 mockups): the list, a new expense and
-    // a document's page and void. Reading asks view-books; every form and change asks record-expenses.
+    // Expenses (the expenses plan's section K; the approved 0.8 mockups): the list, a new expense, a
+    // refund, a sales tax payment, a transfer, a document's page, its receipts and its void, a card's page. Reading asks view-books; every form and change asks record-expenses.
     // Every change is a POST with the page's token, asked about once before it is recorded.
     Route::middleware('can:view-books')->group(function (): void {
         Route::get('/expenses', [ExpensesController::class, 'index'])->name('expenses');
         Route::get('/expenses/{expense}', [ExpensesController::class, 'show'])->name('expenses.show')->whereNumber('expense');
+        Route::get('/expenses/transfers', [TransfersController::class, 'index'])->name('expenses.transfers');
+        Route::get('/expenses/transfers/{transfer}', [TransfersController::class, 'show'])->name('expenses.transfers.show')->whereNumber('transfer');
+        Route::get('/accounts/{account}/card', [CardController::class, 'show'])->name('accounts.card')->whereNumber('account');
+        // A receipt's file: only of the document its address names, and only while it is kept with it.
+        Route::get('/expenses/{document}/receipts/{receipt}', [ReceiptsController::class, 'show'])->defaults('type', 'expense')->name('expenses.receipt')->whereNumber(['document', 'receipt']);
+        Route::get('/expenses/transfers/{document}/receipts/{receipt}', [ReceiptsController::class, 'show'])->defaults('type', 'transfer')->name('expenses.transfers.receipt')->whereNumber(['document', 'receipt']);
     });
 
     Route::middleware('can:record-expenses')->group(function (): void {
@@ -174,6 +185,20 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/expenses/new', [ExpensesController::class, 'store'])->name('expenses.store');
         Route::get('/expenses/{expense}/void', [ExpenseVoidsController::class, 'form'])->name('expenses.void')->whereNumber('expense');
         Route::post('/expenses/{expense}/void', [ExpenseVoidsController::class, 'store'])->name('expenses.void.store')->whereNumber('expense');
+        Route::get('/expenses/refunds/new', [RefundsController::class, 'create'])->name('expenses.refunds.create');
+        Route::post('/expenses/refunds/new', [RefundsController::class, 'store'])->name('expenses.refunds.store');
+        Route::get('/sales/tax/payments/new', [TaxPaymentsController::class, 'create'])->name('sales.tax.payments.create');
+        Route::post('/sales/tax/payments/new', [TaxPaymentsController::class, 'store'])->name('sales.tax.payments.store');
+        Route::get('/expenses/transfers/new', [TransfersController::class, 'create'])->name('expenses.transfers.create');
+        Route::post('/expenses/transfers/new', [TransfersController::class, 'store'])->name('expenses.transfers.store');
+        Route::get('/expenses/transfers/{transfer}/void', [ExpenseVoidsController::class, 'transferForm'])->name('expenses.transfers.void')->whereNumber('transfer');
+        Route::post('/expenses/transfers/{transfer}/void', [ExpenseVoidsController::class, 'transferStore'])->name('expenses.transfers.void.store')->whereNumber('transfer');
+
+        foreach (['expense' => ['/expenses', 'expenses'], 'transfer' => ['/expenses/transfers', 'expenses.transfers']] as $type => [$path, $name]) {
+            Route::post("{$path}/{document}/receipts", [ReceiptsController::class, 'store'])->defaults('type', $type)->name("{$name}.receipts.store")->whereNumber('document');
+            Route::get("{$path}/{document}/receipts/{receipt}/remove", [ReceiptsController::class, 'confirm'])->defaults('type', $type)->name("{$name}.receipt.remove")->whereNumber(['document', 'receipt']);
+            Route::post("{$path}/{document}/receipts/{receipt}/remove", [ReceiptsController::class, 'remove'])->defaults('type', $type)->name("{$name}.receipt.remove.store")->whereNumber(['document', 'receipt']);
+        }
     });
 
     Route::middleware('can:manage-sales')->group(function (): void {

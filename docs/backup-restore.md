@@ -26,7 +26,7 @@ This page is about keeping your books safe and moving them. Two different jobs a
 | Copying backups to another place by itself | Not built: see [copying backups away](#copying-backups-away-from-this-computer) |
 | A practice restore on the desktop app | Planned with the desktop app. The setup pages' restore is what it will use |
 | Issued invoices' and credit notes' PDFs in a backup or export (the `documents` store) | Built. See [checking the documents after a restore](#checking-the-documents-after-a-restore) |
-| Receipts in a backup or export (the `receipts` store) | Built. See [checking the documents after a restore](#checking-the-documents-after-a-restore). There is no page to add one on yet |
+| Receipts in a backup or export (the `receipts` store) | Built. See [checking the documents after a restore](#checking-the-documents-after-a-restore). They are added on New expense's last step and on a document's own page |
 | Secrets an application keeps, carried sealed inside its backups and never in an export | Built in the shared platform. Books keeps none. See [application secrets in a backup](#application-secrets-in-a-backup) |
 
 A backup and an export hold the same things (see [what an export holds](#what-an-export-holds)); a backup is that export sealed with encryption. Both go between **the same version** only. A restore, like an import, refuses a file made by a different version instead of guessing. Upgrading to a newer version (see [upgrading](upgrade.md)) is a separate job.

@@ -11,6 +11,8 @@
       from, to   the dates shown (as typed, when they can't be read)
       title      the dates as a heading ("January to March 2027"), or null
       entryIds   entry number => id, for the other entries the check names
+      paymentIds entry number => the id of the sales tax payment it recorded or voided
+      asked      from and to, when the dates shown were asked for and have ended: those a payment covers
       problems   App\Http\Books\Problems: the dates that can't be used
 --}}
 
@@ -29,6 +31,9 @@
 @section('title', 'Sales tax')
 @section('heading', 'Sales')
 @section('actions')
+    @can('record-expenses')
+        <a class="button primary" href="{{ route('sales.tax.payments.create', $asked) }}">Record a payment</a>
+    @endcan
     @if ($rates !== [])
         @can('manage-sales')
             <a class="button secondary" href="{{ route('sales.tax.create') }}">Add a rate</a>
@@ -149,7 +154,7 @@
                             <thead><tr><th scope="col">Payment</th><th scope="col">Date</th><th scope="col">Covers</th><th scope="col" class="num">Paid over</th><th scope="col" class="num">Other lines</th><th scope="col" class="num">Total</th></tr></thead>
                             <tbody>
                                 @foreach ($summary['paid_over'] as $payment)
-                                    <tr><td class="lead">{{ $payment['payment'] }}, {{ $payment['agency'] }} ({{ $payment['entry'] }})</td><td data-label="Date"><time datetime="{{ $payment['date'] }}">{{ Figures::short($payment['date']) }}</time></td><td data-label="Covers"><time datetime="{{ $payment['covers'][0] }}">{{ Figures::short($payment['covers'][0]) }}</time> to <time datetime="{{ $payment['covers'][1] }}">{{ Figures::short($payment['covers'][1]) }}</time></td><td class="num" data-label="Paid over">{{ $b($payment['paid_over']) }}</td><td class="num" data-label="Other lines">{{ $b($payment['other_lines']) }}</td><td class="num" data-label="Total">{{ $b($payment['total']) }}</td></tr>
+                                    <tr><td class="lead">@if (isset($paymentIds[$payment['entry']]))<a class="entry-no" href="{{ route('expenses.show', $paymentIds[$payment['entry']]) }}">{{ $payment['payment'] }}</a>@else{{ $payment['payment'] }}@endif, {{ $payment['agency'] }} ({{ $payment['entry'] }})</td><td data-label="Date"><time datetime="{{ $payment['date'] }}">{{ Figures::short($payment['date']) }}</time></td><td data-label="Covers"><time datetime="{{ $payment['covers'][0] }}">{{ Figures::short($payment['covers'][0]) }}</time> to <time datetime="{{ $payment['covers'][1] }}">{{ Figures::short($payment['covers'][1]) }}</time></td><td class="num" data-label="Paid over">{{ $b($payment['paid_over']) }}</td><td class="num" data-label="Other lines">{{ $b($payment['other_lines']) }}</td><td class="num" data-label="Total">{{ $b($payment['total']) }}</td></tr>
                                 @endforeach
                             </tbody>
                         </table>

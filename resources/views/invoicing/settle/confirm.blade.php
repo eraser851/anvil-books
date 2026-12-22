@@ -16,6 +16,8 @@
       hidden       name => value: the form as typed, sent again
       button       the button that records it ("Void INV-1048")
       back         the words of the button that goes back to the form, with what was typed
+      receipts     whether receipts may be chosen with the answer (an expense; optional)
+      problems     App\Http\Books\Problems: why the files chosen were not kept (optional)
 --}}
 
 @use('App\Http\Books\Figures')
@@ -26,6 +28,9 @@
 
 @section('content')
     <div class="stack-lg">
+        @if (($problems ?? null) !== null)
+            @include('books.partials.problems', ['title' => 'The expense wasn\'t recorded.'])
+        @endif
         <section class="panel" aria-labelledby="cf-what">
             <h2 id="cf-what" class="visually-hidden">What it does</h2>
             <dl class="entry-facts">
@@ -38,11 +43,14 @@
                     <li>@if ($loop->last)<strong>{{ $point }}</strong>@else{{ $point }}@endif</li>
                 @endforeach
             </ul>
-            <form method="post" action="{{ $action }}" class="cluster form-actions" novalidate>
+            <form method="post" action="{{ $action }}" @if ($receipts ?? false) enctype="multipart/form-data" @endif class="cluster form-actions" novalidate>
                 @csrf
                 @foreach ($hidden as $name => $value)
                     <input type="hidden" name="{{ $name }}" value="{{ $value }}">
                 @endforeach
+                @if ($receipts ?? false)
+                    @include('expenses.partials.receipt-field')
+                @endif
                 <button type="submit" class="button primary" name="step" value="confirm">{{ $button }}</button>
                 <button type="submit" class="button secondary" name="step" value="edit">{{ $back }}</button>
             </form>

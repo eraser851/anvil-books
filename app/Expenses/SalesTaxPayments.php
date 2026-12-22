@@ -7,6 +7,7 @@ use Anvil\Core\Money;
 use App\Invoicing\RequestKeys;
 use App\Invoicing\SettlementForms;
 use App\Ledger\Dates;
+use App\Ledger\LineInput;
 use App\Ledger\Numbering;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
@@ -81,42 +82,120 @@ final class SalesTaxPayments
                     return $existing;
                 }
 
-                $accountId = SettlementForms::integer($fields['account_id'] ?? null);
-                $method = SettlementForms::text($fields['method'] ?? null);
-                $reference = SettlementForms::text($fields['reference'] ?? null);
-                $memo = SettlementForms::text($fields['memo'] ?? null);
-                $from = SettlementForms::text($fields['tax_from'] ?? null);
-                $to = SettlementForms::text($fields['tax_to'] ?? null);
-                $given = $fields['tax_paid_over_minor'] ?? null;
-                $paidOver = $given === null || $given === '' ? 0 : SettlementForms::integer($given);
-                $others = ExpenseForms::rows($fields['lines'] ?? null);
-                $payable = LedgerAccount::query()->where('role', 'sales_tax_payable')->first();
-
-                $refusals = [
-                    ...self::agency($contactId, $contact),
-                    ...$this->forms->dates($date, 'a sales tax payment'),
-                    ...self::period($from, $to),
-                    ...$this->forms->paidThrough($accountId, $method),
-                    ...$this->forms->referenceAndMemo($reference, $memo),
-                    ...self::paidOver($paidOver, $payable, $date),
-                    ...$this->parts($paidOver, $others),
-                    ...$refusedFiles,
-                ];
+                [$values, $paidOver, $others] = self::values($fields);
+                $payable = self::payable();
+                $refusals = [...$this->refusals($contactId, $contact, $date, $values, $paidOver, $payable, $others), ...$refusedFiles];
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
                 }
 
-                $rows = $paidOver === 0 ? $others : [['account_id' => $payable->id, 'amount_minor' => $paidOver, 'memo' => null], ...$others];
+                $rows = self::allRows($paidOver, $payable, $others);
 
                 return $this->writer->write(Expense::KIND_SALES_TAX_PAYMENT, $contact, [
-                    'expense_date' => $date, 'account_id' => $accountId, 'amount_minor' => array_sum(array_column($rows, 'amount_minor')), 'method' => $method, 'reference' => $reference, 'memo' => $memo,
-                    'tax_from' => $from, 'tax_to' => $to,
+                    'expense_date' => $date, 'amount_minor' => array_sum(array_column($rows, 'amount_minor')), ...$values,
                 ], $rows, $files, $requestKey);
             });
         } catch (UniqueConstraintViolationException $collision) {
             return $this->writer->byRequestKey($requestKey, Expense::KIND_SALES_TAX_PAYMENT) ?? throw $collision;
         }
+    }
+
+    /**
+     * What record() would do with this form now, writing nothing and locking nothing, as Expenses::preview() says it for
+     * an expense: every refusal but the receipts', and the lines the entry would post when there is none.
+     *
+     * @param  array<string, mixed>  $fields  as record() takes them
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     */
+    public function preview(array $fields): array
+    {
+        try {
+            $date = SettlementForms::date($fields['expense_date'] ?? null, Clock::date());
+            $refusals = [];
+        } catch (Refused $refused) {
+            $date = null;
+            $refusals = $refused->refusals();
+        }
+
+        $contactId = ExpenseForms::id($fields['contact_id'] ?? null);
+        [$values, $paidOver, $others] = self::values($fields);
+        $payable = self::payable();
+        array_push($refusals, ...$this->refusals($contactId, $contactId === null ? null : Contact::query()->find($contactId), $date, $values, $paidOver, $payable, $others));
+
+        if ($refusals !== []) {
+            return ['refusals' => $refusals, 'lines' => []];
+        }
+
+        $rows = self::allRows($paidOver, $payable, $others);
+
+        return ['refusals' => [], 'lines' => ExpenseWriter::lines(Expense::KIND_SALES_TAX_PAYMENT, $contactId, $values['account_id'], array_sum(array_column($rows, 'amount_minor')), $rows)];
+    }
+
+    /** The account that holds the tax collected, or null when none has the role. */
+    public static function payable(): ?LedgerAccount
+    {
+        return LedgerAccount::query()->where('role', 'sales_tax_payable')->first();
+    }
+
+    /** What that account holds at the end of a date, in cents: a plus is tax owed. The most of it a payment on the date can pay over. */
+    public static function holds(LedgerAccount $payable, string $date): int
+    {
+        // The account's credit side is what is owed, so the sum is turned around.
+        return Money::ofMinor((string) (DB::table('ledger_lines')->where('account_id', $payable->id)->where('entry_date', '<=', $date)->sum('amount_minor') ?: 0))->negated()->minor();
+    }
+
+    /**
+     * The form's fields but its date and agency, read: those kept as they are, the tax paid over (0 when left out, null
+     * when it can't be read), and the other lines.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{0: array{account_id: int|null, method: string|null, reference: string|null, memo: string|null, tax_from: string|null, tax_to: string|null}, 1: int|null, 2: list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>}
+     */
+    private static function values(array $fields): array
+    {
+        $given = $fields['tax_paid_over_minor'] ?? null;
+
+        return [[
+            'account_id' => SettlementForms::integer($fields['account_id'] ?? null),
+            'method' => SettlementForms::text($fields['method'] ?? null),
+            'reference' => SettlementForms::text($fields['reference'] ?? null),
+            'memo' => SettlementForms::text($fields['memo'] ?? null),
+            'tax_from' => SettlementForms::text($fields['tax_from'] ?? null),
+            'tax_to' => SettlementForms::text($fields['tax_to'] ?? null),
+        ], $given === null || $given === '' ? 0 : SettlementForms::integer($given), ExpenseForms::rows($fields['lines'] ?? null)];
+    }
+
+    /**
+     * Every refusal but the receipts', in the order of the class's step 2.
+     *
+     * @param  string|null  $date  null when what was given is not a date (preview() has said so); what the account holds is then not asked
+     * @param  array{account_id: int|null, method: string|null, reference: string|null, memo: string|null, tax_from: string|null, tax_to: string|null}  $values
+     * @param  list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>  $others
+     * @return list<Refusal>
+     */
+    private function refusals(?int $contactId, ?Contact $contact, ?string $date, array $values, ?int $paidOver, ?LedgerAccount $payable, array $others): array
+    {
+        return [
+            ...self::agency($contactId, $contact),
+            ...($date === null ? [] : $this->forms->dates($date, 'a sales tax payment')),
+            ...self::period($values['tax_from'], $values['tax_to']),
+            ...$this->forms->paidThrough($values['account_id'], $values['method']),
+            ...$this->forms->referenceAndMemo($values['reference'], $values['memo']),
+            ...self::paidOver($paidOver, $payable, $date),
+            ...$this->parts($paidOver, $others),
+        ];
+    }
+
+    /**
+     * The payment's lines: the tax paid over first, when there is any, then the others.
+     *
+     * @param  list<array{account_id: int, amount_minor: int, memo: string|null}>  $others
+     * @return list<array{account_id: int, amount_minor: int, memo: string|null}>
+     */
+    private static function allRows(int $paidOver, ?LedgerAccount $payable, array $others): array
+    {
+        return $paidOver === 0 ? $others : [['account_id' => $payable->id, 'amount_minor' => $paidOver, 'memo' => null], ...$others];
     }
 
     /** @return list<Refusal> */
@@ -146,7 +225,7 @@ final class SalesTaxPayments
      *
      * @return list<Refusal>
      */
-    private static function paidOver(?int $paidOver, ?LedgerAccount $payable, string $date): array
+    private static function paidOver(?int $paidOver, ?LedgerAccount $payable, ?string $date): array
     {
         if ($paidOver === null) {
             return [Refusal::of(Reasons::AMOUNT_INVALID, 'The tax collected, paid over, is not an amount that can be read.')];
@@ -168,10 +247,7 @@ final class SalesTaxPayments
             return [Refusal::of(Reasons::NO_SALES_TAX_ACCOUNT, 'No account holds the sales tax payable role, so there is no tax collected to pay over.')];
         }
 
-        // The account's credit side is what is owed, so the sum is turned around.
-        $holds = Money::ofMinor((string) (DB::table('ledger_lines')->where('account_id', $payable->id)->where('entry_date', '<=', $date)->sum('amount_minor') ?: 0))->negated()->minor();
-
-        if ($paidOver <= $holds) {
+        if ($date === null || $paidOver <= ($holds = self::holds($payable, $date))) {
             return [];
         }
 

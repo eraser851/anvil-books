@@ -41,6 +41,10 @@
  *       The expenses fixture (tests/Support/LarkspurExpenses) on top of that: May to
  *       July 2027, its expenses, vendor refund, sales tax payment, transfers, receipts,
  *       voids and invoices, each on its own day. The same rules and the same refusals.
+ *
+ *   php tests/browser/helper.php receipt-pdf
+ *       A small PDF to choose as a receipt (tests/Support/MakesReceiptFiles.php), in
+ *       base64. The browser test starts programs, so it holds no file's bytes itself.
  */
 
 use Anvil\Core\Clock;
@@ -52,6 +56,7 @@ use Illuminate\Foundation\Testing\Concerns\InteractsWithAuthentication;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Tests\Support\MakesReceiptFiles;
 use Tests\Support\ReplaysLarkspurExpenses;
 use Tests\Support\ReplaysLarkspurInvoicing;
 use Tests\Support\ReplaysTheLarkspurYear;
@@ -67,6 +72,19 @@ $command = $argv[1] ?? '';
 if ($command === 'custom-cookie' && isset($argv[2])) {
     $encrypter = app('encrypter');
     echo $encrypter->encrypt(CookieValuePrefix::create('anvil_custom', $encrypter->getKey()).$argv[2], false);
+    exit(0);
+}
+
+if ($command === 'receipt-pdf') {
+    echo base64_encode((new class
+    {
+        use MakesReceiptFiles;
+
+        public function pdf(): string
+        {
+            return $this->receiptPdf('felts');
+        }
+    })->pdf());
     exit(0);
 }
 
@@ -230,5 +248,5 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses') {
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses\n");
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | receipt-pdf\n");
 exit(2);

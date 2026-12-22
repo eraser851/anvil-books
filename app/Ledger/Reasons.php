@@ -448,6 +448,9 @@ final class Reasons
     /** A receipt already taken off its document is taken off again, for another reason. */
     public const RECEIPT_ALREADY_REMOVED = 'receipt_already_removed';
 
+    /** A copy asks to keep a receipt its voided expense no longer has, or one whose stored file is missing or changed. */
+    public const RECEIPT_NOT_AVAILABLE = 'receipt_not_available';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -589,6 +592,7 @@ final class Reasons
         self::RECEIPT_PICTURE_REFUSED => 'The picture can\'t be read. Save it again, or add it as a PDF.',
         self::RECEIPT_NO_DOCUMENT => 'The expense or transfer the receipt is for does not exist.',
         self::RECEIPT_ALREADY_REMOVED => 'The receipt was removed already.',
+        self::RECEIPT_NOT_AVAILABLE => 'A receipt chosen for the copy can\'t be kept with it.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

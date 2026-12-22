@@ -4,9 +4,13 @@ namespace App\Http\Expenses;
 
 use App\Expenses\ExpenseAccounts;
 use App\Expenses\ExpenseForms;
+use App\Expenses\VendorRefunds;
 use App\Http\Books\Choices;
+use App\Http\Sales\Settling;
 use App\Ledger\Chart;
+use App\Ledger\Dates;
 use App\Models\Contact;
+use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\LedgerAccount;
 use Illuminate\Support\Collection;
@@ -31,6 +35,9 @@ final class ExpenseChoices
         'income', 'other_income',
     ];
 
+    /** The most expenses the refund form lists for a vendor: the newest. */
+    public const MOST_REFUNDABLE = 100;
+
     /** @return Collection<int, LedgerAccount> every account, by id, in the chart's order */
     public static function chart(): Collection
     {
@@ -47,6 +54,31 @@ final class ExpenseChoices
     public static function everyVendor(): array
     {
         return self::contacts(static fn ($query) => $query->where('is_vendor', true)->orWhereIn('id', Expense::query()->whereNotNull('contact_id')->select('contact_id')));
+    }
+
+    /**
+     * The expenses a refund may name: the vendor's, not void, newest first, at most MOST_REFUNDABLE; and the one the
+     * form names, whatever it is, so a refused form comes back as sent.
+     *
+     * @param  string  $date  the refund's date: an expense of another year says its year
+     * @return list<array{0: int, 1: string}> "Expense 4, May 10: 418.60", with what is left of it when some was refunded
+     */
+    public static function refundable(string $vendor, string $named, string $date): array
+    {
+        $void = DocumentVoid::query()->where('document_type', Expense::DOCUMENT_TYPE)->select('document_id');
+        $expenses = ! ctype_digit($vendor) ? collect() : Expense::query()->where('kind', Expense::KIND_EXPENSE)->where('contact_id', (int) $vendor)
+            ->whereNotIn('id', $void)->orderByDesc('expense_date')->orderByDesc('id')->limit(self::MOST_REFUNDABLE)->get();
+        $sent = ctype_digit($named) && ! $expenses->contains('id', (int) $named) ? Expense::query()->find((int) $named) : null;
+
+        return $expenses->concat($sent === null ? [] : [$sent])->map(static function (Expense $expense) use ($date): array {
+            $on = Dates::plain((string) $expense->expense_date);
+            $left = app(VendorRefunds::class)->leftToRefund($expense);
+
+            return [$expense->id, sprintf(
+                '%s, %s: %s%s', $expense->label(), Dates::parse($on)->format(substr($on, 0, 4) === substr($date, 0, 4) ? 'F j' : 'F j, Y'),
+                $expense->amount()->plain(), $left === $expense->amount_minor ? '' : ', '.Settling::plain($left).' left',
+            )];
+        })->values()->all();
     }
 
     /**

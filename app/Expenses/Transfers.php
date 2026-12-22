@@ -79,19 +79,8 @@ final class Transfers
                     return $existing;
                 }
 
-                $amount = SettlementForms::integer($fields['amount_minor'] ?? null);
-                $from = self::account($fields['from_account_id'] ?? null);
-                $to = self::account($fields['to_account_id'] ?? null);
-                $reference = SettlementForms::text($fields['reference'] ?? null);
-                $memo = SettlementForms::text($fields['memo'] ?? null);
-
-                $refusals = [
-                    ...$this->forms->dates($date, 'a transfer'),
-                    ...$this->forms->amount($amount),
-                    ...self::accounts($from, $to),
-                    ...$this->forms->referenceAndMemo($reference, $memo),
-                    ...$refusedFiles,
-                ];
+                [$amount, $from, $to, $reference, $memo] = $values = self::values($fields);
+                $refusals = [...$this->refusals($date, $values), ...$refusedFiles];
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -102,6 +91,71 @@ final class Transfers
         } catch (UniqueConstraintViolationException $collision) {
             return $this->byRequestKey($requestKey) ?? throw $collision;
         }
+    }
+
+    /**
+     * What record() would do with this form now, writing nothing and locking nothing, as Expenses::preview() says it for
+     * an expense: every refusal but the receipts', and the lines the entry would post when there is none.
+     *
+     * @param  array<string, mixed>  $fields  as record() takes them
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     */
+    public function preview(array $fields): array
+    {
+        try {
+            $date = SettlementForms::date($fields['transfer_date'] ?? null, Clock::date());
+            $refusals = [];
+        } catch (Refused $refused) {
+            $date = null;
+            $refusals = $refused->refusals();
+        }
+
+        [$amount, $from, $to] = $values = self::values($fields);
+        array_push($refusals, ...$this->refusals($date, $values));
+
+        return ['refusals' => $refusals, 'lines' => $refusals === [] ? self::lines($from, $to, $amount) : []];
+    }
+
+    /**
+     * The form's fields but its date, read.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{0: int|null, 1: LedgerAccount|null, 2: LedgerAccount|null, 3: string|null, 4: string|null} the amount, from, to, the reference, the memo
+     */
+    private static function values(array $fields): array
+    {
+        return [
+            SettlementForms::integer($fields['amount_minor'] ?? null),
+            self::account($fields['from_account_id'] ?? null),
+            self::account($fields['to_account_id'] ?? null),
+            SettlementForms::text($fields['reference'] ?? null),
+            SettlementForms::text($fields['memo'] ?? null),
+        ];
+    }
+
+    /**
+     * Every refusal but the receipts', in the order of the class's step 2.
+     *
+     * @param  string|null  $date  null when what was given is not a date (preview() has said so)
+     * @param  array{0: int|null, 1: LedgerAccount|null, 2: LedgerAccount|null, 3: string|null, 4: string|null}  $values
+     * @return list<Refusal>
+     */
+    private function refusals(?string $date, array $values): array
+    {
+        [$amount, $from, $to, $reference, $memo] = $values;
+
+        return [
+            ...($date === null ? [] : $this->forms->dates($date, 'a transfer')),
+            ...$this->forms->amount($amount),
+            ...self::accounts($from, $to),
+            ...$this->forms->referenceAndMemo($reference, $memo),
+        ];
+    }
+
+    /** @return list<LineInput> the entry's lines: the from account down, then the to account up */
+    private static function lines(LedgerAccount $from, LedgerAccount $to, int $amount): array
+    {
+        return [new LineInput($from->id, -$amount), new LineInput($to->id, $amount)];
     }
 
     /** The transfer a form already made, if any (a plain read, under the ledger's lock: see ExpenseWriter::byRequestKey()). */
@@ -153,7 +207,7 @@ final class Transfers
             $date,
             mb_substr("{$transfer->label()}, {$from->code} {$from->name} to {$to->code} {$to->name}".ExpenseForms::methodAndReference(null, $reference), 0, 500),
             self::SOURCE_TYPE,
-            [new LineInput($from->id, -$amount), new LineInput($to->id, $amount)],
+            self::lines($from, $to, $amount),
         ), [], $batch);
 
         if (! $entry->wasRecentlyCreated) {
