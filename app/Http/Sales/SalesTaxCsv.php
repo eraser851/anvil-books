@@ -9,7 +9,8 @@ use App\Invoicing\SalesTaxSummary;
 /**
  * The sales tax summary as a CSV (Sales › Sales tax, Download CSV): one row
  * per rate and figure for the dates asked for, then the same for each month
- * in them, then the account check. Amounts are plain decimals on the side
+ * in them, then the account check, with a row for each sales tax payment (and
+ * void of one) dated in them. Amounts are plain decimals on the side
  * that raises the tax owed, so a minus lowers it (the page's brackets).
  *
  *   Dates, Rate, Figure, Invoices, Less credit notes, Less voids, Net
@@ -35,6 +36,10 @@ final class SalesTaxCsv
             $account = "{$summary['account']['code']} {$summary['account']['name']}";
             $dates = "{$summary['from']} to {$summary['to']}";
             $csv->row([$dates, null, "{$account} moved by the invoices, credit notes and voids", null, null, null, Money::ofMinor($summary['account_moved_by_documents'])]);
+
+            foreach ($summary['paid_over'] as $payment) {
+                $csv->row([$dates, null, "{$account} paid over by {$payment['payment']}, {$payment['date']}, {$payment['entry']}, to {$payment['agency']}", null, null, null, Money::ofMinor(-$payment['paid_over'])]);
+            }
 
             foreach ($summary['other_entries'] as $entry) {
                 $csv->row([$dates, null, "{$account} moved by {$entry['entry']}, {$entry['date']}: {$entry['memo']}", null, null, null, Money::ofMinor($entry['amount'])]);

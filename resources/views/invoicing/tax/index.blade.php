@@ -22,7 +22,7 @@
 
 @php
     $b = static fn (int $minor): string => SalesTaxSummary::bracketed($minor);
-    $showSummary = $problems->any() || $rates !== [] || ($summary !== null && ($summary['by_rate'] !== [] || $summary['other_entries'] !== []));
+    $showSummary = $problems->any() || $rates !== [] || ($summary !== null && ($summary['by_rate'] !== [] || $summary['paid_over'] !== [] || $summary['other_entries'] !== []));
     $belowMonths = array_values(array_filter($months, static fn (array $month): bool => $month['below_zero']));
 @endphp
 
@@ -37,7 +37,7 @@
 @endsection
 
 @section('content')
-    <p class="page-lead">The rate you charge, and the tax your invoices charged for any dates, checked against the sales tax account.</p>
+    <p class="page-lead">The rate you charge, the tax your invoices charged for any dates, the tax paid over, and the check against the sales tax account.</p>
     @include('invoicing.partials.tabs', ['current' => 'sales.tax'])
     <div class="stack-lg">
         @include('invoicing.partials.start-note', ['startDate' => $startDate])
@@ -138,6 +138,26 @@
                 </section>
             @endif
 
+            <section class="panel" aria-labelledby="tx-paid">
+                <div class="panel-heading"><div><p class="eyebrow">Sales tax payments dated in these dates</p><h2 id="tx-paid">Paid over</h2></div></div>
+                @if ($summary['paid_over'] === [])
+                    <p>No sales tax payment is dated in these dates.</p>
+                @else
+                    <div class="table-wrap">
+                        <table class="amount-table rtable">
+                            <caption class="visually-hidden">The sales tax payments dated in these dates</caption>
+                            <thead><tr><th scope="col">Payment</th><th scope="col">Date</th><th scope="col">Covers</th><th scope="col" class="num">Paid over</th><th scope="col" class="num">Other lines</th><th scope="col" class="num">Total</th></tr></thead>
+                            <tbody>
+                                @foreach ($summary['paid_over'] as $payment)
+                                    <tr><td class="lead">{{ $payment['payment'] }}, {{ $payment['agency'] }} ({{ $payment['entry'] }})</td><td data-label="Date"><time datetime="{{ $payment['date'] }}">{{ Figures::short($payment['date']) }}</time></td><td data-label="Covers"><time datetime="{{ $payment['covers'][0] }}">{{ Figures::short($payment['covers'][0]) }}</time> to <time datetime="{{ $payment['covers'][1] }}">{{ Figures::short($payment['covers'][1]) }}</time></td><td class="num" data-label="Paid over">{{ $b($payment['paid_over']) }}</td><td class="num" data-label="Other lines">{{ $b($payment['other_lines']) }}</td><td class="num" data-label="Total">{{ $b($payment['total']) }}</td></tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="sign-rule">Tax paid over lowers sales tax payable. Other lines are the business's own expense and do not move it. {{ SalesTaxSummary::HOW_PAYMENTS_COUNT }}</p>
+                @endif
+            </section>
+
             <section class="panel" aria-labelledby="tx-check">
                 @if ($summary['account'] === null)
                     <div class="panel-heading"><div><p class="eyebrow">The account check</p><h2 id="tx-check">Sales tax payable</h2></div></div>
@@ -148,13 +168,18 @@
                     <dl class="figure-rows">
                         <div><dt>Net sales tax charged, above</dt><dd>{{ $b($summary['net']['tax']) }}</dd></div>
                         <div><dt>{{ $code }} moved by the invoices, credit notes and voids in these dates</dt><dd>{{ $b($summary['account_moved_by_documents']) }}</dd></div>
+                        <div><dt>Less paid over by sales tax payments in these dates</dt><dd>{{ $b(-$summary['paid_over_total']) }}</dd></div>
                         @foreach ($summary['other_entries'] as $entry)
                             <div><dt>@if (isset($entryIds[$entry['entry']]))<a class="entry-no" href="{{ route('journal.entry', $entryIds[$entry['entry']]) }}">{{ $entry['entry'] }}</a>@else{{ $entry['entry'] }}@endif, <time datetime="{{ $entry['date'] }}">{{ Figures::short($entry['date']) }}</time>: {{ $entry['memo'] }}</dt><dd>{{ $b($entry['amount']) }}</dd></div>
                         @endforeach
                         <div class="total-fig"><dt>{{ $code }} moved in all</dt><dd>{{ $b($summary['account_moved']) }}</dd></div>
+                        <div><dt>{{ $code }} before these dates</dt><dd>{{ $b($summary['balance_before']) }}</dd></div>
+                        <div class="total-fig"><dt>{{ $code }} on <time datetime="{{ $summary['to'] }}">{{ Figures::words($summary['to']) }}</time></dt><dd>{{ $b($summary['balance']) }}</dd></div>
                     </dl>
                     @if ($summary['agrees'])
                         <p class="lock-line">{{ Icon::svg('check') }}<span>{{ SalesTaxSummary::MOVED_THE_SAME }}@if ($summary['other_entries'] !== []) It also moved by something else, named above: {{ Figures::count(count($summary['other_entries']), 'other entry', 'other entries') }}, such as tax paid over by a journal entry.@endif</span></p>
+                    @elseif ($summary['difference'] === 0)
+                        <div class="notice danger" role="alert"><strong>Sales tax payable didn't move by what the sales tax payments paid over.</strong> The payments paid over {{ $b($summary['paid_over_total']) }}; their entries lowered {{ $code }} by {{ $b($summary['account_moved_by_payments']) }}. Run the ledger check in Settings › About.</div>
                     @else
                         <div class="notice danger" role="alert"><strong>Sales tax payable didn't move by the same amount from invoicing.</strong> The summary's net tax is {{ $b($summary['net']['tax']) }}; the invoices, credit notes and voids moved {{ $code }} by {{ $b($summary['account_moved_by_documents']) }}, a difference of {{ $b($summary['difference']) }}. Run the ledger check in Settings › About.</div>
                     @endif

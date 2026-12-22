@@ -43,9 +43,9 @@ class InvoicingTablesTest extends TestCase
      * MySQL 8.0's and MariaDB 11.8's reserved words (the ones a column name
      * would have to quote). The schema builder quotes names, but a query
      * written by hand later may not; the business app this plan learned from
-     * hit that once.
+     * hit that once. ExpensesTablesTest reads the list too.
      */
-    private const RESERVED = [
+    public const RESERVED = [
         'accessible', 'add', 'all', 'alter', 'analyze', 'and', 'as', 'asc', 'asensitive', 'before', 'between', 'bigint', 'binary', 'blob',
         'both', 'by', 'call', 'cascade', 'case', 'change', 'char', 'character', 'check', 'collate', 'column', 'condition', 'constraint',
         'continue', 'convert', 'create', 'cross', 'cube', 'cume_dist', 'current_date', 'current_role', 'current_time', 'current_timestamp',

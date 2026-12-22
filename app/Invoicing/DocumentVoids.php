@@ -448,7 +448,7 @@ final class DocumentVoids
      * not offered. An empty list when the void would go through. A document
      * already void gives already_void alone.
      *
-     * @param  string  $documentType  one of DocumentVoid::DOCUMENT_TYPES
+     * @param  string  $documentType  one of the five this service voids
      * @return list<Refusal>
      */
     public function refusals(string $documentType, int $documentId, string $date): array

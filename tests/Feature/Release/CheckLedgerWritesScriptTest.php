@@ -75,6 +75,29 @@ class CheckLedgerWritesScriptTest extends TestCase
         $this->assertStringContainsString('FAIL: 1 change or delete of an insert-only table', $result->output());
     }
 
+    public function test_a_change_or_delete_of_each_of_the_five_tables_of_expenses_is_named(): void
+    {
+        $tables = ['expenses' => 'Expense', 'expense_lines' => 'ExpenseLine', 'transfers' => 'Transfer', 'receipts' => 'Receipt', 'receipt_removals' => 'ReceiptRemoval'];
+        $lines = [];
+
+        foreach ($tables as $table => $model) {
+            $lines[] = "        DB::table('{$table}')->where('id', 1)->update(['id' => 2]);";
+            $lines[] = "        {$model}::query()->whereKey(1)->delete();";
+        }
+
+        $this->phpFile('app/Example.php', implode("\n", $lines));
+        $result = $this->script();
+        $this->assertSame(1, $result->exitCode(), $result->output().$result->errorOutput());
+        $line = 9;
+
+        foreach ($tables as $table => $model) {
+            $this->assertStringContainsString('app/Example.php:'.$line++.": update() on {$table},", $result->output());
+            $this->assertStringContainsString('app/Example.php:'.$line++.": delete() on {$model},", $result->output());
+        }
+
+        $this->assertStringContainsString('FAIL: 10 changes or deletes of an insert-only table', $result->output());
+    }
+
     public function test_a_statement_over_several_lines_is_read_whole_and_named_by_its_first_line(): void
     {
         $this->phpFile('app/Example.php', implode("\n", [

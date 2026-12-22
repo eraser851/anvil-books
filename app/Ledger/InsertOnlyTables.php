@@ -22,7 +22,7 @@ final class InsertOnlyTables
      * F14 puts the ledger's two tables in the pack; the invoicing plan's
      * section K puts its nine document tables there too, and its order step 9
      * the two settlement records that section D's apply-credit form and
-     * refunds need).
+     * refunds need; the expenses plan's section N its five).
      *
      * @var array<string, array{model: string, guarded: bool}>
      */
@@ -43,6 +43,12 @@ final class InsertOnlyTables
         'voids' => ['model' => 'DocumentVoid', 'guarded' => true],
         'credit_applications' => ['model' => 'CreditApplication', 'guarded' => true],
         'refund_draws' => ['model' => 'RefundDraw', 'guarded' => true],
+        // Expenses: money paid out and moved between accounts, and the receipts kept with it.
+        'expenses' => ['model' => 'Expense', 'guarded' => true],
+        'expense_lines' => ['model' => 'ExpenseLine', 'guarded' => true],
+        'transfers' => ['model' => 'Transfer', 'guarded' => true],
+        'receipts' => ['model' => 'Receipt', 'guarded' => true],
+        'receipt_removals' => ['model' => 'ReceiptRemoval', 'guarded' => true],
     ];
 
     /** @return list<string> */

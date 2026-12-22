@@ -25,6 +25,10 @@
 |
 */
 
+use App\Expenses\ExpenseVoids;
+use App\Expenses\Receipts;
+use App\Expenses\Transfers;
+use App\Expenses\VendorRefunds;
 use App\Invoicing\DocumentVoids;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
@@ -34,7 +38,10 @@ use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Models\DocumentVoid;
+use App\Models\Expense;
 use App\Models\LedgerEntry;
+use App\Models\Receipt;
+use App\Models\Transfer;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
@@ -77,6 +84,24 @@ $void = static fn (DocumentVoid $void): array => [
     'created' => $void->wasRecentlyCreated,
 ];
 
+$expense = static fn (Expense $document): array => [
+    'id' => $document->id,
+    'kind' => $document->kind,
+    'entry' => $document->entry_id,
+    'created' => $document->wasRecentlyCreated,
+];
+
+$transfer = static fn (Transfer $transfer): array => [
+    'id' => $transfer->id,
+    'entry' => $transfer->entry_id,
+    'created' => $transfer->wasRecentlyCreated,
+];
+
+$receipt = static fn (Receipt $receipt): array => [
+    'id' => $receipt->id,
+    'created' => $receipt->wasRecentlyCreated,
+];
+
 fwrite(STDOUT, "READY\n");
 fflush(STDOUT);
 
@@ -94,6 +119,10 @@ try {
         ))),
         'reverse' => $entry(app(Reversal::class)->reverse((int) $order['entry'], (string) $order['date'], $order['memo'] ?? null)),
         'void_invoice' => $void(app(DocumentVoids::class)->voidInvoice((int) $order['invoice'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'void_expense' => $void(app(ExpenseVoids::class)->voidExpense((int) $order['expense'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'transfer' => $transfer(app(Transfers::class)->record($order['fields'], (string) $order['key'])),
+        'attach_receipt' => $receipt(app(Receipts::class)->attach(Expense::query()->findOrFail((int) $order['expense']), (string) $order['name'], (string) file_get_contents((string) $order['file']), (string) $order['key'])),
+        'vendor_refund' => $expense(app(VendorRefunds::class)->record($order['fields'], (string) $order['key'])),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),
     };
 

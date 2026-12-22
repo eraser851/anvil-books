@@ -161,7 +161,9 @@ return [
     | folder (Anvil\Platform\Files\FileStores), each carried by every export
     | and backup. "documents" holds every issued invoice's and credit note's
     | PDF, stored once at issue and never made again; the issued row keeps the
-    | file's SHA-256. 10 MB per file.
+    | file's SHA-256. 10 MB per file. "receipts" is for the PDFs and pictures
+    | kept with expenses and transfers, each named by the SHA-256 its row keeps.
+    | 10 MB per file.
     |
     */
 
@@ -169,6 +171,7 @@ return [
         'excluded_tables' => $product->excludedTables,
         'file_stores' => [
             'documents' => ['max_bytes' => 10485760],
+            'receipts' => ['max_bytes' => 10485760],
         ],
     ],
 

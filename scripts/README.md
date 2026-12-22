@@ -245,7 +245,7 @@ When it is clean it prints `PASS: N files checked; no direct clock call outside 
 
 ## The ledger writes check
 
-`check-ledger-writes.php` checks that no product or package code changes or deletes a row of an insert-only table: `ledger_entries` and `ledger_lines` (a posted entry is corrected by a new entry that reverses it, never changed), `lock_changes` and `activity_history`, and invoicing's issued documents (`invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines`, `customer_payments`, `customer_refunds`, `write_offs`, `applications` and `voids`: an issued document is voided by a new row). The tables and their models come from one list, `App\Ledger\InsertOnlyTables`, which the models' rule and the guard pack's test read too: a later table is added there, not here. The models of those tables refuse it themselves (`App\Models\Concerns\InsertOnly`), but a query written with `DB::table()` does not go through a model; this check covers those. On MySQL and MariaDB the guard pack's triggers refuse it a third time (see [Databases](../docs/databases.md#guard-packs)). Run it after you change PHP code that touches the ledger.
+`check-ledger-writes.php` checks that no product or package code changes or deletes a row of an insert-only table: `ledger_entries` and `ledger_lines` (a posted entry is corrected by a new entry that reverses it, never changed), `lock_changes` and `activity_history`, and invoicing's issued documents (`invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines`, `customer_payments`, `customer_refunds`, `write_offs`, `applications` and `voids`: an issued document is voided by a new row; and `credit_applications` and `refund_draws`), and expenses (`expenses`, `expense_lines`, `transfers`, `receipts` and `receipt_removals`). The tables and their models come from one list, `App\Ledger\InsertOnlyTables`, which the models' rule and the guard pack's test read too: a later table is added there, not here. The models of those tables refuse it themselves (`App\Models\Concerns\InsertOnly`), but a query written with `DB::table()` does not go through a model; this check covers those. On MySQL and MariaDB the guard pack's triggers refuse it a third time (see [Databases](../docs/databases.md#guard-packs)). Run it after you change PHP code that touches the ledger.
 
 ### What it checks
 
@@ -276,7 +276,7 @@ app/Ledger/Example.php:12: delete() on ledger_lines, which is insert-only
 FAIL: 1 change or delete of an insert-only table, or allowance problem, in 280 files checked. Correct a posted entry by reversing it (see scripts/README.md).
 ```
 
-When it is clean it prints `PASS: N files checked; no change or delete of ledger_entries, ledger_lines, lock_changes, activity_history, invoices, invoice_lines, credit_notes, credit_note_lines, customer_payments, customer_refunds, write_offs, applications, voids (M allowed with a reason).`
+When it is clean it prints `PASS: N files checked; no change or delete of ledger_entries, ledger_lines, lock_changes, activity_history, invoices, invoice_lines, credit_notes, credit_note_lines, customer_payments, customer_refunds, write_offs, applications, voids, credit_applications, refund_draws, expenses, expense_lines, transfers, receipts, receipt_removals (M allowed with a reason).`
 
 ### Exit codes
 

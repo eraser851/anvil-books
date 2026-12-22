@@ -67,12 +67,13 @@ final class Contacts
      * Change a contact. Nothing changed, nothing written.
      *
      * @param  array{name?: string, is_customer?: bool, is_vendor?: bool, email?: string|null, phone?: string|null, address?: string|null, note?: string|null}  $fields
+     * @param  string|null  $batch  a history batch id, when this change is one of several made together
      *
      * @throws Refused nothing was written
      */
-    public function change(Contact|int $contact, array $fields): Contact
+    public function change(Contact|int $contact, array $fields, ?string $batch = null): Contact
     {
-        return DB::transaction(function () use ($contact, $fields): Contact {
+        return DB::transaction(function () use ($contact, $fields, $batch): Contact {
             $contact = $this->find($contact);
             $values = $this->normalised($fields, $contact);
             $changed = array_filter($values, static fn (mixed $value, string $key): bool => $contact->getAttribute($key) !== $value, ARRAY_FILTER_USE_BOTH);
@@ -85,7 +86,7 @@ final class Contacts
 
             $before = array_intersect_key(self::describe($contact), $changed);
             $contact->fill($changed)->save();
-            History::record(Action::CONTACT_CHANGED, Action::SUBJECT_CONTACT, $contact->id, $before, array_intersect_key(self::describe($contact), $changed));
+            History::record(Action::CONTACT_CHANGED, Action::SUBJECT_CONTACT, $contact->id, $before, array_intersect_key(self::describe($contact), $changed), $batch);
 
             return $contact;
         });

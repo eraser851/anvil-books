@@ -18,7 +18,9 @@ use App\Models\InvoiceLine;
  * the tax kept, and the tax is not more than its taxable amount at the kept
  * rate gives). Carried-in invoices and carried-in credits have no PDF, no
  * lines and no entry: they are not counted and never a fault. It only reads:
- * a missing or changed file is named, never made again.
+ * a missing or changed file is named, never made again, and a stored file no
+ * document names (unused()) is listed, never deleted. The receipts' part of the
+ * command is App\Expenses\ReceiptsCheck.
  */
 final class DocumentsCheck
 {
@@ -50,6 +52,15 @@ final class DocumentsCheck
     public function counts(): array
     {
         return $this->counts;
+    }
+
+    /** @return list<string> the SHA-256 of each file in the store that no invoice or credit note names */
+    public function unused(): array
+    {
+        // The files first: one being issued now has its row soon after its file.
+        $stored = DocumentStore::store()->hashes();
+
+        return array_values(array_diff($stored, Invoice::query()->whereNotNull('pdf_sha256')->pluck('pdf_sha256')->all(), CreditNote::query()->whereNotNull('pdf_sha256')->pluck('pdf_sha256')->all()));
     }
 
     /** @return list<LedgerFault> */

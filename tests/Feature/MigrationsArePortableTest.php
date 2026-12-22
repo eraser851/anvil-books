@@ -39,7 +39,7 @@ class MigrationsArePortableTest extends TestCase
         }
     }
 
-    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_and_invoicing(): void
+    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_invoicing_and_expenses(): void
     {
         $created = [];
 
@@ -63,6 +63,8 @@ class MigrationsArePortableTest extends TestCase
             'credit_notes',
             'customer_payments',
             'customer_refunds',
+            'expense_lines',
+            'expenses',
             'invoice_draft_lines',
             'invoice_drafts',
             'invoice_lines',
@@ -75,9 +77,12 @@ class MigrationsArePortableTest extends TestCase
             'ledger_entries',
             'ledger_lines',
             'lock_changes',
+            'receipt_removals',
+            'receipts',
             'refund_draws',
             'sales_tax_rates',
             'sequences',
+            'transfers',
             'voids',
             'write_offs',
         ], $created);

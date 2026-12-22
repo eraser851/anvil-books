@@ -206,7 +206,7 @@ Each issued invoice and credit note has its PDF made once, when it is issued, an
 php artisan anvil:documents:check
 ```
 
-It reads every issued invoice and credit note, checks that its stored PDF is there and matches its SHA-256, and that its totals are what its lines add up to by the rules above. It only reads, so it is safe at any time. A pass is one line starting with `PASS:` (exit 0). Each fault is a line such as `FAULT (pdf_missing): INV-1045: its stored PDF is missing from the documents store.` (the others are `pdf_changed`, `totals_differ` and `line_amount_differs`), then a line starting with `FAIL:` (exit 1). Carried-in items have no PDF and are not counted.
+It reads every issued invoice and credit note, checks that its stored PDF is there and matches its SHA-256, and that its totals are what its lines add up to by the rules above. It only reads, so it is safe at any time. A pass is one line starting with `PASS:` (exit 0); receipts kept with expenses, when there are any, have a line of their own. Each fault is a line such as `FAULT (pdf_missing): INV-1045: its stored PDF is missing from the documents store.` (the others are `pdf_changed`, `totals_differ` and `line_amount_differs`), then a line starting with `FAIL:` (exit 1). Carried-in items have no PDF and are not counted.
 
 ## What Anvil Books refuses, and what to do
 

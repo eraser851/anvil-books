@@ -11,6 +11,8 @@ use App\Models\CreditNoteLine;
 use App\Models\CustomerPayment;
 use App\Models\CustomerRefund;
 use App\Models\DocumentVoid;
+use App\Models\Expense;
+use App\Models\ExpenseLine;
 use App\Models\HistoryEntry;
 use App\Models\Invoice;
 use App\Models\InvoiceApplication;
@@ -20,13 +22,17 @@ use App\Models\JournalDraftLine;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
 use App\Models\LockChange;
+use App\Models\Receipt;
+use App\Models\ReceiptRemoval;
 use App\Models\RefundDraw;
+use App\Models\Transfer;
 use App\Models\WriteOff;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\WritesExpenseRows;
 use Tests\Support\WritesInvoicingRows;
 use Tests\Support\WritesTheLarkspurLedger;
 use Tests\TestCase;
@@ -34,14 +40,15 @@ use Tests\TestCase;
 /**
  * The insert-only rule at the model level: a row of any table of the one
  * list (the ledger's, the lock changes, the history, invoicing's nine
- * document tables and its two settlement records) can be added through its
- * model and never changed or deleted, whichever way Eloquent offers, events
- * or no events. Every attempt
- * throws and leaves every row as it was.
+ * document tables and its two settlement records, and the five tables of
+ * expenses) can be added through its model and never changed or deleted,
+ * whichever way Eloquent offers, events or no events. Every attempt throws
+ * and leaves every row as it was.
  */
 class InsertOnlyModelsTest extends TestCase
 {
     use RunsOnEngines;
+    use WritesExpenseRows;
     use WritesInvoicingRows;
     use WritesTheLarkspurLedger;
 
@@ -64,6 +71,11 @@ class InsertOnlyModelsTest extends TestCase
             'voids' => [DocumentVoid::class, 'voids', 'reason'],
             'credit applications' => [CreditApplication::class, 'credit_applications', 'applied_date'],
             'refund draws' => [RefundDraw::class, 'refund_draws', 'amount_minor'],
+            'expenses' => [Expense::class, 'expenses', 'amount_minor'],
+            'expense lines' => [ExpenseLine::class, 'expense_lines', 'amount_minor'],
+            'transfers' => [Transfer::class, 'transfers', 'memo'],
+            'receipts' => [Receipt::class, 'receipts', 'name'],
+            'receipt removals' => [ReceiptRemoval::class, 'receipt_removals', 'reason'],
         ];
     }
 
@@ -116,6 +128,7 @@ class InsertOnlyModelsTest extends TestCase
     {
         $this->writeTheLarkspurLedger();
         $this->writeInvoicingRows();
+        $this->writeExpenseRows();
         $before = $this->rowsOf($table);
 
         foreach (self::attempts() as $name => $attempt) {

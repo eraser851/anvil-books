@@ -89,7 +89,7 @@ class InvoicingTransferTest extends TestCase
 
     public function test_books_keeps_a_documents_store(): void
     {
-        $this->assertSame(['documents'], array_keys((array) config('anvil.transfer.file_stores')));
+        $this->assertSame(['documents', 'receipts'], array_keys((array) config('anvil.transfer.file_stores')));
         $this->assertSame(10485760, config('anvil.transfer.file_stores.documents.max_bytes'));
         $this->assertSame(DocumentStore::NAME, DocumentStore::store()->name);
     }

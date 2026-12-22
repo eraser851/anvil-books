@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $terms_days a customer's payment terms in days (NULL: the install's default; 0: due on receipt)
  * @property bool $tax_exempt
  * @property string|null $tax_exempt_note printed on every invoice to an exempt customer
+ * @property int|null $default_account_id a vendor's default account: the first line of a new expense starts with it
  */
 #[Unguarded]
 #[Table(name: 'contacts')]
@@ -37,6 +39,7 @@ class Contact extends Model
             'retired_at' => 'immutable_datetime',
             'terms_days' => 'integer',
             'tax_exempt' => 'boolean',
+            'default_account_id' => 'integer',
         ];
     }
 
@@ -44,5 +47,11 @@ class Contact extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(LedgerLine::class, 'contact_id');
+    }
+
+    /** @return BelongsTo<LedgerAccount, $this> */
+    public function defaultAccount(): BelongsTo
+    {
+        return $this->belongsTo(LedgerAccount::class, 'default_account_id');
     }
 }

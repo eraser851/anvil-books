@@ -2,41 +2,64 @@
 
 namespace App\Console\Commands;
 
+use App\Expenses\ReceiptsCheck;
 use App\Invoicing\DocumentsCheck;
+use App\Ledger\LedgerFault;
 use Illuminate\Console\Command;
 
 /**
- * php artisan anvil:documents:check: checks every issued document's stored
- * PDF against the SHA-256 it keeps, and every issued invoice's and credit note's totals against
- * their lines (see App\Invoicing\DocumentsCheck). Plain lines, one per fault,
- * then "PASS: ..." or "FAIL: ...". Exit 0 when every document is whole, 1
- * when a fault is found. It only reads and never makes a PDF again, so it is
- * safe to run at any time, for example after a restore.
+ * php artisan anvil:documents:check: checks every stored file a document
+ * keeps against its SHA-256. First every issued document's stored PDF, and
+ * every issued invoice's and credit note's totals against their lines (see
+ * App\Invoicing\DocumentsCheck); then, when there are any, every receipt's
+ * file (App\Expenses\ReceiptsCheck). For each, plain lines, one per fault,
+ * then "PASS: ..." or "FAIL: ...". Last, a "NOTE" line for each stored file
+ * that nothing uses, which is not a fault. Exit 0 when every file is whole, 1
+ * when a fault is found. It only reads and never makes, replaces or deletes a
+ * file, so it is safe to run at any time, for example after a restore.
  */
 final class DocumentsCheckCommand extends Command
 {
     protected $signature = 'anvil:documents:check';
 
-    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF is there and unchanged, and that every invoice\'s and credit note\'s totals match its lines';
+    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF and every receipt\'s stored file is there and unchanged, and that every invoice\'s and credit note\'s totals match its lines';
 
-    public function handle(DocumentsCheck $check): int
+    public function handle(DocumentsCheck $documents, ReceiptsCheck $receipts): int
     {
-        $faults = $check->run();
-        $counts = $check->counts();
+        $faults = $documents->run();
+        $counts = $documents->counts();
         $checked = sprintf('%d %s and %d credit %s', $counts['invoices'], $counts['invoices'] === 1 ? 'invoice' : 'invoices', $counts['credit_notes'], $counts['credit_notes'] === 1 ? 'note' : 'notes');
+        $whole = $this->result($faults, $checked, "{$checked} checked; every stored PDF is there and matches its SHA-256, and every invoice's and credit note's totals match its lines.");
 
+        $faults = $receipts->run();
+
+        if ($receipts->count() > 0) {
+            $checked = $receipts->count().($receipts->count() === 1 ? ' receipt' : ' receipts');
+            $whole = $this->result($faults, $checked, "{$checked} checked; every stored file is there and matches its SHA-256.") && $whole;
+        }
+
+        foreach (['documents' => [$documents->unused(), 'invoice or credit note'], 'receipts' => [$receipts->unused(), 'receipt']] as $store => [$hashes, $what]) {
+            foreach ($hashes as $hash) {
+                $this->line("NOTE (unused_file): {$store}/{$hash}: no {$what} uses this file. It is not a fault, and it is left where it is.");
+            }
+        }
+
+        return $whole ? self::SUCCESS : self::FAILURE;
+    }
+
+    /**
+     * One part's lines, and whether it is whole.
+     *
+     * @param  list<LedgerFault>  $faults
+     */
+    private function result(array $faults, string $checked, string $pass): bool
+    {
         foreach ($faults as $fault) {
             $this->line("FAULT ({$fault->code}): {$fault->sentence}");
         }
 
-        if ($faults !== []) {
-            $this->line(sprintf('FAIL: %d %s in %s.', count($faults), count($faults) === 1 ? 'fault' : 'faults', $checked));
+        $this->line($faults === [] ? "PASS: {$pass}" : sprintf('FAIL: %d %s in %s.', count($faults), count($faults) === 1 ? 'fault' : 'faults', $checked));
 
-            return self::FAILURE;
-        }
-
-        $this->line("PASS: {$checked} checked; every stored PDF is there and matches its SHA-256, and every invoice's and credit note's totals match its lines.");
-
-        return self::SUCCESS;
+        return $faults === [];
     }
 }

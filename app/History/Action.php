@@ -181,4 +181,42 @@ final class Action
 
     /** A carried-in credit was entered. The subject is the credit (a credit note of kind carried_in); the values hold its number, customer, date and amount. Nothing posts. */
     public const CARRIED_IN_CREDIT_ADDED = 'credit_note.carried_in';
+
+    // Expenses (the expenses plan's order steps 7 to 9).
+
+    /** A row of the expenses table, whatever its kind. */
+    public const SUBJECT_EXPENSE = 'expense';
+
+    /** An expense was recorded. The values hold its vendor, date, amount, accounts, lines and entry. Its entry's own line shares the batch, and so does the contact's when the expense made it a vendor. */
+    public const EXPENSE_RECORDED = 'expense.recorded';
+
+    /** A vendor refund was recorded. The values are as an expense's, with the expense it gives back when it names one. */
+    public const VENDOR_REFUND_RECORDED = 'vendor_refund.recorded';
+
+    /** A sales tax payment was recorded. The values are as an expense's, with the dates it covers. */
+    public const SALES_TAX_PAYMENT_RECORDED = 'sales_tax_payment.recorded';
+
+    /** An expense was voided. The values hold the void, its date and reason, and the reversal, whose own line shares the batch. */
+    public const EXPENSE_VOIDED = 'expense.voided';
+
+    public const VENDOR_REFUND_VOIDED = 'vendor_refund.voided';
+
+    public const SALES_TAX_PAYMENT_VOIDED = 'sales_tax_payment.voided';
+
+    public const SUBJECT_TRANSFER = 'transfer';
+
+    /** A transfer was recorded. The values hold its date, accounts, amount, reference and entry, whose own line shares the batch. */
+    public const TRANSFER_RECORDED = 'transfer.recorded';
+
+    /** A transfer was voided. The values are as an expense's void. */
+    public const TRANSFER_VOIDED = 'transfer.voided';
+
+    /** A receipt was added to an expense or a transfer, which is the subject. The values hold the receipt, its name, kind, size and SHA-256; one given with the document's own form shares its batch. */
+    public const RECEIPT_ATTACHED = 'receipt.attached';
+
+    /** A receipt was taken off its document, which is the subject. The values hold the receipt, its name and the reason. */
+    public const RECEIPT_REMOVED = 'receipt.removed';
+
+    /** A vendor's default account changed. The subject is the contact. */
+    public const VENDOR_CHANGED = 'vendor.changed';
 }

@@ -1,12 +1,14 @@
 # MySQL guard pack
 
-Status: the ledger's and invoicing's guard pack, optional. Its tests are written for MySQL in CI's nightly run and have never been run on a server, so the pack is untested.
+Status: the guard pack of the ledger, invoicing and expenses, optional. Its tests need a MySQL server and run only in CI on GitHub: files `0001` to `0005` first passed there on December 21, 2026. Files `0006` and `0007`, for expenses, have never been run on a server, so they are untested.
 
 - `0001_ledger_insert_only.sql`: triggers that refuse any UPDATE or DELETE on `ledger_entries` and `ledger_lines`. Inserting is untouched, so the shared import and a backup restore still work. TRUNCATE and DROP TABLE fire no trigger, so they are not stopped; an application's database user should not have those privileges.
 - `0002_ledger_checks.sql`: two CHECK constraints, a ledger line's amount is never zero (`ledger_lines_amount_not_zero`) and an account's code is 3 to 6 digits (`ledger_accounts_code_digits`). Each is added only if the table does not have it yet.
 - `0003_invoicing_insert_only.sql`: the same triggers on the nine tables of issued documents: `invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines`, `customer_payments`, `customer_refunds`, `write_offs`, `applications` and `voids`. An issued document is voided by a new row, never changed or deleted.
 - `0004_invoicing_checks.sql`: four CHECK constraints, a sales tax rate is from 1 to 999,999 millionths (`sales_tax_rates_rate_range`), an issued invoice's or credit note's line is never zero (`invoice_lines_amount_not_zero`, `credit_note_lines_amount_not_zero`) and a customer payment is above zero (`customer_payments_amount_above_zero`). Each is added only if the table does not have it yet.
 - `0005_settlement_records_insert_only.sql`: the same triggers on the two settlement records added with payments: `credit_applications` (one row per "Apply credit" form) and `refund_draws` (the credit a refund drew from).
+- `0006_expenses_insert_only.sql`: the same triggers on the five tables of expenses: `expenses` (vendor refunds and sales tax payments included), `expense_lines`, `transfers`, `receipts` and `receipt_removals`. A recorded expense or transfer is voided by a new row, and a receipt is removed by one.
+- `0007_expenses_checks.sql`: four CHECK constraints, an expense is above zero (`expenses_amount_above_zero`), its line is never zero (`expense_lines_amount_not_zero`), and a transfer is above zero and between two different accounts (`transfers_amount_above_zero`, `transfers_accounts_differ`). Each is added only if the table does not have it yet.
 
 The application keeps every one of these rules itself and never depends on the pack. Creating triggers may need the `TRIGGER` privilege, and on a server with binary logging, `SUPER` or `log_bin_trust_function_creators`; a host that does not grant them can run without the pack.
 

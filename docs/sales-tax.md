@@ -8,7 +8,7 @@ The examples are from the invented business the tests use, Larkspur Piano Servic
 
 ## What Anvil Books does not do
 
-Anvil Books does not know which of your sales are taxable and does not look up rates. It handles one rate at a time: not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts. It does not prepare, file or check a return. Paying the tax over is a journal entry.
+Anvil Books does not know which of your sales are taxable and does not look up rates. It handles one rate at a time: not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts. Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 
 The rate, which lines are taxable and which customers are exempt are yours to decide. Anvil Books does the arithmetic on what you tell it, keeps it with each invoice, and shows you the totals.
 
@@ -60,7 +60,8 @@ For an exempt customer a credit note charges no tax back, as their invoice charg
 - **A credit note** posts its tax back: a debit on the same account.
 - **A void** turns its document's whole entry around, the tax line included, dated the void's date.
 - **A write-off leaves the tax as charged.** The whole open balance, tax inside, goes to the bad debts expense; nothing goes back to sales tax payable. Whether tax on a bad debt can be recovered is for your state's rules or your accountant; Anvil Books does not do it.
-- **Paying the tax over** is a journal entry you make: sales tax payable down, the bank down. Larkspur pays the first quarter of 2027's $7.78 over on April 20 with a journal entry (J-0137).
+- **Paying the tax over** is recorded as a sales tax payment to the tax agency, for the dates it covers. The tax you collected and pay over lowers sales tax payable, and can be at most what that account holds on the payment's date. Tax you did not collect, a penalty or interest goes on other lines, to accounts you choose: it is the business's own expense. Larkspur pays the second quarter of 2027 on July 15: $5.04 of tax collected, and $1.65 it never collected, on 7010 Taxes and licenses; $6.69 out of checking. A payment recorded by mistake is voided. The page to record one on is not built yet.
+- **A journal entry to sales tax payable** is still allowed, for an adjustment, or for tax paid over before payments were recorded here: Larkspur paid the first quarter's $7.78 over on April 20 with one (J-0137). The summary names it as another entry.
 
 ## The sales tax summary
 
@@ -77,19 +78,22 @@ The columns are what the invoices issued in the dates charged, **less credit not
 
 **By month**, when the dates span more than one month: each month's net. **A month whose net tax is below zero** (a credit note or a void that gave back more tax than that month's invoices charged) is shown in brackets and marked "Below zero"; for a whole range below zero the summary says "Net tax is below zero for these dates: (0.31)." In the example, March 2027 nets to (0.31): CN-0001 gave back 1.90 of tax that INV-1047 charged in February, more than the 1.59 that INV-1053 charged in March. It is shown as it is; whether to carry it to the next return is for your state's rules or your accountant. An amount in brackets lowers the tax owed (tax paid over, or tax given back); a plain amount raises it.
 
-**The account check** compares the net tax with what moved the sales tax payable account in the same dates:
+**Paid over** lists the sales tax payments dated in the dates you chose: the agency, the dates each covers, the tax paid over, its other lines and its total. **A payment counts by the date it was paid,** not by the dates it covers: Larkspur's payment of July 15 for April to June is in July's summary, not the second quarter's. A void of a payment counts by the void's own date, as a line of its own in brackets.
+
+**The account check** compares the net tax with what moved the sales tax payable account in the same dates, and says what the account held before them and on the last of them: charged by documents, less paid over, plus other entries.
 
 - what the invoices, credit notes and voids moved it by, which should be the net tax: then the page says "Sales tax payable moved by the same amount from invoicing.";
-- every other entry that moved it, each named with its number, date and memo (the tax paid over by a journal entry, say, or an opening balance dated in the range);
+- less what the sales tax payments in the dates paid over;
+- every other entry that moved it, each named with its number, date and memo (tax paid over by a journal entry, say, or an opening balance dated in the range);
 - what it moved in all, and the difference between the net tax and what invoicing moved it by (zero when they agree).
 
 For the first quarter of 2027 in the example the net tax is 7.78, invoicing moved the account by 7.78, and J-0110 (January 20, 2027, the last quarter of 2026 paid over) is named as another entry. For April, J-0137, which pays the first quarter over, is named.
 
-**Download CSV** gives the same as a file: one row per rate and figure for the whole range (columns Dates, Rate, Figure, Invoices, Less credit notes, Less voids, Net), the same for each month, then the account check's rows.
+**Download CSV** gives the same as a file: one row per rate and figure for the whole range (columns Dates, Rate, Figure, Invoices, Less credit notes, Less voids, Net), the same for each month, then the account check's rows, with one for each sales tax payment.
 
 ## The wording
 
-Anvil Books' pages, its PDFs and this page say what Anvil Books worked out and nothing more: never that your sales tax is right, settled or finished, and never what your state expects of you. A test reads every invoicing page, the PDF layouts, this page and the invoicing page, and fails on words that would promise more. Nothing here is tax advice.
+Anvil Books' pages, its PDFs and this page say what Anvil Books worked out and nothing more: never that your sales tax is right, settled or finished, and never what your state expects of you. A test reads every invoicing page, the PDF layouts, what the sales tax payment says, this page and the invoicing page, and fails on words that would promise more. Nothing here is tax advice.
 
 ## See also
 

@@ -26,7 +26,7 @@ This page is about keeping your books safe and moving them. Two different jobs a
 | Copying backups to another place by itself | Not built: see [copying backups away](#copying-backups-away-from-this-computer) |
 | A practice restore on the desktop app | Planned with the desktop app. The setup pages' restore is what it will use |
 | Issued invoices' and credit notes' PDFs in a backup or export (the `documents` store) | Built. See [checking the documents after a restore](#checking-the-documents-after-a-restore) |
-| Attachments (receipts and the like) in a backup or export | Planned: Books keeps none yet |
+| Receipts in a backup or export (the `receipts` store) | Built. See [checking the documents after a restore](#checking-the-documents-after-a-restore). There is no page to add one on yet |
 | Secrets an application keeps, carried sealed inside its backups and never in an export | Built in the shared platform. Books keeps none. See [application secrets in a backup](#application-secrets-in-a-backup) |
 
 A backup and an export hold the same things (see [what an export holds](#what-an-export-holds)); a backup is that export sealed with encryption. Both go between **the same version** only. A restore, like an import, refuses a file made by a different version instead of guessing. Upgrading to a newer version (see [upgrading](upgrade.md)) is a separate job.
@@ -163,14 +163,19 @@ php artisan anvil:ledger:check
 php artisan anvil:documents:check
 ```
 
-The documents check reads every issued invoice and credit note and changes nothing. It checks that each one's stored PDF is in the store and matches the SHA-256 the document keeps, and that its totals are what its lines add up to.
+Receipts kept with expenses and transfers are stored the same way in the `receipts` store and travel the same way.
 
-- **A pass** is one line, starting with `PASS:` and naming how many invoices and credit notes it checked; it exits 0.
-- **A fault** is one line for each problem, then a line starting with `FAIL:`; it exits 1. The faults are:
+The documents check reads every issued invoice and credit note and every receipt, and changes nothing. It checks that each invoice's and credit note's stored PDF is in the store and matches the SHA-256 the document keeps, and that its totals are what its lines add up to; and that each receipt's stored file is there and matches the SHA-256 the receipt keeps.
+
+- **A pass** is one line, starting with `PASS:` and naming how many invoices and credit notes it checked; when there are receipts, a second line starting with `PASS:` names how many. It exits 0.
+- **A fault** is one line for each problem, then a line starting with `FAIL:`; it exits 1. Invoices and receipts each have their own `PASS:` or `FAIL:` line, so read both, or the exit code. The faults are:
   - `FAULT (pdf_missing): INV-1045: its stored PDF is missing from the documents store.`
   - `FAULT (pdf_changed): INV-1045: its stored PDF no longer matches the SHA-256 the document keeps.`
   - `FAULT (totals_differ): INV-1045: its totals are not what its lines add up to.`
   - `FAULT (line_amount_differs): INV-1045: line 2's amount is not its quantity times its unit price.`
+  - `FAULT (receipt_missing): Receipt 3, parts.pdf, of Expense 14: its stored file is missing from the receipts store.`
+  - `FAULT (receipt_changed): Receipt 3, parts.pdf, of Expense 14: its stored file no longer matches the SHA-256 the receipt keeps.`
+- **A note,** `NOTE (unused_file)`, names a stored file that no document or receipt uses. It is not a fault: nothing is missing, and the file is left where it is.
 
 The document's own page says the same: "The stored PDF of INV-1045 is missing or has changed.", and Download and Print are off for it. Anvil Books never makes an issued document's PDF again, because a new file would not be the one you sent.
 

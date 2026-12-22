@@ -23,6 +23,8 @@ final class Gates
         'manage-contacts' => 'Add and change customers and vendors.',
         // Invoicing (the invoicing plan's V19). Payments and write-offs get their own gates with their services.
         'manage-sales' => 'Change customers\' terms and exemptions, the items list, sales tax rates and the invoicing settings and numbering; write and issue invoices; record payments, apply and refund credit, issue credit notes, write off, and void.',
+        // Expenses (the expenses plan's X22). Reading them is view-books.
+        'record-expenses' => 'Record expenses, vendor refunds, sales tax payments and transfers, attach and remove receipts, and void.',
     ];
 
     public static function define(): void

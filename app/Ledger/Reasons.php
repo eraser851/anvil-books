@@ -367,6 +367,87 @@ final class Reasons
     /** A customer that owes something on its invoices, or holds credit, is not retired. */
     public const CUSTOMER_HAS_BALANCE = 'customer_has_balance';
 
+    // Expenses and vendor refunds (the expenses plan's order step 7).
+
+    /** The lines do not add up to the payment's amount. (The fixture's name.) */
+    public const LINES_NOT_EQUAL_AMOUNT = 'lines_not_equal_amount';
+
+    /** Money is paid from or into an account that is not a bank or card account, or is retired. (The fixture's name.) */
+    public const ACCOUNT_NOT_MONEY = 'account_not_money';
+
+    /** A line names an account no expense's line may name (App\Expenses\ExpenseAccounts). (The fixture's name.) */
+    public const ACCOUNT_NOT_ALLOWED_ON_EXPENSE = 'account_not_allowed_on_expense';
+
+    /** A line on payables and no vendor. (The fixture's name.) */
+    public const PAYABLES_NEEDS_VENDOR = 'payables_needs_vendor';
+
+    /** More lines than a payment may have. (The fixture's name.) */
+    public const TOO_MANY_LINES = 'too_many_lines';
+
+    /** A refund or a sales tax payment with no vendor. (The fixture's name.) */
+    public const VENDOR_REQUIRED = 'vendor_required';
+
+    /** A retired vendor takes no new expense. */
+    public const VENDOR_RETIRED = 'vendor_retired';
+
+    /** The contact is not marked a vendor. */
+    public const NOT_A_VENDOR = 'not_a_vendor';
+
+    /** A refund names something that is not one of the same vendor's expenses, or a void one. (The fixture's name.) */
+    public const REFUND_LINK_NOT_ALLOWED = 'refund_link_not_allowed';
+
+    /** A refund is more than what is left of the expense it names. (The fixture's name.) */
+    public const REFUND_OVER_EXPENSE = 'refund_over_expense';
+
+    /** A refund is dated before the expense it names. */
+    public const REFUND_BEFORE_EXPENSE = 'refund_before_expense';
+
+    // Transfers, sales tax payments and voids (the expenses plan's order step 8).
+
+    /** A transfer's two accounts are the same one. (The fixture's name.) */
+    public const TRANSFER_SAME_ACCOUNT = 'transfer_same_account';
+
+    /** The tax paid over is more than sales tax payable holds on the payment's date. (The fixture's name.) */
+    public const TAX_PAYMENT_OVER_PAYABLE = 'tax_payment_over_payable';
+
+    /** The dates a sales tax payment covers are missing, or end before they start. (The fixture's name.) */
+    public const TAX_PERIOD_INVALID = 'tax_period_invalid';
+
+    /** A refund that is not void names the expense: void the refund first. (The fixture's name.) */
+    public const REFUND_NAMES_EXPENSE = 'refund_names_expense';
+
+    /** An expense's void is dated before the void of a refund that named it. */
+    public const VOID_BEFORE_REFUND_VOID = 'void_before_refund_void';
+
+    /** A copy names something that is not an expense, or one that is not void. */
+    public const COPY_LINK_NOT_ALLOWED = 'copy_link_not_allowed';
+
+    // Receipts (the expenses plan's order step 9).
+
+    /** A file given as a receipt is not a PDF, JPEG, PNG or WebP, whatever its name says. (The fixture's name.) */
+    public const RECEIPT_KIND = 'receipt_kind';
+
+    /** A receipt's name says it is another kind of file than it is. */
+    public const RECEIPT_NAME_DISAGREES = 'receipt_name_disagrees';
+
+    /** A receipt is over the 10 MB a file may be. (The fixture's name.) */
+    public const RECEIPT_TOO_LARGE = 'receipt_too_large';
+
+    /** The document has as many receipts as it may (App\Expenses\Receipts::LIMIT). */
+    public const RECEIPT_LIMIT = 'receipt_limit';
+
+    /** This PHP has no gd extension, or one that can't draw this kind of picture, so no such picture is kept. */
+    public const RECEIPT_PICTURES_UNAVAILABLE = 'receipt_pictures_unavailable';
+
+    /** A picture can't be drawn again: damaged, cut short, animated, or too many pixels. */
+    public const RECEIPT_PICTURE_REFUSED = 'receipt_picture_refused';
+
+    /** The expense or transfer a receipt is for does not exist. */
+    public const RECEIPT_NO_DOCUMENT = 'receipt_no_document';
+
+    /** A receipt already taken off its document is taken off again, for another reason. */
+    public const RECEIPT_ALREADY_REMOVED = 'receipt_already_removed';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -483,6 +564,31 @@ final class Reasons
         self::OLD_NUMBER_REQUIRED => 'Give the invoice\'s number in the old books.',
         self::OLD_NUMBER_USED => 'Another carried-in invoice has that number.',
         self::CUSTOMER_HAS_BALANCE => 'The customer wasn\'t retired: it owes something or holds credit. Settle its invoices and its credit, then retire it.',
+        self::LINES_NOT_EQUAL_AMOUNT => 'The lines do not add up to the payment\'s amount.',
+        self::ACCOUNT_NOT_MONEY => 'Choose a bank or card account that is in the chart and not retired: money is paid from and into those only.',
+        self::ACCOUNT_NOT_ALLOWED_ON_EXPENSE => 'A line names an account an expense can\'t go to.',
+        self::PAYABLES_NEEDS_VENDOR => 'A line on payables needs a vendor: payables are kept by vendor.',
+        self::TOO_MANY_LINES => 'A payment has at most 100 lines.',
+        self::VENDOR_REQUIRED => 'Choose the vendor.',
+        self::VENDOR_RETIRED => 'The vendor is retired, so it takes no new expense.',
+        self::NOT_A_VENDOR => 'The contact is not marked a vendor.',
+        self::REFUND_LINK_NOT_ALLOWED => 'A refund can name only an expense of the same vendor that is not void.',
+        self::REFUND_OVER_EXPENSE => 'A refund can be at most what is left of the expense it names.',
+        self::REFUND_BEFORE_EXPENSE => 'A refund is dated on or after the expense it names.',
+        self::TRANSFER_SAME_ACCOUNT => 'A transfer moves money between two different accounts.',
+        self::TAX_PAYMENT_OVER_PAYABLE => 'The tax paid over is more than sales tax payable holds on that date.',
+        self::TAX_PERIOD_INVALID => 'Give the first and the last day the payment covers.',
+        self::REFUND_NAMES_EXPENSE => 'A refund names the expense. Void the refund first, then void the expense.',
+        self::VOID_BEFORE_REFUND_VOID => 'A refund of the expense was voided later. Date the void on or after that.',
+        self::COPY_LINK_NOT_ALLOWED => 'A copy can name only an expense that is void.',
+        self::RECEIPT_KIND => 'A receipt is a PDF, JPEG, PNG or WebP file.',
+        self::RECEIPT_NAME_DISAGREES => 'The file\'s name says it is another kind of file than it is.',
+        self::RECEIPT_TOO_LARGE => 'A receipt is at most 10 MB.',
+        self::RECEIPT_LIMIT => 'A document keeps at most 10 receipts.',
+        self::RECEIPT_PICTURES_UNAVAILABLE => 'This server can\'t keep pictures as receipts: its PHP needs the gd extension. A PDF can still be added.',
+        self::RECEIPT_PICTURE_REFUSED => 'The picture can\'t be read. Save it again, or add it as a PDF.',
+        self::RECEIPT_NO_DOCUMENT => 'The expense or transfer the receipt is for does not exist.',
+        self::RECEIPT_ALREADY_REMOVED => 'The receipt was removed already.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */
