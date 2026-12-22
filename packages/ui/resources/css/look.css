@@ -416,6 +416,8 @@
 
     .app-shell .stat-strip strong {
       font-size: 1.5rem;
+      /* The last resort for a figure wider than its card: it breaks, and never leaves the card. */
+      overflow-wrap: anywhere;
     }
 
     .app-shell :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
@@ -430,6 +432,14 @@
     .app-shell .button,
     .app-shell .button.small {
       min-height: 44px;
+    }
+  }
+
+  /* The narrowest phones: one stat card to a row. Two to a row leaves each figure about 112 px at
+     320 px, and "$10,061.57" needs 119. */
+  @media (max-width: 359px) {
+    .app-shell .stat-strip {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
