@@ -75,6 +75,26 @@ final class ExpenseList
         return self::rows(ExpenseRows::listed($filter)->orderBy('expenses.expense_date')->orderBy('expenses.id')->get(self::COLUMNS), Earnings::accounts());
     }
 
+    /**
+     * The void documents a filter takes that were voided after its last day, oldest first, whether or not it shows voids:
+     * the ones a list's total leaves out while the ledger's figures for the same dates still hold them.
+     *
+     * @return list<array{id: int, label: string, kind: string, date: string, account: LedgerAccount|null, amount: Money, void_date: string, entry_id: int, entry: string}> and the other fields of documents(); entry is the void's reversal
+     */
+    public function voidedLater(ExpenseFilter $filter): array
+    {
+        if ($filter->to === null) {
+            return [];
+        }
+
+        $rows = self::rows(ExpenseRows::matching($filter)->where('voids.void_date', '>', $filter->to)->orderBy('expenses.expense_date')->orderBy('expenses.id')->get(self::COLUMNS), Earnings::accounts());
+        $entries = DB::table('voids')->join('ledger_entries', 'ledger_entries.id', '=', 'voids.reversal_entry_id')
+            ->where('voids.document_type', Expense::DOCUMENT_TYPE)->whereIn('voids.document_id', array_column($rows, 'id'))
+            ->get(['voids.document_id', 'ledger_entries.id', 'ledger_entries.number'])->keyBy('document_id');
+
+        return array_map(static fn (array $row): array => $row + ['entry_id' => (int) $entries[$row['id']]->id, 'entry' => (string) $entries[$row['id']]->number], $rows);
+    }
+
     /** One row per line. */
     public function csv(ExpenseFilter $filter): string
     {

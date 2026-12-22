@@ -290,7 +290,7 @@ class ExpensesTest extends TestCase
         $refund = $this->recordRefund($this->expenseForm(), 'named refund');
 
         $described = app(EntrySources::class)->describe([$this->entryOf($expense), $this->entryOf($refund)]);
-        $this->assertSame(['before' => '', 'name' => "Expense {$expense->id}", 'url' => null, 'kind' => 'expense', 'correctedBy' => 'by a void', 'reversal' => false], $described[$expense->entry_id]);
+        $this->assertSame(['before' => '', 'name' => "Expense {$expense->id}", 'url' => route('expenses.show', $expense), 'kind' => 'expense', 'correctedBy' => 'by a void', 'reversal' => false], $described[$expense->entry_id]);
         $this->assertSame(["Refund {$refund->id}", 'vendor refund'], [$described[$refund->entry_id]['name'], $described[$refund->entry_id]['kind']]);
 
         foreach ([$expense, $refund] as $document) {

@@ -1,0 +1,114 @@
+/*
+ * The expense pages' own components (the approved 0.8 mockups' books-08.css), on the look and the
+ * Sales pages' components (invoicing.css). Screen only, like figures.css; every colour is a token.
+ *
+ *   .exp-lines      an expense's lines being written, on .doc-lines: the account, the amount, the
+ *                   line's memo, remove
+ *   .line-kind      "1500 Tools and equipment is an asset: this line is not an expense", under a
+ *                   line's account on the form, the question page and the document's page
+ *   .receipt-mark   a paperclip with words ("1 receipt", "No receipt"): never a colour alone
+ *   .doc-ref        a document's method and reference under its name, in the list
+ *   h2.field-label  the heading over the lines
+ *   .void-notes     what a void form says between its fields and its buttons
+ */
+
+@media screen {
+  @media (min-width: 1101px) {
+    .app-shell .exp-lines thead th.w-exp-account {
+      width: 21rem;
+    }
+
+    .app-shell .exp-lines thead th.w-line-amount {
+      width: 8.5rem;
+      text-align: right;
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .app-shell .exp-lines td.c-line-memo {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .app-shell .exp-lines .c-line-amount input.amount-in {
+    font-family: var(--font-numbers);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* A line's memo is a short text box that can grow, so a long one wraps instead of being cut. */
+  .app-shell .exp-lines textarea {
+    min-height: 40px;
+    resize: vertical;
+  }
+
+  .app-shell .line-kind {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    margin: 6px 0 0;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+
+  .app-shell .line-kind .icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+  }
+
+  .app-shell .amount-table td.lead .line-kind {
+    font-family: var(--font-body);
+  }
+
+  .app-shell .receipt-mark {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .app-shell .receipt-mark .icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+
+  .app-shell .receipt-mark.none {
+    color: var(--look-muted-strong);
+  }
+
+  .app-shell .doc-ref {
+    display: block;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+  }
+
+  .app-shell h2.field-label {
+    margin: 18px 0 8px;
+  }
+
+  .app-shell .void-notes {
+    margin-top: 18px;
+  }
+}
+
+@media screen and (max-width: 360px) {
+  /* At the narrowest widths the lines take the panel's side padding, so an account's code and whole
+     name still fit the picker. */
+  .app-shell form.panel:has(.exp-lines) {
+    padding-inline: 6px;
+  }
+
+  .app-shell .exp-lines tr {
+    padding: 10px 4px;
+  }
+
+  .app-shell .exp-lines select {
+    padding-left: 8px;
+    font-size: 0.9375rem;
+  }
+}

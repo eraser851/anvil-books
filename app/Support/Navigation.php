@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\Route;
  * Contacts, Reports and Close the books, with Settings pinned at its foot.
  * Invoicing adds Sales second, after Home (mockups/books-0.7), with its own
  * icon (App\Support\BooksIcons), and Invoicing to the Settings pages, after
- * General.
+ * General. Expenses comes third, after Sales (mockups/books-0.8).
  *
  * A destination is shown only once its page exists: the rail lists a link only
  * when a route of its name is registered, so there is never a link to a page
  * that is not built yet. The ledger's screens take these route names for their
- * first pages: "sales", "journal", "accounts", "contacts", "reports" and "close" (each
+ * first pages: "sales", "expenses", "journal", "accounts", "contacts", "reports" and "close" (each
  * link is current on its own route and on every "<name>.*" route under it;
  * Accounts also on the opening balances, "opening" and "opening.*"). The
  * ledger's destinations are listed only for someone who may see the books
@@ -33,6 +33,7 @@ final class Navigation
     private const DESTINATIONS = [
         'home' => ['Home', 'home'],
         'sales' => ['Sales', 'sales'],
+        'expenses' => ['Expenses', 'expenses'],
         'journal' => ['Journal', 'journal'],
         'accounts' => ['Accounts', 'accounts'],
         'contacts' => ['Contacts', 'contacts'],

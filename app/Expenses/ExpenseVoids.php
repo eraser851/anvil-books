@@ -148,6 +148,28 @@ final class ExpenseVoids
     }
 
     /**
+     * Why an expense, a vendor refund or a sales tax payment can't be voided on a date: every reason voidExpense() would
+     * give for it now, writing nothing and locking nothing, for its page and the void's form. voidExpense() checks again.
+     * With no reason given (null) the reason is not asked about.
+     *
+     * @return list<Refusal>
+     */
+    public function refusalsOn(Expense $document, string $date, ?string $reason = null): array
+    {
+        $first = DocumentVoid::query()->where('document_type', Expense::DOCUMENT_TYPE)->where('document_id', $document->id)->first();
+
+        if ($first !== null) {
+            return self::alreadyVoid($first)->refusals();
+        }
+
+        return [
+            ...($reason === null ? [] : self::reason(trim($reason))),
+            ...$this->dateRefusals($document, $date),
+            ...$this->checks->run(Expense::DOCUMENT_TYPE, $document->id, $date),
+        ];
+    }
+
+    /**
      * The expense form filled from an expense, as Expenses::record() takes it:
      * everything as it was, naming the expense it corrects, its date kept when
      * that is in open books and today when it is closed.
@@ -211,7 +233,7 @@ final class ExpenseVoids
                     return $first;
                 }
 
-                $refusals = [...$this->refusals($document, $date, $reason), ...$this->checks->run($documentType, $documentId, $date)];
+                $refusals = [...self::reason($reason), ...$this->dateRefusals($document, $date), ...$this->checks->run($documentType, $documentId, $date)];
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -250,22 +272,30 @@ final class ExpenseVoids
             return $first;
         }
 
+        throw self::alreadyVoid($first);
+    }
+
+    private static function alreadyVoid(DocumentVoid $first): Refused
+    {
         $reversal = LedgerEntry::query()->find($first->reversal_entry_id);
 
-        throw Refused::because(Reasons::ALREADY_VOID, sprintf('It was voided already, on %s by %s; a document is voided once.', Dates::words(Dates::plain((string) $first->void_date)), $reversal?->number), $reversal);
+        return Refused::because(Reasons::ALREADY_VOID, sprintf('It was voided already, on %s by %s; a document is voided once.', Dates::words(Dates::plain((string) $first->void_date)), $reversal?->number), $reversal);
     }
 
     /** @return list<Refusal> */
-    private function refusals(Expense|Transfer $document, string $date, string $reason): array
+    private static function reason(string $reason): array
+    {
+        return match (true) {
+            $reason === '' => [Refusal::of(Reasons::REASON_REQUIRED, 'Give the reason for the void.')],
+            mb_strlen($reason) > self::REASON_LIMIT => [Refusal::of(Reasons::TOO_LONG, 'The reason is at most '.self::REASON_LIMIT.' characters.')],
+            default => [],
+        };
+    }
+
+    /** @return list<Refusal> the void's date, and the refunds that name the expense */
+    private function dateRefusals(Expense|Transfer $document, string $date): array
     {
         $refusals = [];
-
-        if ($reason === '') {
-            $refusals[] = Refusal::of(Reasons::REASON_REQUIRED, 'Give the reason for the void.');
-        } elseif (mb_strlen($reason) > self::REASON_LIMIT) {
-            $refusals[] = Refusal::of(Reasons::TOO_LONG, 'The reason is at most '.self::REASON_LIMIT.' characters.');
-        }
-
         $through = $this->lock->closedThrough();
 
         if ($through !== null && $date <= $through) {

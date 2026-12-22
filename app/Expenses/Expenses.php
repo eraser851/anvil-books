@@ -5,6 +5,7 @@ namespace App\Expenses;
 use Anvil\Core\Clock;
 use App\Invoicing\RequestKeys;
 use App\Invoicing\SettlementForms;
+use App\Ledger\LineInput;
 use App\Ledger\Numbering;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
@@ -88,34 +89,85 @@ final class Expenses
                     return $existing;
                 }
 
-                $amount = SettlementForms::integer($fields['amount_minor'] ?? null);
-                $accountId = SettlementForms::integer($fields['account_id'] ?? null);
-                $method = SettlementForms::text($fields['method'] ?? null);
-                $reference = SettlementForms::text($fields['reference'] ?? null);
-                $memo = SettlementForms::text($fields['memo'] ?? null);
-                $rows = ExpenseForms::rows($fields['lines'] ?? null);
-
-                $refusals = [
-                    ...self::vendor($contactId, $contact),
-                    ...($copiedId === null ? [] : self::copied($copied)),
-                    ...$this->forms->dates($date, 'an expense'),
-                    ...$this->forms->money($amount, $accountId, $method, $reference, $memo),
-                    ...$this->forms->lines($rows, $amount, $contactId === null, 'payment'),
-                    ...$refusedFiles,
-                ];
+                [$values, $rows] = self::values($fields);
+                $refusals = [...$this->refusals($contactId, $contact, $copiedId, $copied, $date, $values, $rows), ...$refusedFiles];
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
                 }
 
                 return $this->writer->write(Expense::KIND_EXPENSE, $contact, [
-                    'expense_date' => $date, 'account_id' => $accountId, 'amount_minor' => $amount, 'method' => $method, 'reference' => $reference, 'memo' => $memo,
+                    'expense_date' => $date, ...$values,
                     ...($copied === null ? [] : ['copied_from_expense_id' => $copied->id]),
                 ], $rows, $files, $requestKey);
             });
         } catch (UniqueConstraintViolationException $collision) {
             return $this->writer->byRequestKey($requestKey, Expense::KIND_EXPENSE) ?? throw $collision;
         }
+    }
+
+    /**
+     * What record() would do with this form now, writing nothing and locking nothing: every refusal, and, when there
+     * is none, the lines its entry would post (ExpenseWriter::lines()), for the question a form asks before it records.
+     * record() checks again. A date that is not one is a refusal like the others here, so a form is told everything at
+     * once; the receipts given with the form are not looked at.
+     *
+     * @param  array<string, mixed>  $fields  as record() takes them
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     */
+    public function preview(array $fields): array
+    {
+        try {
+            $date = SettlementForms::date($fields['expense_date'] ?? null, Clock::date());
+            $refusals = [];
+        } catch (Refused $refused) {
+            $date = null;
+            $refusals = $refused->refusals();
+        }
+
+        $contactId = ExpenseForms::id($fields['contact_id'] ?? null);
+        $copiedId = ExpenseForms::id($fields['copied_from_expense_id'] ?? null);
+        [$values, $rows] = self::values($fields);
+        $contact = $contactId === null ? null : Contact::query()->find($contactId);
+        array_push($refusals, ...$this->refusals($contactId, $contact, $copiedId, $copiedId === null ? null : Expense::query()->find($copiedId), $date, $values, $rows));
+
+        return ['refusals' => $refusals, 'lines' => $refusals === [] ? ExpenseWriter::lines(Expense::KIND_EXPENSE, $contactId, $values['account_id'], $values['amount_minor'], $rows) : []];
+    }
+
+    /**
+     * The form's money fields and its lines, read.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{0: array{account_id: int|null, amount_minor: int|null, method: string|null, reference: string|null, memo: string|null}, 1: list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>}
+     */
+    private static function values(array $fields): array
+    {
+        return [[
+            'account_id' => SettlementForms::integer($fields['account_id'] ?? null),
+            'amount_minor' => SettlementForms::integer($fields['amount_minor'] ?? null),
+            'method' => SettlementForms::text($fields['method'] ?? null),
+            'reference' => SettlementForms::text($fields['reference'] ?? null),
+            'memo' => SettlementForms::text($fields['memo'] ?? null),
+        ], ExpenseForms::rows($fields['lines'] ?? null)];
+    }
+
+    /**
+     * Every refusal but the receipts', in the order of the class's step 2.
+     *
+     * @param  string|null  $date  null when what was given is not a date (preview() has said so)
+     * @param  array{account_id: int|null, amount_minor: int|null, method: string|null, reference: string|null, memo: string|null}  $values
+     * @param  list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>  $rows
+     * @return list<Refusal>
+     */
+    private function refusals(?int $contactId, ?Contact $contact, ?int $copiedId, ?Expense $copied, ?string $date, array $values, array $rows): array
+    {
+        return [
+            ...self::vendor($contactId, $contact),
+            ...($copiedId === null ? [] : self::copied($copied)),
+            ...($date === null ? [] : $this->forms->dates($date, 'an expense')),
+            ...$this->forms->money($values['amount_minor'], $values['account_id'], $values['method'], $values['reference'], $values['memo']),
+            ...$this->forms->lines($rows, $values['amount_minor'], $contactId === null, 'payment'),
+        ];
     }
 
     /** @return list<Refusal> */

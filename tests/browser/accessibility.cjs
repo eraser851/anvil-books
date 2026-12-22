@@ -47,7 +47,10 @@
 // (on the ports after the first's) has the invoicing fixture replayed into it by
 // helper.php replay-invoicing, with its clock held on April 30, 2027 (router.php), for
 // the pages about issued invoices and the reading pages of Sales ("sales, invoicing
-// fixture: ..."). Both refuse any data folder but the one made for this run.
+// fixture: ..."); and a third (on the ports after those) has the expenses fixture on top of
+// that (helper.php replay-expenses), its clock held on July 31, 2027, for the pages of
+// Expenses ("expenses, fixture: ..."). All refuse any data folder but the one made for
+// this run.
 
 'use strict';
 
@@ -504,6 +507,8 @@ async function worker(w, sync, app) {
   await each(w, 'ledger empty: reports', cells, at('/reports'));
   await each(w, 'ledger empty: close the books', cells, at('/close'));
   await each(w, 'sales empty: invoices, no start date', cells, at('/sales'));
+  await each(w, 'expenses empty: expenses', cells, at('/expenses'));
+  await each(w, 'expenses empty: new expense', cells, at('/expenses/new'));
   await each(w, 'sales empty: settings, invoicing', cells, at('/settings/invoicing'));
   await each(w, 'sales empty: carried-in items, no start date', cells, at('/settings/invoicing/carried-in'));
   await sync();
@@ -708,6 +713,56 @@ async function invoicingWorker(w, ids) {
   await each(w, name('void an invoice, refused'), cells, async (pg) => { await go(pg, `/sales/invoices/${inv['INV-1047']}/void`); return submit(pg, 'Void INV-1047', { reason: 'Billed twice' }); });
 }
 
+/**
+ * Expenses on the expenses fixture (tests/Support/LarkspurExpenses): a third throwaway app,
+ * replayed by tests/browser/helper.php replay-expenses, its servers holding the clock on
+ * July 31, 2027, the fixture's last day. The list and its filters, New expense (empty, split,
+ * added to, refused, as a copy and at its question), each kind of document's page, the entry
+ * an expense posted, and the void. Nothing here is saved, as above.
+ */
+const EXPENSES_TODAY = '2027-07-31';
+const EXPENSES_PREFIX = 'expenses, fixture: ';
+
+async function expensesWorker(w, ids) {
+  const cells = CELLS.filter((_, i) => i % WORKERS === w.index);
+  const at = (p) => async (pg) => go(pg, p);
+  const name = (s) => EXPENSES_PREFIX + s;
+  const account = (code) => String(ids.accounts[code]);
+  const months = 'from=2027-05-01&to=2027-07-31';
+  // A tool and parts on the card: two lines, the second added by its button.
+  const split = async (pg, second) => {
+    await go(pg, '/expenses/new');
+    await submit(pg, 'Add a line', { account: account('2010'), vendor: String(ids.contacts['Keyline Parts Supply']), method: 'card', amount: '418.60', memo: 'Key-leveling tool and parts', 'lines[1][account]': account('1500'), 'lines[1][amount]': '349.00', 'lines[1][memo]': 'Key-leveling tool' });
+    return { 'lines[2][account]': account('5010'), 'lines[2][amount]': second, 'lines[2][memo]': 'Key bushings and felts' };
+  };
+
+  await signIn(w.page, OWNER);
+  await each(w, name('the list, three months'), cells, at(`/expenses?${months}`));
+  await each(w, name('the list, a month with a void shown'), cells, at('/expenses?from=2027-05-01&to=2027-05-31&void=1'));
+  await each(w, name('the list, an account on any line'), cells, at(`/expenses?${months}&account=${account('5010')}`));
+  await each(w, name('the list, nothing found'), cells, at('/expenses?from=2027-08-01&to=2027-08-31'));
+  await each(w, name('the list, a date that cannot be read'), cells, at('/expenses?from=soon&to=2027-07-31'));
+  await each(w, name('new expense'), cells, at('/expenses/new'));
+  await each(w, name('new expense, split, with an amount left to place'), cells, async (pg) => submit(pg, 'Update totals', await split(pg, '')));
+  await each(w, name('new expense, split, all placed'), cells, async (pg) => submit(pg, 'Update totals', await split(pg, '69.60')));
+  await each(w, name('new expense, a cent short'), cells, async (pg) => submit(pg, 'Record the expense', await split(pg, '69.59')));
+  await each(w, name('new expense, everything wrong'), cells, async (pg) => { await go(pg, '/expenses/new'); return submit(pg, 'Record the expense', { date: '2027-06-30', amount: '1.2.3', 'lines[1][account]': account('2100'), 'lines[1][amount]': '0.00' }); });
+  await each(w, name('new expense, the question'), cells, async (pg) => submit(pg, 'Record the expense', await split(pg, '69.60')));
+  await each(w, name('new expense, a copy'), cells, at('/expenses/new?copy=8'));
+  await each(w, name('an expense, refunded in part'), cells, at('/expenses/4'));
+  await each(w, name('an expense, void and copied'), cells, at('/expenses/13'));
+  await each(w, name('an expense, a copy'), cells, at('/expenses/14'));
+  await each(w, name('a vendor refund'), cells, at('/expenses/7'));
+  await each(w, name('a sales tax payment'), cells, at('/expenses/21'));
+  await each(w, name('the entry of an expense'), cells, async (pg) => {
+    await go(pg, '/expenses/4');
+    return go(pg, await pg.locator('main .entry-facts a[href*="/journal/entries/"]').first().getAttribute('href'));
+  });
+  await each(w, name('void an expense in closed books'), cells, at('/expenses/6/void?copy=1'));
+  await each(w, name('void an expense, refused'), cells, async (pg) => { await go(pg, '/expenses/6/void'); return submit(pg, 'Void Expense 6', { date: '2027-05-31' }); });
+  await each(w, name('void an expense, the question'), cells, async (pg) => { await go(pg, '/expenses/6/void'); return submit(pg, 'Void and copy', { reason: 'Wrong vendor' }); });
+}
+
 /** A browser context and page for one worker, on one server. */
 async function makeWorker(browser, index, base, customCookie) {
   const context = await browser.newContext({ baseURL: base, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
@@ -796,6 +851,7 @@ function summarise(meta) {
   const app = await App.start({ count: WORKERS, port: PORT });
   let browser;
   let invoicingApp = null;
+  let expensesApp = null;
   let exitCode = 1;
   try {
     const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
@@ -813,6 +869,16 @@ function summarise(meta) {
       const invoicingWorkers = [];
       for (let index = 0; index < WORKERS; index++) invoicingWorkers.push(await makeWorker(browser, index, invoicingApp.servers[index].base, invoicingCookie));
       await Promise.all(invoicingWorkers.map((w) => invoicingWorker(w, ids)));
+    }
+
+    // Expenses on the expenses fixture, in a third, on the ports after the second's.
+    if (!PAGES || PAGES.some((p) => p.startsWith(EXPENSES_PREFIX) || EXPENSES_PREFIX.startsWith(p))) {
+      expensesApp = await App.start({ count: WORKERS, port: PORT + 2 * WORKERS, today: EXPENSES_TODAY });
+      const ids = JSON.parse(App.helper(expensesApp.env, ['replay-expenses'], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
+      const expensesCookie = App.helper(expensesApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
+      const expensesWorkers = [];
+      for (let index = 0; index < WORKERS; index++) expensesWorkers.push(await makeWorker(browser, index, expensesApp.servers[index].base, expensesCookie));
+      await Promise.all(expensesWorkers.map((w) => expensesWorker(w, ids)));
     }
     const finishedAt = new Date();
     const pageStates = new Set(findings.map((f) => f.page)).size;
@@ -838,7 +904,8 @@ function summarise(meta) {
     if (browser) await browser.close();
     await App.stop({ ...app, keep: KEEP });
     if (invoicingApp) await App.stop({ ...invoicingApp, keep: KEEP });
-    if (KEEP) console.log(`Data folder kept: ${app.data}${invoicingApp ? ` and ${invoicingApp.data}` : ''}`);
+    if (expensesApp) await App.stop({ ...expensesApp, keep: KEEP });
+    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp].filter(Boolean).map((a) => a.data).join(', ')}`);
   }
   process.exit(exitCode);
 })().catch((error) => { console.error(error); process.exit(2); });

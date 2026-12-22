@@ -12,6 +12,8 @@ use App\Http\Controllers\Books\OpeningController;
 use App\Http\Controllers\Books\ReportsController;
 use App\Http\Controllers\BooksSettingsController;
 use App\Http\Controllers\DesignController;
+use App\Http\Controllers\Expenses\ExpensesController;
+use App\Http\Controllers\Expenses\ExpenseVoidsController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Install\ChartController;
 use App\Http\Controllers\Install\CurrencyController;
@@ -157,6 +159,21 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/sales/credit-notes/{creditNote}/pdf', [CreditNotesController::class, 'pdf'])->name('sales.credit-note.pdf')->whereNumber('creditNote');
         Route::get('/sales/refunds/{refund}', [CreditController::class, 'refund'])->name('sales.refund')->whereNumber('refund');
         Route::get('/sales/write-offs/{writeOff}', [WriteOffsController::class, 'show'])->name('sales.write-off')->whereNumber('writeOff');
+    });
+
+    // Expenses (the expenses plan's section K; the approved 0.8 mockups): the list, a new expense and
+    // a document's page and void. Reading asks view-books; every form and change asks record-expenses.
+    // Every change is a POST with the page's token, asked about once before it is recorded.
+    Route::middleware('can:view-books')->group(function (): void {
+        Route::get('/expenses', [ExpensesController::class, 'index'])->name('expenses');
+        Route::get('/expenses/{expense}', [ExpensesController::class, 'show'])->name('expenses.show')->whereNumber('expense');
+    });
+
+    Route::middleware('can:record-expenses')->group(function (): void {
+        Route::get('/expenses/new', [ExpensesController::class, 'create'])->name('expenses.create');
+        Route::post('/expenses/new', [ExpensesController::class, 'store'])->name('expenses.store');
+        Route::get('/expenses/{expense}/void', [ExpenseVoidsController::class, 'form'])->name('expenses.void')->whereNumber('expense');
+        Route::post('/expenses/{expense}/void', [ExpenseVoidsController::class, 'store'])->name('expenses.void.store')->whereNumber('expense');
     });
 
     Route::middleware('can:manage-sales')->group(function (): void {

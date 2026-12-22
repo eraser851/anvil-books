@@ -36,6 +36,11 @@
  *       ANVIL_BROWSER_PASSWORD. It refuses unless the data folder is one the browser
  *       test made for this run (see isTheTestsDataFolder below) and its database is
  *       empty: no person, no entry, no invoice.
+ *
+ *   php tests/browser/helper.php replay-expenses
+ *       The expenses fixture (tests/Support/LarkspurExpenses) on top of that: May to
+ *       July 2027, its expenses, vendor refund, sales tax payment, transfers, receipts,
+ *       voids and invoices, each on its own day. The same rules and the same refusals.
  */
 
 use Anvil\Core\Clock;
@@ -47,6 +52,7 @@ use Illuminate\Foundation\Testing\Concerns\InteractsWithAuthentication;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Tests\Support\ReplaysLarkspurExpenses;
 use Tests\Support\ReplaysLarkspurInvoicing;
 use Tests\Support\ReplaysTheLarkspurYear;
 
@@ -161,9 +167,9 @@ if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || pr
     exit(0);
 }
 
-if ($command === 'replay-invoicing') {
+if ($command === 'replay-invoicing' || $command === 'replay-expenses') {
     if (! isTheTestsDataFolder()) {
-        fwrite(STDERR, "replay-invoicing runs only on a data folder the browser test made for this run (tests/browser/app.cjs): the folder's .anvil-browser-test file must hold this run's ANVIL_BROWSER_TOKEN, and the database must be SQLite in that folder.\n");
+        fwrite(STDERR, "{$command} runs only on a data folder the browser test made for this run (tests/browser/app.cjs): the folder's .anvil-browser-test file must hold this run's ANVIL_BROWSER_TOKEN, and the database must be SQLite in that folder.\n");
         exit(2);
     }
 
@@ -175,11 +181,25 @@ if ($command === 'replay-invoicing') {
     }
 
     if (DB::table('users')->exists() || DB::table('ledger_entries')->exists() || DB::table('invoices')->exists()) {
-        fwrite(STDERR, "The database is not empty; replay-invoicing starts on a new one.\n");
+        fwrite(STDERR, "The database is not empty; {$command} starts on a new one.\n");
         exit(2);
     }
 
-    $replay = new class($app)
+    $replay = $command === 'replay-expenses' ? new class($app)
+    {
+        use InteractsWithAuthentication;
+        use InteractsWithTime;
+        use ReplaysLarkspurExpenses;
+
+        public function __construct(public $app) {}
+
+        public function run(): void
+        {
+            $this->replayLarkspurExpenses();
+            $this->travelBack();
+        }
+    }
+    : new class($app)
     {
         use InteractsWithAuthentication;
         use InteractsWithTime;
@@ -205,9 +225,10 @@ if ($command === 'replay-invoicing') {
         'payments' => $ids('customer_payments'),
         'refunds' => $ids('customer_refunds'),
         'writeOffs' => $ids('write_offs'),
+        'accounts' => DB::table('ledger_accounts')->orderBy('id')->pluck('id', 'code')->map(fn ($id): int => (int) $id)->all(),
     ], JSON_THROW_ON_ERROR)."\n";
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing\n");
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses\n");
 exit(2);

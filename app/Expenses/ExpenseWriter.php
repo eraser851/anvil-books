@@ -89,7 +89,7 @@ final class ExpenseWriter
      */
     public function write(string $kind, ?Contact $contact, array $values, array $rows, array $files, string $requestKey): Expense
     {
-        ['event' => $event, 'money' => $sign, 'action' => $action] = self::KINDS[$kind];
+        ['event' => $event, 'action' => $action] = self::KINDS[$kind];
         $batch = History::batch();
 
         // A contact paid for the first time becomes a vendor, with a history line of its own.
@@ -112,10 +112,7 @@ final class ExpenseWriter
             $values['expense_date'],
             mb_substr(self::entryMemo($document, $contact), 0, 500),
             $kind,
-            [
-                new LineInput($values['account_id'], $sign * $values['amount_minor'], $contact?->id),
-                ...array_map(static fn (array $row): LineInput => new LineInput($row['account_id'], -$sign * $row['amount_minor'], $contact?->id, $row['memo']), $rows),
-            ],
+            self::lines($kind, $contact?->id, $values['account_id'], $values['amount_minor'], $rows),
         ), [], $batch);
 
         if (! $entry->wasRecentlyCreated) {
@@ -139,6 +136,22 @@ final class ExpenseWriter
         $this->receipts->keepWith($document, $files, $requestKey, $batch);
 
         return $document;
+    }
+
+    /**
+     * The entry's lines (see the class): what write() posts, and what a form's question page shows before it does.
+     *
+     * @param  list<array{account_id: int, amount_minor: int, memo: string|null}>  $rows
+     * @return list<LineInput>
+     */
+    public static function lines(string $kind, ?int $contactId, int $accountId, int $amount, array $rows): array
+    {
+        $sign = self::KINDS[$kind]['money'];
+
+        return [
+            new LineInput($accountId, $sign * $amount, $contactId),
+            ...array_map(static fn (array $row): LineInput => new LineInput($row['account_id'], -$sign * $row['amount_minor'], $contactId, $row['memo']), $rows),
+        ];
     }
 
     /**

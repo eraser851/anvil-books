@@ -7,7 +7,8 @@ use Illuminate\Support\HtmlString;
 
 /**
  * The icons Books draws that the shared set (Anvil\Ui\Icon) does not have:
- * Sales in the rail (a bill with a torn foot) and Print. Drawn exactly as the
+ * Sales in the rail (a bill with a torn foot), Expenses in the rail (a card
+ * with money leaving it), Print, and the paperclip of a receipt. Drawn exactly as the
  * shared set draws its own (inline SVG in currentColor, 24 by 24, a 1.8
  * stroke, aria-hidden and not focusable); any other name is the shared set's.
  */
@@ -16,6 +17,8 @@ final class BooksIcons
     /** Each icon's inner SVG. */
     private const PATHS = [
         'sales' => '<path d="M6.5 3.5h11v17l-2.2-1.5-2.2 1.5-2.2-1.5-2.2 1.5-2.2-1.5z"/><path d="M9.5 8h5M9.5 11.5h5M9.5 15h3"/>',
+        'expenses' => '<rect x="3" y="6" width="12.5" height="12" rx="2"/><path d="M3 10h12.5"/><path d="M6 14.5h3"/><path d="M17.5 12h4"/><path d="M19.5 9.5 22 12l-2.5 2.5"/>',
+        'clip' => '<path d="M8.5 12.5l5.8-5.8a2.6 2.6 0 0 1 3.7 3.7l-7.4 7.4a4.2 4.2 0 0 1-5.9-5.9L12 4.6"/>',
         'print' => '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="1.5"/><path d="M7 14h10v6H7z"/>',
     ];
 

@@ -525,6 +525,63 @@ function printedPage() {
       await page.setViewportSize({ width: 1280, height: 900 });
     });
 
+    // ---------- Expenses, with the keyboard and no JavaScript ----------
+    await group('expenses', async () => {
+      if (pathOf(plain) === '/login') await signIn(plain);
+      // Tab to the control, as a person without a mouse would; then type, or press it.
+      const tabTo = async (selector) => {
+        for (let i = 0; i < 80; i++) {
+          await plain.keyboard.press('Tab');
+          if (await plain.evaluate((s) => document.activeElement !== null && document.activeElement.matches(s), selector)) return;
+        }
+        throw new Error(`Tab never reached ${selector}`);
+      };
+      const type = async (selector, text) => { await tabTo(selector); await plain.keyboard.type(text); };
+      const press = async (selector) => { await tabTo(selector); await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.keyboard.press('Enter')]); };
+      const accounts = await (async () => {
+        await go(plain, '/expenses/new');
+        return plain.evaluate(() => ({
+          money: document.querySelector('#x-money optgroup option').textContent.trim().split(' ')[0],
+          lines: [...document.querySelectorAll('#l1-account optgroup[label="Expense"] option')].slice(0, 2).map((o) => o.textContent.trim().split(' ')[0]),
+        }));
+      })();
+      const lines = () => plain.locator('main .exp-lines tbody tr').count();
+
+      await type('#x-money', accounts.money);
+      await type('#x-amount', '10.00');
+      await type('#l1-account', accounts.lines[0]);
+      await type('#l1-amount', '7.50');
+      await press('button[value="add"]');
+      check('expenses: without JavaScript or a mouse "Add a line" draws the form again with one more line', (await lines()) === 2 && pathOf(plain) === '/expenses/new', `${await lines()} lines at ${pathOf(plain)}`);
+      check('expenses: what was typed is kept', (await plain.locator('#x-amount').inputValue()) === '10.00' && (await plain.locator('#l1-amount').inputValue()) === '7.50');
+      const left = (await plain.locator('main .balance-bar').textContent()).replace(/\s+/g, ' ');
+      check('expenses: the server says what is left to place', left.includes('$2.50 left to place'), left.trim());
+      await press('button[name="remove"][value="2"]');
+      check('expenses: "Remove line" takes it away', (await lines()) === 1);
+      await press('button[value="add"]');
+      await type('#l2-account', accounts.lines[1]);
+      await type('#l2-amount', '2.50');
+      // Enter in a field works the totals out; it records nothing and asks nothing.
+      await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.keyboard.press('Enter')]);
+      const even = (await plain.locator('main .balance-bar').textContent()).replace(/\s+/g, ' ');
+      check('expenses: Enter in a field only updates the totals', even.includes('nothing left to place') && (await plain.locator('h1').textContent()).trim() === 'New expense', even.trim());
+      await press('button[value="record"]');
+      check('expenses: the question comes before anything is recorded', (await plain.locator('main').textContent()).includes('Record this expense?'));
+      await press('main button[name="step"][value="confirm"]');
+      check('expenses: yes records it, and its page says so', /^\/expenses\/\d+$/.test(pathOf(plain)) && (await plain.locator('main').textContent()).includes('was recorded'), pathOf(plain));
+
+      // At 320 px no expense page scrolls sideways.
+      await plain.setViewportSize({ width: 320, height: 800 });
+      const wide = [];
+      for (const url of ['/expenses', '/expenses/new', pathOf(plain), `${pathOf(plain)}/void`]) {
+        await go(plain, url);
+        const over = await plain.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (over > 0) wide.push(`${url} ${over} px`);
+      }
+      check('expenses: at 320 px no expense page scrolls sideways', wide.length === 0, wide.join(', '));
+      await plain.setViewportSize({ width: 390, height: 800 });
+    });
+
     check('no script errors on the way', errors.length === 0, errors.slice(0, 3).join(' | '));
 
     const failed = results.filter((r) => !r.ok);
