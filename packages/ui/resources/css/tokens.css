@@ -1,4 +1,4 @@
-/* Anvil themes: eight palettes, each light and dark, High contrast, and two dark-only presets (Terminal, Hearth). Body text is Inter unless the reader picks another font. */
+/* Anvil themes: twelve palettes, each light and dark, High contrast, and two dark-only presets (Terminal, Hearth). Body text is Inter unless the reader picks another font. */
 :root { --font-body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 
 /* Harbor: Deep navy and cobalt on crisp white. Calm and classic. */
@@ -402,8 +402,208 @@
   --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Claret: Burgundy on a blush page, with a wine-dark sidebar and serif headings. Rich and composed. */
+[data-palette="claret"] {
+  color-scheme: light;
+  --surface: #f6ecee;
+  --paper: #fffafb;
+  --line: #e9d5da;
+  --ink: #2a0e16;
+  --muted: #74505a;
+  --heading: #5c2231;
+  --accent: #7e3546;
+  --accent-ink: #ffffff;
+  --accent-soft: #f4e2e6;
+  --sidebar: #2a0e16;
+  --sidebar-ink: #f6ecee;
+  --sidebar-muted: #d5a7b1;
+  --sidebar-active: #632635;
+  --success: #1b6e50;
+  --warning: #7d5a00;
+  --danger: #a03a0a;
+  --focus-ring: rgba(126, 53, 70, 0.35);
+  --radius: 8px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+[data-palette="claret"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1d090f;
+  --paper: #2a0e16;
+  --line: #4b2631;
+  --ink: #f6ecee;
+  --muted: #c3a0a8;
+  --heading: #efcdd5;
+  --accent: #d5a7b1;
+  --accent-ink: #2a0e16;
+  --accent-soft: #45202b;
+  --sidebar: #16060b;
+  --sidebar-ink: #f6ecee;
+  --sidebar-muted: #b58e97;
+  --sidebar-active: #7e3546;
+  --success: #6fcfa6;
+  --warning: #e8c25e;
+  --danger: #ff9a73;
+  --focus-ring: rgba(213, 167, 177, 0.35);
+  --radius: 8px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+
+/* Pewter: Silver, graphite and near-black, with no color but the states. Plain and exact. */
+[data-palette="pewter"] {
+  color-scheme: light;
+  --surface: #f5f5f3;
+  --paper: #ffffff;
+  --line: #dcddda;
+  --ink: #131416;
+  --muted: #696b6f;
+  --heading: #131416;
+  --accent: #5a5c60;
+  --accent-ink: #ffffff;
+  --accent-soft: #ecedeb;
+  --sidebar: #131416;
+  --sidebar-ink: #f5f5f3;
+  --sidebar-muted: #c4c5c1;
+  --sidebar-active: #3d3f43;
+  --success: #1f7a4d;
+  --warning: #875a00;
+  --danger: #b0313a;
+  --focus-ring: rgba(90, 92, 96, 0.35);
+  --radius: 4px;
+  --radius-md: 4px;
+  --radius-sm: 2px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+[data-palette="pewter"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #0c0d0e;
+  --paper: #131416;
+  --line: #303236;
+  --ink: #f5f5f3;
+  --muted: #9b9da0;
+  --heading: #f5f5f3;
+  --accent: #c4c5c1;
+  --accent-ink: #131416;
+  --accent-soft: #26282b;
+  --sidebar: #090a0b;
+  --sidebar-ink: #f5f5f3;
+  --sidebar-muted: #989a9d;
+  --sidebar-active: #5a5c60;
+  --success: #6fcfa0;
+  --warning: #e2b75a;
+  --danger: #ff8f92;
+  --focus-ring: rgba(196, 197, 193, 0.35);
+  --radius: 4px;
+  --radius-md: 4px;
+  --radius-sm: 2px;
+  --font-heading: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Lichen: Olive green on warm ivory, with a pale sage sidebar and rounded corners. Soft and natural. */
+[data-palette="lichen"] {
+  color-scheme: light;
+  --surface: #f5f3e8;
+  --paper: #fffef8;
+  --line: #dfe0cb;
+  --ink: #252a18;
+  --muted: #5f6450;
+  --heading: #3b4426;
+  --accent: #68734a;
+  --accent-ink: #ffffff;
+  --accent-soft: #f3f5e4;
+  --sidebar: #e6e8d3;
+  --sidebar-ink: #252a18;
+  --sidebar-muted: #535940;
+  --sidebar-active: #c9cfaf;
+  --success: #11704f;
+  --warning: #875a00;
+  --danger: #a8322d;
+  --focus-ring: rgba(104, 115, 74, 0.35);
+  --radius: 14px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+[data-palette="lichen"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1a1e10;
+  --paper: #252a18;
+  --line: #414830;
+  --ink: #f5f3e8;
+  --muted: #b3b99e;
+  --heading: #e0e5c9;
+  --accent: #c9cfaf;
+  --accent-ink: #252a18;
+  --accent-soft: #3a4226;
+  --sidebar: #14170c;
+  --sidebar-ink: #f5f3e8;
+  --sidebar-muted: #9da487;
+  --sidebar-active: #4a5331;
+  --success: #6fd0a4;
+  --warning: #e6b35a;
+  --danger: #ff978c;
+  --focus-ring: rgba(201, 207, 175, 0.35);
+  --radius: 14px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --font-heading: Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Linen: Undyed cloth and warm brown ink with a denim accent, a flax sidebar and serif headings. Warm and unhurried. */
+[data-palette="linen"] {
+  color-scheme: light;
+  --surface: #f6f1e9;
+  --paper: #fffcf6;
+  --line: #e6dac9;
+  --ink: #2f2721;
+  --muted: #6c5f51;
+  --heading: #3f342b;
+  --accent: #345c7d;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6edf3;
+  --sidebar: #ece2d3;
+  --sidebar-ink: #2f2721;
+  --sidebar-muted: #63574a;
+  --sidebar-active: #dfd1bf;
+  --success: #23704e;
+  --warning: #875a00;
+  --danger: #a8322d;
+  --focus-ring: rgba(52, 92, 125, 0.35);
+  --radius: 10px;
+  --radius-md: 8px;
+  --radius-sm: 5px;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+[data-palette="linen"][data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #221c17;
+  --paper: #2f2721;
+  --line: #4b4037;
+  --ink: #f6f1e9;
+  --muted: #bfb09e;
+  --heading: #dfd1bf;
+  --accent: #9dbdda;
+  --accent-ink: #14212c;
+  --accent-soft: #2c3b48;
+  --sidebar: #1b1612;
+  --sidebar-ink: #f6f1e9;
+  --sidebar-muted: #9d8c7a;
+  --sidebar-active: #453a31;
+  --success: #7dd0a2;
+  --warning: #e6b85e;
+  --danger: #ff978a;
+  --focus-ring: rgba(157, 189, 218, 0.35);
+  --radius: 10px;
+  --radius-md: 8px;
+  --radius-sm: 5px;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
+}
+
 /*
- * High contrast: an accessibility option, not one of the eight themes.
+ * High contrast: an accessibility option, not one of the twelve themes.
  * Strong text and border contrast in both modes, plain corners, no tints that
  * come close to the 7:1 line.
  */
@@ -809,6 +1009,126 @@
   --sidebar-accent: #64a3e3;
   --sidebar-warning: #ecc15e;
   --sidebar-danger: #ff8aa0;
+}
+[data-palette="claret"] {
+  --accent-100: #fff3f5;
+  --accent-200: #ffe3e7;
+  --accent-300: #fec7d0;
+  --accent-400: #eaa4b0;
+  --accent-500: #d08190;
+  --accent-600: #b06272;
+  --accent-700: #934858;
+  --accent-800: #7e3546;
+  --accent-900: #521f2b;
+  --focus: var(--accent-800);
+  --sidebar-accent: #d08190;
+  --sidebar-warning: #a07c32;
+  --sidebar-danger: #cd633b;
+}
+[data-palette="claret"][data-theme="dark"] {
+  --accent-100: #2b1d20;
+  --accent-200: #3a282c;
+  --accent-300: #50383d;
+  --accent-400: #6e4e55;
+  --accent-500: #906871;
+  --accent-600: #b0848e;
+  --accent-700: #d5a7b1;
+  --accent-800: #e6bfc7;
+  --accent-900: #f8dde2;
+  --focus: var(--accent-800);
+  --sidebar-accent: #d5a7b1;
+  --sidebar-warning: #e8c25e;
+  --sidebar-danger: #ff9a73;
+}
+[data-palette="pewter"] {
+  --accent-100: #f6f7f8;
+  --accent-200: #eaebed;
+  --accent-300: #d6d7da;
+  --accent-400: #b9babe;
+  --accent-500: #999ba0;
+  --accent-600: #7b7d81;
+  --accent-700: #5a5c60;
+  --accent-800: #494a4e;
+  --accent-900: #313336;
+  --focus: var(--accent-800);
+  --sidebar-accent: #999ba0;
+  --sidebar-warning: #a6772e;
+  --sidebar-danger: #d65558;
+}
+[data-palette="pewter"][data-theme="dark"] {
+  --accent-100: #212221;
+  --accent-200: #2e2e2c;
+  --accent-300: #3f403e;
+  --accent-400: #585855;
+  --accent-500: #747571;
+  --accent-600: #92938f;
+  --accent-700: #adaeaa;
+  --accent-800: #c4c5c1;
+  --accent-900: #e4e5e2;
+  --focus: var(--accent-800);
+  --sidebar-accent: #c4c5c1;
+  --sidebar-warning: #e2b75a;
+  --sidebar-danger: #ff8f92;
+}
+[data-palette="lichen"] {
+  --accent-100: #f5f9ed;
+  --accent-200: #e8eedb;
+  --accent-300: #d3dcc0;
+  --accent-400: #b6c09c;
+  --accent-500: #96a178;
+  --accent-600: #788359;
+  --accent-700: #68734a;
+  --accent-800: #464f2c;
+  --accent-900: #2f361b;
+  --focus: var(--accent-800);
+  --sidebar-accent: #464f2c;
+  --sidebar-warning: #875a00;
+  --sidebar-danger: #a8322d;
+}
+[data-palette="lichen"][data-theme="dark"] {
+  --accent-100: #212319;
+  --accent-200: #2d2f23;
+  --accent-300: #3f4231;
+  --accent-400: #575b44;
+  --accent-500: #73785c;
+  --accent-600: #909678;
+  --accent-700: #acb293;
+  --accent-800: #c9cfaf;
+  --accent-900: #e3e7d5;
+  --focus: var(--accent-800);
+  --sidebar-accent: #c9cfaf;
+  --sidebar-warning: #e6b35a;
+  --sidebar-danger: #ff978c;
+}
+[data-palette="linen"] {
+  --accent-100: #f0f8ff;
+  --accent-200: #dbeefe;
+  --accent-300: #c0dbf3;
+  --accent-400: #9cbfde;
+  --accent-500: #78a0c3;
+  --accent-600: #5982a5;
+  --accent-700: #345c7d;
+  --accent-800: #2b4e6b;
+  --accent-900: #1a354c;
+  --focus: var(--accent-800);
+  --sidebar-accent: #345c7d;
+  --sidebar-warning: #875a00;
+  --sidebar-danger: #a8322d;
+}
+[data-palette="linen"][data-theme="dark"] {
+  --accent-100: #19232c;
+  --accent-200: #232f3b;
+  --accent-300: #304251;
+  --accent-400: #435b70;
+  --accent-500: #5b7892;
+  --accent-600: #7796b2;
+  --accent-700: #9dbdda;
+  --accent-800: #b4cee6;
+  --accent-900: #d5e7f8;
+  --focus: var(--accent-800);
+  --sidebar-accent: #9dbdda;
+  --sidebar-warning: #e6b85e;
+  --sidebar-danger: #ff978a;
 }
 [data-palette="contrast"] {
   --accent-100: #f2f7ff;

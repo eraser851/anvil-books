@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Anvil\Ui\CustomTheme;
+use Anvil\Ui\Palettes;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssertsStrictMarkup;
@@ -53,16 +54,23 @@ class AppearancePageTest extends TestCase
         return $cookies;
     }
 
-    public function test_the_page_lists_the_eight_themes_high_contrast_and_custom(): void
+    public function test_the_page_lists_the_twelve_themes_high_contrast_and_custom(): void
     {
         $response = $this->get('/settings/appearance')->assertOk();
 
-        foreach (['Harbor', 'Fern', 'Clay', 'Glacier', 'Orchid', 'Volt', 'Saffron', 'Lagoon', 'High contrast', 'Custom'] as $name) {
+        foreach (['Harbor', 'Fern', 'Clay', 'Glacier', 'Orchid', 'Volt', 'Saffron', 'Lagoon', 'Claret', 'Pewter', 'Lichen', 'Linen', 'High contrast', 'Custom'] as $name) {
             $response->assertSee($name);
         }
 
-        foreach (['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast', 'custom'] as $key) {
+        foreach (['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen', 'contrast', 'custom'] as $key) {
             $response->assertSee('name="palette" value="'.$key.'"', false);
+        }
+
+        // "Start from" offers each of the twelve, and the line about each theme is on its card.
+        foreach (['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen'] as $key) {
+            $response->assertSee('<option value="'.$key.'">'.Palettes::label($key).'</option>', false);
+            $this->assertNotSame('', Palettes::description($key), $key);
+            $response->assertSee(Palettes::description($key));
         }
     }
 

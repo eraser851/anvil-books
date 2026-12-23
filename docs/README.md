@@ -23,7 +23,7 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 - [Sales tax](sales-tax.md): how Anvil Books works out sales tax on invoices and credit notes, the summary and its CSV, and what it does not do.
 - [Databases](databases.md): SQLite, MySQL 8 and MariaDB 11.8, which to choose, why a SQLite database belongs on the computer's own disk, what the database scaffold does so far, the ledger's tables, and the optional guard pack for MySQL and MariaDB.
 - [Configuration](configuration.md): the settings you can change, the data folder and the install's time zone.
-- [Branding and themes](branding-theming.md): your business name, logo and accent color; the eight themes, Terminal and Hearth, Custom, following Omarchy, fonts, the look for everyone and the accent ramp; the app's icon.
+- [Branding and themes](branding-theming.md): your business name, logo and accent color; the twelve themes, Terminal and Hearth, Custom, following Omarchy, fonts, the look for everyone and the accent ramp; the app's icon.
 - [Accessibility](accessibility.md): what is checked (WCAG 2.2 AA), the keyboard walk through every form, and how to report a problem.
 
 ## AI

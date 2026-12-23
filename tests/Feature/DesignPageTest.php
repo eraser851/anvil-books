@@ -117,7 +117,7 @@ class DesignPageTest extends TestCase
     {
         $sets = [];
 
-        foreach (['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast'] as $palette) {
+        foreach (['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen', 'contrast'] as $palette) {
             foreach (['light', 'dark'] as $mode) {
                 $sets["{$palette} {$mode}"] = [$palette, $mode];
             }

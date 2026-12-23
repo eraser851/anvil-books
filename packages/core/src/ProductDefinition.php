@@ -277,7 +277,7 @@ final class ProductDefinition
         $palette = self::matching($data, 'palette', '/^[a-z][a-z0-9-]{0,31}$/D', 'a palette key');
 
         if (in_array($palette, self::NOT_A_DEFAULT, true)) {
-            throw new RuntimeException("The product definition's palette cannot be {$palette}: a product starts in one of the eight themes or High contrast.");
+            throw new RuntimeException("The product definition's palette cannot be {$palette}: a product starts in one of the twelve themes or High contrast.");
         }
 
         [$sourceUrl, $sourceVersionUrl] = self::source($data);

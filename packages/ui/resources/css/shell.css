@@ -3,7 +3,7 @@
  *
  * Every color comes from a token in tokens.css; nothing here hard-codes one.
  * Sidebar text uses --sidebar-ink, --sidebar-muted and --sidebar-active so a
- * light sidebar (Glacier, Saffron) reads as well as a dark one.
+ * light sidebar (Glacier, Saffron, Lichen, Linen) reads as well as a dark one.
  */
 
 :root {
@@ -925,7 +925,7 @@ hr {
  *
  * Every color comes from a token in tokens.css; nothing here hard-codes one.
  * Sidebar text uses --sidebar-ink, --sidebar-muted and --sidebar-active so a
- * light sidebar (Glacier, Saffron) reads as well as a dark one.
+ * light sidebar (Glacier, Saffron, Lichen, Linen) reads as well as a dark one.
  */
 
 /* What is only for a printed page (the line at its top) is not shown on a screen.

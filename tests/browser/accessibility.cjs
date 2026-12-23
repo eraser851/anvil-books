@@ -62,7 +62,7 @@ const { AxeBuilder } = require('@axe-core/playwright');
 const App = require('./app.cjs');
 const { layout, focusState, gaps, forcedMarks } = require('./page-checks.cjs');
 
-const ALL_THEMES = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast', 'terminal', 'hearth', 'custom'];
+const ALL_THEMES = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen', 'contrast', 'terminal', 'hearth', 'custom'];
 /** The presets with one mode only: the matrix draws them in dark only. */
 const DARK_ONLY = ['terminal', 'hearth'];
 const SAMPLE_THEMES = ['harbor', 'glacier', 'contrast', 'custom'];

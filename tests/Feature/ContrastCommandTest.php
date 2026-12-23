@@ -39,7 +39,7 @@ class ContrastCommandTest extends TestCase
     public function test_it_passes_on_the_shipped_stylesheet(): void
     {
         $this->artisan('anvil:contrast')
-            ->expectsOutputToContain('PASS: 11 palettes, light and dark, 792 checks.')
+            ->expectsOutputToContain('PASS: 15 palettes, light and dark, 1080 checks.')
             ->assertExitCode(0);
     }
 
@@ -47,7 +47,7 @@ class ContrastCommandTest extends TestCase
     {
         $output = $this->capture();
 
-        foreach (['Harbor', 'Fern', 'Clay', 'Glacier', 'Orchid', 'Volt', 'Saffron', 'Lagoon', 'High contrast'] as $name) {
+        foreach (['Harbor', 'Fern', 'Clay', 'Glacier', 'Orchid', 'Volt', 'Saffron', 'Lagoon', 'Claret', 'Pewter', 'Lichen', 'Linen', 'High contrast'] as $name) {
             $this->assertSame(1, preg_match_all('/\|\s*'.preg_quote($name, '/').'\s*\|\s*light\s*\|/', $output), "{$name} light");
             $this->assertSame(1, preg_match_all('/\|\s*'.preg_quote($name, '/').'\s*\|\s*dark\s*\|/', $output), "{$name} dark");
         }
@@ -60,7 +60,8 @@ class ContrastCommandTest extends TestCase
     {
         // Body text and lowest pair for each theme, from the themes specification. Clay, Saffron and
         // Lagoon have the accents of the November 2026 theme sheet (deep teal, indigo, sea blue); Volt's
-        // new light accent (black) does not change its lowest pair.
+        // new light accent (black) does not change its lowest pair. Claret, Pewter, Lichen and Linen are
+        // the four themes added in December 2026.
         $expected = [
             'Harbor' => [['16.4:1', '5.3:1 (accent on accent-soft)'], ['14.7:1', '5.9:1 (accent on accent-soft)']],
             'Fern' => [['14.6:1', '5.2:1 (success on paper)'], ['14.5:1', '7.3:1 (sidebar-muted on sidebar)']],
@@ -70,6 +71,10 @@ class ContrastCommandTest extends TestCase
             'Volt' => [['18.2:1', '5.2:1 (success on paper)'], ['15.6:1', '5.9:1 (sidebar-muted on sidebar)']],
             'Saffron' => [['15.7:1', '4.8:1 (accent on accent-soft)'], ['15.1:1', '5.4:1 (accent on accent-soft)']],
             'Lagoon' => [['15.5:1', '4.9:1 (accent on accent-soft)'], ['14.9:1', '5.5:1 (accent on accent-soft)']],
+            'Claret' => [['17.3:1', '6.0:1 (muted on surface)'], ['15.5:1', '6.7:1 (accent on accent-soft)']],
+            'Pewter' => [['18.4:1', '4.9:1 (muted on surface)'], ['16.9:1', '6.1:1 (sidebar-ink on sidebar-active)']],
+            'Lichen' => [['14.6:1', '4.6:1 (accent on surface)'], ['13.3:1', '6.6:1 (accent on accent-soft)']],
+            'Linen' => [['14.3:1', '5.5:1 (sidebar-muted on sidebar)'], ['13.0:1', '5.5:1 (sidebar-muted on sidebar)']],
         ];
 
         $output = $this->capture();

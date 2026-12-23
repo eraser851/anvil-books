@@ -287,6 +287,12 @@ function init() {
 
   syncScrollRegions();
 
+  // And again once the fonts are in: a table can become wider than its box only then, and it
+  // would be left without the keyboard focus that lets it be scrolled.
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncScrollRegions);
+  }
+
   let resizeTimer = null;
 
   window.addEventListener('resize', () => {

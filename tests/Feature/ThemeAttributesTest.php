@@ -96,7 +96,7 @@ class ThemeAttributesTest extends TestCase
     }
 
     #[DataProvider('shippedPalettes')]
-    public function test_the_palette_cookie_chooses_each_of_the_eight_themes_and_high_contrast(string $palette): void
+    public function test_the_palette_cookie_chooses_each_of_the_twelve_themes_and_high_contrast(string $palette): void
     {
         $this->assertSame($palette, $this->attributes(['anvil_palette' => $palette])['data-palette']);
     }
@@ -107,8 +107,8 @@ class ThemeAttributesTest extends TestCase
     public static function shippedPalettes(): array
     {
         return array_combine(
-            ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast'],
-            array_map(static fn (string $key): array => [$key], ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast']),
+            ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen', 'contrast'],
+            array_map(static fn (string $key): array => [$key], ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen', 'contrast']),
         );
     }
 

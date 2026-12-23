@@ -4,7 +4,7 @@
     Settings > Appearance.
 
     Just for you (kept in this browser): light or dark, the theme cards (Follow
-    Omarchy where it is offered, the eight, High contrast, Terminal, Hearth, Custom),
+    Omarchy where it is offered, the twelve, High contrast, Terminal, Hearth, Custom),
     the Custom theme's colors, a Preview of the chosen theme in both modes with its
     accent ramp, and fonts. Then the look for everyone: the owner's own form, or one
     line about what is set for everyone.

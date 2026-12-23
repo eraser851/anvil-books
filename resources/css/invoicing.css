@@ -422,6 +422,19 @@
       max-width: none;
     }
 
+    /* A stacked row draws each label above its value, inside the cell. As an inline block the whole
+       cell wide, the label is still a line of its own, and the line through a void's amount does not
+       run through the word "Amount"; the amount, which has no space in it, may then start a new line. */
+    .app-shell .rtable:not(.dense) tr.is-void .num[data-label]:not(.full, .inline-label) {
+      white-space: normal;
+    }
+
+    .app-shell .rtable:not(.dense) tr.is-void .num[data-label]:not(.full, .inline-label)::before {
+      display: inline-block;
+      width: 100%;
+      vertical-align: top;
+    }
+
     .app-shell .apply-table td.c-apply {
       grid-column: 1 / -1;
       text-align: left;

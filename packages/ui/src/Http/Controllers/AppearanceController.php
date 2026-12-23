@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Throwable;
 
 /**
- * Settings > Appearance: the eight themes, High contrast, the Terminal and Hearth
+ * Settings > Appearance: the twelve themes, High contrast, the Terminal and Hearth
  * presets, a custom theme, Follow Omarchy where it is offered, light or dark mode,
  * and fonts. A person's choices are kept in cookies, in their browser. The owner
  * also sets the look for everyone (the sign-in and setup pages, and anyone who has
@@ -314,10 +314,11 @@ class AppearanceController
     private function everyoneChoices(CustomTheme $custom, bool $omarchy): array
     {
         $choices = [];
-        $product = (string) config('anvil.name');
 
         foreach (Palettes::keys() as $key) {
-            $choices[$key] = Palettes::label($key).($key === Palettes::default() ? ' ('.$product.(str_ends_with($product, 's') ? "'" : "'s").' default)' : '');
+            // Short, and the same whatever the product is called: with the product's name in it, a longer
+            // name than "Anvil Books" was wider than the list's box on a 320 px phone.
+            $choices[$key] = Palettes::label($key).($key === Palettes::default() ? ' (the default)' : '');
         }
 
         $choices[Palettes::CONTRAST] = Palettes::label(Palettes::CONTRAST);

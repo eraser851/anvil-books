@@ -65,7 +65,7 @@ class AppearanceForEveryoneTest extends TestCase
         $this->assertStringContainsString('<span class="pill">Owner only</span>', $html);
         $this->assertStringContainsString('<button type="submit" class="button secondary">Save for everyone</button>', $html);
         $this->assertStringContainsString('<strong>Now:</strong> Harbor, follow the device, the theme&#039;s own heading font, Inter for body text.', $html);
-        $this->assertStringContainsString('<option value="harbor" selected>Harbor (Anvil Books&#039; default)</option>', $html);
+        $this->assertStringContainsString('<option value="harbor" selected>Harbor (the default)</option>', $html);
         $this->assertSame(1, preg_match_all('/<button[^>]*class="button primary"/', $html), 'One primary button: Save appearance.');
         $this->assertStrictMarkup($html, 'appearance, owner');
     }

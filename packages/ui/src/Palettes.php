@@ -3,13 +3,13 @@
 namespace Anvil\Ui;
 
 /**
- * The theme palettes: the eight themes from config/anvil.php, the high-contrast
+ * The theme palettes: the twelve themes from config/anvil.php, the high-contrast
  * option, the two dark-only presets (Terminal and Hearth), the custom palette,
  * and Follow Omarchy where it is offered.
  */
 final class Palettes
 {
-    /** The accessibility option. It is not one of the eight themes. */
+    /** The accessibility option. It is not one of the twelve themes. */
     public const CONTRAST = 'contrast';
 
     /** The person's own colors, made by {@see ThemeDeriver}. */
@@ -75,6 +75,26 @@ final class Palettes
             'description' => 'Deep teal with a sea-blue accent on a mint-white page. Fresh and friendly.',
             'accent' => '#166ab1', 'sidebar' => '#0f3d3a', 'tone' => 'cool', 'heading' => 'montserrat', 'corners' => 'round',
         ],
+        'claret' => [
+            'label' => 'Claret',
+            'description' => 'Burgundy on a blush page, with a wine-dark sidebar and serif headings. Rich and composed.',
+            'accent' => '#7e3546', 'sidebar' => '#2a0e16', 'tone' => 'neutral', 'heading' => 'source-serif-4', 'corners' => 'soft',
+        ],
+        'pewter' => [
+            'label' => 'Pewter',
+            'description' => 'Silver, graphite and near-black, with no color but the states. Plain and exact.',
+            'accent' => '#5a5c60', 'sidebar' => '#131416', 'tone' => 'neutral', 'heading' => 'inter', 'corners' => 'square',
+        ],
+        'lichen' => [
+            'label' => 'Lichen',
+            'description' => 'Olive green on warm ivory, with a pale sage sidebar and rounded corners. Soft and natural.',
+            'accent' => '#68734a', 'sidebar' => '#e6e8d3', 'tone' => 'warm', 'heading' => 'montserrat', 'corners' => 'soft',
+        ],
+        'linen' => [
+            'label' => 'Linen',
+            'description' => 'Undyed cloth and warm brown ink with a denim accent, a flax sidebar and serif headings. Warm and unhurried.',
+            'accent' => '#345c7d', 'sidebar' => '#ece2d3', 'tone' => 'warm', 'heading' => 'source-serif-4', 'corners' => 'soft',
+        ],
         self::CONTRAST => [
             'label' => 'High contrast',
             'description' => 'Strong text and borders for the clearest reading.',
@@ -100,7 +120,7 @@ final class Palettes
     ];
 
     /**
-     * The keys of the eight themes, in display order.
+     * The keys of the twelve themes, in display order.
      *
      * @return list<string>
      */
@@ -110,7 +130,7 @@ final class Palettes
     }
 
     /**
-     * The eight themes, the high-contrast option and the two presets: every
+     * The twelve themes, the high-contrast option and the two presets: every
      * palette that has a stylesheet in tokens.css.
      *
      * @return list<string>
@@ -121,7 +141,7 @@ final class Palettes
     }
 
     /**
-     * The themes a Custom theme can start from: the eight and the two presets.
+     * The themes a Custom theme can start from: the twelve and the two presets.
      *
      * @return list<string>
      */
@@ -139,7 +159,7 @@ final class Palettes
     /**
      * The palette used when no choice has been made, before the owner's choice for
      * everyone: the environment's (ANVIL_PALETTE), else the product's. Anything
-     * that is not a shipped palette gives Harbor's place to the first of the eight.
+     * that is not a shipped palette gives Harbor's place to the first of the twelve.
      */
     public static function default(): string
     {
@@ -152,7 +172,7 @@ final class Palettes
         return self::keys()[0] ?? 'harbor';
     }
 
-    /** Whether the given key is one of the eight themes or the high-contrast option. */
+    /** Whether the given key is one of the twelve themes or the high-contrast option. */
     public static function has(string $key): bool
     {
         return in_array($key, self::shipped(), true);

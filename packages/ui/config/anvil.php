@@ -31,6 +31,10 @@ return [
         'volt',
         'saffron',
         'lagoon',
+        'claret',
+        'pewter',
+        'lichen',
+        'linen',
     ],
 
     /*

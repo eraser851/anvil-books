@@ -53,7 +53,7 @@ class RampTest extends TestCase
      */
     public static function palettes(): array
     {
-        $keys = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast', 'terminal', 'hearth'];
+        $keys = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen', 'contrast', 'terminal', 'hearth'];
 
         return array_combine($keys, array_map(static fn (string $key): array => [$key], $keys));
     }

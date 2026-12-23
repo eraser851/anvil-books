@@ -723,6 +723,20 @@ function printedPage() {
       await press('main form[aria-label="Which expenses"] button[type="submit"]');
       check('expenses: "No receipt" leaves out an expense that has one', !(await listed(expense)) && new URL(plain.url()).searchParams.get('vendor') === asks.get('vendor'), plain.url());
 
+      // On a phone a row is a block of labelled values: they start at one left edge, and a void's line is through its amount only.
+      await plain.setViewportSize({ width: 390, height: 800 });
+      await go(plain, '/expenses?void=1');
+      const stacked = await plain.locator('main tr.is-void').first().evaluate((tr) => {
+        const lefts = [...tr.children].filter((td) => !td.classList.contains('num')).map((td) => Math.round(td.getBoundingClientRect().left));
+        const num = tr.querySelector('td.num');
+        const amount = document.createRange();
+        amount.selectNodeContents(num);
+        return { lefts, label: getComputedStyle(num, '::before').display, under: Math.round(amount.getBoundingClientRect().top - num.getBoundingClientRect().top), struck: getComputedStyle(num).textDecorationLine };
+      });
+      check('expenses: on a phone a void row\'s first value starts where the others do', stacked.lefts.length >= 3 && stacked.lefts[0] === Math.min(...stacked.lefts) && stacked.lefts[0] === stacked.lefts[1], JSON.stringify(stacked.lefts));
+      check('expenses: on a phone the line through a void\'s amount is not through its label', stacked.struck === 'line-through' && stacked.label === 'inline-block' && stacked.under >= 12, JSON.stringify(stacked));
+      await plain.setViewportSize({ width: 1280, height: 900 });
+
       // The year picker asks for a year by keyboard.
       await go(plain, '/expenses/totals');
       await tabTo('#py-year');

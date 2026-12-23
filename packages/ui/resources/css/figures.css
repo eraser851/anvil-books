@@ -1127,6 +1127,13 @@
       width: auto;
     }
 
+    /* Nor has a stacked cell the side padding an amount table's first and last columns have on a
+       phone: the first value of each block would sit 8 px in from the ones under it. */
+    .app-shell .amount-table.rtable :is(tbody, tfoot) :is(th, td):is(:first-child, :last-child) {
+      padding-right: 0;
+      padding-left: 0;
+    }
+
     .app-shell .rtable td[data-label]::before {
       content: attr(data-label);
       display: block;

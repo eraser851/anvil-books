@@ -16,7 +16,7 @@ use JsonException;
  * Appearance › For everyone; it wins over ANVIL_PALETTE and ANVIL_THEME, which win
  * over product.json (see Anvil\Ui\EveryoneLook).
  *
- *     palette       a shipped palette (the eight, contrast, terminal, hearth), "custom"
+ *     palette       a shipped palette (the twelve, contrast, terminal, hearth), "custom"
  *                   or "omarchy"
  *     theme         light, dark or system
  *     font_heading  a key of Fonts::HEADINGS

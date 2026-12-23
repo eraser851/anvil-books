@@ -107,12 +107,14 @@ class NoInlineCodeTest extends TestCase
     #[DataProvider('pages')]
     public function test_rendered_pages_are_clean_in_every_palette_and_mode(string $address): void
     {
-        $palettes = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'contrast'];
+        $palettes = ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen', 'contrast'];
 
         foreach ($palettes as $palette) {
             foreach (['light', 'dark', 'system'] as $mode) {
                 $html = $this->withUnencryptedCookies(['anvil_palette' => $palette, 'anvil_theme' => $mode])->get($address)->getContent();
 
+                // The theme asked for is the one drawn: a theme that is not offered would fall back to the default.
+                $this->assertMatchesRegularExpression('/<html[^>]*\sdata-palette="'.$palette.'"/', $html, "{$address} {$palette} {$mode}");
                 $this->assertStrictMarkup($html, "{$address} {$palette} {$mode}");
             }
         }

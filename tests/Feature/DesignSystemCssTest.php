@@ -310,6 +310,16 @@ class DesignSystemCssTest extends TestCase
         $this->assertNull(Palettes::startingPoint('nonsense'));
     }
 
+    public function test_the_browser_test_opens_every_theme(): void
+    {
+        $script = (string) file_get_contents(base_path('tests/browser/accessibility.cjs'));
+
+        $this->assertSame(1, preg_match('/^const ALL_THEMES = \[([^\]]+)\];$/m', $script, $list));
+        preg_match_all("/'([a-z0-9-]+)'/", $list[1], $themes);
+
+        $this->assertSame([...Palettes::shipped(), Palettes::CUSTOM], $themes[1]);
+    }
+
     /**
      * @param  list<string>  $values
      * @return list<string>

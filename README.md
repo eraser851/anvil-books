@@ -10,6 +10,40 @@ Anvil Books is not affiliated with any other product or company named Anvil.
 >
 > Version numbers will start at 0.1.0, and everything before 1.0 is pre-release: it may change without notice.
 
+These pictures are of Larkspur Piano Service, the made-up business of the project's tests, in the Harbor theme, with the clock held at July 31, 2027. They were taken on December 22, 2026. Every customer, vendor and amount in them is invented.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/books-home-dark-desktop.png">
+  <img src="docs/images/books-home-light-desktop.png" width="820" alt="Home on July 31, 2027: $1,113.36 owed to the business, $1,263.36 overdue and $150.00 of credits; $2,042.19 out this month and $1,450.45 last month; the books closed through June 30, 2027, nine entries dated July, $4,897.65 in checking and $125.00 owed on the credit card, above a list of the most overdue invoices.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/books-invoice-dark-desktop.png">
+  <img src="docs/images/books-invoice-light-desktop.png" width="820" alt="Invoice INV-1046 to Hollis Academy of Music, issued February 10, 2027 and overdue: six piano tunings at $165.00 and four hammer felts at $18.75, no sales tax because the customer is tax-exempt, a total of $1,065.00, and $415.00 still open.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/books-expenses-dark-desktop.png">
+  <img src="docs/images/books-expenses-light-desktop.png" width="820" alt="Expenses for May 2027, ten documents with one void: each with its date, vendor, the account it was paid from, the account it was for, its receipt and its amount, from $12.00 of bank fees to an owner's draw of $2,000.00. A void of $48.00 is crossed out and a vendor's refund is minus $69.60.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/books-expenses-dark-phone.png">
+  <img src="docs/images/books-expenses-light-phone.png" width="300" alt="The same expenses on a phone: each document is a short labelled list of its date, vendor, accounts, receipt and amount, with the void of $48.00 crossed out.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/books-sales-tax-dark-desktop.png">
+  <img src="docs/images/books-sales-tax-light-desktop.png" width="820" alt="Sales tax for April to June 2027 at 8.25%: $61.00 of taxable sales, $20.00 of exempt sales and $1,485.00 of non-taxable sales, $5.04 of sales tax charged, and the same figures month by month.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/books-income-statement-dark-desktop.png">
+  <img src="docs/images/books-income-statement-light-desktop.png" width="820" alt="The income statement for January to March 2027: $3,285.60 of income from tuning, repairs and parts, $850.00 of workshop rent, and a net income of $2,435.60.">
+</picture>
+
+That is one theme of twelve: [branding and themes](docs/branding-theming.md#four-of-the-themes) shows the same page in four others.
+
 ## What it is meant to do
 
 All of this is planned. The ledger (the double-entry accounting below), invoicing and expenses are built and unreleased; the rest is not built or verified.

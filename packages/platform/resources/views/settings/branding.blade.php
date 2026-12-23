@@ -152,7 +152,7 @@
                                aria-describedby="accent-help @error('accent') accent-error @enderror"
                                @error('accent') aria-invalid="true" @enderror>
                     </div>
-                    <p class="help" id="accent-help">The color a person's own Custom theme starts from in Appearance. It does not change the eight ready-made themes. Leave the box empty to use the default, {{ $defaultAccent }}. A color that is too light to read as links and buttons on a white page is not accepted; the message names the closest one that works.</p>
+                    <p class="help" id="accent-help">The color a person's own Custom theme starts from in Appearance. It does not change the twelve ready-made themes. Leave the box empty to use the default, {{ $defaultAccent }}. A color that is too light to read as links and buttons on a white page is not accepted; the message names the closest one that works.</p>
                     @error('accent')
                         <p class="error" id="accent-error">{{ $message }}</p>
                     @enderror

@@ -11,10 +11,10 @@ class AnvilConfigTest extends TestCase
         $this->assertContains(config('anvil.palette'), config('anvil.palettes'));
     }
 
-    public function test_there_are_eight_palettes(): void
+    public function test_there_are_twelve_palettes(): void
     {
         $this->assertSame(
-            ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon'],
+            ['harbor', 'fern', 'clay', 'glacier', 'orchid', 'volt', 'saffron', 'lagoon', 'claret', 'pewter', 'lichen', 'linen'],
             config('anvil.palettes')
         );
     }

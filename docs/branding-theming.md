@@ -35,7 +35,7 @@ Where it shows: beside the product name at the top of the rail, and on the pages
 
 ### Accent color
 
-A color picker, with the hex value beside it. This is the install's own accent: the color a person's first Custom theme starts from in Settings > Appearance. It does not change the eight ready-made themes, and a Custom theme someone has already saved keeps its own colors.
+A color picker, with the hex value beside it. This is the install's own accent: the color a person's first Custom theme starts from in Settings > Appearance. It does not change the twelve ready-made themes, and a Custom theme someone has already saved keeps its own colors.
 
 - It must be a hex color such as `#1d5fbf`. Three digits are accepted and written out in full.
 - It is checked with the same contrast rules as the Custom theme (see below). A color that is too light to read as links and buttons on a white page is refused, and the message names the closest color that works, for example "The closest color that does is #776d04." Needing a lighter color in dark mode is normal for any brand color and does not count against it.
@@ -65,7 +65,7 @@ A choice made in the app is more specific than a default in the environment file
 Open it from Settings, then "Appearance". It has two parts: **Just for you**, kept in cookies in your own browser, and **For everyone**, which only the owner can change. A person's own choices win in the browser where they made them; anyone who has not made any sees the look for everyone, and so do the sign-in and setup pages.
 
 - **Light, dark or follow the device.**
-- **Eight ready-made themes,** each in a light and a dark version: Harbor, Fern, Clay, Glacier, Orchid, Volt, Saffron and Lagoon. **High contrast** is a separate accessibility choice and is not one of the eight.
+- **Twelve ready-made themes,** each in a light and a dark version: Harbor, Fern, Clay, Glacier, Orchid, Volt, Saffron, Lagoon, Claret, Pewter, Lichen and Linen. **High contrast** is a separate accessibility choice and is not one of the twelve.
 - **An accent never looks like a warning.** Each theme's accent (links, the main button, the current marker) is kept clearly apart from that theme's danger, warning and success colors: at least 30 degrees of hue from each, checked by `php artisan anvil:contrast`. Five themes changed their accent for this in November 2026, and kept everything else: Lagoon's is sea blue (it was coral, beside its red), Saffron's indigo (it was gold, beside its amber), Clay's deep teal (it was terracotta, beside its red), Fern's spruce, a blue-green (it was a forest green, beside its green; Fern keeps its green sidebar, cream paper and headings), and Volt's, in light mode, black with lime words on it (it was a green, beside its green). One theme is allowed to be nearer, and the command says so each time it runs: Volt in dark mode keeps its electric lime.
 - **Two dark-only presets: Terminal** (deep blue-black with a periwinkle accent; numbers, table headings, labels and tags in a monospaced font; the tags without the labels' extra letter-spacing) **and Hearth** (warm charcoal with an amber accent). Choosing one switches the mode off, and says why; your own mode comes back when you choose another theme, Custom included. No product opens in either by default.
 - **One tag style in every theme.** A status (such as "Paid", "Due soon" or "Failed") and a pill (such as "Owner only" or "Default") share one look: the words as written, in sentence case, at 0.8rem and weight 600, with 2 px by 8 px of padding. Only their colors come from the theme.
@@ -78,6 +78,26 @@ Open it from Settings, then "Appearance". It has two parts: **Just for you**, ke
 - **The top line's buttons and this page stay in step.** Changing the theme or the mode with the buttons at the top of the page while this page is open changes the form too, so Save never puts an older choice back.
 - **"Use the look for everyone"** clears your own choices in this browser. It is a button that posts a form, with the page's token; opening its address does nothing.
 - **Custom colors are served as a normal stylesheet** (`/appearance/custom.css`, and `/appearance/everyone.css` for the look for everyone), so the strict Content Security Policy needs no exception. There are no inline styles or scripts anywhere.
+
+### Four of the themes
+
+The same page, Home, of the made-up business of the project's tests, in light mode, in the four themes added in December 2026. Each has a dark version too.
+
+**Claret.** Burgundy on a blush page, with a wine-dark sidebar and serif headings. Its danger color is an orange-red, so a burgundy button is never read as a warning.
+
+<img src="images/books-theme-claret-light-desktop.png" width="820" alt="Home in Claret, light: a blush page with white-pink cards, a wine-dark sidebar, a burgundy New expense button, burgundy links and serif headings.">
+
+**Pewter.** Silver, graphite and near-black, with sharp corners. Only the state colors (such as paid, due and overdue) have any color, so they stand out; links are told from other text by their underline.
+
+<img src="images/books-theme-pewter-light-desktop.png" width="820" alt="Home in Pewter, light: a pale silver page with white cards, a near-black sidebar, a graphite New expense button and grey underlined links.">
+
+**Lichen.** Olive green on warm ivory, with a pale sage sidebar and rounded corners.
+
+<img src="images/books-theme-lichen-light-desktop.png" width="820" alt="Home in Lichen, light: an ivory page with cream cards, a pale sage sidebar with dark text, an olive New expense button and olive links.">
+
+**Linen.** Undyed cloth and warm brown ink, with a flax sidebar and serif headings. Denim blue is the one accent.
+
+<img src="images/books-theme-linen-light-desktop.png" width="820" alt="Home in Linen, light: a linen-colored page with cream cards, a flax sidebar with dark text, a denim blue New expense button, denim links and serif headings.">
 
 ## On a phone
 

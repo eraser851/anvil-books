@@ -153,6 +153,17 @@ class AccentApartTest extends TestCase
         $this->assertStringContainsString('Accent apart', $output);
         $this->assertMatchesRegularExpression('/\|\s*Lagoon\s*\|\s*light\s*\|.*\|\s*83° \(success\)\s*\|/', $output);
         $this->assertMatchesRegularExpression('/\|\s*Volt\s*\|\s*light\s*\|.*\|\s*no hue\s*\|/', $output);
+
+        // The four themes of December 2026: Claret's danger is an orange-red, clear of its burgundy, and Pewter's grey has no hue.
+        foreach ([
+            'Claret' => ['33° (danger)', '38° (danger)'],
+            'Pewter' => ['no hue', 'no hue'],
+            'Lichen' => ['43° (success)', '37° (warning)'],
+            'Linen' => ['85° (success)', '87° (success)'],
+        ] as $name => [$light, $dark]) {
+            $this->assertMatchesRegularExpression('/\|\s*'.$name.'\s*\|\s*light\s*\|.*\|\s*'.preg_quote($light, '/').'\s*\|/', $output, "{$name} light");
+            $this->assertMatchesRegularExpression('/\|\s*'.$name.'\s*\|\s*dark\s*\|.*\|\s*'.preg_quote($dark, '/').'\s*\|/', $output, "{$name} dark");
+        }
     }
 
     /** @return array<string, array{string, string, array<string, string>, string}> */
