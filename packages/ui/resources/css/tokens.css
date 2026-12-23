@@ -1087,7 +1087,7 @@
 }
 [data-palette="lichen"][data-theme="dark"] {
   --accent-100: #212319;
-  --accent-200: #2d2f23;
+  --accent-200: #36382c;
   --accent-300: #3f4231;
   --accent-400: #575b44;
   --accent-500: #73785c;
@@ -1117,7 +1117,7 @@
 }
 [data-palette="linen"][data-theme="dark"] {
   --accent-100: #19232c;
-  --accent-200: #232f3b;
+  --accent-200: #2d3946;
   --accent-300: #304251;
   --accent-400: #435b70;
   --accent-500: #5b7892;

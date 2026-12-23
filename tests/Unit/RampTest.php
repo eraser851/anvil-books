@@ -75,6 +75,19 @@ class RampTest extends TestCase
         }
     }
 
+    /** Lichen's and Linen's dark cards are lighter than the others', and step 200 stood 1.08:1 from them. */
+    #[DataProvider('palettes')]
+    public function test_in_dark_mode_the_tint_under_the_pointer_can_be_told_from_the_card(string $key): void
+    {
+        $tokens = TokensCss::palettes()[$key]['dark'];
+
+        $this->assertTrue(
+            Contrast::meets($tokens['accent-200'], $tokens['paper'], Ramp::TINT_ON_CARD),
+            "{$key} dark: --accent-200 is ".round(Contrast::ratio($tokens['accent-200'], $tokens['paper']), 3).':1 from the card',
+        );
+        $this->assertTrue(Contrast::meets($tokens['ink'], $tokens['accent-200'], 4.5), "{$key} dark: body text on --accent-200");
+    }
+
     public function test_the_ramp_in_tokens_css_is_up_to_date(): void
     {
         $this->artisan('anvil:ramp', ['--check' => true])

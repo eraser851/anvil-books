@@ -10,7 +10,8 @@ namespace Anvil\Ui;
  *
  *   100  the tint behind selected rows: body text at 7:1, secondary text and
  *        links at 4.5:1 on it;
- *   200  the tint under the pointer: body text at 4.5:1 on it;
+ *   200  the tint under the pointer: body text at 4.5:1 on it, and in dark mode
+ *        TINT_ON_CARD from the card, so the row can be told from the others;
  *   700  indicators (meters, chart lines, a current marker): 3:1 on the page
  *        and the card;
  *   800  the focus outline (--focus) and accent text: 4.5:1 on the page and the
@@ -61,6 +62,9 @@ final class Ramp
 
     /** The smallest lightness gap kept between neighbouring steps after a step moves. */
     public const MIN_GAP = 0.03;
+
+    /** In dark mode, how far step 200 stands from the card at least (a contrast ratio); every theme but Lichen and Linen already did. */
+    public const TINT_ON_CARD = 1.23;
 
     /** The tokens this class adds to a theme, in the order they are written. */
     public const TOKENS = [
@@ -159,6 +163,15 @@ final class Ramp
 
         $tint(0, [['ink', 7.0], ['muted', 4.5], ['accent', 4.5]]);
         $tint(1, [['ink', 4.5]]);
+
+        // 200 in dark mode: away from the page until it can be told from the card, never past the text on it.
+        if ($mode === 'dark') {
+            $steps[1] = ThemeDeriver::seekColor(
+                $steps[1],
+                $away,
+                static fn (string $c, float $m): bool => Contrast::meets($c, $tokens['paper'], self::TINT_ON_CARD) || ! Contrast::meets($tokens['ink'], $c, 4.6),
+            );
+        }
 
         // 700 to 900: away from the page until they pass on the page, the card and the tints.
         $deep = static function (int $i, array $rules) use (&$steps, $all, $away, $anchor): void {
