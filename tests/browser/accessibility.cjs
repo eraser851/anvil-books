@@ -930,12 +930,21 @@ function summarise(meta) {
 
 (async () => {
   const startedAt = new Date();
-  const app = await App.start({ count: WORKERS, port: PORT });
+  const wantsInvoicing = !PAGES || PAGES.some((p) => p.startsWith(INVOICING_PREFIX) || INVOICING_PREFIX.startsWith(p));
+  const wantsExpenses = !PAGES || PAGES.some((p) => p.startsWith(EXPENSES_PREFIX) || EXPENSES_PREFIX.startsWith(p));
+  let app = null;
   let browser;
   let invoicingApp = null;
   let expensesApp = null;
   let exitCode = 1;
   try {
+    // Every install's servers start here, before the browser opens, so each port is taken while
+    // nothing of this run is connected yet. Started only when its pages were reached, the third
+    // install found its first port in use 25 minutes into a run on GitHub (December 23, 2026): the
+    // ports are among those Linux gives to outgoing connections, and the run had many open by then.
+    app = await App.start({ count: WORKERS, port: PORT });
+    if (wantsInvoicing) invoicingApp = await App.start({ count: WORKERS, port: PORT + WORKERS, today: INVOICING_TODAY });
+    if (wantsExpenses) expensesApp = await App.start({ count: WORKERS, port: PORT + 2 * WORKERS, today: EXPENSES_TODAY });
     const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
     browser = await chromium.launch(process.env.ANVIL_CHROME ? { executablePath: process.env.ANVIL_CHROME } : { channel: 'chrome' });
     const workers = [];
@@ -944,8 +953,7 @@ function summarise(meta) {
     await Promise.all(workers.map((w) => worker(w, sync, app)));
 
     // Sales on the invoicing fixture, in a second throwaway app on the ports after the first's.
-    if (!PAGES || PAGES.some((p) => p.startsWith(INVOICING_PREFIX) || INVOICING_PREFIX.startsWith(p))) {
-      invoicingApp = await App.start({ count: WORKERS, port: PORT + WORKERS, today: INVOICING_TODAY });
+    if (invoicingApp) {
       const ids = JSON.parse(App.helper(invoicingApp.env, ['replay-invoicing'], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
       const invoicingCookie = App.helper(invoicingApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
       const invoicingWorkers = [];
@@ -954,8 +962,7 @@ function summarise(meta) {
     }
 
     // Expenses on the expenses fixture, in a third, on the ports after the second's.
-    if (!PAGES || PAGES.some((p) => p.startsWith(EXPENSES_PREFIX) || EXPENSES_PREFIX.startsWith(p))) {
-      expensesApp = await App.start({ count: WORKERS, port: PORT + 2 * WORKERS, today: EXPENSES_TODAY });
+    if (expensesApp) {
       const ids = JSON.parse(App.helper(expensesApp.env, ['replay-expenses'], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
       const expensesCookie = App.helper(expensesApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
       const expensesWorkers = [];
@@ -985,7 +992,7 @@ function summarise(meta) {
     exitCode = instances && !REPORT_ONLY ? 1 : 0;
   } finally {
     if (browser) await browser.close();
-    await App.stop({ ...app, keep: KEEP });
+    if (app) await App.stop({ ...app, keep: KEEP });
     if (invoicingApp) await App.stop({ ...invoicingApp, keep: KEEP });
     if (expensesApp) await App.stop({ ...expensesApp, keep: KEEP });
     if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp].filter(Boolean).map((a) => a.data).join(', ')}`);
