@@ -8,6 +8,9 @@
 # Shell scripts must stay LF, or they fail on Linux.
 *.sh text eol=lf
 
+# Statement files as banks write them: their own line ends and encodings are what the tests read.
+tests/Support/Statements/files/** -text
+
 # Binary files: never convert line endings, never show text diffs.
 *.png binary
 *.jpg binary

@@ -1,0 +1,3 @@
+<!DOCTYPE html>
+<html><head><title>Sign in to Online Banking</title></head>
+<body><form action="/login" method="post"><p>Your session has ended. Please sign in again.</p></form></body></html>

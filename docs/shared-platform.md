@@ -39,7 +39,7 @@ The desktop build reads the same file (`packages/platform/desktop/product.php`, 
 |---|---|---|
 | `packages/core` | `Anvil\Core` | The product definition and the version file, the shared clock (below), the schema fingerprint, the guard packs, and money (`Money`, `Currency` and `AmountParser`: whole minor units, exact arithmetic with brick/math). The ledger itself is Books' own, in its `app/`. |
 | `packages/ui` | `Anvil\Ui`, views `anvil-ui::…` | The design system: the tokens, shell and component stylesheets (`resources/css`), the fonts, the twelve palettes and the Custom theme, contrast checks, the theme scripts (`resources/js`), the page layouts (`anvil-ui::layouts.base`, `.app`, `.plain`), the `<x-anvil-ui::field>` component, Settings › Appearance, the Custom theme's stylesheet and `anvil:contrast`. |
-| `packages/platform` | `Anvil\Platform`, views `anvil-platform::…` | The setup wizard (with import and restore instead of an owner), signing in and out, Settings › Branding, Export, Backups and Updates, encrypted backups with key files (and the application's secrets, sealed inside them), retention, the schedule and the catch-up, export and import, PDF documents (with dompdf), the updater, the desktop scheduler (`anvil:scheduler`), the health check at `/up`, the secure headers, the data folder and its settings, the other `anvil:` commands (setup code, schema fingerprint, guard packs), the branding script, and the desktop build (`desktop/`: the launcher, the runner, the portable packages and the desktop trial). |
+| `packages/platform` | `Anvil\Platform`, views `anvil-platform::…` | The setup wizard (with import and restore instead of an owner), signing in and out, Settings › Branding, Export, Backups and Updates, encrypted backups with key files (and the application's secrets, sealed inside them), retention, the schedule and the catch-up, export and import, PDF documents (with dompdf), the readers of bank statement files, the updater, the desktop scheduler (`anvil:scheduler`), the health check at `/up`, the secure headers, the data folder and its settings, the other `anvil:` commands (setup code, schema fingerprint, guard packs), the branding script, and the desktop build (`desktop/`: the launcher, the runner, the portable packages and the desktop trial). |
 
 Each package has a service provider (`Anvil\Ui\UiServiceProvider`, `Anvil\Platform\PlatformServiceProvider`) that registers its configuration defaults (`config/anvil.php` of the package, merged under `anvil`), its views, its routes (`routes/web.php` of the package, in the `web` group), its commands, its rate limits, its gates and its schedule entries. An application can replace any view by putting a file of the same name under `resources/views/vendor/anvil-ui/` or `resources/views/vendor/anvil-platform/` (Laravel's own rule). There are no translation files yet: the text is English, in the views and classes.
 
@@ -79,6 +79,41 @@ A product that keeps files besides its tables (Keep's receipts) registers a **st
 - **What a file is, which rows use it, when it may be deleted** (a file no row uses), the types it accepts and any re-encoding are the product's own. The platform only keeps bytes and carries them.
 - An export and a backup carry every file of every registered store, and an import or a restore puts each back and checks it against its name (see [stored files](backup-restore.md#stored-files)). An install refuses an archive with files of a store it does not register.
 - Books registers two: `documents`, for issued invoices' and credit notes' PDFs (see [databases](databases.md#invoicings-tables)), and `receipts`, for the files kept with expenses and transfers (see [databases](databases.md#expenses-tables)); the platform's own tests register one that exists only in the tests.
+
+## Statement files
+
+`Anvil\Platform\Statements` reads the statement files banks give: OFX and QFX, in the tag form (OFX 1.x) and the XML form (OFX 2.x), and CSV. It only reads. It takes the file's bytes and gives back what the bank wrote, or the reason it cannot be read; it asks nothing of the database, the clock, the session or the disk, and stores nothing. **Nothing in Books uses it yet**: importing, finding duplicates, matching and reconciling are later steps.
+
+```php
+$result = (new StatementReader)->read($bytes, new ReadLimits(maxBytes: 5242880, maxLines: 20000), 'USD', $answers);
+```
+
+The third argument is the currency for a file that names none. The fourth is a person's answers about a CSV file's columns, or null. The result is one of two:
+
+- A **`StatementRefusal`**: `reason` (one of its constants, all in `StatementRefusal::REASONS`), and, where they apply, `fileLine` (the file's own line, from 1, the column names counted), `number` (which transaction, in an OFX file), `text` (what could not be read, at most 60 bytes), `limit` and `csv` (how the columns were taken). `sentence()` says it in plain words that name no product and never repeat `text`. A caller that shows `text` escapes it: it comes from the file.
+- A **`StatementFile`**: `format` (`csv`, `ofx` or `qfx`), `encoding`, the bank's name and id where given, `statements`, `leftOut` and, for a CSV file, `csv`. Each `AccountStatement` has its `kind` (`bank` or `card`; null for CSV), its `account` (bank id, account number and type as written), `currency`, the stated period, the bank's balance and its date, `signsLookReversed`, and its `lines`. A `StatementLine` has its number, its line in the file, its date, its signed amount in the currency's smallest unit, description, memo, check number, the bank's own id, its type and, for CSV, the balance beside it.
+
+What it promises:
+
+- **The content decides what a file is**, never its name.
+- **Encodings.** UTF-8 with or without its mark, UTF-16 with its mark, and Windows-1252. The encoding an OFX header or XML declaration names is taken at its word, but for one case banks produce: a header that says Windows-1252 over text that is valid UTF-8 is read as UTF-8. Any other is refused, by name where the file gives one.
+- **Every line or none.** A date or an amount that cannot be read refuses the file and names the line. So does an OFX file that stops before its end, or whose tags are broken where a line could be lost.
+- **As the bank wrote it.** A date is the day in the file: the first eight digits of an OFX posted date, with no time zone applied. Signs are not turned. An empty description stays empty, and an id used twice comes back twice.
+- **No guess where a file reads two ways.** Dates that fit both month first and day first, a decimal mark that could be either, or two columns that could be the amount are named in `csv->asks`; `needsAnswers()` is then true and there are no lines. With a point as the decimal mark, `12.345` is refused in a currency with cents, never read as thousands.
+- **A CSV balance** is only from a balance column, on the line with the latest date. Where the file does not show which line of that day is the last, there is none.
+- **Bad files are safe.** No file makes it throw, warn or run on. The largest file it is meant for (5 MB, 20,000 lines) is read in about a second, within PHP's usual 128 MB of memory.
+
+What the caller must do:
+
+- Set the limits, and refuse a currency that is not its own: the reader returns the currency, on the statement and on a line that has another.
+- Hash the account number and keep only `lastFour()` in the clear. The reader returns the whole number and keeps nothing.
+- Set the kind and the account against the account the person chose. An OFX file can hold several statements, more than one of the same account included.
+- Ask when `needsAnswers()` is true: show `csv->firstRows` and `csv->columns` (the guess), and read the same bytes again with a complete `CsvAnswers`. `CsvAnswers::toArray()` and `fromArray()` are for keeping them; kept answers are used only under the same headings in the same order, and `csv->answered` says whether they were.
+- Ask when `signsLookReversed` is true (every line the bank calls a debit is above zero).
+- Say what `leftOut` counts: investment accounts, statements the bank marked as failed, pending lines, and balances that could not be read.
+- Decide about a line of zero, a repeated or missing bank id, a line that takes back or replaces an earlier one (`correction` and `correctsId`), and long texts: the reader sets no length.
+
+A CSV file whose amounts have no sign, with the words "debit" and "credit" in a column of their own, is not understood: the amounts come back as written, all above zero.
 
 ## Secrets in a backup
 
@@ -165,7 +200,7 @@ Its own features (for Books: the ledger, its setup steps and Settings › Genera
 
 ## The tests
 
-Books' suite is the proof of the shared code: every change to `packages/` passes it on SQLite, MySQL and MariaDB, with the forbidden-content scan and the desktop trial, before Keep takes a copy. The tests stay in `tests/` because they exercise the platform through Books (its routes, its user model, its product definition). `tests/Unit/ProductDefinitionTest.php` and `tests/Feature/Install/SetupStepsTest.php` also run the platform as another product would: with only the platform's setup step and its own words.
+Books' suite is the proof of the shared code: every change to `packages/` passes it on SQLite, MySQL and MariaDB, with the forbidden-content scan and the desktop trial, before Keep takes a copy. The tests stay in `tests/` because they exercise the platform through Books (its routes, its user model, its product definition). `tests/Unit/ProductDefinitionTest.php` and `tests/Feature/Install/SetupStepsTest.php` also run the platform as another product would: with only the platform's setup step and its own words. The statement readers have plain tests in `tests/Unit/Statements`, which need no application, with sample files in `tests/Support/Statements/files` (invented banks and shops, kept byte for byte by `.gitattributes`). They also read every file of the bank fixture, `tests/Support/LarkspurBank`. One test damages the samples 2,000 times from a fixed seed; `ANVIL_STATEMENTS_SEED` and `ANVIL_STATEMENTS_TRIES` run other damage or more of it (50,000 take about 20 seconds), with `php artisan test --filter DamagedStatementFilesTest`. No workflow sets them yet.
 
 ## Taking the platform into another application
 
