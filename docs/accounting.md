@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Bills, bank statements and tax returns are not built.
+Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Of bank statements only the first piece is built, the [bank start](#the-bank-start), and it has no page yet. Bills, bank statement import and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -123,6 +123,24 @@ If a check fails the page says which and why, and links to what to fix. **Reopen
 - **Carried-in items** (from Settings › Invoicing): the invoices and credits from before the start date that are still open, entered one by one with their old number, dates and what is still owed, so they can be paid and aged. They post nothing (the opening balances already hold them) and are never changed. The page checks, customer by customer, that the carried-in invoices less the carried-in credits equal what receivables hold for them on the day before the start, and shows the difference until it is zero.
 - **About** has the ledger check: its last result, the entries and the whole ledger's debits and credits it read, and "Check the ledger now". The button keeps each result as a line of the activity history, and About and the reports show the newest one, and Home does too when the card does not have its place. On a server, `php artisan anvil:ledger:check` runs the same check; the command only reads and keeps nothing, so its result is not shown on the pages. Run one or the other after restoring a backup: see [backup and restore](backup-restore.md#checking-the-ledger-after-a-restore).
 
+## The bank start
+
+**There is no page for this yet.** It is a service in the code (`App\Banking\BankStarts`), tested, and nothing in the app uses it until bank statements can be imported.
+
+A bank start says from which day Anvil Books compares a bank or card account with the bank, and what the bank's balance was on that day. Without one there would be no way to tell which of your earlier entries the bank has already shown. It posts nothing and changes no balance. Each account has its own.
+
+You give three things: the **date**, the **bank's balance** on it (for a card, what is owed), and what was **outstanding**: what is in your books by that day but not yet in the bank, such as a check nobody has cashed.
+
+- **The check.** The books' balance on the date, less what was outstanding, must be the bank's balance to the cent. A check not cashed is money out, a minus, so taking it away raises the figure: $4,897.65 in the books and a check of $850.00 outstanding make a bank balance of $5,747.65. If the two differ, the start is refused and the difference is said: "The bank's balance is $0.01 more than it comes to: 4,897.65 in the books and 850.00 outstanding make 5,747.65. Look for a balance read a day early or late, or a check or deposit not ticked."
+- **Outstanding items** are ticked among the account's own lines up to the date.
+- **Old items** are typed: a check or deposit from before your books began, which is inside the opening balance and so has no line of its own. Each has its date (on or before the day the books start), an amount (a minus for a check) and, if you like, its number.
+- **What is settled.** Every other line of the account that was in the books when the start was given, and is dated on or before it, is settled: the bank had it, and it is never asked about again. A line dated later is not settled. Neither is one you post later with an earlier date: it shows as outstanding, so it can't slip by unseen.
+- **Taking it off.** A wrong start is taken off, with a reason if you like, and another given. That is refused while a bank line of the account is matched or one of its statements is reconciled. The start and its removal both stay in the records.
+
+It is refused when the account is not a bank or card account, is retired, or has a start already; when the date is after today or before the books start; when the balance can't be read; when something ticked is not on the account by that date; when an old item has no date or amount, or is dated after the books start; and with more than 1,000 outstanding items. A start may be dated in closed books, since it posts nothing. The same form sent twice gives one start.
+
+`php artisan anvil:ledger:check` works out every bank start again from the entries, and names one that no longer agrees.
+
 ## The rules, and what is refused
 
 Each refusal writes nothing and says what to do. In the words the pages use:
@@ -185,7 +203,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank statement import, bank feeds or statement matching, tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank statement import, bank feeds or statement matching (the [bank start](#the-bank-start) is built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.

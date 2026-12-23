@@ -451,6 +451,32 @@ final class Reasons
     /** A copy asks to keep a receipt its voided expense no longer has, or one whose stored file is missing or changed. */
     public const RECEIPT_NOT_AVAILABLE = 'receipt_not_available';
 
+    // Bank starts (the bank import plan's order step 6).
+
+    /** The books' balance on the start date, less the outstanding items, is not the bank's balance. (The fixture's name.) */
+    public const START_DOES_NOT_AGREE = 'start_does_not_agree';
+
+    /** The account has a bank start that stands. */
+    public const BANK_START_STANDS = 'bank_start_stands';
+
+    /** A bank start is dated after today: the bank's balance then is not known yet. */
+    public const START_DATE_IN_FUTURE = 'start_date_in_future';
+
+    /** A line ticked as outstanding is not one of the account's own up to the start date. */
+    public const NOT_A_MONEY_LINE = 'not_a_money_line';
+
+    /** An old item has no date that can be read, or one after the books or the bank start began. */
+    public const OLD_ITEM_DATE = 'old_item_date';
+
+    /** More outstanding items than a bank start may have (App\Banking\BankStarts::ITEMS_LIMIT). */
+    public const TOO_MANY_START_ITEMS = 'too_many_start_items';
+
+    /** A bank start is taken off while a match on the account stands. */
+    public const BANK_START_HAS_MATCH = 'bank_start_has_match';
+
+    /** A bank start is taken off while a finished statement of the account stands. */
+    public const BANK_START_RECONCILED = 'bank_start_reconciled';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -593,6 +619,14 @@ final class Reasons
         self::RECEIPT_NO_DOCUMENT => 'The expense or transfer the receipt is for does not exist.',
         self::RECEIPT_ALREADY_REMOVED => 'The receipt was removed already.',
         self::RECEIPT_NOT_AVAILABLE => 'A receipt chosen for the copy can\'t be kept with it.',
+        self::START_DOES_NOT_AGREE => 'The books\' balance on the start date, less what was outstanding, is not the bank\'s balance.',
+        self::BANK_START_STANDS => 'The account has a bank start already. Take it off first, then give another.',
+        self::START_DATE_IN_FUTURE => 'The start date is after today. Give a day whose balance the bank has already stated.',
+        self::NOT_A_MONEY_LINE => 'Something ticked as outstanding is not on this account up to the start date.',
+        self::OLD_ITEM_DATE => 'An old item needs the date it was written, on or before the day the books start.',
+        self::TOO_MANY_START_ITEMS => 'A bank start has at most 1,000 outstanding items.',
+        self::BANK_START_HAS_MATCH => 'A bank line of the account is matched. Take its matches off first, then the start.',
+        self::BANK_START_RECONCILED => 'A statement of the account is reconciled. Undo its statements first, then take off the start.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

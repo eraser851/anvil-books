@@ -219,4 +219,14 @@ final class Action
 
     /** A vendor's default account changed. The subject is the contact. */
     public const VENDOR_CHANGED = 'vendor.changed';
+
+    // The bank's side (the bank import plan's order step 6).
+
+    public const SUBJECT_BANK_START = 'bank_start';
+
+    /** A bank start was given for an account. The values hold the account, the date, both balances, the last entry then, and what was outstanding. Nothing posts. */
+    public const BANK_START_GIVEN = 'bank_start.given';
+
+    /** A bank start was taken off. The values hold the account, the date and the reason. */
+    public const BANK_START_TAKEN_OFF = 'bank_start.taken_off';
 }

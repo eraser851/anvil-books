@@ -11,8 +11,10 @@ use App\Ledger\InsertOnlyTables;
  * of ledger_entries or ledger_lines (a posted entry is corrected by a new entry
  * that reverses it), the lock changes and the activity history are only ever
  * added to, and so are invoicing's issued documents (invoices, credit notes,
- * payments, refunds, write-offs, applications and voids, and their lines) and
- * expenses (with their lines, transfers, receipts and receipts' removals).
+ * payments, refunds, write-offs, applications and voids, and their lines),
+ * expenses (with their lines, transfers, receipts and receipts' removals) and
+ * the bank's side (bank starts, imports with their bank lines, matches,
+ * finished statements and deposits, with their lines and their removals).
  * The models of those tables refuse it (App\Models\Concerns\InsertOnly),
  * but a query written with DB::table() does not go through a model. This script
  * refuses, anywhere in the code (the tables and models named below are those of
@@ -27,8 +29,10 @@ use App\Ledger\InsertOnlyTables;
  *     (LedgerEntry, LedgerLine, LockChange, HistoryEntry, Invoice, InvoiceLine,
  *     CreditNote, CreditNoteLine, CustomerPayment, CustomerRefund, WriteOff,
  *     InvoiceApplication, DocumentVoid, CreditApplication, RefundDraw, Expense,
- *     ExpenseLine, Transfer, Receipt, ReceiptRemoval), and the model calls
- *     that change or delete: ::destroy(), ->updateQuietly(), ->deleteQuietly(),
+ *     ExpenseLine, Transfer, Receipt, ReceiptRemoval, BankStart, BankStartItem,
+ *     BankStartRemoval, BankImport, BankImportRemoval, BankLine, BankMatch,
+ *     BankMatchLine, BankMatchRemoval, Reconciliation, ReconciliationUndo,
+ *     Deposit, DepositLine), and the model calls that change or delete: ::destroy(), ->updateQuietly(), ->deleteQuietly(),
  *     ->forceDeleteQuietly();
  *   - SQL in a string that does it: "UPDATE ledger_entries", "DELETE FROM
  *     ledger_lines", "TRUNCATE lock_changes", "REPLACE INTO activity_history".

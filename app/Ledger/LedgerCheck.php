@@ -3,6 +3,7 @@
 namespace App\Ledger;
 
 use Anvil\Core\Money;
+use App\Banking\BankCheck;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,7 +22,9 @@ use Illuminate\Support\Facades\DB;
  *  - no entry dated on or before the lock date was posted while that lock was
  *    in force, by the history of lock changes (posted_into_closed_books);
  *  - every reversal mirrors its original, line for line, and is not dated
- *    before it (reversal_mismatch).
+ *    before it (reversal_mismatch);
+ *  - every bank start that stands holds to the cent, by its own check
+ *    (App\Banking\BankCheck, whose faults are among these).
  *
  * It only reads. It is evidence, not a lock.
  */
@@ -41,7 +44,7 @@ final class LedgerCheck
 
     public const REVERSAL_MISMATCH = 'reversal_mismatch';
 
-    public function __construct(private readonly Sequences $sequences) {}
+    public function __construct(private readonly Sequences $sequences, private readonly BankCheck $bank) {}
 
     /** @return list<LedgerFault> none when the ledger is whole */
     public function run(): array
@@ -59,6 +62,7 @@ final class LedgerCheck
         array_push($faults, ...$this->chain($entries, $lines));
         array_push($faults, ...$this->lockHistory($entries));
         array_push($faults, ...$this->reversals($entries, $lines));
+        array_push($faults, ...$this->bank->run());
 
         return $faults;
     }

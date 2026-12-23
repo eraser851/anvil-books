@@ -98,6 +98,43 @@ class CheckLedgerWritesScriptTest extends TestCase
         $this->assertStringContainsString('FAIL: 10 changes or deletes of an insert-only table', $result->output());
     }
 
+    public function test_a_change_or_delete_of_each_of_the_thirteen_tables_of_the_banks_side_is_named(): void
+    {
+        $tables = [
+            'bank_starts' => 'BankStart',
+            'bank_start_items' => 'BankStartItem',
+            'bank_start_removals' => 'BankStartRemoval',
+            'bank_imports' => 'BankImport',
+            'bank_import_removals' => 'BankImportRemoval',
+            'bank_lines' => 'BankLine',
+            'bank_matches' => 'BankMatch',
+            'bank_match_lines' => 'BankMatchLine',
+            'bank_match_removals' => 'BankMatchRemoval',
+            'reconciliations' => 'Reconciliation',
+            'reconciliation_undos' => 'ReconciliationUndo',
+            'deposits' => 'Deposit',
+            'deposit_lines' => 'DepositLine',
+        ];
+        $lines = [];
+
+        foreach ($tables as $table => $model) {
+            $lines[] = "        DB::table('{$table}')->where('id', 1)->update(['id' => 2]);";
+            $lines[] = "        {$model}::query()->whereKey(1)->delete();";
+        }
+
+        $this->phpFile('app/Example.php', implode("\n", $lines));
+        $result = $this->script();
+        $this->assertSame(1, $result->exitCode(), $result->output().$result->errorOutput());
+        $line = 9;
+
+        foreach ($tables as $table => $model) {
+            $this->assertStringContainsString('app/Example.php:'.$line++.": update() on {$table},", $result->output());
+            $this->assertStringContainsString('app/Example.php:'.$line++.": delete() on {$model},", $result->output());
+        }
+
+        $this->assertStringContainsString('FAIL: 26 changes or deletes of an insert-only table', $result->output());
+    }
+
     public function test_a_statement_over_several_lines_is_read_whole_and_named_by_its_first_line(): void
     {
         $this->phpFile('app/Example.php', implode("\n", [

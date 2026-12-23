@@ -22,7 +22,8 @@ final class InsertOnlyTables
      * F14 puts the ledger's two tables in the pack; the invoicing plan's
      * section K puts its nine document tables there too, and its order step 9
      * the two settlement records that section D's apply-credit form and
-     * refunds need; the expenses plan's section N its five).
+     * refunds need; the expenses plan's section N its five; the bank import
+     * plan's section M its thirteen).
      *
      * @var array<string, array{model: string, guarded: bool}>
      */
@@ -49,6 +50,20 @@ final class InsertOnlyTables
         'transfers' => ['model' => 'Transfer', 'guarded' => true],
         'receipts' => ['model' => 'Receipt', 'guarded' => true],
         'receipt_removals' => ['model' => 'ReceiptRemoval', 'guarded' => true],
+        // The bank's side: where each account's bank lines start, the lines, what they are matched to, finished statements, and deposits.
+        'bank_starts' => ['model' => 'BankStart', 'guarded' => true],
+        'bank_start_items' => ['model' => 'BankStartItem', 'guarded' => true],
+        'bank_start_removals' => ['model' => 'BankStartRemoval', 'guarded' => true],
+        'bank_imports' => ['model' => 'BankImport', 'guarded' => true],
+        'bank_import_removals' => ['model' => 'BankImportRemoval', 'guarded' => true],
+        'bank_lines' => ['model' => 'BankLine', 'guarded' => true],
+        'bank_matches' => ['model' => 'BankMatch', 'guarded' => true],
+        'bank_match_lines' => ['model' => 'BankMatchLine', 'guarded' => true],
+        'bank_match_removals' => ['model' => 'BankMatchRemoval', 'guarded' => true],
+        'reconciliations' => ['model' => 'Reconciliation', 'guarded' => true],
+        'reconciliation_undos' => ['model' => 'ReconciliationUndo', 'guarded' => true],
+        'deposits' => ['model' => 'Deposit', 'guarded' => true],
+        'deposit_lines' => ['model' => 'DepositLine', 'guarded' => true],
     ];
 
     /** @return list<string> */

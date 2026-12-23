@@ -25,6 +25,7 @@
 |
 */
 
+use App\Banking\BankStarts;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
 use App\Expenses\Transfers;
@@ -40,6 +41,8 @@ use App\Ledger\Posting;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
+use App\Models\BankStart;
+use App\Models\BankStartRemoval;
 use App\Models\CreditNote;
 use App\Models\CustomerPayment;
 use App\Models\DocumentVoid;
@@ -120,6 +123,11 @@ $receipt = static fn (Receipt $receipt): array => [
     'created' => $receipt->wasRecentlyCreated,
 ];
 
+$bank = static fn (BankStart|BankStartRemoval $row): array => [
+    'id' => $row->id,
+    'created' => $row->wasRecentlyCreated,
+];
+
 fwrite(STDOUT, "READY\n");
 fflush(STDOUT);
 
@@ -153,6 +161,8 @@ try {
         'void_transfer' => $void(app(ExpenseVoids::class)->voidTransfer((int) $order['transfer'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'attach_receipt' => $receipt(app(Receipts::class)->attach(Expense::query()->findOrFail((int) $order['expense']), (string) $order['name'], (string) file_get_contents((string) $order['file']), (string) $order['key'])),
         'vendor_refund' => $expense(app(VendorRefunds::class)->record($order['fields'], (string) $order['key'])),
+        'bank_start' => $bank(app(BankStarts::class)->give($order['fields'], (string) $order['key'])),
+        'take_off_bank_start' => $bank(app(BankStarts::class)->takeOff((int) $order['start'], $order['reason'] ?? null)),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),
     };
 

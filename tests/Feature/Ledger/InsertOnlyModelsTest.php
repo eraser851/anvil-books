@@ -3,6 +3,15 @@
 namespace Tests\Feature\Ledger;
 
 use App\Ledger\InsertOnlyTables;
+use App\Models\BankImport;
+use App\Models\BankImportRemoval;
+use App\Models\BankLine;
+use App\Models\BankMatch;
+use App\Models\BankMatchLine;
+use App\Models\BankMatchRemoval;
+use App\Models\BankStart;
+use App\Models\BankStartItem;
+use App\Models\BankStartRemoval;
 use App\Models\Concerns\InsertOnly;
 use App\Models\Concerns\InsertOnlyException;
 use App\Models\CreditApplication;
@@ -10,6 +19,8 @@ use App\Models\CreditNote;
 use App\Models\CreditNoteLine;
 use App\Models\CustomerPayment;
 use App\Models\CustomerRefund;
+use App\Models\Deposit;
+use App\Models\DepositLine;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\ExpenseLine;
@@ -24,6 +35,8 @@ use App\Models\LedgerLine;
 use App\Models\LockChange;
 use App\Models\Receipt;
 use App\Models\ReceiptRemoval;
+use App\Models\Reconciliation;
+use App\Models\ReconciliationUndo;
 use App\Models\RefundDraw;
 use App\Models\Transfer;
 use App\Models\WriteOff;
@@ -32,6 +45,7 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\WritesBankRows;
 use Tests\Support\WritesExpenseRows;
 use Tests\Support\WritesInvoicingRows;
 use Tests\Support\WritesTheLarkspurLedger;
@@ -40,14 +54,15 @@ use Tests\TestCase;
 /**
  * The insert-only rule at the model level: a row of any table of the one
  * list (the ledger's, the lock changes, the history, invoicing's nine
- * document tables and its two settlement records, and the five tables of
- * expenses) can be added through its model and never changed or deleted,
+ * document tables and its two settlement records, the five tables of
+ * expenses, and the thirteen of the bank's side) can be added through its model and never changed or deleted,
  * whichever way Eloquent offers, events or no events. Every attempt throws
  * and leaves every row as it was.
  */
 class InsertOnlyModelsTest extends TestCase
 {
     use RunsOnEngines;
+    use WritesBankRows;
     use WritesExpenseRows;
     use WritesInvoicingRows;
     use WritesTheLarkspurLedger;
@@ -76,6 +91,19 @@ class InsertOnlyModelsTest extends TestCase
             'transfers' => [Transfer::class, 'transfers', 'memo'],
             'receipts' => [Receipt::class, 'receipts', 'name'],
             'receipt removals' => [ReceiptRemoval::class, 'receipt_removals', 'reason'],
+            'bank starts' => [BankStart::class, 'bank_starts', 'start_date'],
+            'bank start items' => [BankStartItem::class, 'bank_start_items', 'amount_minor'],
+            'bank start removals' => [BankStartRemoval::class, 'bank_start_removals', 'reason'],
+            'bank imports' => [BankImport::class, 'bank_imports', 'file_name'],
+            'bank import removals' => [BankImportRemoval::class, 'bank_import_removals', 'reason'],
+            'bank lines' => [BankLine::class, 'bank_lines', 'description'],
+            'bank matches' => [BankMatch::class, 'bank_matches', 'made'],
+            'bank match lines' => [BankMatchLine::class, 'bank_match_lines', 'amount_minor'],
+            'bank match removals' => [BankMatchRemoval::class, 'bank_match_removals', 'reason'],
+            'reconciliations' => [Reconciliation::class, 'reconciliations', 'end_date'],
+            'reconciliation undos' => [ReconciliationUndo::class, 'reconciliation_undos', 'reason'],
+            'deposits' => [Deposit::class, 'deposits', 'amount_minor'],
+            'deposit lines' => [DepositLine::class, 'deposit_lines', 'amount_minor'],
         ];
     }
 
@@ -129,6 +157,7 @@ class InsertOnlyModelsTest extends TestCase
         $this->writeTheLarkspurLedger();
         $this->writeInvoicingRows();
         $this->writeExpenseRows();
+        $this->writeBankRows();
         $before = $this->rowsOf($table);
 
         foreach (self::attempts() as $name => $attempt) {

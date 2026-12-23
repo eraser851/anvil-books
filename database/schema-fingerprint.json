@@ -1,5 +1,5 @@
 {
-  "fingerprint": "7da352922022a43ffa7724f644e4d9f4fb47de17970af8e79ad3a0afb011a586",
+  "fingerprint": "826cf105ef116e7724d60030b5d54e826405ad60c786dd81779fa3b17a8dadd0",
   "description": {
     "format": 1,
     "tables": [
@@ -186,6 +186,1055 @@
             ],
             "references": {
               "table": "applications",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_accounts",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "csv_answers",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "file_key",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "last_four",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "sign_answer",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "account_id"
+          ],
+          [
+            "file_key"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_import_removals",
+        "columns": [
+          {
+            "name": "bank_import_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "removed_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "removed_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "bank_import_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "bank_import_id"
+            ],
+            "references": {
+              "table": "bank_imports",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_imports",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "already_here_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "bank_balance_date",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "bank_balance_minor",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "before_start_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "file_lines",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "file_name",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "first_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "format",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "imported_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "imported_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "last_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "left_out_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "looks_alike_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "new_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reconciled_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "sha256",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "size_bytes",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "account_id",
+            "last_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "bank_import_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "check_number",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "fitid",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "flag",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "identity",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "line_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "ordinal",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "account_id",
+            "identity",
+            "ordinal"
+          ]
+        ],
+        "indexes": [
+          [
+            "account_id",
+            "fitid"
+          ],
+          [
+            "account_id",
+            "line_date"
+          ],
+          [
+            "bank_import_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "bank_import_id"
+            ],
+            "references": {
+              "table": "bank_imports",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_match_lines",
+        "columns": [
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "bank_line_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "bank_match_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "ledger_line_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "start_item_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "bank_line_id",
+            "bank_match_id"
+          ],
+          [
+            "ledger_line_id",
+            "bank_match_id"
+          ],
+          [
+            "start_item_id",
+            "bank_match_id"
+          ]
+        ],
+        "indexes": [
+          [
+            "bank_match_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "bank_line_id"
+            ],
+            "references": {
+              "table": "bank_lines",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "bank_match_id"
+            ],
+            "references": {
+              "table": "bank_matches",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "ledger_line_id"
+            ],
+            "references": {
+              "table": "ledger_lines",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "start_item_id"
+            ],
+            "references": {
+              "table": "bank_start_items",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_match_removals",
+        "columns": [
+          {
+            "name": "bank_match_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "removed_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "removed_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "bank_match_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "bank_match_id"
+            ],
+            "references": {
+              "table": "bank_matches",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_matches",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "document_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "document_type",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "made",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "matched_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "matched_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "rule_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "account_id"
+          ],
+          [
+            "document_type",
+            "document_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "rule_id"
+            ],
+            "references": {
+              "table": "bank_rules",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_rules",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "direction",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "how",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "retired_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "sort_order",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "text",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "to_account_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "to_account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_start_items",
+        "columns": [
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "bank_start_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "ledger_line_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "old_date",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "old_number",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "bank_start_id",
+            "ledger_line_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "bank_start_id"
+            ],
+            "references": {
+              "table": "bank_starts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "ledger_line_id"
+            ],
+            "references": {
+              "table": "ledger_lines",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_start_removals",
+        "columns": [
+          {
+            "name": "bank_start_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "removed_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "removed_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "bank_start_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "bank_start_id"
+            ],
+            "references": {
+              "table": "bank_starts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bank_starts",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "bank_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "book_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "last_entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "start_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "started_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "started_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "account_id",
+            "start_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
               "columns": [
                 "id"
               ]
@@ -1009,6 +2058,237 @@
             ],
             "references": {
               "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "deposit_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "customer_payment_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "deposit_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "deposit_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [
+          [
+            "customer_payment_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "customer_payment_id"
+            ],
+            "references": {
+              "table": "customer_payments",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "deposit_id"
+            ],
+            "references": {
+              "table": "deposits",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "deposits",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "deposit_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "returned_payment_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "account_id",
+            "deposit_date"
+          ],
+          [
+            "deposit_date"
+          ],
+          [
+            "returned_payment_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "returned_payment_id"
+            ],
+            "references": {
+              "table": "customer_payments",
               "columns": [
                 "id"
               ]
@@ -2913,6 +4193,187 @@
           ]
         ],
         "foreign_keys": []
+      },
+      {
+        "name": "reconciliation_undos",
+        "columns": [
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reconciliation_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "undone_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "undone_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "reconciliation_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "reconciliation_id"
+            ],
+            "references": {
+              "table": "reconciliations",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "reconciliations",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "bank_line_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "book_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "closing_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "end_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "finished_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "finished_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "last_entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "last_match_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "outstanding_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "outstanding_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "straddling_count",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "straddling_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "account_id",
+            "end_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
       },
       {
         "name": "refund_draws",

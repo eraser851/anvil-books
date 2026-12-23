@@ -25,6 +25,8 @@ final class Gates
         'manage-sales' => 'Change customers\' terms and exemptions, the items list, sales tax rates and the invoicing settings and numbering; write and issue invoices; record payments, apply and refund credit, issue credit notes, write off, and void.',
         // Expenses (the expenses plan's X22). Reading them is view-books.
         'record-expenses' => 'Record expenses, vendor refunds, sales tax payments and transfers, attach and remove receipts, and void.',
+        // The bank's side (the bank import plan's T22). A document recorded from a bank line asks its own form's gate as well.
+        'reconcile-bank' => 'Give and take off an account\'s bank start, import and take off bank lines, match them, keep bank rules, record deposits, and finish and undo statements.',
     ];
 
     public static function define(): void

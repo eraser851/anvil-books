@@ -238,7 +238,7 @@ class JournalDraftsAndOpeningTest extends TestCase
         DB::table('users')->insert(['id' => 2, 'name' => 'Second', 'email' => 'second@example.test', 'password' => 'not-a-real-hash', 'created_at' => '2026-01-01 12:00:00', 'updated_at' => '2026-01-01 12:00:00']);
         $second = User::query()->findOrFail(2);
 
-        $this->assertSame(['view-books', 'post-entries', 'manage-chart', 'close-books', 'manage-contacts', 'manage-sales', 'record-expenses'], array_keys(Gates::GATES));
+        $this->assertSame(['view-books', 'post-entries', 'manage-chart', 'close-books', 'manage-contacts', 'manage-sales', 'record-expenses', 'reconcile-bank'], array_keys(Gates::GATES));
 
         foreach (array_keys(Gates::GATES) as $gate) {
             $this->assertTrue(Gate::has($gate), $gate);
