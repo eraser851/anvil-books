@@ -3,10 +3,12 @@
 namespace Tests\Feature\Banking;
 
 use App\Banking\BankBalance;
+use App\Banking\BankCheck;
 use App\Banking\BankStarts;
 use App\History\Action;
 use App\History\History;
 use App\Ledger\ChartOfAccounts;
+use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Models\BankStart;
@@ -212,6 +214,52 @@ class BankStartsTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         app(BankStarts::class)->give($form, 'not a key');
+    }
+
+    public function test_the_chart_keeps_an_account_with_a_standing_start_a_bank_or_card_account_in_use(): void
+    {
+        $chart = app(ChartOfAccounts::class);
+        $reserve = $chart->create(['code' => '1090', 'name' => 'Reserve', 'type' => 'asset', 'subtype' => 'bank']);
+        $start = $this->giveStart($this->startForm([], '1090'), 'reserve');
+        $before = $this->digestOfTheBooks();
+        $account = (array) DB::table('ledger_accounts')->where('id', $reserve->id)->first();
+
+        $refused = function (callable $act): array {
+            try {
+                $act();
+            } catch (Refused $refused) {
+                return [array_column($refused->refusals(), 'reason'), $refused->refusals()[0]->sentence];
+            }
+
+            $this->fail('The chart should have refused.');
+        };
+
+        $this->assertSame(
+            [[Reasons::RETIRE_BANK_START_STANDS], '1090 Reserve has a bank start, dated April 30, 2027. Take the bank start off first, then retire it.'],
+            $refused(fn () => $chart->retire($reserve->id)),
+        );
+        $this->assertSame(
+            [[Reasons::KIND_BANK_START_STANDS], '1090 Reserve has a bank start, dated April 30, 2027, so it stays a bank or card account. Take the bank start off first.'],
+            $refused(fn () => $chart->change($reserve->id, ['subtype' => 'other_current_asset'])),
+        );
+        $this->assertSame([Reasons::KIND_BANK_START_STANDS], $refused(fn () => $chart->change($reserve->id, ['type' => 'expense', 'subtype' => 'expense']))[0]);
+        $this->assertSame($account, (array) DB::table('ledger_accounts')->where('id', $reserve->id)->first(), 'a refusal changes nothing');
+        $this->assertSame($before, $this->digestOfTheBooks());
+
+        // With a balance too, both are said.
+        $this->giveStart($this->startForm(), 'checking');
+        $this->assertSame([Reasons::RETIRE_BANK_START_STANDS, Reasons::RETIRE_WITH_BALANCE], $refused(fn () => $chart->retire($this->accountId('1010')))[0]);
+
+        // Its name may change, and a bank account may become a card or a card a bank account: the start stands on either.
+        $this->assertSame('Reserve fund', $chart->change($reserve->id, ['name' => 'Reserve fund'])->name);
+        $this->assertSame('credit_card', $chart->change($reserve->id, ['type' => 'liability', 'subtype' => 'credit_card'])->subtype);
+        $this->assertSame('bank', $chart->change($reserve->id, ['type' => 'asset', 'subtype' => 'bank'])->subtype);
+        $this->assertSame([], array_column(app(BankCheck::class)->run(), 'code'));
+
+        // The start taken off, both are done.
+        app(BankStarts::class)->takeOff($start);
+        $this->assertSame('other_current_asset', $chart->change($reserve->id, ['subtype' => 'other_current_asset'])->subtype);
+        $this->assertTrue($chart->retire($reserve->id)->isRetired());
     }
 
     public function test_a_start_is_taken_off_once_and_another_given(): void

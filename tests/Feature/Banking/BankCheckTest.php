@@ -63,6 +63,14 @@ class BankCheckTest extends TestCase
                 $test->writeStart();
                 $test->writeStart();
             }, [BankCheck::START_TWICE], "{$name} stands beside another of the same account. An account has one."],
+            'a retired account' => [static function (self $test): void {
+                $test->writeStart();
+                DB::table('ledger_accounts')->where('code', '1010')->update(['retired_at' => '2027-05-09 12:00:00']);
+            }, [BankCheck::START_ACCOUNT], "{$name} stands, but the account is retired. A bank start stands on a bank or card account in use."],
+            'an account that is no longer a bank account' => [static function (self $test): void {
+                $test->writeStart();
+                DB::table('ledger_accounts')->where('code', '1010')->update(['subtype' => 'other_current_asset']);
+            }, [BankCheck::START_ACCOUNT], "{$name} stands, but the account is no longer a bank or card account."],
             'an item that is both' => [static function (self $test): void {
                 $line = $test->moneyLine('2027-04-28', -85000);
                 $test->writeStart([['ledger_line_id' => $line->id, 'old_date' => '2025-12-22', 'amount_minor' => -85000]]);

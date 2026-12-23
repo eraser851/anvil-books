@@ -477,6 +477,12 @@ final class Reasons
     /** A bank start is taken off while a finished statement of the account stands. */
     public const BANK_START_RECONCILED = 'bank_start_reconciled';
 
+    /** An account is retired while its bank start stands. */
+    public const RETIRE_BANK_START_STANDS = 'retire_bank_start_stands';
+
+    /** An account is made something other than a bank or card account while its bank start stands. */
+    public const KIND_BANK_START_STANDS = 'kind_bank_start_stands';
+
     // Imports of the bank's lines (the bank import plan's order step 7). The bank fixture's names where it has them.
 
     /** A PDF was given for a statement file. (The fixture's name.) */
@@ -731,6 +737,8 @@ final class Reasons
         self::TOO_MANY_START_ITEMS => 'A bank start has at most 1,000 outstanding items.',
         self::BANK_START_HAS_MATCH => 'A bank line of the account is matched. Take its matches off first, then the start.',
         self::BANK_START_RECONCILED => 'A statement of the account is reconciled. Undo its statements first, then take off the start.',
+        self::RETIRE_BANK_START_STANDS => 'The account has a bank start. Take the bank start off first, then retire it.',
+        self::KIND_BANK_START_STANDS => 'The account has a bank start, so it stays a bank or card account. Take the bank start off first.',
         self::FILE_IS_A_PDF => 'The file is a PDF. Download the statement as CSV, OFX or QFX instead.',
         self::FILE_IS_A_WEB_PAGE => 'The file is a web page, not a statement. Sign in at the bank and download it again.',
         self::FILE_SIGN_ON_ERROR => 'The bank answered this download with an error, so the file holds no statement.',

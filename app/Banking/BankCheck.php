@@ -3,6 +3,7 @@
 namespace App\Banking;
 
 use Anvil\Core\Money;
+use App\Expenses\ExpenseAccounts;
 use App\Ledger\Dates;
 use App\Ledger\LedgerFault;
 use Illuminate\Database\Query\Builder;
@@ -14,6 +15,9 @@ use Illuminate\Support\Facades\DB;
  * For every bank start that stands:
  *
  *  - an account has one (bank_start_twice);
+ *  - its account is a bank or card account, and not retired: the chart
+ *    refuses to retire or re-kind one while its start stands
+ *    (bank_start_account);
  *  - each item is a money line or an old item, never both and never neither;
  *    a money line is one of the start's account, in the books when the start
  *    was given, up to its date, with its own amount (bank_start_item);
@@ -42,6 +46,8 @@ final class BankCheck
 
     public const START_UNEQUAL = 'bank_start_unequal';
 
+    public const START_ACCOUNT = 'bank_start_account';
+
     public const IMPORT_COUNTS = 'bank_import_counts';
 
     public const LINE = 'bank_line';
@@ -54,11 +60,19 @@ final class BankCheck
         $faults = [];
         $seen = [];
 
-        foreach ($this->standing()->orderBy('bank_starts.id')->get(['bank_starts.*', 'ledger_accounts.code', 'ledger_accounts.name']) as $start) {
+        foreach ($this->standing()->orderBy('bank_starts.id')->get(['bank_starts.*', 'ledger_accounts.code', 'ledger_accounts.name', 'ledger_accounts.subtype', 'ledger_accounts.retired_at']) as $start) {
             $name = sprintf('The bank start of %s %s on %s', $start->code, $start->name, Dates::plain((string) $start->start_date));
 
             if (isset($seen[(int) $start->account_id])) {
                 $faults[] = new LedgerFault(self::START_TWICE, "{$name} stands beside another of the same account. An account has one.");
+            }
+
+            if ($start->retired_at !== null || ! in_array($start->subtype, ExpenseAccounts::MONEY_SUBTYPES, true)) {
+                $faults[] = new LedgerFault(self::START_ACCOUNT, sprintf(
+                    '%s stands, but the account is %s. A bank start stands on a bank or card account in use.',
+                    $name,
+                    $start->retired_at !== null ? 'retired' : 'no longer a bank or card account',
+                ));
             }
 
             $seen[(int) $start->account_id] = true;

@@ -136,6 +136,7 @@ You give three things: the **date**, the **bank's balance** on it (for a card, w
 - **Old items** are typed: a check or deposit from before your books began, which is inside the opening balance and so has no line of its own. Each has its date (on or before the day the books start), an amount (a minus for a check) and, if you like, its number.
 - **What is settled.** Every other line of the account that was in the books when the start was given, and is dated on or before it, is settled: the bank had it, and it is never asked about again. A line dated later is not settled. Neither is one you post later with an earlier date: it shows as outstanding, so it can't slip by unseen.
 - **Taking it off.** A wrong start is taken off, with a reason if you like, and another given. That is refused while a bank line of the account is matched or one of its statements is reconciled. The start and its removal both stay in the records.
+- **While it stands, the account stays a bank or card account in use.** The chart refuses to retire the account, and to change it into anything but a bank or card account, until the start is taken off.
 
 It is refused when the account is not a bank or card account, is retired, or has a start already; when the date is after today or before the books start; when the balance can't be read; when something ticked is not on the account by that date; when an old item has no date or amount, or is dated after the books start; and with more than 1,000 outstanding items. A start may be dated in closed books, since it posts nothing. The same form sent twice gives one start.
 
@@ -185,6 +186,8 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | Reversing the opening entry once its date is closed | The page says the opening entry can't be reversed now, and to correct an opening balance with an ordinary journal entry dated in open books. |
 | An account code already used | "Code 6050 is already 6050 Office supplies. Each code is used once." |
 | Retiring an account with a balance | "Savings wasn't retired. It has a balance of $6,085.13 on January 31, 2027. Move the balance to another account with a journal entry, then retire it." |
+| Retiring an account that has a bank start | "1020 Savings has a bank start, dated April 30, 2027. Take the bank start off first, then retire it." |
+| Making an account that has a bank start something other than a bank or card account | "1020 Savings has a bank start, dated April 30, 2027, so it stays a bank or card account. Take the bank start off first." |
 | Changing the type of an account that has lines | The type is shown, read-only. |
 | A contact that is neither a customer nor a vendor | "Mark Brightwater Mutual a customer, a vendor or both." |
 | A second opening entry | There is one opening entry; it is corrected, not added to. |

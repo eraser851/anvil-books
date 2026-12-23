@@ -4,6 +4,8 @@ namespace App\Ledger;
 
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
+use App\Banking\BankStartReading;
+use App\Expenses\ExpenseAccounts;
 use App\History\Action;
 use App\History\History;
 use App\Models\LedgerAccount;
@@ -54,6 +56,7 @@ final class ChartOfAccounts
     public function __construct(
         private readonly Numbering $numbering,
         private readonly FiscalYear $fiscalYear,
+        private readonly BankStartReading $bankStarts,
     ) {}
 
     /**
@@ -122,6 +125,7 @@ final class ChartOfAccounts
     /**
      * Retire an account: it takes no new lines from today and stays on every
      * report for the dates it had lines. Retiring a retired account changes nothing.
+     * Refused while it holds a role, has a balance, or has a bank start that stands.
      *
      * @throws Refused nothing was written
      */
@@ -143,6 +147,17 @@ final class ChartOfAccounts
                     $account->code,
                     $account->name,
                     Chart::ROLE_LABELS[$account->role],
+                ));
+            }
+
+            $start = $this->bankStarts->standing($account->id);
+
+            if ($start !== null) {
+                $refusals[] = Refusal::of(Reasons::RETIRE_BANK_START_STANDS, sprintf(
+                    '%s %s has a bank start, dated %s. Take the bank start off first, then retire it.',
+                    $account->code,
+                    $account->name,
+                    Dates::words(Dates::plain($start->start_date)),
                 ));
             }
 
@@ -241,6 +256,21 @@ final class ChartOfAccounts
             $refusals[] = Refusal::of(Reasons::TYPE_FIXED, $existing->type !== $values['type']
                 ? 'The type can\'t change: entries are posted to this account.'
                 : 'Whether the account counts down can\'t change: entries are posted to this account.');
+        }
+
+        // A bank start says what the bank's balance was: it stands only on a bank or card account (the bank
+        // import plan, Tony's decision of December 23, 2026). Bank to card, or back, keeps it.
+        if ($existing !== null && $existing->subtype !== $values['subtype'] && ! in_array($values['subtype'], ExpenseAccounts::MONEY_SUBTYPES, true)) {
+            $start = $this->bankStarts->standing($existing->id);
+
+            if ($start !== null) {
+                $refusals[] = Refusal::of(Reasons::KIND_BANK_START_STANDS, sprintf(
+                    '%s %s has a bank start, dated %s, so it stays a bank or card account. Take the bank start off first.',
+                    $existing->code,
+                    $existing->name,
+                    Dates::words(Dates::plain($start->start_date)),
+                ));
+            }
         }
 
         $refusals = [...$refusals, ...$this->roleRefusals($values, $existing)];
