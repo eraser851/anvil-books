@@ -1,6 +1,6 @@
 # Expenses
 
-Status: built, unreleased. Expenses and their pages are built in the repository. Recording and voiding expenses, vendor refunds, sales tax payments and transfers, their receipts and their pages have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub (December 22, 2026). The Vendors and Year totals pages, a vendor's page and the three CSV files have been tested on SQLite only.
+Status: built, unreleased. Expenses and their pages are built in the repository. Recording and voiding expenses, vendor refunds, sales tax payments and transfers, their receipts and their pages have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub (December 22, 2026).
 
 This page is for the owner of a small business who keeps the books and is not an accountant. It says how money paid out is recorded in Anvil Books, what each record puts in the books, what Anvil Books refuses and what to do then, and what it does not do. Paying sales tax over is part of [sales tax](sales-tax.md). This page is not accounting advice: ask your accountant how your own books should be kept. Nothing here is tax advice.
 

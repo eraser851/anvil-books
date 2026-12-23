@@ -192,7 +192,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 - No editing or deleting a posted entry, ever; and no closing entries.
 - No automatic posting: nothing is posted except by the owner choosing Post (or the opening entry and a reversal, each on its own page).
 - It does not decide how your transactions should be recorded, which accounts you need, or what your taxes are. It is not tax or accounting advice.
-- It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment first passed on December 21, 2026, for the ledger and for invoicing, in a CI run on GitHub; they run nowhere else. Expenses' newest pages have been tested on SQLite only. It is not released.
+- It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment first passed on December 21, 2026, for the ledger and for invoicing, in a CI run on GitHub; they run nowhere else. Expenses passed there on December 22, 2026. It is not released.
 
 ## An install from an earlier version
 
