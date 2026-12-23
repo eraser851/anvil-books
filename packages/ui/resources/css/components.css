@@ -317,6 +317,12 @@ caption {
   text-align: left;
 }
 
+/* A cell of sentences that can hold one long unbroken word (a stored file's name of 64
+   characters, a path): the word breaks, so it cannot make the table wider than its box. */
+td.long-words {
+  overflow-wrap: anywhere;
+}
+
 th {
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);

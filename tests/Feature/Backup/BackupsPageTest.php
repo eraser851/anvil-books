@@ -433,6 +433,7 @@ class BackupsPageTest extends TestCase
         $this->assertStringContainsString('The last backup failed', $html);
         $this->assertStringContainsString('The backups folder cannot be written to.', $html);
         $this->assertStringContainsString('2026-10-21 02:30 UTC', $html, 'the history shows the earlier run too');
+        $this->assertStringContainsString('<td data-label="Details" class="long-words">', $html, 'a reason that names a file by a long name breaks instead of widening the table');
     }
 
     public function test_back_up_now_is_limited_to_a_few_a_minute(): void

@@ -319,7 +319,7 @@
                                         <td data-label="When">{{ $run['when'] }}</td>
                                         <td data-label="Started by">{{ $run['trigger'] }}</td>
                                         <td data-label="Result"><span class="status {{ $run['ok'] ? 'success' : 'danger' }}">{{ $run['status'] }}</span></td>
-                                        <td data-label="Details">
+                                        <td data-label="Details" class="long-words">
                                             @if ($run['ok'])
                                                 {{ $run['file'] }} ({{ $run['size'] }})
                                             @else
