@@ -169,7 +169,7 @@ class VendorPagesTest extends TestCase
         $this->assertSame([['5010', '6.00'], ['6040', '3.00']], array_map(static fn (array $row): array => [$row[6], $row[8]], array_slice($rows, -2)));
         $this->assertStringNotContainsString('Download CSV', $this->read(route('expenses', ['from' => '2027-01-01', 'to' => '2027-01-31'])));
         // Dates that can't be read give the page with its reason, not a file.
-        $this->assertStringContainsString('Choose a date', (string) $this->get(route('expenses', ['from' => 'soon', 'format' => 'csv']))->assertHeader('Content-Type', 'text/html; charset=utf-8')->getContent());
+        $this->assertStringContainsString('Choose a date', (string) $this->get(route('expenses', ['from' => 'soon', 'format' => 'csv']))->assertStatus(422)->assertHeader('Content-Type', 'text/html; charset=utf-8')->getContent());
     }
 
     public function test_a_name_and_a_memo_shaped_like_formulas_are_made_harmless_in_every_file(): void

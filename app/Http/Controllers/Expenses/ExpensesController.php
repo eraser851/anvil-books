@@ -55,7 +55,7 @@ class ExpensesController extends MoneyOutController
         parent::__construct($lock);
     }
 
-    /** The list: this month's documents unless other dates are asked for. ?format=csv is every line of them as a CSV (ExpenseList::csv()). */
+    /** The list: this month's documents unless other dates are asked for. ?format=csv is every line of them as a CSV (ExpenseList::csv()). Dates that can't be read are said at their fields (422). */
     public function index(Request $request, ExpenseList $list, LaterVoids $laterVoids): Response
     {
         if (Expense::query()->doesntExist()) {
@@ -90,7 +90,7 @@ class ExpensesController extends MoneyOutController
             'vendors' => ExpenseChoices::everyVendor(),
             'accounts' => ExpenseChoices::listedAccounts($chart),
             'moneyAccounts' => ExpenseChoices::moneyAccounts($chart, true),
-        ]);
+        ], $filter === null ? 422 : 200);
     }
 
     /** An empty form, one for a vendor (?vendor=) or paid from an account (?money=), or the copy of a voided expense (?copy=). */

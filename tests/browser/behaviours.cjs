@@ -418,6 +418,9 @@ function printedPage() {
       await Promise.all([page.waitForURL('**/lock', { timeout: 15000 }), page.clock.fastForward('01:00:30')]);
       await page.waitForLoadState('load');
       check('app lock: with JavaScript the page moves to the lock page when its time is up', pathOf(page) === '/lock', pathOf(page));
+      // The browser gives an autofocus field its focus when it next draws the page, which can be after "load":
+      // wait for the focus itself, and say where it is if it never comes.
+      await page.locator('input[name="password"]:focus').waitFor({ state: 'attached', timeout: 15000 }).catch(() => {});
       const focus = await page.evaluate(() => (document.activeElement ? document.activeElement.getAttribute('name') : null));
       check('app lock: the lock page puts focus in the password field', focus === 'password', String(focus));
       await submit(page, 'Unlock', { password: OWNER.password });
@@ -689,6 +692,35 @@ function printedPage() {
       await press('main button[type="submit"]:not([tabindex="-1"])');
       await press('main button[value="confirm"]');
       check('expenses: "Void and copy" by keyboard opens the form filled from the voided one', pathOf(plain) === '/expenses/new' && (await plain.locator('#x-amount').inputValue()) === '10.00', pathOf(plain));
+
+      // A plain void: the expense recorded from that copy, voided with no copy after it.
+      await press('main button[value="record"]');
+      await press('main button[name="step"][value="confirm"]');
+      const again = pathOf(plain);
+      await press('main a[href$="/void"]');
+      check('expenses: the void form opens from the expense by keyboard', pathOf(plain) === `${again}/void` && (await plain.locator('h1').textContent()).includes('Void'), pathOf(plain));
+      await type('#v-reason', 'Never paid');
+      await press('main button[type="submit"][name="copy"][value="0"]:not([tabindex="-1"])');
+      check('expenses: a void is asked about first', (await plain.locator('main button[value="confirm"]').count()) === 1 && !(await says()).includes('Voided on'), pathOf(plain));
+      await press('main button[value="confirm"]');
+      check('expenses: a plain void is recorded by keyboard and opens no copy', pathOf(plain) === again && (await says()).includes('Voided on') && (await says()).includes('Never paid'), pathOf(plain));
+
+      // The list's filters, by keyboard: each field sent as chosen, the list they give, and dates that can't be read.
+      const label = (path) => `Expense ${path.split('/').pop()}`;
+      const listed = async (path) => (await plain.locator(`main a[href$="${path}"]`).count()) > 0;
+      await go(plain, '/expenses');
+      check('expenses: the list hides voids until they are asked for', !(await listed(again)), label(again));
+      await type('#x-vendor', 'Birch Lane Felts');
+      await type('#x-kind', 'Expenses');
+      await tabTo('main form[aria-label="Which expenses"] input[name="void"]');
+      await plain.keyboard.press('Space');
+      await press('main form[aria-label="Which expenses"] button[type="submit"]');
+      const asks = new URL(plain.url()).searchParams;
+      check('expenses: the list\'s filters are chosen and sent by keyboard', asks.get('kind') === 'expense' && asks.get('void') === '1' && /^\d+$/.test(asks.get('vendor') || '') && (await listed(again)) && !(await listed(refunded)), plain.url());
+      await tabTo('main form[aria-label="Which expenses"] input[name="no_receipt"]');
+      await plain.keyboard.press('Space');
+      await press('main form[aria-label="Which expenses"] button[type="submit"]');
+      check('expenses: "No receipt" leaves out an expense that has one', !(await listed(expense)) && new URL(plain.url()).searchParams.get('vendor') === asks.get('vendor'), plain.url());
 
       // The year picker asks for a year by keyboard.
       await go(plain, '/expenses/totals');

@@ -1121,6 +1121,12 @@
       white-space: nowrap;
     }
 
+    /* And it is as wide as its place: the width an amount's column has in a table drawn as one (above,
+       and narrower on phones) is more than a third of a 320 px page, so the row's last amount was cut. */
+    .app-shell .amount-table.rtable :is(th, td).num {
+      width: auto;
+    }
+
     .app-shell .rtable td[data-label]::before {
       content: attr(data-label);
       display: block;

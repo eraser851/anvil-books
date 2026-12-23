@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased; this page does not describe the expense pages yet. Invoicing is described for an owner in [invoicing](invoicing.md), and its sales tax in [sales tax](sales-tax.md); this page describes each page and each refusal. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where their tests first passed on December 21, 2026 (see [databases](databases.md)). Bills, bank statements and tax returns are not built.
+Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Bills, bank statements and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -49,6 +49,21 @@ Sales is second in the rail. Its tabs are Invoices, Customers, Receivables, Item
 - **Void** cancels an invoice, a credit note, a payment or a refund by a reversal of its entry, dated today or later and in open books, with a reason. The form shows what the void does to the customer's credit, and one question says what it posts before it is recorded; a void is final. A voided invoice keeps its number and PDF, and anything paid or credited on it becomes the customer's credit. **Void and copy to a new draft** voids an invoice and opens a new draft with the same customer and lines. An invoice a credit note names, or one with a write-off standing, can't be voided until that is voided or undone first.
 - **An invoice's page** offers, under "Paying, crediting, correcting", Record a payment, Apply credit, Credit note, Void, Void and copy to a new draft and Write off. Each is a button when it is allowed on today's date; when it is not, the page says "not available" and why, in the words the form would use. A void invoice offers nothing; while a write-off stands, only its undo. In "Paid, credited and written off", each payment and credit note is a link to its page.
 - **Every one of these forms** says every reason it was refused at once, tied to its field, keeps what you typed, and records once if sent twice. A void, a write-off and its undo, a refund and a credit note ask once, on a page of their own, before anything is recorded.
+
+### Expenses
+
+Expenses is under Sales in the rail. Its tabs are Expenses, Vendors, Transfers and Year totals. How to use them, and what each record puts in the books, is in [expenses](expenses.md); this is what each page shows.
+
+- **Expenses** lists expenses, vendor refunds and sales tax payments, newest first, 50 to a page, for this month unless you choose other dates: date, document, vendor, the account it was paid from or into, the account or accounts of its lines, its receipts and its amount. Filter by vendor, account, bank or card account, kind and No receipt; Show voids adds the void documents, which count for nothing. Under the list are the total of every page and the total from or into each bank and card account. When a document of these dates was voided after them, a note says why the income statement differs. **Download CSV** gives the list as filtered, a row for each line. Before the first expense the page says "No expenses yet" and how to record one.
+- **New expense**: the date, the account it was paid from, the vendor (optional), how it was paid, a reference, the amount, a memo and the lines. Choosing a vendor starts the first line on its default account. A line on an account that is not an expense says so. "Add a line", "Remove line" and "Update totals" draw the form again; nothing needs JavaScript. One question then shows the entry it will post and offers a place for receipts, and nothing is recorded before you say yes.
+- **A document's page** (an expense, a refund, a sales tax payment or a transfer) shows it as recorded, the entry that posted it, its receipts and those taken off, and its void. An expense also shows the refunds linked to it and what is left to refund, and the expense it is a copy of, or that copies it. It offers Void, on an expense also Record a refund and Void and copy, and a field to add a receipt; one that can't be used says why.
+- **Record a refund**: a vendor's refund, linked to one of that vendor's expenses or to none.
+- **Void** (and **Void and copy**, for an expense): the date and the reason, then one question. A void is final.
+- **Vendors** lists the vendors with their default account, what each was paid this calendar year and last, and what each is owed on payables, with a CSV file. A vendor's own page has its documents for the dates you choose, void ones marked, and their totals by account.
+- **Transfers** lists the money moved between your own accounts. **Transfer** records one; **Pay this card** is a transfer to a card, filled in with what the card was owed on the date you choose.
+- **A card's page** (from the chart of accounts, from Home, and from a transfer to it) shows what the card is owed today and was owed at the last month end, when it was last paid, and its lines with the balance after each.
+- **Year totals** gives what each vendor was paid in a calendar year, by bank and by card, from the documents only, with a CSV file. It makes no tax form and does not say which vendors need one.
+- **Record a payment** under Sales tax records sales tax paid over: see [sales tax](sales-tax.md#what-posts).
 
 ### Journal
 
@@ -170,14 +185,14 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No bills, bank statement import, bank feeds or statement matching, tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank statement import, bank feeds or statement matching, tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.
 - No editing or deleting a posted entry, ever; and no closing entries.
 - No automatic posting: nothing is posted except by the owner choosing Post (or the opening entry and a reversal, each on its own page).
 - It does not decide how your transactions should be recorded, which accounts you need, or what your taxes are. It is not tax or accounting advice.
-- It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment first passed on December 21, 2026, for the ledger and for invoicing, in a CI run on GitHub; they run nowhere else. It is not released.
+- It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment first passed on December 21, 2026, for the ledger and for invoicing, in a CI run on GitHub; they run nowhere else. Expenses' newest pages have been tested on SQLite only. It is not released.
 
 ## An install from an earlier version
 

@@ -282,4 +282,4 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 
 ## See also
 
-[Accounting](accounting.md#sales) (each Sales page), [sales tax](sales-tax.md), [backup and restore](backup-restore.md), [databases](databases.md#invoicings-tables).
+[Accounting](accounting.md#sales) (each Sales page), [sales tax](sales-tax.md), [expenses](expenses.md), [backup and restore](backup-restore.md), [databases](databases.md#invoicings-tables).

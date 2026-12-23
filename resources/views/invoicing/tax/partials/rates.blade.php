@@ -16,7 +16,7 @@
                 <td data-label="Starts on"><time datetime="{{ $row['starts_on'] }}">{{ Figures::words($row['starts_on']) }}</time></td>
                 <td data-label="In force">@if ($row['until'] !== null)Until {{ Figures::words($row['until']) }}@else From its start @endif</td>
                 @if ($removing)
-                    <td data-label="Remove"><form method="post" action="{{ route('sales.tax.remove', $row['rate']) }}">@csrf<button type="submit" class="button secondary small">Remove<span class="visually-hidden"> the rate from {{ Figures::words($row['starts_on']) }}</span></button></form></td>
+                    <td class="full"><form method="post" action="{{ route('sales.tax.remove', $row['rate']) }}">@csrf<button type="submit" class="button secondary small">Remove<span class="visually-hidden"> the rate from {{ Figures::words($row['starts_on']) }}</span></button></form></td>
                 @endif
             </tr>
         @endforeach

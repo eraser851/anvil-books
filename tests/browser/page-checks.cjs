@@ -6,7 +6,8 @@
 
 /**
  * Layout: sideways scroll of the page, anything cut off at the window's edge, a
- * stacked table wider than its box, and controls or text that are cut.
+ * stacked table wider than its box, a button's word broken across lines, and
+ * controls or text that are cut.
  *
  * @returns {{overflow: number, culprit: string, outside: string[], cut: string[], spilled: string[]}}
  */
@@ -69,6 +70,23 @@ function layout() {
     const edge = table.getBoundingClientRect().right;
     const past = [...table.querySelectorAll('td, th')].filter((c) => visible(c) && !hiddenText(c) && !c.closest('thead') && c.getBoundingClientRect().right > edge + 1);
     if (past.length) outside.push(`${desc(table)} is stacked, and ${past.length} of its cells reach past it: ${desc(past[0])} "${past[0].textContent.replace(/\s+/g, ' ').trim().slice(0, 30)}" by ${Math.round(past[0].getBoundingClientRect().right - edge)} px`);
+  }
+
+  // A word of a button broken across two lines ("Remov" and "e"): the button is narrower than its own words,
+  // though nothing reaches past anything.
+  for (const el of document.querySelectorAll('button, .button')) {
+    if (!visible(el) || hiddenText(el)) continue;
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      if (!node.parentElement || hiddenText(node.parentElement)) continue;
+      for (const word of node.textContent.matchAll(/[\p{L}\p{N}]+/gu)) {
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        if (tops.size > 1) outside.push(`${desc(el)} breaks its word "${word[0]}" across ${tops.size} lines`);
+      }
+    }
   }
 
   // A control whose own text does not fit inside it.

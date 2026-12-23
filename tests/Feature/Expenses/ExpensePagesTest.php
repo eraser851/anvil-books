@@ -140,11 +140,14 @@ class ExpensePagesTest extends TestCase
                 $this->assertPageSays($this->read(route('expenses', ['from' => '2027-08-01', 'to' => '2027-08-31'])), '0 documents', 'Nothing is recorded that matches.');
 
                 // Dates that can't be read are said on the form, with no figures.
-                $wrong = $this->read(route('expenses', ['from' => '2027-06-31', 'to' => 'soon']));
+                $wrong = $this->refusedList(['from' => '2027-06-31', 'to' => 'soon']);
                 $this->assertPageSays($wrong, 'The list can\'t be shown for those dates.');
                 $this->assertStringContainsString('value="2027-06-31"', $wrong);
                 $this->assertStringNotContainsString('id="x-list"', $wrong);
-                $this->assertPageSays($this->read(route('expenses', ['from' => '2027-06-02', 'to' => '2027-06-01'])), '"From" is after "To"');
+                $this->assertStringContainsString('<a href="#x-from">', $wrong);
+                $this->assertStringContainsString('<a href="#x-to">', $wrong);
+                $this->assertStringNotContainsString('Download CSV', $wrong);
+                $this->assertPageSays($this->refusedList(['from' => '2027-06-02', 'to' => '2027-06-01']), '"From" is after "To"');
 
                 // BM152, entry-expense: the entry names its document, which links back.
                 $entry = $this->read(route('journal.entry', LedgerEntry::query()->where('number', 'J-0144')->firstOrFail()));
@@ -163,6 +166,15 @@ class ExpensePagesTest extends TestCase
         });
 
         $this->assertSame(array_keys($moments), $seen, 'every moment was looked at');
+    }
+
+    /** The list asked for with dates it can't read: the page, and that it was not what was asked for (422). @param array<string, string> $query */
+    private function refusedList(array $query): string
+    {
+        $html = (string) $this->get(route('expenses', $query))->assertStatus(422)->getContent();
+        $this->assertStrictMarkup($html, 'the list, dates that cannot be read');
+
+        return $html;
     }
 
     /** Every document's page draws, with its own figure, and every link of an expense page that stays in the app answers. */

@@ -21,6 +21,7 @@ class SalesTaxWordingTest extends TestCase
         'resources/pdf',
         'docs/sales-tax.md',
         'docs/invoicing.md',
+        'docs/expenses.md',
         'app/Invoicing/SalesTaxSummary.php',
         // The screens (order step 12): the customer's page, receivables, the statement and the
         // sales tax summary are under resources/views/invoicing; these are the rest.

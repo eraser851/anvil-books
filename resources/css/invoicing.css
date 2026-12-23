@@ -657,12 +657,3 @@
   align-items: center;
   min-height: 24px;
 }
-
-/* A stacked table (.rtable, up to 900 px): an amount is as wide as its place in the row. The width an
-   amount's column has in a table drawn as one (.amount-table, 6.4rem up to 480 px) is more than a third
-   of a 320 px phone, so the last amount of each row reached past the table and was cut in a .table-wrap. */
-@media screen and (max-width: 900px) {
-  .app-shell .amount-table.rtable :is(th, td).num {
-    width: auto;
-  }
-}
