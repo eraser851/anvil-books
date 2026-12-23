@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  *    in force, by the history of lock changes (posted_into_closed_books);
  *  - every reversal mirrors its original, line for line, and is not dated
  *    before it (reversal_mismatch);
- *  - every bank start that stands holds to the cent, by its own check
+ *  - every bank start that stands holds to the cent, and every import of the
+ *    bank's lines agrees with its lines, by their own check
  *    (App\Banking\BankCheck, whose faults are among these).
  *
  * It only reads. It is evidence, not a lock.

@@ -12,8 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * (bank_accounts): the digest that tells its files from another account's and
  * the last four characters (never the number), the answers given about its CSV
  * columns, and how its files write a purchase. A setting: it changes as the
- * person answers, each change with a history line. Nothing writes it until
- * files are imported.
+ * person answers, each change with a history line
+ * (App\Banking\BankImports).
  *
  * @property int $id
  * @property int $account_id

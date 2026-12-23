@@ -82,7 +82,7 @@ A product that keeps files besides its tables (Keep's receipts) registers a **st
 
 ## Statement files
 
-`Anvil\Platform\Statements` reads the statement files banks give: OFX and QFX, in the tag form (OFX 1.x) and the XML form (OFX 2.x), and CSV. It only reads. It takes the file's bytes and gives back what the bank wrote, or the reason it cannot be read; it asks nothing of the database, the clock, the session or the disk, and stores nothing. **Nothing in Books uses it yet**: importing, finding duplicates, matching and reconciling are later steps.
+`Anvil\Platform\Statements` reads the statement files banks give: OFX and QFX, in the tag form (OFX 1.x) and the XML form (OFX 2.x), and CSV. It only reads. It takes the file's bytes and gives back what the bank wrote, or the reason it cannot be read; it asks nothing of the database, the clock, the session or the disk, and stores nothing. In Books, `App\Banking\StatementIntake` uses it to read a file for an account (see [databases](databases.md#bank-tables)); it has no page yet.
 
 ```php
 $result = (new StatementReader)->read($bytes, new ReadLimits(maxBytes: 5242880, maxLines: 20000), 'USD', $answers);

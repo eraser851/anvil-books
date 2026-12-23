@@ -229,4 +229,23 @@ final class Action
 
     /** A bank start was taken off. The values hold the account, the date and the reason. */
     public const BANK_START_TAKEN_OFF = 'bank_start.taken_off';
+
+    // The bank's lines (the bank import plan's order step 7).
+
+    public const SUBJECT_BANK_IMPORT = 'bank_import';
+
+    /** A statement file, or typed lines, came in. The values hold the account, the format, the file's name, size and SHA-256, its dates, the bank's balance and the six counts, not the lines. Nothing posts. */
+    public const BANK_IMPORTED = 'bank_import.brought_in';
+
+    /** An import was taken off whole. The values hold the account, how many lines went with it and the reason. */
+    public const BANK_IMPORT_TAKEN_OFF = 'bank_import.taken_off';
+
+    /** Its id is the account's own (ledger_accounts). */
+    public const SUBJECT_BANK_ACCOUNT = 'bank_account';
+
+    /** What is kept about an account for reading its files changed: the last four of its number (never the digest beside them), its CSV columns, or which way its signs go. */
+    public const BANK_ACCOUNT_REMEMBERED = 'bank_account.remembered';
+
+    /** The number kept for an account was forgotten, so its next file is asked about again. The old value is its last four. */
+    public const BANK_ACCOUNT_NUMBER_FORGOTTEN = 'bank_account.number_forgotten';
 }

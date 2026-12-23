@@ -477,6 +477,110 @@ final class Reasons
     /** A bank start is taken off while a finished statement of the account stands. */
     public const BANK_START_RECONCILED = 'bank_start_reconciled';
 
+    // Imports of the bank's lines (the bank import plan's order step 7). The bank fixture's names where it has them.
+
+    /** A PDF was given for a statement file. (The fixture's name.) */
+    public const FILE_IS_A_PDF = 'file_is_a_pdf';
+
+    /** A web page was given: the bank's sign-in had ended. (The fixture's name.) */
+    public const FILE_IS_A_WEB_PAGE = 'file_is_a_web_page';
+
+    /** The bank answered the download with an error. (The fixture's name.) */
+    public const FILE_SIGN_ON_ERROR = 'file_sign_on_error';
+
+    /** The file holds investment accounts only. (The fixture's name.) */
+    public const FILE_INVESTMENTS_ONLY = 'file_investments_only';
+
+    /** The file, or a line of it, is in another currency than the books. (The fixture's name.) */
+    public const FILE_OTHER_CURRENCY = 'file_other_currency';
+
+    /** A card's statement for a bank account, or a bank's for a card (R7). (The fixture's name.) */
+    public const FILE_OF_ANOTHER_KIND = 'file_of_another_kind';
+
+    /** The file's number is kept for another account in the books. (The fixture's name.) */
+    public const FILE_OF_ANOTHER_ACCOUNT = 'file_of_another_account';
+
+    /** The file is over 5 MB (App\Banking\StatementIntake::MAX_BYTES). (The fixture's name.) */
+    public const FILE_TOO_LARGE = 'file_too_large';
+
+    /** An amount in the file cannot be read; its line is named and nothing comes in. (The fixture's name.) */
+    public const AMOUNT_NOT_READ = 'amount_not_read';
+
+    /** An import is taken off while one of its lines is matched. (The fixture's name.) */
+    public const IMPORT_HAS_A_MATCH = 'import_has_a_match';
+
+    /** A line is dated inside a finished statement (R8). (The fixture's name.) */
+    public const DATE_IN_RECONCILED_STATEMENT = 'date_in_reconciled_statement';
+
+    /** The file has nothing in it. */
+    public const FILE_EMPTY = 'file_empty';
+
+    /** The file is a picture, a workbook or something else that is not text. */
+    public const FILE_NOT_TEXT = 'file_not_text';
+
+    /** The file's text is in an encoding that is not read. */
+    public const FILE_ENCODING = 'file_encoding';
+
+    /** The file is text with no dates and amounts in it. */
+    public const FILE_NOT_A_STATEMENT = 'file_not_a_statement';
+
+    /** The file has far more cells or tags than a statement has. */
+    public const FILE_TOO_COMPLEX = 'file_too_complex';
+
+    /** The file has more than 20,000 lines (App\Banking\StatementIntake::MAX_LINES). */
+    public const FILE_TOO_MANY_LINES = 'file_too_many_lines';
+
+    /** An OFX or QFX file stops before its end. */
+    public const FILE_CUT_SHORT = 'file_cut_short';
+
+    /** An OFX or QFX file is broken where a line could be lost. */
+    public const FILE_DAMAGED = 'file_damaged';
+
+    /** The bank marks the file's only statement as failed. */
+    public const FILE_STATEMENT_FAILED = 'file_statement_failed';
+
+    /** An OFX or QFX file with no bank or card statement in it. */
+    public const FILE_NO_STATEMENT = 'file_no_statement';
+
+    /** An OFX or QFX file that does not say which account it is for. */
+    public const FILE_NO_ACCOUNT_NUMBER = 'file_no_account_number';
+
+    /** A CSV file with headings and nothing below them. */
+    public const FILE_NO_LINES = 'file_no_lines';
+
+    /** A CSV file with a quotation mark that is never closed. */
+    public const FILE_QUOTE_NOT_CLOSED = 'file_quote_not_closed';
+
+    /** A CSV line with more cells than there are columns. */
+    public const FILE_TOO_MANY_CELLS = 'file_too_many_cells';
+
+    /** A date in the file cannot be read; its line is named and nothing comes in. */
+    public const DATE_NOT_READ = 'date_not_read';
+
+    /** An OFX or QFX file with a line that takes back or replaces an earlier one. */
+    public const FILE_CORRECTS_LINES = 'file_corrects_lines';
+
+    /** The account has no bank start, so nothing says which lines the books hold already. */
+    public const NO_BANK_START = 'no_bank_start';
+
+    /** A step of an import names a file that no longer waits. */
+    public const FILE_NOT_WAITING = 'file_not_waiting';
+
+    /** An import is sent before what the file needs is answered. */
+    public const FILE_NEEDS_ANSWERS = 'file_needs_answers';
+
+    /** "Import anyway" on a line whose like came in, or was taken off, since the page was shown. */
+    public const IMPORT_CHANGED = 'import_changed';
+
+    /** A line is dated on or before the bank start. */
+    public const BEFORE_BANK_START = 'before_bank_start';
+
+    /** A line is typed with a date after today. */
+    public const BANK_LINE_IN_FUTURE = 'bank_line_in_future';
+
+    /** An import is taken off while a finished statement holds some of its lines. */
+    public const IMPORT_RECONCILED = 'import_reconciled';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -627,6 +731,40 @@ final class Reasons
         self::TOO_MANY_START_ITEMS => 'A bank start has at most 1,000 outstanding items.',
         self::BANK_START_HAS_MATCH => 'A bank line of the account is matched. Take its matches off first, then the start.',
         self::BANK_START_RECONCILED => 'A statement of the account is reconciled. Undo its statements first, then take off the start.',
+        self::FILE_IS_A_PDF => 'The file is a PDF. Download the statement as CSV, OFX or QFX instead.',
+        self::FILE_IS_A_WEB_PAGE => 'The file is a web page, not a statement. Sign in at the bank and download it again.',
+        self::FILE_SIGN_ON_ERROR => 'The bank answered this download with an error, so the file holds no statement.',
+        self::FILE_INVESTMENTS_ONLY => 'The file holds an investment account only. Bank and credit card statements are read.',
+        self::FILE_OTHER_CURRENCY => 'The file is in another currency than your books.',
+        self::FILE_OF_ANOTHER_KIND => 'The file is a statement of another kind of account than the one chosen.',
+        self::FILE_OF_ANOTHER_ACCOUNT => 'The file is for another account in your books.',
+        self::FILE_TOO_LARGE => 'The file is over 5 MB, the most that is read. Download a shorter period.',
+        self::AMOUNT_NOT_READ => 'An amount in the file can\'t be read. Nothing was brought in.',
+        self::IMPORT_HAS_A_MATCH => 'A line of the import is matched. Take its match off first, then the import.',
+        self::DATE_IN_RECONCILED_STATEMENT => 'The line is dated inside a reconciled statement. Undo that statement first.',
+        self::FILE_EMPTY => 'The file is empty.',
+        self::FILE_NOT_TEXT => 'The file is not text, so it is not a CSV, OFX or QFX statement.',
+        self::FILE_ENCODING => 'The file\'s text is in an encoding that is not read.',
+        self::FILE_NOT_A_STATEMENT => 'The file holds no lines with a date and an amount, so it is not a statement.',
+        self::FILE_TOO_COMPLEX => 'The file has far more cells or tags than a statement has, so it was not read.',
+        self::FILE_TOO_MANY_LINES => 'The file has more than 20,000 lines, the most that is read. Download a shorter period.',
+        self::FILE_CUT_SHORT => 'The file stops before its end, so lines may be missing. Download it again.',
+        self::FILE_DAMAGED => 'The file is damaged, so a line could be missed or read wrongly. Download it again.',
+        self::FILE_STATEMENT_FAILED => 'The bank marks the statement in this file as failed. Download it again.',
+        self::FILE_NO_STATEMENT => 'The file holds no bank or credit card statement.',
+        self::FILE_NO_ACCOUNT_NUMBER => 'The file does not say which account it is for.',
+        self::FILE_NO_LINES => 'The file has column names and no lines below them.',
+        self::FILE_QUOTE_NOT_CLOSED => 'A quotation mark in the file is never closed, so its lines can\'t be told apart.',
+        self::FILE_TOO_MANY_CELLS => 'A line of the file has more cells than there are columns.',
+        self::DATE_NOT_READ => 'A date in the file can\'t be read. Nothing was brought in.',
+        self::FILE_CORRECTS_LINES => 'A line of the file changes or takes back an earlier one, which is not read.',
+        self::NO_BANK_START => 'The account has no bank start yet. Give one first.',
+        self::FILE_NOT_WAITING => 'The file is no longer waiting: it was imported, cancelled, refused, or left for more than a day. Choose it again.',
+        self::FILE_NEEDS_ANSWERS => 'Something about the file is still to be answered, so nothing was brought in.',
+        self::IMPORT_CHANGED => 'The account\'s lines like this one have changed since the page was shown. Look at the list again.',
+        self::BEFORE_BANK_START => 'The line is dated on or before the bank start, whose balance already holds it.',
+        self::BANK_LINE_IN_FUTURE => 'The line is dated after today. Type what the bank has already shown.',
+        self::IMPORT_RECONCILED => 'Lines of the import are on a reconciled statement. Undo that statement first.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

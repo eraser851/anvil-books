@@ -3,24 +3,27 @@
 namespace Tests\Feature\Banking;
 
 use App\Banking\BankCheck;
+use App\Banking\BankImports;
 use App\Banking\BankStarts;
+use App\Banking\IncomingLine;
 use App\Ledger\LedgerFault;
+use App\Models\BankImport;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
-use Tests\Support\GivesBankStarts;
+use Tests\Support\ImportsBankFiles;
 use Tests\TestCase;
 
 /**
- * The bank starts' part of anvil:ledger:check (BankCheck): starts the service
- * gave pass, and keep passing as the books go on; a start written wrong
+ * The bank's part of anvil:ledger:check (BankCheck): starts and imports the
+ * services wrote pass, and keep passing as the books go on; one written wrong
  * straight into its tables is found and each fault named. The wrong rows are
  * added, never changed: these tables are insert-only in the tests too.
  */
 class BankCheckTest extends TestCase
 {
-    use GivesBankStarts;
+    use ImportsBankFiles;
     use RunsOnEngines;
 
     protected function setUp(): void
@@ -133,5 +136,82 @@ class BankCheckTest extends TestCase
         foreach ($items as $item) {
             DB::table('bank_start_items')->insert($item + ['bank_start_id' => $start, 'ledger_line_id' => null, 'old_date' => null, 'old_number' => null]);
         }
+    }
+
+    public function test_imports_that_hold_pass_and_the_command_counts_them(): void
+    {
+        $this->giveStart($this->startForm());
+        $first = $this->importFile('1010', $this->csvFile([['2027-05-03', -750, 'PARKING'], ['2027-05-03', -750, 'PARKING']]))->import;
+        app(BankImports::class)->takeOff($first ?? 0, 'The wrong month');
+        $this->importFile('1010', $this->ofxFile($this->ofxStatement([['2027-05-03', -750, 'PARKING', 'P-1']])));
+
+        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+        $this->assertSame(0, $exit, $output);
+        $this->assertStringContainsString("PASS: 2 bank imports checked, with 3 bank lines; the counts add up to each file's lines, and no line is here twice.", $output);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, list<array<string, mixed>>, list<string>, string}>
+     *                                                                                                      what the import and its lines say other than right, the faults' codes, one sentence
+     */
+    public static function wrongImports(): array
+    {
+        return [
+            'more lines said than there are' => [['new_count' => 2, 'file_lines' => 2], [[]], [BankCheck::IMPORT_COUNTS], 'Bank import 1 says 2 lines came in, but has 1.'],
+            'no line at all' => [[], [], [BankCheck::IMPORT_COUNTS], 'Bank import 1 has no line.'],
+            'a line changed after' => [[], [['description' => 'SHOP']], [BankCheck::LINE], 'Bank line 1 does not have the identity its date, amount and words give.'],
+            'an amount changed after' => [[], [['amount_minor' => -751]], [BankCheck::LINE], 'does not have the identity'],
+            'a line of another account' => [[], [['account_id' => 2]], [BankCheck::LINE], 'Bank line 1 is on another account than its import.'],
+            'a line outside the dates' => [['first_date' => '2027-05-04'], [[]], [BankCheck::LINE], "is dated 2027-05-03, outside its import's dates."],
+            'a line with no place' => [[], [['ordinal' => 0]], [BankCheck::LINE], 'has no place among the lines alike.'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $import
+     * @param  list<array<string, mixed>>  $lines
+     * @param  list<string>  $codes
+     */
+    #[DataProvider('wrongImports')]
+    public function test_an_import_written_wrong_is_found_and_named(array $import, array $lines, array $codes, string $named): void
+    {
+        $checking = $this->accountId('1010');
+        $id = BankImport::query()->create($import + [
+            'account_id' => $checking, 'format' => 'csv', 'first_date' => '2027-05-03', 'last_date' => '2027-05-04', 'file_lines' => 1, 'new_count' => 1,
+            'already_here_count' => 0, 'looks_alike_count' => 0, 'before_start_count' => 0, 'reconciled_count' => 0, 'left_out_count' => 0,
+            'request_key' => md5('wrong'), 'imported_at' => '2027-05-10 12:00:00', 'imported_by' => 1,
+        ])->id;
+
+        foreach ($lines as $line) {
+            $line = isset($line['account_id']) ? ['account_id' => $this->accountId('1020')] : $line;
+            DB::table('bank_lines')->insert($line + [
+                'bank_import_id' => $id, 'account_id' => $checking, 'line_date' => '2027-05-03', 'amount_minor' => -750, 'description' => 'PARKING',
+                'identity' => IncomingLine::identityOf(null, '2027-05-03', -750, 'PARKING', null), 'ordinal' => 1,
+            ]);
+        }
+
+        $faults = app(BankCheck::class)->run();
+        $this->assertSame($codes, array_values(array_unique(array_column($faults, 'code'))));
+        $this->assertStringContainsString($named, implode("\n", array_column($faults, 'sentence')));
+
+        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString("FAULT ({$codes[0]}): ", $output);
+    }
+
+    public function test_counts_that_do_not_add_up_and_a_line_kept_twice_are_found_where_the_database_lets_them_in(): void
+    {
+        $this->requireEngine('sqlite');
+        DB::statement('DROP TABLE bank_lines');
+        DB::statement('CREATE TABLE bank_lines (id integer primary key, bank_import_id integer, account_id integer, line_date text, amount_minor integer, description text, memo text, check_number text, fitid text, identity text, ordinal integer, flag text)');
+        $this->giveStart($this->startForm());
+        $import = $this->importFile('1010', $this->csvFile([['2027-05-03', -750, 'PARKING'], ['2027-05-03', -750, 'PARKING']]))->import;
+        DB::statement('UPDATE bank_lines SET ordinal = 1');
+        DB::statement('UPDATE bank_imports SET already_here_count = 4');
+
+        $this->assertSame([
+            "Bank import {$import?->id}: its counts add up to 6, but the file had 2 lines.",
+            'Bank lines 1 and 2 are one line of the bank, kept twice.',
+        ], array_column(app(BankCheck::class)->run(), 'sentence'));
     }
 }

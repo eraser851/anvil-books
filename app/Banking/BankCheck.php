@@ -20,7 +20,19 @@ use Illuminate\Support\Facades\DB;
  *  - the books' balance it keeps is what the account's lines add up to, and
  *    that less its items is the bank's balance (bank_start_unequal).
  *
- * A start taken off counts for nothing and is not checked. It only reads.
+ * A start taken off counts for nothing and is not checked.
+ *
+ * And for every import, taken off or not, since a line taken off keeps its
+ * place in the numbering of the lines alike:
+ *
+ *  - its six counts add up to the file's lines, and it has as many lines as
+ *    it says came in, one at least (bank_import_counts);
+ *  - each of its lines is on its account, dated inside the file's dates, not
+ *    of zero, and has the identity its own words and figures give (bank_line);
+ *  - no two lines of an account have the same identity and ordinal
+ *    (bank_line_twice).
+ *
+ * It only reads.
  */
 final class BankCheck
 {
@@ -30,7 +42,13 @@ final class BankCheck
 
     public const START_UNEQUAL = 'bank_start_unequal';
 
-    /** @return list<LedgerFault> none when every standing start holds, or there is none */
+    public const IMPORT_COUNTS = 'bank_import_counts';
+
+    public const LINE = 'bank_line';
+
+    public const LINE_TWICE = 'bank_line_twice';
+
+    /** @return list<LedgerFault> none when every standing start and every import holds, or there is none */
     public function run(): array
     {
         $faults = [];
@@ -48,13 +66,80 @@ final class BankCheck
             array_push($faults, ...$items, ...$this->sums($start, $name, $outstanding));
         }
 
-        return $faults;
+        return [...$faults, ...$this->imports(), ...$this->lines()];
     }
 
     /** How many bank starts stand, for the command's last line. */
     public function count(): int
     {
         return $this->standing()->count();
+    }
+
+    /** How many imports there are, with those taken off, and their lines. @return array{imports: int, lines: int} */
+    public function importCounts(): array
+    {
+        return ['imports' => DB::table('bank_imports')->count(), 'lines' => DB::table('bank_lines')->count()];
+    }
+
+    /** @return list<LedgerFault> */
+    private function imports(): array
+    {
+        $faults = [];
+        $has = DB::table('bank_lines')->groupBy('bank_import_id')->selectRaw('bank_import_id, count(*) as many')->pluck('many', 'bank_import_id');
+
+        foreach (DB::table('bank_imports')->orderBy('id')->cursor() as $import) {
+            $sum = (int) $import->new_count + (int) $import->already_here_count + (int) $import->looks_alike_count
+                + (int) $import->before_start_count + (int) $import->reconciled_count + (int) $import->left_out_count;
+            $lines = (int) ($has[$import->id] ?? 0);
+
+            if ($sum !== (int) $import->file_lines) {
+                $faults[] = new LedgerFault(self::IMPORT_COUNTS, "Bank import {$import->id}: its counts add up to {$sum}, but the file had {$import->file_lines} lines.");
+            }
+
+            if ($lines === 0) {
+                $faults[] = new LedgerFault(self::IMPORT_COUNTS, "Bank import {$import->id} has no line. A file that brings in nothing leaves no import.");
+            } elseif ($lines !== (int) $import->new_count) {
+                $faults[] = new LedgerFault(self::IMPORT_COUNTS, "Bank import {$import->id} says {$import->new_count} lines came in, but has {$lines}.");
+            }
+        }
+
+        return $faults;
+    }
+
+    /** @return list<LedgerFault> */
+    private function lines(): array
+    {
+        $faults = [];
+        $rows = DB::table('bank_lines')
+            ->leftJoin('bank_imports', 'bank_imports.id', '=', 'bank_lines.bank_import_id')
+            ->select(['bank_lines.*', 'bank_imports.account_id as import_account', 'bank_imports.first_date', 'bank_imports.last_date'])
+            ->lazyById(1000, 'bank_lines.id', 'id');
+
+        foreach ($rows as $line) {
+            $date = Dates::plain((string) $line->line_date);
+            $why = match (true) {
+                $line->import_account === null => 'belongs to no import',
+                (string) $line->import_account !== (string) $line->account_id => 'is on another account than its import',
+                (int) $line->amount_minor === 0 => 'is $0.00',
+                $date < Dates::plain((string) $line->first_date) || $date > Dates::plain((string) $line->last_date) => "is dated {$date}, outside its import's dates",
+                (int) $line->ordinal < 1 => 'has no place among the lines alike',
+                $line->identity !== IncomingLine::identityOf($line->fitid, $date, (int) $line->amount_minor, (string) $line->description, $line->check_number) => 'does not have the identity its date, amount and words give',
+                default => null,
+            };
+
+            if ($why !== null) {
+                $faults[] = new LedgerFault(self::LINE, "Bank line {$line->id} {$why}.");
+            }
+        }
+
+        $twice = DB::table('bank_lines')->groupBy('account_id', 'identity', 'ordinal')->havingRaw('count(*) > 1')
+            ->selectRaw('min(id) as first_id, max(id) as last_id')->orderBy('first_id')->get();
+
+        foreach ($twice as $pair) {
+            $faults[] = new LedgerFault(self::LINE_TWICE, "Bank lines {$pair->first_id} and {$pair->last_id} are one line of the bank, kept twice.");
+        }
+
+        return $faults;
     }
 
     private function standing(): Builder

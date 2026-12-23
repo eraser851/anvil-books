@@ -25,7 +25,11 @@
 |
 */
 
+use App\Banking\BankImports;
 use App\Banking\BankStarts;
+use App\Banking\ImportChoices;
+use App\Banking\ImportResult;
+use App\Banking\ImportTicks;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
 use App\Expenses\Transfers;
@@ -41,6 +45,7 @@ use App\Ledger\Posting;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
+use App\Models\BankImportRemoval;
 use App\Models\BankStart;
 use App\Models\BankStartRemoval;
 use App\Models\CreditNote;
@@ -123,10 +128,20 @@ $receipt = static fn (Receipt $receipt): array => [
     'created' => $receipt->wasRecentlyCreated,
 ];
 
-$bank = static fn (BankStart|BankStartRemoval $row): array => [
+$bank = static fn (BankStart|BankStartRemoval|BankImportRemoval $row): array => [
     'id' => $row->id,
     'created' => $row->wasRecentlyCreated,
 ];
+
+$imported = static fn (ImportResult $result): array => [
+    'id' => $result->import?->id,
+    'created' => $result->import?->wasRecentlyCreated,
+    'new' => $result->counts->new,
+    'already_here' => $result->counts->alreadyHere,
+];
+
+// A file is given before the wait too, as a page before the form would have it: its columns are the ones kept for the account.
+$waiting = $order['do'] === 'import_file' ? app(BankImports::class)->offer((int) $order['account'], 'second.csv', (string) base64_decode((string) $order['bytes'], true))->id : '';
 
 fwrite(STDOUT, "READY\n");
 fflush(STDOUT);
@@ -163,6 +178,8 @@ try {
         'vendor_refund' => $expense(app(VendorRefunds::class)->record($order['fields'], (string) $order['key'])),
         'bank_start' => $bank(app(BankStarts::class)->give($order['fields'], (string) $order['key'])),
         'take_off_bank_start' => $bank(app(BankStarts::class)->takeOff((int) $order['start'], $order['reason'] ?? null)),
+        'import_file' => $imported(app(BankImports::class)->import($waiting, new ImportChoices, new ImportTicks, (string) $order['key'])),
+        'take_off_import' => $bank(app(BankImports::class)->takeOff((int) $order['import'], $order['reason'] ?? null)),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),
     };
 

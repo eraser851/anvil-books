@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Banking\IncomingLine;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * This is not the bank's services: it is rows shaped as section M of the bank
  * import plan says, so the insert-only, guard pack, export, import and backup
  * tests have something in every table. The start's figures do agree, so
- * anvil:ledger:check finds nothing wrong with it.
+ * anvil:ledger:check finds nothing wrong with it, nor with the imports.
  */
 trait WritesBankRows
 {
@@ -62,14 +63,14 @@ trait WritesBankRows
         ]);
         DB::table('bank_import_removals')->insert(['bank_import_id' => $typed, 'reason' => 'Another account\'s line', 'removed_at' => $at, 'removed_by' => 1]);
 
-        $bankLine = static fn (int $import, string $date, int $amount, string $description, string $identity, int $ordinal, ?string $check = null, ?string $fitid = null): int => DB::table('bank_lines')->insertGetId([
+        $bankLine = static fn (int $import, string $date, int $amount, string $description, int $ordinal, ?string $check = null, ?string $fitid = null): int => DB::table('bank_lines')->insertGetId([
             'bank_import_id' => $import, 'account_id' => $checking, 'line_date' => $date, 'amount_minor' => $amount, 'description' => $description, 'memo' => null,
-            'check_number' => $check, 'fitid' => $fitid, 'identity' => str_repeat($identity, 64), 'ordinal' => $ordinal, 'flag' => null,
+            'check_number' => $check, 'fitid' => $fitid, 'identity' => IncomingLine::identityOf($fitid, $date, $amount, $description, $check), 'ordinal' => $ordinal, 'flag' => null,
         ]);
-        $cashed = $bankLine($file, '2027-02-02', -4000, 'CHECK 988', 'a', 1, '988', '20270202-1');
-        $bankLine($file, '2027-02-03', -600, 'CITY PARKING', 'b', 1);
-        $bankLine($file, '2027-02-03', -600, 'CITY PARKING', 'b', 2);
-        $bankLine($typed, '2027-02-04', 114, 'Interest', 'c', 1);
+        $cashed = $bankLine($file, '2027-02-02', -4000, 'CHECK 988', 1, '988', '20270202-1');
+        $bankLine($file, '2027-02-03', -600, 'CITY PARKING', 1);
+        $bankLine($file, '2027-02-03', -600, 'CITY PARKING', 2);
+        $bankLine($typed, '2027-02-04', 114, 'Interest', 1);
 
         $rule = DB::table('bank_rules')->insertGetId([
             'sort_order' => 1, 'account_id' => $checking, 'how' => 'contains', 'text' => 'city parking', 'direction' => 'out', 'amount_minor' => null, 'kind' => 'expense',

@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Of bank statements only the first piece is built, the [bank start](#the-bank-start), and it has no page yet. Bills, bank statement import and tax returns are not built.
+Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Of bank statements the first two pieces are built, the [bank start](#the-bank-start) and [bringing in the bank's lines](#bringing-in-the-banks-lines), and neither has a page yet. Matching, reconciling, bills and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -125,7 +125,7 @@ If a check fails the page says which and why, and links to what to fix. **Reopen
 
 ## The bank start
 
-**There is no page for this yet.** It is a service in the code (`App\Banking\BankStarts`), tested, and nothing in the app uses it until bank statements can be imported.
+**There is no page for this yet.** It is a service in the code (`App\Banking\BankStarts`), tested, and no page of the app uses it yet.
 
 A bank start says from which day Anvil Books compares a bank or card account with the bank, and what the bank's balance was on that day. Without one there would be no way to tell which of your earlier entries the bank has already shown. It posts nothing and changes no balance. Each account has its own.
 
@@ -140,6 +140,25 @@ You give three things: the **date**, the **bank's balance** on it (for a card, w
 It is refused when the account is not a bank or card account, is retired, or has a start already; when the date is after today or before the books start; when the balance can't be read; when something ticked is not on the account by that date; when an old item has no date or amount, or is dated after the books start; and with more than 1,000 outstanding items. A start may be dated in closed books, since it posts nothing. The same form sent twice gives one start.
 
 `php artisan anvil:ledger:check` works out every bank start again from the entries, and names one that no longer agrees.
+
+## Bringing in the bank's lines
+
+**There is no page for this yet either.** It is services in the code (`App\Banking\BankImports`), tested, for the pages to come.
+
+A statement file from your bank (CSV, OFX or QFX) is read for one bank or card account, which must have a [bank start](#the-bank-start). The lines are the bank's word, kept to compare your books with: bringing them in posts nothing and changes no balance.
+
+- **What is asked first,** only when the file leaves it open: which column is which in a CSV file, and whether its dates put the day or the month first; which account, when an OFX or QFX file holds several; "Is this the account ending 4410?", once for each account; and, when a card's purchases may be written above zero, which way its signs go. A CSV file's answers are kept for the account and used again while the headings stay the same.
+- **Then every line is shown in one of five groups,** and nothing is brought in until you say so:
+  - **New:** ticked. Untick one to leave it out; it is new again the next time.
+  - **Looks like a line already here:** the same date and amount as a line of the account, but other words, or from the other kind of file (OFX and QFX lines carry the bank's own id; CSV and typed lines do not). A line here that the file has as well is not compared: two real lines of $5.00 on one day both come in. Not ticked. Tick it if it is a second, real line.
+  - **Already here:** left out. Lines exactly alike are counted: if the file has two parking charges of $7.50 on one day and one is here, one is new. "Import anyway" brings one in all the same.
+  - **On or before the bank start,** and **inside a reconciled statement:** left out, and no tick brings them in.
+- **The same file twice adds nothing,** and neither does a file that overlaps the last one.
+- **A file is taken whole or not at all.** An amount or a date that can't be read is named with its line, and nothing comes in. So is a file in another currency, a card's file given for a bank account, a file of another of your accounts, a PDF, a web page, a file cut short, or one over 5 MB or 20,000 lines.
+- **Typed lines.** Without a file, up to 100 lines at a time can be typed from the statement: date, words, amount and check number. They are grouped in the same way. One dated after today, on or before the bank start, or inside a reconciled statement is refused.
+- **Taking an import off,** with a reason: all its lines at once, and the file can then be brought in again. It is refused while one of its lines is matched or on a reconciled statement. The rows stay in the records, marked as taken off. A line is never edited or deleted.
+- **If you give a later bank start,** lines already brought in and dated on or before it are kept but no longer count: they are not offered for matching and are in no statement. A file that holds them again still calls them already here.
+- **What is kept.** The file is not. While you answer its questions it waits, encrypted, for at most a day ([configuration](configuration.md#the-data-folder)). Of the account's number only the last four digits are kept, with a fingerprint that recognizes it; a file named by the account's number is kept under a name with the last four only. If you said yes to the wrong account, the number can be forgotten, and the next file is asked about again. That fingerprint works on this install only: after a restore on another computer, each account's next OFX or QFX file asks once more which account it is, and until then a file given for the wrong account of the same kind is not caught.
 
 ## The rules, and what is refused
 
@@ -203,7 +222,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank statement import, bank feeds or statement matching (the [bank start](#the-bank-start) is built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds, statement matching or reconciling (the [bank start](#the-bank-start) and [bringing in the bank's lines](#bringing-in-the-banks-lines) are built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.
