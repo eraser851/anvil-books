@@ -24,7 +24,9 @@
 //     a double click on Post posts once; the reopen button names the date chosen;
 //     and at 320 px no ledger page scrolls sideways.
 //   - expenses with the keyboard and no JavaScript: an expense with a receipt chosen on
-//     its last step, a refund of it, and a card's balance filled in by the server.
+//     its last step, a refund of it, and a card's balance filled in by the server; its split
+//     lines added, moved between, filled from the account list and removed, with the focus on
+//     the line that is there now after each.
 //
 //   npm run test:behaviours
 //   options: --port=48190   the server's port
@@ -594,8 +596,58 @@ function printedPage() {
       await go(plain, vendorPage);
       await press('main a[href*="/expenses/new"]');
       check('expenses: a new expense to the vendor starts with its default account', (await plain.locator('#l1-account').inputValue()) === chosen);
-      await go(plain, '/expenses/new');
 
+      // The split lines and the account picker, by keyboard alone. Adding or removing a line draws the page again,
+      // so the focus must start on the line that is there now, in view, and not back at the top of the page.
+      const at = () => plain.evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) : ''));
+      const startsOn = async (id) => {
+        // The browser gives an autofocus field its focus when it next draws the page, which can be after "load".
+        await plain.locator(`#${id}:focus`).waitFor({ state: 'attached', timeout: 5000 }).catch(() => {});
+        return plain.evaluate((wanted) => {
+          const el = document.activeElement;
+          const box = el.getBoundingClientRect();
+          return el.id === wanted && box.top >= 0 && box.bottom <= window.innerHeight;
+        }, id);
+      };
+      const picked = (n) => plain.locator(`#l${n}-account`).evaluate((el) => el.options[el.selectedIndex].text.trim().split(' ')[0]);
+      await go(plain, '/expenses/new');
+      await type('#x-money', accounts.money);
+      await type('#x-amount', '9.00');
+      await type('#l1-account', accounts.lines[0]);
+      check('expenses: an account is chosen in the picker by typing its number', (await picked(1)) === accounts.lines[0], await picked(1));
+      await plain.keyboard.press('ArrowDown');
+      const below = await picked(1);
+      await plain.keyboard.press('ArrowUp');
+      check('expenses: and with the arrow keys', below !== accounts.lines[0] && (await picked(1)) === accounts.lines[0], `${accounts.lines[0]}, then ${below}, then ${await picked(1)}`);
+      await plain.keyboard.press('Tab');
+      await plain.keyboard.type('4.00');
+      await press('button[value="add"]');
+      check('expenses: after "Add a line" the focus is on the new line\'s account, in view', (await lines()) === 2 && (await startsOn('l2-account')), await at());
+      await plain.keyboard.type(accounts.lines[1]);
+      await plain.keyboard.press('Tab');
+      await plain.keyboard.type('5.00');
+      check('expenses: the new line is filled from there, with no way to find first', (await picked(2)) === accounts.lines[1] && (await plain.locator('#l2-amount').inputValue()) === '5.00');
+      await press('button[value="add"]');
+      await startsOn('l3-account');
+      const walk = [await at()];
+      for (let i = 0; i < 4; i++) { await plain.keyboard.press('Shift+Tab'); walk.push(await at()); }
+      for (let i = 0; i < 4; i++) { await plain.keyboard.press('Tab'); walk.push(await at()); }
+      const there = ['l3-account', 'Remove line 2', 'l2-memo', 'l2-amount', 'l2-account'];
+      check('expenses: Tab and Shift+Tab move between the lines, field by field', JSON.stringify(walk) === JSON.stringify([...there, ...there.slice(0, -1).reverse()]), walk.join(', '));
+      await press('button[name="remove"][value="1"]');
+      check('expenses: after "Remove line" the focus is on the line that took its place', (await lines()) === 2 && (await startsOn('l1-account')) && (await picked(1)) === accounts.lines[1] && (await plain.locator('#l1-amount').inputValue()) === '5.00', await at());
+      await press('button[name="remove"][value="2"]');
+      check('expenses: after the last line is removed the focus is on the line before it', (await lines()) === 1 && (await startsOn('l1-account')), await at());
+      await press('button[name="remove"][value="1"]');
+      check('expenses: removing the only line empties it and keeps the focus on it', (await lines()) === 1 && (await startsOn('l1-account')) && (await plain.locator('#l1-amount').inputValue()) === '', await at());
+      await plain.keyboard.type(accounts.lines[1]);
+      await plain.keyboard.press('Tab');
+      await plain.keyboard.type('9.00');
+      await tabTo('button[value="record"]');
+      await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.keyboard.press('Space')]);
+      check('expenses: the form is sent by keyboard, and its question asks before anything is recorded', (await says()).includes('Record this expense?'), pathOf(plain));
+
+      await go(plain, '/expenses/new');
       await type('#x-money', accounts.money);
       await type('#x-vendor', 'Birch Lane Felts');
       await type('#x-amount', '10.00');

@@ -13,9 +13,11 @@ use InvalidArgumentException;
  * what it means. Inline SVG is markup, not a script or a style, so the strict
  * Content Security Policy allows it.
  *
- * The rail's glyphs (home, journal, accounts, contacts, reports, lock,
- * settings), the top line's controls (menu, theme, mode, sign-out), and the
- * components' marks (check, cross, alert, info, plus, remove, download).
+ * The rail's glyphs (home, journal, accounts, contacts, reports, lock and
+ * settings; and Anvil Keep's: spending, a card; budget, a circle cut in
+ * shares; plan, a line that climbs; taxes, a form), the top line's controls
+ * (menu, theme, mode, sign-out), and the components' marks (check, cross,
+ * alert, info, plus, remove, download).
  */
 final class Icon
 {
@@ -26,6 +28,10 @@ final class Icon
         'accounts' => '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
         'contacts' => '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/>',
         'reports' => '<path d="M4 20h16"/><path d="M7.5 16.5v-5M12 16.5V6.5M16.5 16.5v-8"/>',
+        'spending' => '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/>',
+        'budget' => '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 5"/>',
+        'plan' => '<path d="M4 19l5-6 4 3 7-9"/><path d="M15 7h5v5"/>',
+        'taxes' => '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>',
         'lock' => '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
         'settings' => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
         'design' => '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/>',

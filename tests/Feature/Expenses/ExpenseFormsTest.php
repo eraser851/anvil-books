@@ -290,6 +290,25 @@ class ExpenseFormsTest extends TestCase
         $this->assertSame(0, Expense::query()->count());
     }
 
+    /** With no script the page is drawn again, so its markup says where a person at the keyboard goes on. */
+    public function test_after_a_line_is_added_or_removed_the_focus_starts_on_the_line_that_is_there_now(): void
+    {
+        $this->startExpenseBooks();
+        $starts = fn (array $sent): array => array_map(
+            static fn (\DOMNode $field): string => (string) $field->attributes?->getNamedItem('id')?->nodeValue,
+            iterator_to_array((new \DOMXPath($this->loadHtml((string) $this->post(route('expenses.store'), $sent)->assertOk()->getContent())))->query('//*[@autofocus]')),
+        );
+        $lines = array_map(static fn (string $amount): array => ['account' => '', 'amount' => $amount, 'memo' => ''], [1 => '1.00', 2 => '2.00', 3 => '3.00']);
+        $form = ['lines' => $lines] + $this->fuel();
+
+        $this->assertSame(['l4-account'], $starts($form + ['action' => 'add']), 'the new line');
+        $this->assertSame(['l2-account'], $starts($form + ['remove' => '2']), 'the line that took its place');
+        $this->assertSame(['l2-account'], $starts($form + ['remove' => '3']), 'the last line went: the one before it');
+        $this->assertSame(['l1-account'], $starts(['lines' => [1 => $lines[1]]] + $form + ['remove' => '1']), 'the only line is emptied');
+        $this->assertSame([], $starts($form + ['action' => 'totals']), 'nothing was added or removed');
+        $this->assertStringNotContainsString('autofocus', (string) $this->get(route('expenses.create'))->assertOk()->getContent());
+    }
+
     public function test_choosing_a_vendor_fills_line_1_and_never_replaces_an_account_the_person_chose(): void
     {
         $this->startExpenseBooks();

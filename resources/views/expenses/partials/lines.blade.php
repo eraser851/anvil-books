@@ -1,6 +1,8 @@
 {{--
     The lines of a form for money out: an account, an amount and a memo each, "Add a line" and
-    "Update totals" (mockups/books-0.8, BM132 to BM143, BM164 and BM173).
+    "Update totals" (mockups/books-0.8, BM132 to BM143, BM164 and BM173). After a line is added
+    or taken away the focus starts in the account of the line that is there now (autofocus, so it
+    needs no script), and a person at the keyboard goes on from it.
       form          App\Http\Expenses\ExpenseForm
       problems      App\Http\Books\Problems
       chart         every account, by id
@@ -26,7 +28,7 @@
             @endphp
             <tr @if ($problems->lineIsBad($n)) class="bad" @endif>
                 <td class="line-no"><span aria-hidden="true">{{ $n }}</span><span class="visually-hidden">Line {{ $n }}</span></td>
-                <td class="c-account"><label class="cell-label" for="l{{ $n }}-account">Account<span class="visually-hidden">, line {{ $n }}</span></label><select id="l{{ $n }}-account" name="lines[{{ $n }}][account]" @if ($problems->field("l{$n}-account") !== null) aria-invalid="true" @endif @if ($described !== '') aria-describedby="{{ $described }}" @endif>
+                <td class="c-account"><label class="cell-label" for="l{{ $n }}-account">Account<span class="visually-hidden">, line {{ $n }}</span></label><select id="l{{ $n }}-account" name="lines[{{ $n }}][account]" @if ($problems->field("l{$n}-account") !== null) aria-invalid="true" @endif @if ($described !== '') aria-describedby="{{ $described }}" @endif @if ($form->startAt === $n) autofocus @endif>
                     <option value="">Choose an account</option>
                     @include('expenses.partials.options', ['groups' => $lineAccounts, 'chosen' => $row['account']])
                     @if ($account !== null && ! in_array($row['account'], $offered, true))

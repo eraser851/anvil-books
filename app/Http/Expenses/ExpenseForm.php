@@ -52,6 +52,7 @@ final class ExpenseForm
      * @param  list<array{account: string, amount: string, memo: string}>  $rows
      * @param  array<string, string>  $more  the kind's own fields (MORE)
      * @param  list<int>  $kept  the voided expense's receipts a copy keeps
+     * @param  int|null  $startAt  the line (from 1) the form's focus starts on, after a line was added or taken away
      */
     public function __construct(
         public readonly string $date,
@@ -69,6 +70,7 @@ final class ExpenseForm
         public readonly string $kind = Expense::KIND_EXPENSE,
         public readonly array $more = [],
         public readonly array $kept = [],
+        public readonly ?int $startAt = null,
     ) {}
 
     /** A new expense's form: its date, one empty line, and the vendor or the bank or card account it was opened for. */
@@ -168,19 +170,22 @@ final class ExpenseForm
         );
     }
 
-    /** The same form with one more empty line. */
+    /** The same form with one more empty line, where the focus starts. */
     public function withRow(): self
     {
-        return $this->with([...$this->rows, self::emptyRow()]);
+        return $this->with([...$this->rows, self::emptyRow()], startAt: count($this->rows) + 1);
     }
 
-    /** The same form without line $number (from 1); a form always has one. */
+    /**
+     * The same form without line $number (from 1); a form always has one. The focus starts on the line that took its
+     * place, or on the last line when it was the last.
+     */
     public function withoutRow(int $number): self
     {
         $rows = $this->rows;
         unset($rows[$number - 1]);
 
-        return $this->with($rows === [] ? [self::emptyRow()] : array_values($rows));
+        return $this->with($rows === [] ? [self::emptyRow()] : array_values($rows), startAt: max(1, min($number, count($rows))));
     }
 
     /** Whether the form may take one more line. */
@@ -336,10 +341,10 @@ final class ExpenseForm
     }
 
     /** @param list<array{account: string, amount: string, memo: string}> $rows */
-    private function with(array $rows, ?string $filled = null): self
+    private function with(array $rows, ?string $filled = null, ?int $startAt = null): self
     {
         // Once the vendor has been looked at ($filled is given), it is the one shown.
-        return new self($this->date, $this->money, $this->vendor, $filled === null ? $this->vendorShown : $this->vendor, $filled ?? $this->filled, $this->method, $this->reference, $this->amount, $this->memo, $rows, $this->copiedFrom, $this->key, $this->kind, $this->more, $this->kept);
+        return new self($this->date, $this->money, $this->vendor, $filled === null ? $this->vendorShown : $this->vendor, $filled ?? $this->filled, $this->method, $this->reference, $this->amount, $this->memo, $rows, $this->copiedFrom, $this->key, $this->kind, $this->more, $this->kept, $startAt);
     }
 
     private static function read(string $typed): ?int

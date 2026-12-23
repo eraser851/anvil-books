@@ -25,7 +25,9 @@ use LogicException;
  * the store always goes into a backup, and a backup or an export always puts
  * back the files it holds, so lowering the limit never refuses an older one.
  *
- * Books registers none. A test registers one by setting the configuration.
+ * Books registers two: "documents", the PDFs of issued invoices and credit
+ * notes, and "receipts", the files kept with expenses and transfers. The
+ * platform's own tests register one that exists only in the tests.
  */
 final class FileStores
 {

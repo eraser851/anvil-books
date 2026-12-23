@@ -38,7 +38,8 @@
             </div>
         @enderror
 
-        <x-anvil-ui::field name="email" label="Email address" type="email" :value="old('email', '')" autocomplete="username" spellcheck="false" required />
+        {{-- A plain text field: a product may give a person a sign-in name that is not an email address. A phone must not capitalize or correct it. --}}
+        <x-anvil-ui::field name="email" label="Sign-in name or email address" type="text" :value="old('email', '')" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
         <x-anvil-ui::field name="password" label="Password" type="password" :secret="true" autocomplete="current-password" required />
 
         <div class="cluster">

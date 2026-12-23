@@ -140,7 +140,7 @@ Books makes no PDF yet.
    - its navigation, the view named by `config('anvil.views.navigation')` (without one, the layout lists the home page and Settings › Appearance). Optionally `config('anvil.views.settings_navigation')`, a view the layout puts at the top of the page (Books lists the settings pages there, as a row of links), `config('anvil.views.about')`, a view Settings › About includes at its top (Books shows the ledger check there), and `config('anvil.views.general')`, a view Settings › General includes before its time zone (Books shows the currency and the fiscal year there). The layout's icons are `Anvil\Ui\Icon::svg(name)`, inline SVG with no remote load. The platform's pages it can link to: `general.edit` (owner only), `appearance.edit`, `branding.edit`, `export.show`, `backups.show`, `updates.show` and `about.show` (everyone who is signed in);
    - its own setup steps, if it has any, in `config('anvil.install.steps')` (below);
    - its error pages (`resources/views/errors/`, extending `anvil-ui::layouts.plain`), because Laravel looks for those in the application;
-   - the user model that `auth.providers.users.model` names, with `name`, `email` and `password`.
+   - the user model that `auth.providers.users.model` names, with `name`, `email` and `password` (`email` is what a person signs in with: an email address, or a plain sign-in name in lower case, up to 190 characters).
 
 ## The app lock
 

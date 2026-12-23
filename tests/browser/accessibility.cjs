@@ -143,7 +143,17 @@ async function setLook(w, cell) {
 
 /** Tab through the page from the top; every stop needs a 2 px indicator at 3:1. */
 async function focusWalk(page) {
-  await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); window.scrollTo(0, 0); });
+  // Focus the body and let it go: after a blur alone, Tab goes on from the field that had the focus (an autofocus
+  // field: the lock page, the expense form after a line is added), and the stops before it are never looked at.
+  await page.evaluate(() => {
+    const { body } = document;
+    const had = body.getAttribute('tabindex');
+    body.tabIndex = -1;
+    body.focus();
+    body.blur();
+    if (had === null) body.removeAttribute('tabindex'); else body.setAttribute('tabindex', had);
+    window.scrollTo(0, 0);
+  });
   const stops = [];
   const seen = new Set();
   for (let i = 0; i < 200; i++) {

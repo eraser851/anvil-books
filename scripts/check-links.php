@@ -11,6 +11,9 @@ declare(strict_types=1);
  * case even when Windows does not). If the link has a #anchor and the target is
  * a Markdown file, it also checks that the heading or anchor exists.
  *
+ * HTML in a Markdown file counts too: href, src and every picture of a srcset
+ * (<a>, <img>, <source> in a <picture>), also when the tag is over several lines.
+ *
  * Web addresses (https:, mailto: and so on) are not followed. Code blocks, code
  * spans and HTML comments are ignored.
  *
@@ -18,8 +21,8 @@ declare(strict_types=1);
  * Output:  one line per broken link, then "PASS: ..." or "FAIL: ...".
  * Exit:    0 all links work, 1 at least one broken link, 2 setup or usage error.
  *
- * Limits: it reads one line at a time, so a link split over two lines is not
- * seen, and it does not check links to a heading made only with HTML.
+ * Limits: a Markdown link split over two lines is not seen (an HTML tag is),
+ * and it does not check links to a heading made only with HTML.
  * See scripts/README.md.
  */
 
@@ -166,6 +169,7 @@ function parseMarkdown(string $text): array
     $fence = null;
     $inComment = false;
     $previous = '';
+    $html = array_fill(0, count($lines), '');
 
     foreach ($lines as $index => $line) {
         $number = $index + 1;
@@ -239,11 +243,7 @@ function parseMarkdown(string $text): array
             $links[] = [$number, unescapeTarget(trim($match[2], '<>'))];
         }
 
-        if (preg_match_all('/<[a-z][a-z0-9]*\b[^>]*?\b(?:src|href)\s*=\s*(["\'])(.*?)\1/i', $clean, $matches) > 0) {
-            foreach ($matches[2] as $target) {
-                $links[] = [$number, $target];
-            }
-        }
+        $html[$index] = $clean;
 
         if (preg_match_all('/<[a-z][a-z0-9]*\b[^>]*?\b(?:id|name)\s*=\s*(["\'])(.*?)\1/i', $clean, $matches) > 0) {
             foreach ($matches[2] as $id) {
@@ -257,7 +257,65 @@ function parseMarkdown(string $text): array
         $previous = $isPlainText ? trim($line) : '';
     }
 
+    $links = [...$links, ...htmlTargets(implode("\n", $html))];
+    usort($links, fn (array $a, array $b) => $a[0] <=> $b[0]);
+
     return ['links' => $links, 'anchors' => $anchors];
+}
+
+/**
+ * Returns the line and target of every href, src and srcset in the HTML tags of a text.
+ * A tag may be over several lines; the line is the one its attribute is on.
+ */
+function htmlTargets(string $text): array
+{
+    $targets = [];
+    $value = '"[^"]*+"|\'[^\']*+\'';
+
+    preg_match_all('/<[a-z][a-z0-9-]*+(?=[\s\/>])((?:'.$value.'|[^<>"\'])*+)>/i', $text, $tags, PREG_OFFSET_CAPTURE);
+
+    foreach ($tags[1] as [$attributes, $start]) {
+        // Attribute by attribute, so "src=" inside an alt text is not taken for one.
+        preg_match_all('/([^\s"\'=\/]++)\s*+=\s*+('.$value.'|[^\s"\']++)/', $attributes, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        foreach ($matches as $match) {
+            $name = strtolower($match[1][0]);
+
+            if (! in_array($name, ['href', 'src', 'srcset'], true)) {
+                continue;
+            }
+
+            $line = substr_count($text, "\n", 0, $start + $match[1][1]) + 1;
+            $given = html_entity_decode(trim($match[2][0], '"\''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+            foreach ($name === 'srcset' ? srcsetTargets($given) : [$given] as $target) {
+                $targets[] = [$line, $target];
+            }
+        }
+    }
+
+    return $targets;
+}
+
+/** Returns every picture of a srcset, without its width or density ("a.png 1x, b.png 2x"). */
+function srcsetTargets(string $srcset): array
+{
+    $targets = [];
+    $offset = 0;
+
+    while (preg_match('/\G[\s,]*([^\s,]\S*)/', $srcset, $match, 0, $offset) === 1) {
+        $offset += strlen($match[0]);
+        $target = rtrim($match[1], ',');
+
+        // A comma that ends the address ends the candidate; otherwise its descriptor runs to the next comma.
+        if ($target === $match[1]) {
+            $offset += strcspn($srcset, ',', $offset);
+        }
+
+        $targets[] = $target;
+    }
+
+    return $targets;
 }
 
 /** Returns the destination of every [text](destination) and ![alt](destination) on a line. */

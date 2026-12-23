@@ -75,6 +75,47 @@ class SignInTest extends TestCase
         $this->assertStrictMarkup($response->getContent(), 'sign-in page');
     }
 
+    /** A browser refuses a plain name in an email field, and a phone capitalizes and corrects one in a text field. */
+    public function test_the_name_field_takes_a_plain_name_and_is_left_as_typed(): void
+    {
+        $xpath = new \DOMXPath($this->loadHtml((string) $this->get(route('login'))->assertOk()->getContent()));
+        $field = $xpath->query('//input[@name="email"]')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $field);
+
+        $this->assertSame(
+            ['type' => 'text', 'autocomplete' => 'username', 'autocapitalize' => 'none', 'autocorrect' => 'off', 'spellcheck' => 'false'],
+            array_combine($names = ['type', 'autocomplete', 'autocapitalize', 'autocorrect', 'spellcheck'], array_map($field->getAttribute(...), $names)),
+        );
+        $this->assertSame('Sign-in name or email address', trim((string) $xpath->query('//label[@for="'.$field->getAttribute('id').'"]')->item(0)?->textContent));
+    }
+
+    public function test_a_plain_sign_in_name_signs_in_when_there_is_such_a_user(): void
+    {
+        $this->owner();
+        $luis = User::query()->create(['name' => 'Luis Example', 'email' => 'luis', 'password' => self::PASSWORD]);
+
+        // As a phone may still send it: capitalized, with a space after it.
+        $this->post(route('login.store'), ['email' => 'Luis ', 'password' => self::PASSWORD])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($luis);
+    }
+
+    public function test_a_wrong_plain_name_and_a_wrong_password_get_the_same_answer(): void
+    {
+        User::query()->create(['name' => 'Luis Example', 'email' => 'luis', 'password' => self::PASSWORD]);
+
+        foreach (['luis' => 'wrong password here', 'nobody' => self::PASSWORD] as $name => $password) {
+            $this->from(route('login'))
+                ->post(route('login.store'), ['email' => $name, 'password' => $password])
+                ->assertRedirect(route('login'))
+                ->assertSessionHasErrors(['email' => 'That sign-in name or email address and password do not match an account.']);
+        }
+
+        $this->assertGuest();
+    }
+
     public function test_the_right_password_signs_in_and_goes_home(): void
     {
         $owner = $this->owner();
@@ -122,12 +163,12 @@ class SignInTest extends TestCase
         $this->from(route('login'))
             ->post(route('login.store'), ['email' => 'pat@example.test', 'password' => 'wrong password here'])
             ->assertRedirect(route('login'))
-            ->assertSessionHasErrors(['email' => 'That email address and password do not match an account.']);
+            ->assertSessionHasErrors(['email' => 'That sign-in name or email address and password do not match an account.']);
 
         $this->from(route('login'))
             ->post(route('login.store'), ['email' => 'nobody@example.test', 'password' => self::PASSWORD])
             ->assertRedirect(route('login'))
-            ->assertSessionHasErrors(['email' => 'That email address and password do not match an account.']);
+            ->assertSessionHasErrors(['email' => 'That sign-in name or email address and password do not match an account.']);
 
         $this->assertGuest();
     }
@@ -136,9 +177,13 @@ class SignInTest extends TestCase
     {
         $this->from(route('login'))
             ->post(route('login.store'), ['email' => '', 'password' => ''])
-            ->assertSessionHasErrors(['email' => 'Enter your email address.', 'password' => 'Enter your password.']);
+            ->assertSessionHasErrors(['email' => 'Enter your sign-in name or email address.', 'password' => 'Enter your password.']);
 
         $this->assertGuest();
+
+        $this->from(route('login'))
+            ->post(route('login.store'), ['email' => str_repeat('a', 191), 'password' => self::PASSWORD])
+            ->assertSessionHasErrors(['email' => 'That sign-in name or email address is too long.']);
     }
 
     public function test_the_password_is_never_put_back_into_the_page(): void

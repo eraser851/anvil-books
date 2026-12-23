@@ -68,7 +68,7 @@ If the database cannot be reached, if the tables cannot be made (for example bec
 - No step opens without the setup code.
 - Every setup page is limited to 60 requests a minute from one network address, entering the code to 5 a minute, and "Test connection" to 6 a minute.
 - Until setup has finished, the debug error page is switched off whatever `APP_DEBUG` says, so an error never shows what was typed. Keep `APP_DEBUG` set to `false` on a real site afterwards too.
-- Signing in allows five wrong passwords a minute for one email address from one network address, and 20 sign-in attempts a minute from one network address.
+- Signing in allows five wrong passwords a minute for one sign-in name or email address from one network address, and 20 sign-in attempts a minute from one network address.
 
 ## Backups on a web host
 
