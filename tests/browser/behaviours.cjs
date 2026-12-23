@@ -540,6 +540,26 @@ function printedPage() {
       };
       const type = async (selector, text) => { await tabTo(selector); await plain.keyboard.type(text); };
       const press = async (selector) => { await tabTo(selector); await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.keyboard.press('Enter')]); };
+      // A file field: reached by Tab alone, named, in view and not covered where the focus leaves it; then given its file.
+      // The chooser that Enter or Space opens is the browser's own, not the app's, and it is not waited for: Chrome on
+      // Linux under test does not raise its event on Enter, and Chrome on Windows does not always.
+      const choose = async (selector, what, file) => {
+        await tabTo(selector);
+        const field = await plain.evaluate(() => {
+          const el = document.activeElement;
+          const box = el.getBoundingClientRect();
+          const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          const style = getComputedStyle(el);
+          return {
+            file: el.matches('input[type="file"]') && !el.disabled,
+            name: (el.getAttribute('aria-label') || [...(el.labels || [])].map((l) => l.textContent).join(' ')).trim(),
+            shown: box.width >= 24 && box.height >= 24 && style.visibility === 'visible' && Number(style.opacity) > 0,
+            uncovered: at === el,
+          };
+        });
+        check(`expenses: ${what}: the file field is reached by Tab, named, in view and not covered`, field.file && field.name !== '' && field.shown && field.uncovered, JSON.stringify(field));
+        await plain.locator('input[type="file"]:focus').setInputFiles({ mimeType: 'application/pdf', ...file });
+      };
       // A vendor to pay, who can give money back.
       await go(plain, '/contacts/new');
       await type('#ct-name', 'Birch Lane Felts');
@@ -554,6 +574,23 @@ function printedPage() {
         }));
       })();
       const lines = () => plain.locator('main .exp-lines tbody tr').count();
+      const says = async () => (await plain.locator('main').textContent()).replace(/\s+/g, ' ');
+
+      // The vendor's default account: chosen by keyboard on its contact page, then on line 1 of a new expense to it.
+      await go(plain, '/expenses/vendors');
+      const birch = await plain.locator('main a[href*="/expenses/vendors/"]', { hasText: 'Birch Lane Felts' }).getAttribute('href');
+      await press(`main a[href="${birch}"]`);
+      const vendorPage = pathOf(plain);
+      await press('main a[href*="/contacts/"]');
+      check('expenses: a vendor\'s page leads to its contact form, with the default account', (await plain.locator('#ct-default').inputValue()) === '', pathOf(plain));
+      await type('#ct-default', accounts.lines[0]);
+      await press('main form button[type="submit"]');
+      const chosen = await plain.locator('#ct-default').inputValue();
+      check('expenses: the default account chosen by keyboard is kept', chosen !== '' && (await says()).includes('Saved.'), chosen);
+      await go(plain, vendorPage);
+      await press('main a[href*="/expenses/new"]');
+      check('expenses: a new expense to the vendor starts with its default account', (await plain.locator('#l1-account').inputValue()) === chosen);
+      await go(plain, '/expenses/new');
 
       await type('#x-money', accounts.money);
       await type('#x-vendor', 'Birch Lane Felts');
@@ -576,10 +613,8 @@ function printedPage() {
       check('expenses: Enter in a field only updates the totals', even.includes('nothing left to place') && (await plain.locator('h1').textContent()).trim() === 'New expense', even.trim());
       await press('button[value="record"]');
       check('expenses: the question comes before anything is recorded', (await plain.locator('main').textContent()).includes('Record this expense?'));
-      // A receipt is chosen on this last step: Enter on the field opens the browser's own chooser.
-      await tabTo('#x-files');
-      const [chooser] = await Promise.all([plain.waitForEvent('filechooser'), plain.keyboard.press('Enter')]);
-      await chooser.setFiles({ name: 'felts.pdf', mimeType: 'application/pdf', buffer: Buffer.from(App.helper(app.env, ['receipt-pdf']), 'base64') });
+      // A receipt is chosen on this last step.
+      await choose('#x-files', 'the last step', { name: 'felts.pdf', buffer: Buffer.from(App.helper(app.env, ['receipt-pdf']), 'base64') });
       await press('main button[name="step"][value="confirm"]');
       check('expenses: yes records it, and its page says so', /^\/expenses\/\d+$/.test(pathOf(plain)) && (await plain.locator('main').textContent()).includes('was recorded'), pathOf(plain));
       const expense = pathOf(plain);
@@ -610,10 +645,62 @@ function printedPage() {
         check('expenses: "Pay this card" fills in the balance of the date picked', before === '6.00' && (await plain.locator('#t-amount').inputValue()) === '' && (await plain.locator('main').textContent()).includes('Nothing was owed'), `from "${before}"`);
       } else check('expenses: "Pay this card" is offered on Transfers', false);
 
+      // The forms left: a receipt added and taken off, a transfer and its void, a sales tax payment, and "Void and copy".
+      await go(plain, expense);
+      await choose('#receipts input[type="file"]', 'the expense\'s page', { name: 'second.pdf', buffer: Buffer.concat([Buffer.from(App.helper(app.env, ['receipt-pdf']), 'base64'), Buffer.from('\n')]) });
+      await press('#receipts form button[type="submit"]');
+      check('expenses: a receipt is added on the expense\'s page by keyboard', (await plain.locator('#receipts .receipt-list').textContent()).includes('second.pdf'));
+      await press('#receipts a[href$="/2/remove"]');
+      await press('main button[value="confirm"]');
+      check('expenses: and taken off after its question', !((await plain.locator('#receipts .receipt-list').textContent()).includes('second.pdf')) && (await says()).includes('second.pdf'));
+
+      await go(plain, '/expenses/transfers/new');
+      const options = await plain.evaluate(() => [...document.querySelectorAll('#t-from option')].map((o) => o.textContent.trim()).filter((text) => /^\d/.test(text)));
+      const [from, to] = [options[0], options[options.length - 1]].map((text) => text.split(' ')[0]);
+      await type('#t-from', from);
+      await type('#t-to', to);
+      await type('#t-amount', '3.00');
+      await press('main button[value="record"]');
+      await press('main button[value="confirm"]');
+      const transfer = pathOf(plain);
+      check('expenses: a transfer is recorded by keyboard', /^\/expenses\/transfers\/\d+$/.test(transfer), transfer);
+      await press('main a[href$="/void"]');
+      await type('#v-reason', 'Entered twice');
+      await press('main button[type="submit"]:not([tabindex="-1"])');
+      await press('main button[value="confirm"]');
+      check('expenses: and voided by keyboard', pathOf(plain) === transfer && (await says()).includes('Voided on'), pathOf(plain));
+
+      await go(plain, '/sales/tax/payments/new');
+      await type('#x-vendor', 'Birch Lane Felts');
+      await type('#x-money', accounts.money);
+      await type('#l1-account', accounts.lines[0]);
+      await type('#l1-amount', '1.25');
+      await press('main button[value="record"]');
+      const asked = (await says()).includes('Record this payment?');
+      await press('main button[name="step"][value="confirm"]');
+      check('expenses: a sales tax payment is asked about, then recorded, by keyboard', asked && /^\/expenses\/\d+$/.test(pathOf(plain)) && (await says()).includes('was recorded'), pathOf(plain));
+
+      await go(plain, `${refunded}/void`);
+      await type('#v-reason', 'Not given back');
+      await press('main button[type="submit"]:not([tabindex="-1"])');
+      await press('main button[value="confirm"]');
+      await go(plain, `${expense}/void?copy=1`);
+      await type('#v-reason', 'Wrong account');
+      await press('main button[type="submit"]:not([tabindex="-1"])');
+      await press('main button[value="confirm"]');
+      check('expenses: "Void and copy" by keyboard opens the form filled from the voided one', pathOf(plain) === '/expenses/new' && (await plain.locator('#x-amount').inputValue()) === '10.00', pathOf(plain));
+
+      // The year picker asks for a year by keyboard.
+      await go(plain, '/expenses/totals');
+      await tabTo('#py-year');
+      await plain.keyboard.press('ArrowDown');
+      await press('main form[aria-label="Which year"] button[type="submit"]');
+      check('expenses: the year picker shows another year', /year=\d{4}/.test(plain.url()) && /Paid to vendors in \d{4}/.test(await says()), plain.url());
+
       // At 320 px no expense page scrolls sideways.
       await plain.setViewportSize({ width: 320, height: 800 });
       const wide = [];
-      for (const url of ['/expenses', '/expenses/new', expense, `${refunded}/void`, `${expense}/receipts/1/remove`, '/expenses/refunds/new', '/expenses/transfers', '/expenses/transfers/new', '/sales/tax/payments/new']) {
+      for (const url of ['/expenses', '/expenses/new', expense, `${refunded}/void`, `${expense}/receipts/1/remove`, '/expenses/refunds/new', '/expenses/transfers', '/expenses/transfers/new', '/sales/tax/payments/new', '/', '/expenses/vendors', vendorPage, '/expenses/totals']) {
         await go(plain, url);
         const over = await plain.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (over > 0) wide.push(`${url} ${over} px`);

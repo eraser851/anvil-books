@@ -14,6 +14,8 @@
       backupReminder for the owner, while backups need something
       sales          App\Invoicing\SalesHome::on(today) once invoicing is in use, or null
       issued         whether any invoice has been issued (carried-in ones aside)
+      moneyOut       App\Expenses\MoneyOut::on(today) once an expense is recorded, or null
+      card           the business's one card account and what it is owed, or null when it has none or several
 --}}
 
 @use('Anvil\Core\Clock')
@@ -21,10 +23,13 @@
 @use('Anvil\Ui\Icon')
 @use('App\Support\BooksIcons')
 @use('App\Http\Books\Figures')
+@use('App\Http\Expenses\ExpenseWords')
 @use('App\Ledger\Dates')
 
 @php
     $changedOn = $lastChange === null ? null : Clock::local($lastChange->changed_at)->format('Y-m-d');
+    // The card has the fourth tile, in place of the ledger check; a problem the check found is still shown.
+    $showCheck = $card === null || ($check !== null && ! $check['passed']);
     $checkedOn = $check === null ? null : Clock::local($check['at'])->format('Y-m-d');
 @endphp
 
@@ -32,14 +37,17 @@
 @section('heading', 'Home')
 
 @section('actions')
+    @can('record-expenses')
+        <a class="button primary" href="{{ route('expenses.create') }}">New expense</a>
+    @endcan
     @if ($sales !== null)
         @can('manage-sales')
-            <a class="button primary" href="{{ route('sales.drafts.create') }}">New invoice</a>
+            <a class="button secondary" href="{{ route('sales.drafts.create') }}">New invoice</a>
             <a class="button secondary" href="{{ route('sales.payments.create') }}">Record a payment</a>
         @endcan
     @endif
     @can('post-entries')
-        <a @class(['button', 'primary' => $sales === null || ! (auth()->user()?->can('manage-sales') ?? false), 'secondary' => $sales !== null && (auth()->user()?->can('manage-sales') ?? false)]) href="{{ route('journal.create') }}">New journal entry</a>
+        <a class="button secondary" href="{{ route('journal.create') }}">New journal entry</a>
     @endcan
 @endsection
 
@@ -58,6 +66,10 @@
             <p class="lock-line"><span>Owed to you <strong>{{ Figures::money(Money::ofMinor($sales['owed_minor'])) }}</strong> · Overdue <strong>{{ Figures::money(Money::ofMinor($sales['overdue_minor'])) }}</strong> · Credits <strong>{{ Figures::money(Money::ofMinor($sales['credits_minor'])) }}</strong></span></p>
         @endif
 
+        @if ($moneyOut !== null)
+            <p class="lock-line"><span>Money out this month <strong>{{ Figures::money($moneyOut['this_month']['total']) }}</strong> · last month <strong>{{ Figures::money($moneyOut['last_month']['total']) }}</strong>@foreach ($moneyOut['cards'] as $owedOn) · {{ ExpenseWords::account($owedOn['account']) }} owed <strong>{{ Figures::money($owedOn['owed']) }}</strong>@endforeach</span></p>
+        @endif
+
         <div class="stat-strip" role="list">
             <div role="listitem"><p>{{ Icon::svg('lock', 'stat-icon') }}Closed through</p>
                 @if ($closedThrough === null)
@@ -74,6 +86,10 @@
             @if ($bank !== null)
                 <div role="listitem"><p>{{ Icon::svg('accounts', 'stat-icon') }}{{ $bank->name }}</p><strong>{{ Figures::money($bankBalance) }}</strong><span class="stat-note">{{ $bank->code }} {{ $bank->name }}</span></div>
             @endif
+            @if ($card !== null)
+                <div role="listitem"><p>{{ BooksIcons::svg('expenses', 'stat-icon') }}{{ $card['account']->name }}</p><strong>{{ Figures::money($card['owed']) }}</strong><span class="stat-note">{{ $card['owed']->isNegative() ? 'The card owes you, on' : 'Owed on' }} <a href="{{ route('accounts.card', $card['account']) }}">{{ ExpenseWords::account($card['account']) }}</a>.@if ($card['owed']->isPositive() && ! $card['account']->isRetired())@can('record-expenses') <a href="{{ route('expenses.transfers.create', ['card' => $card['account']->id]) }}">Pay this card</a>@endcan @endif</span></div>
+            @endif
+            @if ($showCheck)
             <div role="listitem"><p>{{ Icon::svg('check', 'stat-icon') }}Ledger check</p>
                 @if ($check === null)
                     <strong class="word">Never run here</strong><span class="stat-note"><a href="{{ route('about.show') }}#ledger-check">Settings › About</a></span>
@@ -81,6 +97,7 @@
                     <strong class="word">{{ $check['passed'] ? 'Passed' : 'Found a problem' }}</strong><span class="stat-note"><time datetime="{{ $checkedOn }}">{{ Figures::short((string) $checkedOn) }}</time>, {{ Figures::count($check['entries'], 'entry', 'entries') }}</span>
                 @endif
             </div>
+            @endif
         </div>
 
         @if ($sales !== null && ! $issued)
@@ -151,5 +168,9 @@
             </table>
             <p class="card-foot muted small">In the order they were posted, the newest first.</p>
         </section>
+
+        @if ($moneyOut !== null)
+            <p class="sign-rule"><span class="term">Money out</span> is what the expenses list totals for the month: expenses and tax payments, less refunds, voids left out, by each document's date. Transfers and journal entries are not money out. A missing receipt is found with the list's "No receipt" filter.</p>
+        @endif
     </div>
 @endsection

@@ -799,6 +799,21 @@ async function expensesWorker(w, ids) {
   await each(w, name('record a sales tax payment, over what is held'), cells, payment('900.00'));
   await each(w, name('record a sales tax payment, the question'), cells, payment(''));
   await each(w, name('sales tax, with a payment'), cells, at('/sales/tax?from=2027-04-01&to=2027-07-31'));
+
+  // Vendors, a vendor's page and its contact form, the year totals, and Home with the card's tile.
+  const keyline = String(ids.contacts['Keyline Parts Supply']);
+  await each(w, name('vendors'), cells, at('/expenses/vendors'));
+  await each(w, name('a vendor'), cells, at(`/expenses/vendors/${keyline}?${months}`));
+  await each(w, name('a vendor, with a void document'), cells, at(`/expenses/vendors/${ids.contacts['Corliss Fuel and Auto']}`));
+  await each(w, name('a vendor, nothing in the dates'), cells, at(`/expenses/vendors/${keyline}?from=2027-08-01&to=2027-08-31`));
+  await each(w, name('a vendor, a date that cannot be read'), cells, at(`/expenses/vendors/${keyline}?from=soon`));
+  await each(w, name('a vendor, its contact form'), cells, at(`/contacts/${keyline}`));
+  await each(w, name('a vendor, its contact form refused'), cells, async (pg) => { await go(pg, `/contacts/${keyline}`); return submit(pg, 'Save', { name: '' }); });
+  await each(w, name('add a vendor'), cells, at('/contacts/new?vendor=1'));
+  await each(w, name('year totals'), cells, at('/expenses/totals'));
+  await each(w, name('year totals, a year with nothing'), cells, at('/expenses/totals?year=2026'));
+  await each(w, name('year totals, a year that cannot be read'), cells, at('/expenses/totals?year=soon'));
+  await each(w, name('home'), cells, at('/'));
 }
 
 /** A browser context and page for one worker, on one server. */

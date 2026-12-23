@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesReceiptFiles;
 use Tests\Support\RecordsExpenses;
@@ -40,6 +41,9 @@ class ExpenseRoutesTest extends TestCase
         'sales.tax.payments.create' => 'can:record-expenses',
         'sales.tax.payments.store' => 'can:record-expenses',
         'accounts.card' => 'can:view-books',
+        'expenses.vendors' => 'can:view-books',
+        'expenses.vendors.show' => 'can:view-books',
+        'expenses.totals' => 'can:view-books',
         'expenses.receipt' => 'can:view-books',
         'expenses.receipts.store' => 'can:record-expenses',
         'expenses.receipt.remove' => 'can:record-expenses',
@@ -62,10 +66,10 @@ class ExpenseRoutesTest extends TestCase
         return array_values(array_filter(Route::getRoutes()->getRoutes(), static fn (RouteDefinition $route): bool => str_starts_with($route->getActionName(), 'App\\Http\\Controllers\\Expenses\\')));
     }
 
-    /** A route's address with a document, an account and a receipt that are there: a transfer's receipt is the second. */
+    /** A route's address with a document, an account, a vendor and a receipt that are there: a transfer's receipt is the second. */
     private function url(RouteDefinition $route): string
     {
-        $ids = ['account' => $this->accountId('2010'), 'receipt' => str_starts_with((string) $route->getName(), 'expenses.transfers.') ? 2 : 1];
+        $ids = ['account' => $this->accountId('2010'), 'contact' => $this->vendor()->id, 'receipt' => str_starts_with((string) $route->getName(), 'expenses.transfers.') ? 2 : 1];
 
         return route((string) $route->getName(), array_replace(array_fill_keys($route->parameterNames(), 1), array_intersect_key($ids, array_flip($route->parameterNames()))));
     }
@@ -198,13 +202,80 @@ class ExpenseRoutesTest extends TestCase
         $this->assertSame([3, 1, 2, 2, 2], array_map($added, ['expenses', 'transfers', 'voids', 'receipts', 'receipt_removals']));
     }
 
+    /**
+     * Each kind of person the app has (signed out, signed in without the gate, the owner), each route, each method: who
+     * gets in, and that no GET writes a row of any table of the database, whatever it asks for.
+     */
+    public function test_each_kind_of_person_with_each_method_and_no_get_writes_anything(): void
+    {
+        $this->anExpense();
+        $owner = User::query()->findOrFail(1);
+        $other = User::query()->forceCreate(['id' => 2, 'name' => 'Someone else', 'email' => 'else@example.test', 'password' => 'not-a-real-hash']);
+        $forms = array_map(static fn (array $form): array => array_diff_key($form, ['file' => true]), $this->workingForms());
+        $asks = [[], ['format' => 'csv'], ['from' => '2027-01-01', 'to' => '2027-12-31', 'void' => '1', 'format' => 'csv'], ['year' => '2026'], ['vendor' => $this->vendor()->id, 'card' => $this->accountId('2010')], ['from' => 'soon', 'to' => 'later', 'year' => 'x']];
+        $methods = [];
+
+        foreach (self::expenseRoutes() as $route) {
+            $methods[$route->uri()] = [...($methods[$route->uri()] ?? []), ...$route->methods()];
+        }
+
+        $before = $this->everyRow();
+        $asked = 0;
+
+        foreach (['signed out' => null, 'without the gate' => $other, 'the owner' => $owner] as $who => $person) {
+            foreach (self::expenseRoutes() as $route) {
+                $url = $this->url($route);
+
+                foreach (['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
+                    $read = in_array($method, ['GET', 'HEAD'], true);
+                    // A working form, sent by every method that has no such route; the owner's POSTs that work are the test above's.
+                    $form = $forms[self::formOf((string) $route->getName())] ?? [];
+
+                    foreach ($read && $person !== null ? [...$asks, $form] : [$person === $owner && $method === 'POST' ? [] : $form] as $sent) {
+                        $this->flushSession();
+                        $person === null ? auth()->logout() : $this->actingAs($person);
+                        $status = $this->call($method, $url, $sent)->getStatusCode();
+                        $what = "{$who}: {$method} {$url} ".json_encode($sent);
+                        $asked++;
+
+                        match (true) {
+                            ! in_array($method, $methods[$route->uri()], true) => $this->assertContains($status, [404, 405], $what),
+                            $person === null => $this->assertSame(302, $status, $what),
+                            $person === $other => $this->assertSame(403, $status, $what),
+                            default => $this->assertContains($status, [200, 302, 422], $what),
+                        };
+                        $this->assertSame($before, $this->everyRow(), "{$what} wrote something");
+                    }
+                }
+            }
+        }
+
+        $this->assertGreaterThan(500, $asked);
+    }
+
+    /** @return array<string, string> every table of the database but the sessions and the cache: its rows, as one mark */
+    private function everyRow(): array
+    {
+        $rows = [];
+
+        foreach (Schema::getTables(Schema::getCurrentSchemaName()) as $table) {
+            if (! in_array($table['name'], ['sessions', 'cache', 'cache_locks'], true) && ! str_starts_with($table['name'], 'sqlite_')) {
+                $found = DB::table($table['name'])->get()->map(static fn (object $row): string => serialize((array) $row))->all();
+                sort($found);
+                $rows[$table['name']] = count($found).' '.hash('sha256', implode("\n", $found));
+            }
+        }
+
+        return $rows;
+    }
+
     public function test_a_document_that_is_not_there_is_not_found(): void
     {
         $this->anExpense();
 
         foreach ([route('expenses.show', 99), route('expenses.void', 99), route('expenses.create', ['copy' => 99]), route('expenses.refunds.create', ['expense' => 99]),
             route('expenses.transfers.show', 99), route('expenses.transfers.void', 99), route('expenses.transfers.create', ['card' => 99]), route('expenses.transfers.create', ['card' => $this->accountId('1010')]),
-            route('expenses.receipt', [1, 99]), route('expenses.receipt.remove', [1, 99]), route('expenses.receipt', [99, 1]), route('accounts.card', 9999), route('accounts.card', $this->accountId('1010'))] as $url) {
+            route('expenses.receipt', [1, 99]), route('expenses.receipt.remove', [1, 99]), route('expenses.receipt', [99, 1]), route('accounts.card', 9999), route('accounts.card', $this->accountId('1010')), route('expenses.vendors.show', 9999)] as $url) {
             $this->get($url)->assertNotFound();
         }
     }
@@ -216,7 +287,7 @@ class ExpenseRoutesTest extends TestCase
         $pages = [
             'Accounts' => [route('accounts.card', $this->accountId('2010'))],
             'Sales' => [route('sales.tax.payments.create')],
-            'Expenses' => [route('expenses.refunds.create'), route('expenses.transfers'), route('expenses.transfers.create'), route('expenses.transfers.show', 1)],
+            'Expenses' => [route('expenses.refunds.create'), route('expenses.transfers'), route('expenses.transfers.create'), route('expenses.transfers.show', 1), route('expenses.vendors'), route('expenses.vendors.show', $this->vendor()), route('expenses.totals')],
         ];
 
         foreach ($pages as $part => $urls) {

@@ -19,6 +19,8 @@ use App\Http\Controllers\Expenses\ReceiptsController;
 use App\Http\Controllers\Expenses\RefundsController;
 use App\Http\Controllers\Expenses\TaxPaymentsController;
 use App\Http\Controllers\Expenses\TransfersController;
+use App\Http\Controllers\Expenses\VendorsController;
+use App\Http\Controllers\Expenses\YearTotalsController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Install\ChartController;
 use App\Http\Controllers\Install\CurrencyController;
@@ -167,11 +169,14 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // Expenses (the expenses plan's section K; the approved 0.8 mockups): the list, a new expense, a
-    // refund, a sales tax payment, a transfer, a document's page, its receipts and its void, a card's page. Reading asks view-books; every form and change asks record-expenses.
+    // refund, a sales tax payment, a transfer, a document's page, its receipts and its void, the vendors, the year totals, a card's page. Reading asks view-books; every form and change asks record-expenses.
     // Every change is a POST with the page's token, asked about once before it is recorded.
     Route::middleware('can:view-books')->group(function (): void {
         Route::get('/expenses', [ExpensesController::class, 'index'])->name('expenses');
         Route::get('/expenses/{expense}', [ExpensesController::class, 'show'])->name('expenses.show')->whereNumber('expense');
+        Route::get('/expenses/vendors', [VendorsController::class, 'index'])->name('expenses.vendors');
+        Route::get('/expenses/vendors/{contact}', [VendorsController::class, 'show'])->name('expenses.vendors.show')->whereNumber('contact');
+        Route::get('/expenses/totals', [YearTotalsController::class, 'show'])->name('expenses.totals');
         Route::get('/expenses/transfers', [TransfersController::class, 'index'])->name('expenses.transfers');
         Route::get('/expenses/transfers/{transfer}', [TransfersController::class, 'show'])->name('expenses.transfers.show')->whereNumber('transfer');
         Route::get('/accounts/{account}/card', [CardController::class, 'show'])->name('accounts.card')->whereNumber('account');

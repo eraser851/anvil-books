@@ -78,14 +78,14 @@ final class ExpenseForm
     }
 
     /**
-     * A vendor refund's form: empty, or for an expense, with its vendor, the account it was paid from, its method and,
+     * A vendor refund's form: empty, for a vendor, or for an expense, with its vendor, the account it was paid from, its method and,
      * when it has one line, that line's account.
      */
-    public static function refund(string $date, ?Expense $expense = null): self
+    public static function refund(string $date, ?Expense $expense = null, string $vendor = ''): self
     {
         $lines = $expense?->lines()->get();
         $row = $lines?->count() === 1 ? ['account' => (string) $lines[0]->account_id] + self::emptyRow() : self::emptyRow();
-        $vendor = (string) $expense?->contact_id;
+        $vendor = $expense === null ? $vendor : (string) $expense->contact_id;
 
         return new self(
             $date, (string) $expense?->account_id, $vendor, $vendor, '', (string) $expense?->method, '', '', '', [$row], null, RequestKeys::make(),

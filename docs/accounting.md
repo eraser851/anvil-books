@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing and their pages are built in the repository for version 0.6, which is unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), and its sales tax in [sales tax](sales-tax.md); this page describes each page and each refusal. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where their tests first passed on December 21, 2026 (see [databases](databases.md)). Bills, bank statements and tax returns are not built.
+Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased; this page does not describe the expense pages yet. Invoicing is described for an owner in [invoicing](invoicing.md), and its sales tax in [sales tax](sales-tax.md); this page describes each page and each refusal. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where their tests first passed on December 21, 2026 (see [databases](databases.md)). Bills, bank statements and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -23,7 +23,7 @@ The ledger's pages are the owner's: the first account made at setup. Anyone else
 
 ### Home
 
-Before anything is posted, Home shows where the books stand (entries, accounts, the lock date) and three first steps: opening balances, contacts, and the first journal entry. Once entries are posted it shows the books at a glance: the lock date, the entries dated this month, the first bank account's balance, the ledger check's last result, who owes the business and whom it owes, and the three entries posted last. Once invoicing is in use (its start date is set, or an invoice exists), Home also says "Owed to you $X · Overdue $Y · Credits $Z" on today's date, offers New invoice and Record a payment, and lists the five invoices most overdue, the longest overdue first, each linked to its invoice and its customer; before the first invoice is issued it says "No invoices yet" and how to write one. Someone who may not read the books sees nothing about sales.
+Before anything is posted, Home shows where the books stand (entries, accounts, the lock date) and three first steps: opening balances, contacts, and the first journal entry. Once entries are posted it shows the books at a glance: the lock date, the entries dated this month, the first bank account's balance, the ledger check's last result (or, with exactly one card account, what the card is owed, with Pay this card; a ledger check that found a problem is still shown), who owes the business and whom it owes, and the three entries posted last. Once invoicing is in use (its start date is set, or an invoice exists), Home also says "Owed to you $X · Overdue $Y · Credits $Z" on today's date, offers New invoice and Record a payment, and lists the five invoices most overdue, the longest overdue first, each linked to its invoice and its customer; before the first invoice is issued it says "No invoices yet" and how to write one. Once an expense is recorded, Home says the money out this month and last, and what each card is owed. Someone who may not read the books sees nothing about sales.
 
 ### Sales
 
@@ -68,7 +68,7 @@ Sales is second in the rail. Its tabs are Invoices, Customers, Receivables, Item
 
 ### Contacts
 
-The customers and vendors: a name, whether each is a customer, a vendor or both, and an email address, phone, address and note. The list shows what each owes the business or is owed. A contact's page shows the lines that name it. A contact can be retired and restored.
+The customers and vendors: a name, whether each is a customer, a vendor or both, and an email address, phone, address and note. The list shows what each owes the business or is owed. A contact's page shows the lines that name it. A vendor's has one field more, its default account: the account the first line of a new expense to it starts with. A contact can be retired and restored.
 
 ### Opening balances
 
@@ -106,7 +106,7 @@ If a check fails the page says which and why, and links to what to fix. **Reopen
 - **General** shows the currency, the fiscal year's first month (fixed once anything is posted), and the books' start date.
 - **Invoicing** has the payment terms and the note for new invoices, the next number of invoices (INV-), credit notes (CN-) and carried-in credits (CI-), and the **invoicing start date**. A number only moves forward: to continue the numbers of your old books, set it once before the first invoice. The start date is offered as the books' start date; it can change until the first invoice, credit or payment is entered, and is fixed, and shown as fixed, from then on. From that date receivables move only through invoices, credit notes, payments, refunds and write-offs.
 - **Carried-in items** (from Settings › Invoicing): the invoices and credits from before the start date that are still open, entered one by one with their old number, dates and what is still owed, so they can be paid and aged. They post nothing (the opening balances already hold them) and are never changed. The page checks, customer by customer, that the carried-in invoices less the carried-in credits equal what receivables hold for them on the day before the start, and shows the difference until it is zero.
-- **About** has the ledger check: its last result, the entries and the whole ledger's debits and credits it read, and "Check the ledger now". The button keeps each result as a line of the activity history, and About, Home and the reports show the newest one. On a server, `php artisan anvil:ledger:check` runs the same check; the command only reads and keeps nothing, so its result is not shown on the pages. Run one or the other after restoring a backup: see [backup and restore](backup-restore.md#checking-the-ledger-after-a-restore).
+- **About** has the ledger check: its last result, the entries and the whole ledger's debits and credits it read, and "Check the ledger now". The button keeps each result as a line of the activity history, and About and the reports show the newest one, and Home does too when the card does not have its place. On a server, `php artisan anvil:ledger:check` runs the same check; the command only reads and keeps nothing, so its result is not shown on the pages. Run one or the other after restoring a backup: see [backup and restore](backup-restore.md#checking-the-ledger-after-a-restore).
 
 ## The rules, and what is refused
 

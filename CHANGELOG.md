@@ -45,6 +45,14 @@ What 0.6 is now: the ledger and invoicing are built, with their pages. The ledge
 
 ### Added
 
+- **Expenses: vendors, year totals, Home and the CSV files (December 22, 2026).** The last of the expenses pages: Expenses now has its four tabs, Expenses, Vendors, Transfers and Year totals. Tested on SQLite.
+  - **Vendors:** the list, with each vendor's default account, what it was paid this year and last, and what it is owed on payables; and a vendor's own page, with its totals by account and its documents for the dates chosen. Vendors' names on the expense pages link to it.
+  - **A vendor's default account** is a field of its contact form: the account line 1 of a new expense to it starts with. It offers only what an expense's line may be on, and changing it changes nothing recorded.
+  - **Year totals:** what was paid to each vendor in a calendar year, by bank and by card. The page says what is not counted, and that a year's total can change when one of its documents is voided later. It is no tax form and no tax advice.
+  - **Download CSV** on the list (one row for each line, as filtered), on Vendors and on Year totals. A name or memo that a spreadsheet would run as a formula is written as text.
+  - **Home** shows the money out this month and last and what each card is owed. With exactly one card account, the card has the fourth tile, with "Pay this card", in place of the ledger check; a check that found a problem still shows.
+  - The setup page says that expenses are built.
+- **Fixed: on a 320 px phone the last amount of each row in some tables was cut (December 22, 2026).** Seen on Sales tax ("By month", "Paid over") and Receivables ("Aging by customer"): an amount was wider than its place in the stacked row. The browser test now reports a stacked table wider than its box; it had let these pass because the box scrolls.
 - **Expenses: receipts, vendor refunds, transfers and sales tax payments on the pages (December 22, 2026).** Tested on SQLite.
   - **Receipts.** Files are chosen on New expense's last step, with the question, because a browser can't keep a chosen file when a form is drawn again; one refused file refuses the expense, says why, and keeps everything else typed. A document's page lists its receipts with View, Download and Remove, takes a new one, and names those taken off. "Void and copy" offers the voided expense's receipts, ticked. A stored file that is missing or changed is said on the page and never sent. How a receipt is opened is in `docs/security-model.md`.
   - **Vendor refunds:** "Record a refund" on an expense's page and on Expenses, linked to an expense or to none, with what is left to refund. Where a refund stands in the way of a void, the page and the refusal link to it.
@@ -52,7 +60,7 @@ What 0.6 is now: the ledger and invoicing are built, with their pages. The ledge
   - **Sales › Sales tax › Record a payment:** the tax agency, the dates it covers with the summary's figures for them, the tax paid over, and other lines. The summary's payments now link to their pages.
   - Each asks one question first, with the lines it would post, and a form sent twice records once. Everything works without JavaScript and without a mouse.
   - Journal entries of transfers link to them.
-- **Expenses: the first pages (December 22, 2026).** Expenses is in the rail, third, after Sales. Tested on SQLite. Vendors and the year totals have no pages yet.
+- **Expenses: the first pages (December 22, 2026).** Expenses is in the rail, third, after Sales. Tested on SQLite.
   - **The list** opens on the current month and is filtered by date, vendor, account, account paid from, kind and missing receipt, with its total and each bank and card account's. Voids are left out, or shown struck through and not counted; where a later void makes a month's list differ from its income statement, the page says which document and by how much.
   - **New expense:** one line or up to 100, with what is still left to place worked out by the server. A vendor's default account fills line 1. A line on an account that is not an expense says so. A refusal keeps everything typed and names every problem on its field.
   - **"What it posts"** before anything is recorded: the entry, line by line, from the same code that posts it. A form sent twice records once.

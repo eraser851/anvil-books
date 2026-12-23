@@ -71,7 +71,7 @@
             <dl class="entry-facts">
                 <div><dt>Date</dt><dd><time datetime="{{ $date }}">{{ Figures::words($date) }}</time></dd></div>
                 <div><dt>{{ $isRefund ? 'Paid into' : 'Paid from' }}</dt><dd>{{ ExpenseWords::account($document->account) }}</dd></div>
-                <div><dt>{{ $isTax ? 'Tax agency' : 'Vendor' }}</dt><dd>{{ $document->contact?->name ?? 'No vendor' }}</dd></div>
+                <div><dt>{{ $isTax ? 'Tax agency' : 'Vendor' }}</dt><dd>@if ($document->contact === null)No vendor @else<a href="{{ route('expenses.vendors.show', $document->contact) }}">{{ $document->contact->name }}</a>@endif</dd></div>
                 @if ($how !== '')<div><dt>Method</dt><dd>{{ $how }}</dd></div>@endif
                 @if ($document->reference !== null)<div><dt>Reference</dt><dd>{{ $document->reference }}</dd></div>@endif
                 <div><dt>Amount</dt><dd>{{ Settling::words($document->amount_minor) }}</dd></div>

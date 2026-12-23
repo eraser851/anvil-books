@@ -5,8 +5,8 @@
 'use strict';
 
 /**
- * Layout: sideways scroll of the page, anything cut off at the window's edge, and
- * controls or text that are cut.
+ * Layout: sideways scroll of the page, anything cut off at the window's edge, a
+ * stacked table wider than its box, and controls or text that are cut.
  *
  * @returns {{overflow: number, culprit: string, outside: string[], cut: string[], spilled: string[]}}
  */
@@ -59,6 +59,16 @@ function layout() {
     const p = el.parentElement;
     if (p && p !== document.body) { const pr = p.getBoundingClientRect(); if ((pr.left < -1 || pr.right > vw + 1) && visible(p) && !hiddenText(p) && !scroller(p)) continue; }
     outside.push(`${desc(el)} spans ${Math.round(r.left)} to ${Math.round(r.right)} px of ${vw}`);
+  }
+
+  // A wide table drawn as stacked blocks (.rtable on a narrow page) has no reason to be wider than its
+  // box: a cell past the table's edge is cut, or hidden until its box is scrolled, though the box may
+  // scroll (above). A table drawn as a table may be wider than its box and scroll there.
+  for (const table of document.querySelectorAll('table.rtable')) {
+    if (!visible(table) || hiddenText(table) || getComputedStyle(table).display !== 'block') continue;
+    const edge = table.getBoundingClientRect().right;
+    const past = [...table.querySelectorAll('td, th')].filter((c) => visible(c) && !hiddenText(c) && !c.closest('thead') && c.getBoundingClientRect().right > edge + 1);
+    if (past.length) outside.push(`${desc(table)} is stacked, and ${past.length} of its cells reach past it: ${desc(past[0])} "${past[0].textContent.replace(/\s+/g, ' ').trim().slice(0, 30)}" by ${Math.round(past[0].getBoundingClientRect().right - edge)} px`);
   }
 
   // A control whose own text does not fit inside it.

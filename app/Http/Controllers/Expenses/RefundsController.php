@@ -31,13 +31,15 @@ class RefundsController extends MoneyOutController
         parent::__construct($lock);
     }
 
-    /** An empty form, or one for an expense (?expense=), dated today or, when the expense is later, its own date. */
+    /** An empty form, one for a vendor (?vendor=), or one for an expense (?expense=), dated today or, when the expense is later, its own date. */
     public function create(Request $request): Response|RedirectResponse
     {
         $id = $request->query('expense');
 
         if (! is_string($id) || ! ctype_digit($id)) {
-            return $this->page(ExpenseForm::refund(Clock::date()), new Problems);
+            $vendor = $request->query('vendor');
+
+            return $this->page(ExpenseForm::refund(Clock::date(), null, is_string($vendor) && ctype_digit($vendor) ? $vendor : ''), new Problems);
         }
 
         $expense = Expense::query()->findOrFail((int) $id);

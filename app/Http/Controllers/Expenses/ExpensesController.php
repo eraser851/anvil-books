@@ -12,6 +12,7 @@ use App\Expenses\Receipts;
 use App\Expenses\Vendors;
 use App\Http\Books\Figures;
 use App\Http\Books\Problems;
+use App\Http\Controllers\Books\JournalController;
 use App\Http\Expenses\DocumentPages;
 use App\Http\Expenses\ExpenseChoices;
 use App\Http\Expenses\ExpenseForm;
@@ -54,7 +55,7 @@ class ExpensesController extends MoneyOutController
         parent::__construct($lock);
     }
 
-    /** The list: this month's documents unless other dates are asked for. */
+    /** The list: this month's documents unless other dates are asked for. ?format=csv is every line of them as a CSV (ExpenseList::csv()). */
     public function index(Request $request, ExpenseList $list, LaterVoids $laterVoids): Response
     {
         if (Expense::query()->doesntExist()) {
@@ -70,6 +71,11 @@ class ExpensesController extends MoneyOutController
         $filter = $from === null || $to === null ? null : new ExpenseFilter(
             $from, $to, $id('vendor'), $id('account'), $id('money'), isset(self::KINDS[$kind]) ? $kind : null, $request->query('no_receipt') === '1', $request->query('void') === '1',
         );
+
+        if ($filter !== null && $request->query('format') === 'csv') {
+            return JournalController::csv($list->csv($filter), "expenses-{$from}-to-{$to}.csv");
+        }
+
         $report = $filter === null ? null : $list->read($filter, max(1, (int) $request->query('page', '1')));
 
         return response()->view('expenses.index', [

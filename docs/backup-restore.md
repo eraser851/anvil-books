@@ -137,7 +137,7 @@ A refused or failed restore changes no row, no file, and not the "installed" mar
 A restore checks the backup file, not the books inside it. After a restore (or an import), check the ledger before you post anything:
 
 - **On the command line:** `php artisan anvil:ledger:check`. It reads every posted entry and line and changes nothing.
-- **In the app:** sign in as the owner and choose **Check the ledger now** in Settings › About. The page keeps the result, and Home and the reports show it.
+- **In the app:** sign in as the owner and choose **Check the ledger now** in Settings › About. The page keeps the result, and the reports show it; Home does when it found a problem, or when the card does not have its place there.
 
 The check works out every entry's fingerprint again and compares the chain, checks that every entry balances and has at least two lines and no line of zero, that the whole ledger adds up to zero, that each line carries its entry's date, that the numbers have no gap and no repeat, that nothing was posted into closed books, and that every reversal mirrors its original.
 

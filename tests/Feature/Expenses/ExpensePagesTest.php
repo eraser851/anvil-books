@@ -5,6 +5,7 @@ namespace Tests\Feature\Expenses;
 use Anvil\Core\Money;
 use App\Contacts\Contacts;
 use App\Expenses\Expenses;
+use App\Models\Contact;
 use App\Models\Expense;
 use App\Models\LedgerEntry;
 use Illuminate\Support\Facades\Route;
@@ -168,7 +169,10 @@ class ExpensePagesTest extends TestCase
     private function everyPageAndLink(): void
     {
         $links = [];
-        $urls = [route('expenses'), route('expenses.create'), route('expenses.create', ['copy' => 13]), route('expenses.void', 6), route('expenses.void', ['expense' => 6, 'copy' => 1])];
+        $urls = [route('expenses'), route('expenses.create'), route('expenses.create', ['copy' => 13]), route('expenses.void', 6), route('expenses.void', ['expense' => 6, 'copy' => 1]),
+            route('expenses.refunds.create', ['expense' => 20]), route('expenses.transfers'), route('expenses.transfers.create', ['card' => $this->accountId('2010')]), route('expenses.transfers.show', 4), route('expenses.transfers.void', 4), route('accounts.card', $this->accountId('2010')),
+            route('sales.tax.payments.create'), route('expenses.receipt.remove', [4, 1]), route('expenses', ['from' => '2027-05-01', 'to' => '2027-07-31', 'void' => '1']), route('expenses.totals'), route('expenses.totals', ['year' => 2026]), route('expenses.vendors'), route('contacts.create', ['vendor' => 1]), route('home'),
+            ...Contact::query()->where('is_vendor', true)->get()->flatMap(static fn (Contact $vendor): array => [route('expenses.vendors.show', $vendor), route('contacts.show', $vendor)])->all()];
 
         foreach (self::expensesExpected()['expenses'] as $document) {
             $html = $this->page($document['id']);

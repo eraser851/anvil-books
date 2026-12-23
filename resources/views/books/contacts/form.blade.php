@@ -10,12 +10,16 @@
       owes      what the contact owes you today (Money), or null
       owed      what you owe the contact today (Money), or null
       lines     the newest lines that name the contact (with number, entry_memo, account)
+      account   a vendor's default account as chosen ('' is none), or null when it is not marked a
+                vendor; with accounts, the groups offered, and accountNotOffered, the chosen one when
+                it is not among them (mockups/books-0.8, BM180)
     A customer also shows its invoicing terms and exemption, with the way to change them under
     Sales (mockups/books-0.7, customer-form).
 --}}
 
 @use('Anvil\Core\Clock')
 @use('Anvil\Core\Money')
+@use('App\Http\Books\Choices')
 @use('App\Http\Books\Figures')
 @use('App\Ledger\Dates')
 
@@ -49,6 +53,18 @@
                 <div class="field span-all"><label for="ct-address">Address</label><textarea id="ct-address" name="address" rows="3" {!! $problems->attributes('ct-address') !!}>{{ $values['address'] }}</textarea>@include('books.partials.field-error', ['id' => 'ct-address'])</div>
                 <div class="field span-all"><label for="ct-note">Note</label><textarea id="ct-note" name="note" rows="2" {!! $problems->attributes('ct-note') !!}>{{ $values['note'] }}</textarea>@include('books.partials.field-error', ['id' => 'ct-note'])</div>
             </div>
+            @if ($account !== null)
+                <h2 class="field-label">Expenses</h2>
+                <div class="form-grid">
+                    <div class="field span-all"><label for="ct-default">Default account</label><select id="ct-default" name="default_account" {!! $problems->attributesWithHelp('ct-default') !!}>
+                        <option value="">None</option>
+                        @include('expenses.partials.options', ['groups' => $accounts, 'chosen' => $account])
+                        @if ($accountNotOffered !== null)
+                            <optgroup label="Not offered"><option value="{{ $accountNotOffered->id }}" selected>{{ Choices::accountLabel($accountNotOffered) }}</option></optgroup>
+                        @endif
+                    </select><p class="help" id="ct-default-help">The account the first line of a new expense to {{ $contact === null ? 'this vendor' : $contact->name }} starts with. It only fills the form: changing it changes nothing recorded.@if ($contact !== null && $contact->is_vendor) What it was paid is on its <a href="{{ route('expenses.vendors.show', $contact) }}">vendor page</a>.@endif</p>@include('books.partials.field-error', ['id' => 'ct-default'])</div>
+                </div>
+            @endif
             @if ($editable)
                 <div class="cluster form-actions"><button type="submit" class="button primary">Save</button><a class="button secondary" href="{{ route('contacts') }}">Cancel</a></div>
             @endif

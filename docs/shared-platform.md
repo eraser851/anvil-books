@@ -23,7 +23,7 @@ Each application describes itself once, in `product.json` at the root of its rep
 | `words.data` | `books` | What a person keeps in the app, in sentences such as "your books were restored". |
 | `words.organization` | `business` | What setup and Settings › Branding ask the name of ("Your business", "Business name"). Keep: `household`. |
 | `words.organization_help` | `As you want it to appear on your documents later.` | The hint under that name. Optional. |
-| `words.prerelease` | `The ledger and invoicing are built; expenses, bank import and the rest are not built yet.` | A sentence the setup page adds while the product is a pre-release. Optional. |
+| `words.prerelease` | `The ledger, invoicing and expenses are built; bank import and the rest are not built yet.` | A sentence the setup page adds while the product is a pre-release. Optional. |
 | `words.summary_accent` | `own` | The word of `summary` the sign-in and setup panel sets in the sidebar's accent. Optional. |
 | `source.url`, `source.version_url` | the project's address, and the address of one version's source with `{version}` where the version goes | Optional. Settings › About links to the source code of the running version (the license gives everyone who uses the app the right to it), so no page and no class names the address. Both must be `https` addresses. |
 | `transfer.excluded_tables` | none | Tables of the product's own that an export and a backup leave out, each with the reason. Every other table travels; Laravel's runtime tables never do. |

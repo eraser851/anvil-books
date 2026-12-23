@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
 use Anvil\Platform\Backup\KeyCopy;
+use App\Expenses\MoneyOut;
 use App\Invoicing\InvoicingSettings;
 use App\Invoicing\SalesHome;
 use App\Ledger\Balances;
@@ -12,6 +13,7 @@ use App\Ledger\FiscalYear;
 use App\Ledger\LedgerCheckRecord;
 use App\Ledger\Lock;
 use App\Ledger\Reports\ByContact;
+use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
@@ -35,6 +37,8 @@ use Illuminate\Support\Facades\Gate;
  * the latest entries. Every figure is read from the ledger's own services.
  * Once invoicing is in use, its sales panel too (mockups/books-0.7, home and
  * home-first): owed, overdue and credits, and the most overdue invoices.
+ * With expenses (mockups/books-0.8, home): the money out this month and last,
+ * and what the card is owed in place of the ledger check.
  *
  * The owner (and no one else) is reminded here about backups until they are
  * set up: no backup key yet, or a key file whose copy has not been confirmed
@@ -121,7 +125,7 @@ class HomeController extends Controller
             'byContact' => app(ByContact::class)->on($today),
             'latest' => $latest,
             'totals' => $totals,
-        ] + $this->sales($today);
+        ] + $this->sales($today) + $this->moneyOut($today);
     }
 
     /**
@@ -141,6 +145,22 @@ class HomeController extends Controller
             'sales' => $inUse ? app(SalesHome::class)->on($today) : null,
             'issued' => $inUse && Invoice::query()->where('kind', 'invoice')->exists(),
         ];
+    }
+
+    /**
+     * Money out this month and last, once a document is recorded, and the card
+     * for the fourth tile (mockups/books-0.8, BM127; App\Expenses\MoneyOut):
+     * only when there is exactly one, since with more no one of them is the
+     * business's card. The ledger check has the tile otherwise, and keeps one of
+     * its own beside the card while it has found a problem.
+     *
+     * @return array{moneyOut: array<string, mixed>|null, card: array{account: LedgerAccount, owed: Money}|null}
+     */
+    private function moneyOut(string $today): array
+    {
+        $out = app(MoneyOut::class)->on($today);
+
+        return ['moneyOut' => Expense::query()->exists() ? $out : null, 'card' => count($out['cards']) === 1 ? $out['cards'][0] : null];
     }
 
     /**

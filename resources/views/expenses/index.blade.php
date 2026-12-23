@@ -20,8 +20,6 @@
 @use('App\Http\Controllers\Expenses\ExpensesController')
 @use('App\Http\Expenses\ExpenseWords')
 @use('App\Http\Sales\Settling')
-@use('App\Models\Expense')
-@use('App\Support\BooksIcons')
 
 @section('title', 'Expenses')
 @section('heading', 'Expenses')
@@ -31,6 +29,11 @@
         <a class="button secondary" href="{{ route('expenses.refunds.create') }}">Record a refund</a>
     @endcan
 @endsection
+
+@php
+    // The list shown, as an address: for its CSV and its other pages.
+    $query = $report === null ? [] : array_filter(['from' => $report->filter->from, 'to' => $report->filter->to, 'vendor' => $typed['vendor'], 'account' => $typed['account'], 'money' => $typed['money'], 'kind' => (string) $report->filter->kind, 'no_receipt' => $report->filter->noReceipt ? '1' : '', 'void' => $report->filter->showVoids ? '1' : ''], static fn (string $value): bool => $value !== '');
+@endphp
 
 @section('content')
     <p class="page-lead">@if ($onAccount !== null)The documents with any line on {{ ExpenseWords::account($onAccount) }}.@else{{ 'Money out of your bank and card accounts, newest first: expenses, vendor refunds (a minus) and sales tax payments.' }}@endif Amounts as recorded, on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
@@ -64,6 +67,9 @@
             <label class="choice"><input type="checkbox" name="no_receipt" value="1" @checked($typed['no_receipt'])> No receipt</label>
             <label class="choice"><input type="checkbox" name="void" value="1" @checked($typed['void'])> Show voids</label>
             <button type="submit" class="button secondary">Show</button>
+            @if ($report !== null && $report->rows !== [])
+                <a class="button secondary push" href="{{ route('expenses', $query + ['format' => 'csv']) }}">Download CSV</a>
+            @endif
         </form>
 
         @if ($report !== null)
@@ -89,23 +95,13 @@
                         <thead><tr><th scope="col">Date</th><th scope="col">Document</th><th scope="col">Vendor</th><th scope="col">Paid from or into</th><th scope="col">Account</th><th scope="col">Receipt</th><th scope="col" class="num">Amount</th></tr></thead>
                         <tbody>
                             @foreach ($report->rows as $row)
-                                @php($how = ExpenseWords::method($row['method'], $row['reference']))
-                                <tr @if ($row['void_date'] !== null) class="is-void" @endif>
-                                    <td data-label="Date"><time datetime="{{ $row['date'] }}">{{ Figures::short($row['date']) }}</time></td>
-                                    <td class="lead"><a class="entry-no" href="{{ route('expenses.show', $row['id']) }}">{{ $row['label'] }}</a>@if ($how !== '') <span class="doc-ref">{{ $how }}</span>@endif @if ($row['void_date'] !== null)<div class="chips"><span class="chip off">Void {{ Figures::short($row['void_date']) }}</span></div>@endif</td>
-                                    <td data-label="Vendor">@if ($row['vendor'] === null)<span class="muted-cell">No vendor</span>@else{{ $row['vendor'] }}@endif</td>
-                                    <td data-label="{{ $row['kind'] === Expense::KIND_VENDOR_REFUND ? 'Paid into' : 'Paid from' }}">{{ ExpenseWords::account($row['money_account']) }}</td>
-                                    <td data-label="Account">@if ($row['account'] === null){{ $row['account_words'] }}@else<span class="code">{{ $row['account']->code }}</span> {{ $row['account']->name }}@endif</td>
-                                    <td data-label="Receipt">@if ($row['receipts'] === 0)<span class="receipt-mark none">No receipt</span>@else<span class="receipt-mark">{{ BooksIcons::svg('clip') }}<span>{{ Figures::count($row['receipts'], 'receipt', 'receipts') }}</span></span>@endif</td>
-                                    <td class="num" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td>
-                                </tr>
+                                @include('expenses.partials.document-row', ['row' => $row, 'names' => true])
                             @endforeach
                         </tbody>
                         <tfoot><tr class="total-row"><td class="full">@if ($voids > 0){{ $voids === 1 ? 'Total, the void one left out' : 'Total, the void ones left out' }}@elseif ($onAccount !== null)Total of the documents listed @else Total of what is listed @endif</td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num" data-label="Amount">{{ Settling::plain($report->total->minor()) }}</td></tr></tfoot>
                     </table>
                     @if ($report->lastPage > 1)
                         @php($first = ($report->page - 1) * App\Expenses\ExpenseList::PER_PAGE + 1)
-                        @php($query = array_filter(['from' => $filter->from, 'to' => $filter->to, 'vendor' => $typed['vendor'], 'account' => $typed['account'], 'money' => $typed['money'], 'kind' => (string) $filter->kind, 'no_receipt' => $filter->noReceipt ? '1' : '', 'void' => $filter->showVoids ? '1' : ''], static fn (string $value): bool => $value !== ''))
                         <nav class="pager" aria-label="Pages of expenses">
                             <p>Documents {{ $first }} to {{ $first + count($report->rows) - 1 }} of {{ $report->count }}. The totals are of every page.</p>
                             <div class="cluster">
@@ -145,7 +141,7 @@
                 @if ($onAccount !== null)
                     <p class="sign-rule">A split document is listed whole when any of its lines is on the account, so the two totals can differ. The second total is what the account moved by these documents.</p>
                 @endif
-                <p class="sign-rule">A refund is a minus: money a vendor paid back. "Split" is one payment across several accounts; its lines are on its page. @if ($filter->showVoids)A void document keeps its number; its row is struck through and counts nothing. Hide voids to see only what stands.@else{{ 'A void document is left out unless voids are shown.' }}@endif</p>
+                <p class="sign-rule">A refund is a minus: money a vendor paid back. "Split" is one payment across several accounts; its lines are on its page. @if ($filter->showVoids)A void document keeps its number; its row is struck through and counts nothing. Hide voids to see only what stands.@else{{ 'A void document is left out unless voids are shown.' }}@endif The CSV has a row for every line of every document the filters take.@if ($filter->showVoids) A void document's lines keep their amounts there, with the void's date beside them.@endif</p>
             </section>
         @endif
     </div>

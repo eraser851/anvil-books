@@ -46,6 +46,7 @@ class ProductDefinitionTest extends TestCase
         $this->assertSame('anvil-books', Product::id());
         $this->assertSame('Anvil Books', Product::name());
         $this->assertSame('books', Product::word('data'));
+        $this->assertSame('The ledger, invoicing and expenses are built; bank import and the rest are not built yet.', Product::word('prerelease'));
         $this->assertSame('Business', Product::capitalized('organization'));
         $this->assertSame([], Product::excludedTables());
         $this->assertSame(['data_folder' => 'anvil-books', 'port' => 48080], config('anvil.desktop'));

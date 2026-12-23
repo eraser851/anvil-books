@@ -15,7 +15,7 @@ Anvil Books is not affiliated with any other product or company named Anvil.
 All of this is planned. The ledger (the double-entry accounting below) and invoicing are built, unreleased, tested on SQLite, and not yet passed on MySQL or MariaDB; the rest is not built or verified.
 
 - Invoices and proposals, with PDFs on US Letter paper. (Invoices, credit notes, receivables and aging, customer statements and a sales tax summary are built, unreleased and tested on SQLite: see [invoicing](docs/invoicing.md) and [sales tax](docs/sales-tax.md). Proposals are not built.)
-- Payments, credits, expenses and vendor bills. (Customer payments, credit and refunds are built with invoicing. Expenses are partly built and unreleased: recording, listing and voiding them, their receipts, vendor refunds, transfers and card payments, and sales tax payments. What records them is tested on SQLite, MySQL and MariaDB; the pages on SQLite only so far. Bills are not.)
+- Payments, credits, expenses and vendor bills. (Customer payments, credit and refunds are built with invoicing. Expenses are built and unreleased: recording, listing and voiding them, their receipts, vendor refunds, transfers and card payments, sales tax payments, vendors and what each was paid in a year, with CSV files. What records them is tested on SQLite, MySQL and MariaDB; the pages on SQLite only so far. Bills are not.)
 - Importing bank statements and matching them to your records (reconciliation).
 - Double-entry accounting: a chart of accounts, journal entries and the standard financial reports. (The ledger is built, unreleased and tested on SQLite: see [accounting](docs/accounting.md).)
 - Recurring invoices and payment reminders.
