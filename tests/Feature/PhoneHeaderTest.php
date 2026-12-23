@@ -176,7 +176,7 @@ use Tests\TestCase;
 
         $xpath = $this->page();
 
-        $alert = $xpath->query('//div[@class="page-wrap"]/header[@class="top-line"]/following-sibling::p[@class="sidebar-status phone-alert"]');
+        $alert = $xpath->query('//div[@class="page-wrap"]/header[@class="top-line"]/following-sibling::aside[@class="phone-alert"][@aria-label="Backups"]/p[@class="sidebar-status"]');
         $this->assertSame(1, $alert->length, 'the line that needs attention is not under the top line');
 
         $link = $xpath->query('./a[@class="is-danger"]', $alert->item(0));
@@ -194,7 +194,7 @@ use Tests\TestCase;
 
         $xpath = $this->page();
 
-        $this->assertSame(['Last backup 9 days ago'], $this->values($xpath, '//p[@class="sidebar-status phone-alert"]/a[@class="is-warning"]'));
+        $this->assertSame(['Last backup 9 days ago'], $this->values($xpath, '//aside[@class="phone-alert"]/p[@class="sidebar-status"]/a[@class="is-warning"]'));
     }
 
     public function test_someone_who_may_not_manage_backups_has_the_menu_and_no_backup_line(): void

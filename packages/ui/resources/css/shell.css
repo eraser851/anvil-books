@@ -876,6 +876,11 @@ hr {
     color: var(--muted);
   }
 
+  /* Its line is the rail's line; here it is on the page, so it takes the page's color. */
+  .page-wrap > .phone-alert .sidebar-status {
+    color: inherit;
+  }
+
   .page-wrap > .phone-alert a {
     color: var(--accent);
   }

@@ -39,6 +39,8 @@
   }
 
   .sidebar,
+  .top-line,
+  .page-wrap > .phone-alert,
   .split-panel,
   .skip-link,
   .topbar .cluster,

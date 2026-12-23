@@ -131,8 +131,11 @@
                 </div>
             </header>
 
+            {{-- A landmark of its own: a line between the top line and the page would otherwise be in none. --}}
             @if ($statusNeedsAttention)
-                @include('anvil-ui::partials.sidebar-status', ['status' => $statusLine, 'alert' => true])
+                <aside class="phone-alert" aria-label="Backups">
+                    @include('anvil-ui::partials.sidebar-status', ['status' => $statusLine])
+                </aside>
             @endif
 
             <main id="main" class="page-content" tabindex="-1">

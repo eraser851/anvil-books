@@ -383,6 +383,7 @@ function printedPage() {
       await page.setViewportSize({ width: 390, height: 800 });
       await go(page, '/');
       check('phone header: a backup that failed stays in sight under the top line, with the menu closed', (await page.locator('.page-wrap > .phone-alert a.is-danger').isVisible()) && /^Backup failed /.test((await page.locator('.page-wrap > .phone-alert').textContent()).trim()));
+      check('phone header: that line is inside a landmark of its own, named', await page.locator('.page-wrap > .phone-alert').evaluate((el) => el.matches('aside[aria-label]') && el.parentElement.closest('main, header, nav, aside, footer') === null));
       await page.setViewportSize({ width: 1280, height: 900 });
 
       // Without JavaScript: the menu still opens, and Sign out still signs out.
