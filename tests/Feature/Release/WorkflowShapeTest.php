@@ -99,7 +99,6 @@ class WorkflowShapeTest extends TestCase
 
         $this->assertStringContainsString("if: \${{ !cancelled() && github.event_name != 'push' && github.event_name != 'schedule' }}", $browser);
         $this->assertStringNotContainsString('needs: changes', $browser);
-        $this->assertStringContainsString("WHOLE: \${{ inputs.whole_browser_matrix && 'yes' || 'no' }}", $browser);
 
         // The same description as Anvil Keep's box.
         $this->assertSame(2, substr_count($this->ci(), "description: 'Also run the whole browser matrix (slow; normally run locally and before a release)'"));
@@ -129,20 +128,31 @@ class WorkflowShapeTest extends TestCase
         $this->assertMatchesRegularExpression("/exclude:\n\s+- php: '8\.4'\n\s+database: sqlite/", $tests);
     }
 
-    public function test_the_browser_test_runs_its_sample_unless_the_whole_matrix_is_asked_for(): void
+    public function test_the_browser_job_runs_its_sample_unless_the_whole_matrix_is_asked_for(): void
     {
         $browser = $this->block($this->ci(), 'browser', 2);
 
-        $this->assertMatchesRegularExpression('/if \[ "\$WHOLE" = "yes" \]; then\n\s+npm run test:browser -- --out=[^\n]+\n\s+else\n\s+npm run test:browser -- --sample /', $browser);
+        $this->assertMatchesRegularExpression('/if: \$\{\{ !inputs\.whole_browser_matrix \}\}\n\s+env:\n\s+ANVIL_PHP: php\n\s+run: npm run test:browser -- --sample /', $browser);
+        $this->assertStringContainsString('run: npm run test:behaviours', $browser);
+        $this->assertStringContainsString('timeout-minutes: 45', $browser);
+        $this->assertStringNotContainsString('npm run test:browser -- --shard', $browser);
     }
 
-    public function test_the_browser_job_has_a_short_limit_for_the_sample_and_120_minutes_for_the_whole_matrix(): void
+    public function test_the_whole_browser_matrix_runs_in_six_parts_and_one_job_checks_they_add_up(): void
     {
-        $browser = $this->block($this->ci(), 'browser', 2);
+        $whole = $this->block($this->ci(), 'browser-whole', 2);
 
-        // The whole matrix took 40.6 minutes on November 14, 2026, and the nightly of November 17 was stopped at 45.
-        $this->assertStringContainsString('timeout-minutes: ${{ inputs.whole_browser_matrix && 120 || 45 }}', $browser);
-        $this->assertStringNotContainsString('timeout-minutes: 45', $browser);
+        $this->assertStringContainsString('if: ${{ !cancelled() && inputs.whole_browser_matrix }}', $whole);
+        $this->assertStringContainsString("fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4, 5, 6]", $whole);
+        $this->assertStringContainsString('npm run test:browser -- --shard="$SHARD/6"', $whole);
+        $this->assertStringContainsString('name: browser-report-whole-${{ matrix.shard }}-of-6', $whole);
+        $this->assertStringContainsString('timeout-minutes: 120', $whole);
+
+        $result = $this->block($this->ci(), 'browser-whole-result', 2);
+        $this->assertStringContainsString('needs: browser-whole', $result);
+        $this->assertStringContainsString('if: ${{ !cancelled() && inputs.whole_browser_matrix }}', $result);
+        $this->assertStringContainsString('pattern: browser-report-whole-*', $result);
+        $this->assertStringContainsString('node tests/browser/shards.cjs "$RUNNER_TEMP/browser-reports" --of=6', $result);
     }
 
     public function test_a_superseded_run_of_the_same_ref_is_cancelled(): void

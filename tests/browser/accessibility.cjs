@@ -8,6 +8,9 @@
 //                                        dark, at 320 and 1280
 //   options: --pages=home,setup   only page names that start with these
 //            --themes=harbor,custom --modes=dark --widths=320,1280
+//            --shard=2/6          one part of the cells: the theme, mode and width cells in
+//                                 order, cut into that many runs; the parts together are the
+//                                 whole, each cell once (tests/browser/shards.cjs checks it)
 //            --workers=4          servers and browser tabs in parallel (default 4)
 //            --port=48180         the first server's port; the others follow it
 //            --out=<folder>       where the report goes (default: a temporary folder)
@@ -94,11 +97,26 @@ const KEEP = argv.includes('--keep');
 
 for (const t of THEMES) if (!ALL_THEMES.includes(t)) throw new Error(`Unknown theme ${t}.`);
 
-const CELLS = [];
+const SHARD = (() => {
+  const s = opt('shard');
+  if (s === null) return null;
+  const m = /^(\d+)\/(\d+)$/.exec(s);
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > Number(m[2])) throw new Error(`--shard=${s}: give it as i/n, with i from 1 to n.`);
+  return { index: Number(m[1]), of: Number(m[2]) };
+})();
+
+const ALL_CELLS = [];
 for (const theme of THEMES) for (const mode of MODES) for (const width of WIDTHS) {
   if (DARK_ONLY.includes(theme) && mode !== 'dark') continue;
-  CELLS.push({ theme, mode, width });
+  ALL_CELLS.push({ theme, mode, width });
 }
+/** The cells this run checks: all of them, or one part (--shard), a run of consecutive cells. */
+const CELLS = SHARD
+  ? ALL_CELLS.slice(Math.floor(((SHARD.index - 1) * ALL_CELLS.length) / SHARD.of), Math.floor((SHARD.index * ALL_CELLS.length) / SHARD.of))
+  : ALL_CELLS;
+if (CELLS.length === 0) throw new Error(`--shard=${SHARD.index}/${SHARD.of}: more parts than the ${ALL_CELLS.length} cells.`);
+const cellName = (c) => `${c.theme} ${c.mode} ${c.width}`;
+const shardLine = () => (SHARD ? `Part ${SHARD.index} of ${SHARD.of}: ${CELLS.length} of the ${ALL_CELLS.length} cells, from ${cellName(CELLS[0])} to ${cellName(CELLS[CELLS.length - 1])}.` : null);
 
 const wanted = (name) => !PAGES || PAGES.some((p) => name.startsWith(p));
 
@@ -880,6 +898,7 @@ function summarise(meta) {
   const lines = [];
   lines.push(`Anvil Books browser test: ${meta.result}`);
   lines.push(`${meta.started} to ${meta.finished} (${meta.minutes} minutes); ${renders} renders: ${meta.pages} page states x ${CELLS.length} theme, mode and width cells (${THEMES.length} themes, ${MODES.join(' and ')}, ${WIDTHS.join(', ')} px).`);
+  if (SHARD) lines.push(shardLine());
   lines.push(`Themes: ${THEMES.join(', ')} (${THEMES.filter((t) => DARK_ONLY.includes(t)).join(' and ') || 'none'} dark only; Custom: accent ${CUSTOM.accent}, ${CUSTOM.tone}, ${CUSTOM.heading}, ${CUSTOM.corners}). axe-core ${meta.axe} with ${AXE_TAGS.join(', ')}; Playwright ${meta.playwright}; ${meta.browser}.`);
   lines.push(`Commit ${meta.commit}${meta.dirty ? ' with uncommitted changes' : ''}. ${WORKERS} workers. axe ran ${meta.axeRuns} times, up to ${meta.axeRules} rules a page (${meta.axePassedChecks} rule passes in all).`);
   lines.push('');
@@ -956,6 +975,7 @@ function summarise(meta) {
       browser: `${browser.browserType().name()} ${browser.version()}`,
       commit: run(['rev-parse', '--short', 'HEAD']), dirty: run(['status', '--porcelain']) !== '',
       axeRuns: axeStats.runs, axeRules: axeStats.rules, axePassedChecks: axeStats.passes,
+      shard: SHARD ? { index: SHARD.index, of: SHARD.of, cells: CELLS.map(cellName), allCells: ALL_CELLS.length } : null,
       requestsRetried: retried.length, requestsPassedOnRetry: retried.filter((r) => r.again === 'ok').length, retried,
       result: findings.length ? 'FINDINGS' : 'PASS',
     };
