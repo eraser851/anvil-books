@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Money received from a customer (customer_payments), into a bank-type
- * account. INSERT-ONLY: a payment recorded by mistake is voided. What it paid
+ * account, or into undeposited funds until it is paid in with others
+ * (App\Banking\Deposits). INSERT-ONLY: a payment recorded by mistake is voided. What it paid
  * is in applications; what it did not is the customer's credit.
  *
  * @property int $id

@@ -3,10 +3,11 @@
 namespace App\Providers;
 
 use Anvil\Core\Currency;
+use App\Banking\DepositSources;
+use App\Banking\PaymentsInDeposits;
 use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Expenses\ExpenseSources;
-use App\Expenses\VoidChecks;
 use App\Invoicing\DocumentNumbers;
 use App\Invoicing\InvoicingSources;
 use App\Invoicing\ReceivablesOnlyThroughDocuments;
@@ -17,6 +18,7 @@ use App\Ledger\Gates;
 use App\Ledger\LockingReads;
 use App\Ledger\PostingChecks;
 use App\Ledger\Sequences;
+use App\Ledger\VoidChecks;
 use App\Ledger\YearCloseChecks;
 use App\Support\BooksSettings;
 use Illuminate\Database\Events\ConnectionEstablished;
@@ -51,14 +53,22 @@ class AppServiceProvider extends ServiceProvider
             return $checks;
         });
         $this->app->singleton(YearCloseChecks::class);
-        // The extra rules a void of an expense or a transfer keeps to: none yet.
-        $this->app->singleton(VoidChecks::class);
+        // The extra rules a void of a document keeps to, asked by every service that voids one.
+        $this->app->singleton(VoidChecks::class, static function (): VoidChecks {
+            $checks = new VoidChecks;
+            // The bank's own: a customer payment in a deposit that stands is not voided before the deposit is.
+            $checks->register(new PaymentsInDeposits);
+
+            return $checks;
+        });
         $this->app->singleton(EntrySources::class, static function (): EntrySources {
             $sources = new EntrySources;
             // Invoicing's own: an entry posted by an invoice, a credit note, a payment, a refund or a write-off.
             InvoicingSources::register($sources);
             // Expenses' own: an entry posted by an expense, a vendor refund, a sales tax payment or a transfer.
             ExpenseSources::register($sources);
+            // The bank's own: an entry posted by a deposit.
+            DepositSources::register($sources);
 
             return $sources;
         });

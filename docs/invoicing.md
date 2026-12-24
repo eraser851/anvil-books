@@ -243,6 +243,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 | Anything on a void invoice | "INV-1048 was voided on March 16, 2027, so nothing can be applied to it." | Use the corrected invoice. |
 | A payment, credit, credit note or void on an invoice with a write-off standing | "A write-off of INV-1053 stands (April 28, 2027). Undo the write-off first." | Undo the write-off. |
 | Voiding an invoice a credit note names | "Credit note CN-0001 names INV-1047. Void the credit note first, then void the invoice." | |
+| Voiding a payment that is in a bank deposit (no page makes a deposit yet) | "Payment 15 is in deposit 1, which stands. Void the deposit first, then void the payment." | |
 | A void that would leave credit below zero | "Voiding it would leave Westbrook Community Choir's credit at −$600.00: $600.00 of it was refunded on March 24, 2027 (refund 1, J-0131). Void the refund first." | Void what used the credit first: the refund, or the invoice it was applied to. |
 | A void dated before the document, or before something applied to or from it | "INV-1047 is dated February 12, 2027. Date the void on or after it." / "Something applied to or from INV-1047 is dated March 8, 2027. Date the void on or after it." | |
 | Voiding a document twice | "It is void already; a document is voided once." | |
@@ -265,7 +266,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 - **No email.** Nothing is sent from Anvil Books; Copy message gives you text to paste into your own email, and you attach the PDF. No reminders, no "sent" record.
 - **No estimates or quotes, recurring invoices, reminders, late fees or interest, online payment links, card processing, or a portal for customers.**
 - **No partial write-offs**, no returned (bounced) payments with bank fees (void the payment instead), no card processor fees or payouts.
-- **No undeposited funds or bank deposits:** a payment goes straight into a bank-type account. Matching to a bank statement comes with bank import, a later version.
+- **No undeposited funds or bank deposits on its pages:** the payment form offers bank-type accounts only. Receiving a payment into undeposited funds and paying several into the bank together are built and have no page yet; see [undeposited funds and deposits](accounting.md#undeposited-funds-and-deposits). Matching to a bank statement comes with bank import, a later version.
 - **No cash-basis report.** The records needed for one are kept (what paid which invoice, and when); the report is not built.
 - **One currency**, one invoice layout (with your logo and accent), US Letter paper only. No custom layouts, attachments on invoices, time tracking or projects.
 - **One owner.** No separate roles for sales or payments.

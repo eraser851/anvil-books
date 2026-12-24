@@ -28,6 +28,7 @@
 use App\Banking\BankImports;
 use App\Banking\BankMatches;
 use App\Banking\BankStarts;
+use App\Banking\Deposits;
 use App\Banking\ImportChoices;
 use App\Banking\ImportResult;
 use App\Banking\ImportTicks;
@@ -53,6 +54,7 @@ use App\Models\BankStart;
 use App\Models\BankStartRemoval;
 use App\Models\CreditNote;
 use App\Models\CustomerPayment;
+use App\Models\Deposit;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\Invoice;
@@ -126,6 +128,12 @@ $transfer = static fn (Transfer $transfer): array => [
     'created' => $transfer->wasRecentlyCreated,
 ];
 
+$deposit = static fn (Deposit $deposit): array => [
+    'id' => $deposit->id,
+    'entry' => $deposit->entry_id,
+    'created' => $deposit->wasRecentlyCreated,
+];
+
 $receipt = static fn (Receipt $receipt): array => [
     'id' => $receipt->id,
     'created' => $receipt->wasRecentlyCreated,
@@ -185,6 +193,8 @@ try {
         'take_off_import' => $bank(app(BankImports::class)->takeOff((int) $order['import'], $order['reason'] ?? null)),
         'match_bank_lines' => $bank(app(BankMatches::class)->make($order['fields'], (string) $order['key'])),
         'take_off_match' => $bank(app(BankMatches::class)->takeOff((int) $order['match'], $order['reason'] ?? null)),
+        'deposit' => $deposit(app(Deposits::class)->record($order['fields'], (string) $order['key'])),
+        'void_deposit' => $void(app(Deposits::class)->void((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),
     };
 

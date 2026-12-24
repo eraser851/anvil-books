@@ -14,6 +14,7 @@ use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
+use App\Ledger\VoidChecks;
 use App\Models\Contact;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
@@ -38,8 +39,8 @@ use InvalidArgumentException;
  * Refused, with every reason at once and nothing written: no reason, or one
  * too long; a date in closed books; a date before the document's; an expense
  * while a refund that is not void names it (void the refund first), or dated
- * before the void of a refund that named it; and whatever VoidChecks adds,
- * which is nothing yet.
+ * before the void of a refund that named it; and whatever
+ * App\Ledger\VoidChecks adds, which is nothing yet for these documents.
  *
  * The locks, in the order every invoicing writer keeps: the contact's row
  * (when the document names one; its id is read before the transaction, since
@@ -165,7 +166,7 @@ final class ExpenseVoids
         return [
             ...($reason === null ? [] : self::reason(trim($reason))),
             ...$this->dateRefusals($document, $date),
-            ...$this->checks->run($document::DOCUMENT_TYPE, $document->id, $date),
+            ...$this->checks->run($document::DOCUMENT_TYPE, $document->id, $date, false),
         ];
     }
 
@@ -233,7 +234,7 @@ final class ExpenseVoids
                     return $first;
                 }
 
-                $refusals = [...self::reason($reason), ...$this->dateRefusals($document, $date), ...$this->checks->run($documentType, $documentId, $date)];
+                $refusals = [...self::reason($reason), ...$this->dateRefusals($document, $date), ...$this->checks->run($documentType, $documentId, $date, true)];
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);

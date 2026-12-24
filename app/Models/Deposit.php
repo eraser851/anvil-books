@@ -36,6 +36,9 @@ class Deposit extends Model
 {
     use InsertOnly;
 
+    /** What a void calls a deposit (its document_type), and its entry's source and kind. */
+    public const DOCUMENT_TYPE = 'deposit';
+
     public const KIND_DEPOSIT = 'deposit';
 
     public const KIND_RETURN = 'return';
@@ -55,6 +58,12 @@ class Deposit extends Model
     public function amount(): Money
     {
         return Money::ofMinor($this->amount_minor);
+    }
+
+    /** "Deposit 3", "Return 4": what it is known by. */
+    public function label(): string
+    {
+        return ($this->kind === self::KIND_RETURN ? 'Return' : 'Deposit')." {$this->id}";
     }
 
     /** @return BelongsTo<LedgerAccount, $this> */

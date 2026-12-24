@@ -238,7 +238,7 @@ class ExpensePreviewTest extends TestCase
         $this->assertSame([], array_values(array_diff($receipts, array_keys(ExpenseWords::RECEIPT), [Reasons::RECEIPT_ALREADY_REMOVED, Reasons::TOO_LONG, Reasons::RECEIPT_NOT_AVAILABLE])), 'a reason a file is refused for has no short words');
         $transfer = [...$named('Transfers'), Reasons::DATE_INVALID, Reasons::DATE_IN_CLOSED_BOOKS, Reasons::BEFORE_BOOKS_START, Reasons::AMOUNT_NOT_ABOVE_ZERO, Reasons::AMOUNT_TOO_LARGE, Reasons::TOO_LONG];
         $this->assertSame([], array_values(array_diff($transfer, array_keys(ExpenseWords::TRANSFER))), 'a reason a transfer is refused for has no place on its form');
-        $void = $named('ExpenseVoids', 'VoidChecks');
+        $void = $named('ExpenseVoids');
         $this->assertGreaterThan(5, count($void));
         $this->assertSame([], array_values(array_diff([...$void, Reasons::DATE_INVALID], array_keys(ExpenseWords::VOID))), 'a reason a void is refused for has no place on its form');
     }

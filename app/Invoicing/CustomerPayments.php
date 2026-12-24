@@ -28,6 +28,8 @@ use LogicException;
  * Recording a customer payment (the invoicing plan's sections D, G and I):
  * money received from a customer into a bank-type account, applied to chosen
  * open invoices, any rest kept as the customer's credit when the form says so.
+ * It may go into undeposited funds instead, when it is named, to wait there
+ * until it is paid into the bank with others (App\Banking\Deposits).
  *
  * One database transaction, all or nothing (the caller's when one is open):
  *  1. The locks, always in this order, the one every invoicing writer keeps:
@@ -42,7 +44,7 @@ use LogicException;
  *  2. Every refusal is named at once and nothing is written: the customer
  *     (none, or not a customer); the date (closed books, before the
  *     books' start or the invoicing start date); the amount above zero; a
- *     bank-type account; the method; the reference and memo not too long;
+ *     bank-type account, or undeposited funds; the method; the reference and memo not too long;
  *     each application's rules (SettlementForms::applications(): the
  *     customer's invoice, not void, no write-off standing, not before its
  *     date, not more than its open balance on the payment's date or any later
@@ -55,7 +57,7 @@ use LogicException;
  *     insert-only row is written once, whole, with its entry.
  *  4. The entry posts (section G): source ("customer_payment", its id,
  *     "received"), kind "customer_payment", dated the payment's date: the
- *     bank-type account up by the amount, receivables down by it for the
+ *     account it went into up by the amount, receivables down by it for the
  *     customer. Its memo is "Payment from the customer, check 2231".
  *  5. The payment's row, its applications in the order the form gives them
  *     (from_type "payment", dated the payment's date, carrying the request
@@ -165,7 +167,7 @@ final class CustomerPayments
                 $reference = SettlementForms::text($fields['reference'] ?? null);
                 $memo = SettlementForms::text($fields['memo'] ?? null);
 
-                $refusals = [...$this->forms->customer($contact), ...$this->forms->dates($date, 'a payment'), ...$this->forms->money($amount, $accountId, $method, $reference, $memo)];
+                $refusals = [...$this->forms->customer($contact), ...$this->forms->dates($date, 'a payment'), ...$this->forms->money($amount, $accountId, $method, $reference, $memo, mayWait: true)];
 
                 if ($contact !== null) {
                     array_push($refusals, ...$this->forms->applications($contact->id, $date, $rows, $invoices));

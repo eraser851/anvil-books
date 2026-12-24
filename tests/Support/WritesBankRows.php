@@ -12,13 +12,14 @@ use Illuminate\Support\Facades\DB;
  * remembered of checking, a start of it with one ticked line and one old
  * item, a start of the card taken off again, an import of three lines and one
  * taken off, a rule, a match of a bank line to the start's old item and one
- * of money lines alone taken off again, a statement and one undone, a deposit
- * of a payment less a fee, and a return of one.
+ * of money lines alone taken off again, a statement and one undone, a payment
+ * received into undeposited funds, a deposit of it less a fee, and its return.
  *
  * This is not the bank's services: it is rows shaped as section M of the bank
  * import plan says, so the insert-only, guard pack, export, import and backup
  * tests have something in every table. The start's figures do agree, so
- * anvil:ledger:check finds nothing wrong with it, nor with the imports.
+ * App\Banking\BankCheck finds nothing wrong with it, nor with the imports, the
+ * match and the deposits.
  */
 trait WritesBankRows
 {
@@ -31,7 +32,6 @@ trait WritesBankRows
         $last = (int) DB::table('ledger_entries')->max('id');
         $balance = static fn (int $id): int => (int) DB::table('ledger_lines')->where('account_id', $id)->where('entry_date', '<=', '2027-01-31')->where('entry_id', '<=', $last)->sum('amount_minor');
         $line = DB::table('ledger_lines')->where('account_id', $checking)->where('entry_date', '<=', '2027-01-31')->orderByDesc('id')->first();
-        $payment = (int) DB::table('customer_payments')->orderBy('id')->value('id');
 
         DB::table('bank_accounts')->insert([
             'account_id' => $checking, 'file_key' => str_repeat('1', 64), 'last_four' => '4410', 'csv_answers' => '{"date_order":"month_first","date":"Date"}',
@@ -99,23 +99,44 @@ trait WritesBankRows
         $undone = $statement('8', '2027-03-31');
         DB::table('reconciliation_undos')->insert(['reconciliation_id' => $undone, 'reason' => 'A wrong match', 'undone_at' => $at, 'undone_by' => 1]);
 
-        $deposit = static function (string $key, array $row) use ($at, $checking): int {
-            $entry = DB::table('ledger_entries')->insertGetId([
-                'number' => "J-960{$key}", 'entry_date' => '2027-05-19', 'kind' => 'journal', 'source_type' => 'deposit', 'source_id' => (int) $key, 'source_event' => 'made',
-                'memo' => 'A deposit for the tests', 'reverses_entry_id' => null, 'posted_at' => $at, 'posted_by' => 1, 'fingerprint' => str_repeat('d', 64),
+        // A payment received into undeposited funds, paid in less a fee, then returned by the bank and voided the same day.
+        [$waiting, $receivables, $fees] = [$account('1050'), (int) DB::table('ledger_accounts')->where('role', 'receivables')->value('id'), $account('6030')];
+        $contact = (int) DB::table('contacts')->where('is_customer', true)->orderBy('id')->value('id');
+        $entry = static function (string $number, string $date, string $kind, string $type, int $source, string $event, array $lines, ?int $reverses = null) use ($at): int {
+            $id = DB::table('ledger_entries')->insertGetId([
+                'number' => $number, 'entry_date' => $date, 'kind' => $kind, 'source_type' => $type, 'source_id' => $source, 'source_event' => $event,
+                'memo' => 'A deposit for the tests', 'reverses_entry_id' => $reverses, 'posted_at' => $at, 'posted_by' => 1, 'fingerprint' => str_repeat('d', 64),
             ]);
 
-            return DB::table('deposits')->insertGetId($row + [
-                'kind' => 'deposit', 'account_id' => $checking, 'deposit_date' => '2027-05-19', 'amount_minor' => 9700, 'memo' => null, 'returned_payment_id' => null,
-                'entry_id' => $entry, 'request_key' => str_repeat($key, 32), 'recorded_at' => $at, 'recorded_by' => 1,
-            ]);
+            foreach ($lines as $index => [$account, $amount, $contact]) {
+                DB::table('ledger_lines')->insert(['entry_id' => $id, 'line_no' => $index + 1, 'account_id' => $account, 'amount_minor' => $amount, 'contact_id' => $contact, 'memo' => null, 'entry_date' => $date]);
+            }
+
+            return $id;
         };
-        $made = $deposit('8', []);
-        $returned = $deposit('9', ['kind' => 'return', 'amount_minor' => 10000, 'returned_payment_id' => $payment]);
+        $payment = (int) DB::table('customer_payments')->max('id') + 1;
+        $received = $entry('J-9607', '2027-05-18', 'customer_payment', 'customer_payment', $payment, 'received', [[$waiting, 10000, null], [$receivables, -10000, $contact]]);
+        DB::table('customer_payments')->insert([
+            'id' => $payment, 'contact_id' => $contact, 'payment_date' => '2027-05-18', 'amount_minor' => 10000, 'method' => 'check', 'reference' => '3107',
+            'account_id' => $waiting, 'memo' => null, 'entry_id' => $received, 'request_key' => str_repeat('9', 32), 'recorded_at' => $at, 'recorded_by' => 1,
+        ]);
+        $deposit = static fn (string $key, int $entryId, array $row): int => DB::table('deposits')->insertGetId($row + [
+            'kind' => 'deposit', 'account_id' => $checking, 'deposit_date' => '2027-05-19', 'amount_minor' => 9700, 'memo' => null, 'returned_payment_id' => null,
+            'entry_id' => $entryId, 'request_key' => str_repeat($key, 32), 'recorded_at' => $at, 'recorded_by' => 1,
+        ]);
+        $made = $deposit('8', $entry('J-9608', '2027-05-19', 'deposit', 'deposit', 1, 'made', [[$checking, 9700, null], [$waiting, -10000, null], [$fees, 300, null]]), []);
+        $undone = $entry('J-9609', '2027-05-20', 'reversal', 'ledger_entry', $received, 'reversed', [[$waiting, -10000, null], [$receivables, 10000, $contact]], $received);
+        DB::table('voids')->insert([
+            'document_type' => 'customer_payment', 'document_id' => $payment, 'void_date' => '2027-05-20', 'reason' => 'Returned by the bank',
+            'reversal_entry_id' => $undone, 'request_key' => str_repeat('9', 32), 'voided_at' => $at, 'voided_by' => 1,
+        ]);
+        $returned = $deposit('9', $entry('J-9610', '2027-05-20', 'deposit', 'deposit', 2, 'returned', [[$checking, -10000, null], [$waiting, 10000, null]]), [
+            'kind' => 'return', 'deposit_date' => '2027-05-20', 'amount_minor' => 10000, 'returned_payment_id' => $payment,
+        ]);
         DB::table('deposit_lines')->insert([
-            ['deposit_id' => $made, 'line_no' => 1, 'customer_payment_id' => $payment, 'account_id' => $account('1010'), 'amount_minor' => 10000, 'memo' => null],
-            ['deposit_id' => $made, 'line_no' => 2, 'customer_payment_id' => null, 'account_id' => $account('6030'), 'amount_minor' => -300, 'memo' => 'Fee'],
-            ['deposit_id' => $returned, 'line_no' => 1, 'customer_payment_id' => $payment, 'account_id' => $account('1010'), 'amount_minor' => 10000, 'memo' => null],
+            ['deposit_id' => $made, 'line_no' => 1, 'customer_payment_id' => $payment, 'account_id' => $waiting, 'amount_minor' => 10000, 'memo' => null],
+            ['deposit_id' => $made, 'line_no' => 2, 'customer_payment_id' => null, 'account_id' => $fees, 'amount_minor' => -300, 'memo' => 'Fee'],
+            ['deposit_id' => $returned, 'line_no' => 1, 'customer_payment_id' => null, 'account_id' => $waiting, 'amount_minor' => 10000, 'memo' => null],
         ]);
 
         return [

@@ -3,6 +3,7 @@
 namespace App\Invoicing;
 
 use Anvil\Core\Money;
+use App\Expenses\ExpenseAccounts;
 use App\Ledger\Dates;
 use App\Ledger\Lock;
 use App\Ledger\Reasons;
@@ -160,12 +161,23 @@ final class SettlementForms
     }
 
     /**
+     * Whether an account is the one a customer's payment may wait in until it is deposited: it has the role
+     * undeposited funds, is not retired, and is not itself a bank or card account (money in one of those is there
+     * already, with nothing to deposit).
+     */
+    public static function isUndepositedFunds(?LedgerAccount $account): bool
+    {
+        return $account !== null && $account->role === 'undeposited_funds' && ! $account->isRetired() && ! in_array($account->subtype, ExpenseAccounts::MONEY_SUBTYPES, true);
+    }
+
+    /**
      * The money fields: an amount above zero, a bank-type account in the chart
      * and not retired, a method, and the reference and memo not too long.
      *
+     * @param  bool  $mayWait  whether the money may go into undeposited funds instead: a customer's payment may, and nothing else
      * @return list<Refusal>
      */
-    public function money(?int $amount, ?int $accountId, string $method, ?string $reference, ?string $memo): array
+    public function money(?int $amount, ?int $accountId, string $method, ?string $reference, ?string $memo, bool $mayWait = false): array
     {
         $refusals = [];
 
@@ -177,7 +189,7 @@ final class SettlementForms
 
         $account = $accountId === null ? null : LedgerAccount::query()->find($accountId);
 
-        if ($account === null || $account->subtype !== 'bank' || $account->retired_at !== null) {
+        if (($account === null || $account->subtype !== 'bank' || $account->retired_at !== null) && ! ($mayWait && self::isUndepositedFunds($account))) {
             $refusals[] = Refusal::of(Reasons::ACCOUNT_NOT_BANK);
         }
 

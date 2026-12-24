@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Of bank statements three pieces are built, the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines) and [matching](#matching), and none has a page yet. Reconciling, bills and tax returns are not built.
+Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Of bank statements four pieces are built, the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines), [matching](#matching) and [deposits](#undeposited-funds-and-deposits), and none has a page yet. Reconciling, bills and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -197,6 +197,26 @@ A match is your word that a line of the bank's is something in your books. It po
 
 The same form sent twice makes one match. While a match stands, the import and the bank start it rests on can't be taken off. `php artisan anvil:ledger:check` reads every match again.
 
+## Undeposited funds and deposits
+
+**There is no page for this yet either.** It is services in the code (`App\Banking\Deposits` and `App\Banking\UndepositedFunds`), tested, for the pages to come. The form for a payment still offers your bank accounts only.
+
+Checks and cash often wait in a drawer and go to the bank together, and the bank then shows one amount. **Undeposited funds** is the account for money received and not yet in the bank. A customer's payment can be received into it, when it is named instead of a bank account; nothing else can use it as a place money goes or comes from: not a refund, an expense, a transfer, a bank start or a statement.
+
+A **deposit** is what went into the bank as one amount: a date, a bank or card account, the payments it holds, and any other lines, such as a fee taken out of it (below zero). It may hold no payment at all: savings interest is a deposit with one line. On August 5, 2027 Larkspur paid in two checks that had waited a day, $350.00 and $198.56: Deposit 1, of $548.56, which is the one line the bank shows.
+
+- **What it posts:** the bank account up by the whole; undeposited funds down by each payment, one line each; then the other lines. When everything is paid in, undeposited funds is $0.00. On any day its balance is the payments that waited then, plus whatever else was posted to it, such as a journal entry, which is named.
+- **The other lines** may be on the accounts an expense's lines may, and no others ([expenses](expenses.md)). A deposit names no vendor, so a line can't be on accounts payable: record what a vendor gave back as a refund.
+- **A payment is in one deposit at a time,** also when two people make one at once. It must have been received into undeposited funds, not be void, and be dated on or before the deposit.
+- **A wrong deposit is voided whole,** with a date and a reason, and its payments wait again from that day. It is never edited. One of them can go into a new deposit dated on or after the void.
+- **A payment in a deposit is not voided before the deposit is.** "Payment 15 is in deposit 1, which stands. Void the deposit first, then void the payment."
+- **While payments wait, the account stays what it is.** The chart refuses to give the role "undeposited funds" to another account, or to make its account a bank or card account, until every payment in it is deposited or void: "2 customers' payments are waiting in 1050 Undeposited funds, so the role stays with it. Deposit them, or void them, first."
+- **What waits** is listed oldest first, with how many days. Home will say so when a payment has waited more than 14 days; it does not yet.
+
+A deposit is refused with nothing in it, when it comes to $0.00 or less, in closed books or before the books start, and with more than 500 payments or 100 other lines. The same form sent twice makes one deposit.
+
+A payment that the bank returns after its deposit is not built yet. The records for it exist, and while there is one, its deposit can't be voided. `php artisan anvil:ledger:check` compares every deposit with its entry, line for line, and names a payment that is in two.
+
 ## The rules, and what is refused
 
 Each refusal writes nothing and says what to do. In the words the pages use:
@@ -222,6 +242,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | Reversing the opening entry once its date is closed | The page says the opening entry can't be reversed now, and to correct an opening balance with an ordinary journal entry dated in open books. |
 | An account code already used | "Code 6050 is already 6050 Office supplies. Each code is used once." |
 | Retiring an account with a balance | "Savings wasn't retired. It has a balance of $6,085.13 on January 31, 2027. Move the balance to another account with a journal entry, then retire it." |
+| Voiding a payment that is in a deposit | "Payment 15 is in deposit 1, which stands. Void the deposit first, then void the payment." (No page makes a deposit yet.) |
 | Retiring an account that has a bank start | "1020 Savings has a bank start, dated April 30, 2027. Take the bank start off first, then retire it." |
 | Making an account that has a bank start something other than a bank or card account | "1020 Savings has a bank start, dated April 30, 2027, so it stays a bank or card account. Take the bank start off first." |
 | Changing the type of an account that has lines | The type is shown, read-only. |
@@ -261,7 +282,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds or reconciling (the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines) and [matching](#matching) are built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds or reconciling (the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines), [matching](#matching) and [deposits](#undeposited-funds-and-deposits) are built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.

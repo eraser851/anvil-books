@@ -5,8 +5,6 @@ namespace Tests\Feature\Expenses;
 use App\Expenses\Expenses;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\VendorRefunds;
-use App\Expenses\VoidCheck;
-use App\Expenses\VoidChecks;
 use App\History\Action;
 use App\Invoicing\DocumentVoids;
 use App\Ledger\Balances;
@@ -15,6 +13,8 @@ use App\Ledger\Lock;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Reversal;
+use App\Ledger\VoidCheck;
+use App\Ledger\VoidChecks;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\HistoryEntry;
@@ -294,12 +294,12 @@ class ExpenseVoidsTest extends TestCase
         $asked = [];
         app(VoidChecks::class)->register(new class($asked) implements VoidCheck
         {
-            /** @param list<array{0: string, 1: int, 2: string}> $asked */
+            /** @param list<array{0: string, 1: int, 2: string, 3: bool}> $asked */
             public function __construct(private array &$asked) {}
 
-            public function check(string $documentType, int $documentId, string $date): array
+            public function check(string $documentType, int $documentId, string $date, bool $locked): array
             {
-                $this->asked[] = [$documentType, $documentId, $date];
+                $this->asked[] = [$documentType, $documentId, $date, $locked];
 
                 return $documentType === 'transfer' ? [Refusal::of(Reasons::DRAFT_POSTED, 'Matched to a statement.')] : [];
             }
@@ -308,7 +308,7 @@ class ExpenseVoidsTest extends TestCase
         ['an expense' => [$expense], 'a transfer' => [$transfer]] = $this->oneOfEach();
         $this->assertTrue($this->voidOf($expense)->wasRecentlyCreated);
         $this->assertRefusedFor(['reason_required', 'draft_posted'], fn () => $this->voidOf($transfer, reason: ''));
-        $this->assertSame([['expense', $expense->id, '2027-05-10'], ['transfer', $transfer->id, '2027-05-10']], $asked);
+        $this->assertSame([['expense', $expense->id, '2027-05-10', true], ['transfer', $transfer->id, '2027-05-10', true]], $asked);
         $this->assertSame(1, DocumentVoid::query()->whereIn('document_type', ['expense', 'transfer'])->count());
     }
 }

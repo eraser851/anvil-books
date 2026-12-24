@@ -10,14 +10,15 @@ use Illuminate\Console\Command;
  * php artisan anvil:ledger:check: checks the ledger as it is stored (see
  * App\Ledger\LedgerCheck) and names every fault. Plain lines, one per fault,
  * then "PASS: ..." or "FAIL: ...". Exit 0 when the ledger is whole, 1 when a
- * fault is found. A PASS line more says how many bank starts, imports and
- * matches were checked with it, for each of these there is. It only reads.
+ * fault is found. A PASS line more says how many bank starts, imports,
+ * matches and deposits were checked with it, for each of these there is. It
+ * only reads.
  */
 final class LedgerCheckCommand extends Command
 {
     protected $signature = 'anvil:ledger:check';
 
-    protected $description = 'Check that every entry balances, the ledger sums to zero, numbers have no gap, the fingerprint chain verifies, nothing was posted into closed books, every reversal mirrors its original, every bank start agrees to the cent, every bank import agrees with its lines and every bank match agrees to the cent';
+    protected $description = 'Check that every entry balances, the ledger sums to zero, numbers have no gap, the fingerprint chain verifies, nothing was posted into closed books, every reversal mirrors its original, every bank start agrees to the cent, every bank import agrees with its lines, every bank match agrees to the cent and every deposit agrees with its entry';
 
     public function handle(LedgerCheck $check, BankCheck $bank): int
     {
@@ -46,6 +47,16 @@ final class LedgerCheckCommand extends Command
 
         if (($matches = $bank->matchCount()) > 0) {
             $this->line(sprintf('PASS: %s bank %s checked; the two sides of each are equal to the cent, on one account, and no line is in two.', number_format($matches), $matches === 1 ? 'match' : 'matches'));
+        }
+
+        if (array_sum($deposits = $bank->depositCounts()) > 0) {
+            $this->line(sprintf(
+                'PASS: %s %s and %s returned %s checked; each agrees with its entry line for line, and no payment is in two deposits.',
+                number_format($deposits['deposits']),
+                $deposits['deposits'] === 1 ? 'deposit' : 'deposits',
+                number_format($deposits['returns']),
+                $deposits['returns'] === 1 ? 'payment' : 'payments',
+            ));
         }
 
         return self::SUCCESS;

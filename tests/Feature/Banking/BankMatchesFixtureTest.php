@@ -5,19 +5,24 @@ namespace Tests\Feature\Banking;
 use App\Banking\BankImports;
 use App\Banking\BankMatches;
 use App\Banking\BankSuggestions;
+use App\Banking\Deposits;
 use App\Banking\ImportTicks;
 use App\Banking\ReadStatement;
+use App\Banking\UndepositedFunds;
 use App\Invoicing\DocumentVoids;
-use App\Journal\JournalDrafts;
 use App\Ledger\Dates;
 use App\Models\BankLine;
 use App\Models\BankMatch;
+use App\Models\CustomerPayment;
+use App\Models\Deposit;
+use App\Models\DepositLine;
+use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
-use Tests\Support\MatchesBankLines;
+use Tests\Support\MakesDeposits;
 use Tests\Support\ReplaysLarkspurBank;
 use Tests\TestCase;
 
@@ -27,16 +32,23 @@ use Tests\TestCase;
  * documents recorded, compared with expected.json row by row; each attempt
  * about a match at its place; and what is suggested once each file is in.
  *
- * What later pieces make is stood in for, and only as far as a match asks: a
- * payment into undeposited funds, a deposit and the return of one are journal
- * entries of the same date and number; a document recorded from a line is recorded, and then matched as a
- * person would; a finished statement is its row.
+ * Its payments into undeposited funds and its deposits are recorded through
+ * their own services, and every deposit, payment, void and entry of the
+ * fixture's is compared with the rows.
+ *
+ * What later pieces make is stood in for, and only as far as a match asks. For
+ * order step 10: a document recorded from a line is recorded, and then matched
+ * as a person would; and a payment returned after its deposit is voided with
+ * no registered rule asked, its return's rows written straight in (MakesDeposits). For step 12: a
+ * finished statement is its row.
  */
 class BankMatchesFixtureTest extends TestCase
 {
-    use MatchesBankLines;
+    use MakesDeposits;
     use ReplaysLarkspurBank;
     use RunsOnEngines;
+
+    private const RETURNED = 'The bank returned this payment.';
 
     /** @var array<string, int> import event key => bank_imports id */
     private array $imports = [];
@@ -60,12 +72,10 @@ class BankMatchesFixtureTest extends TestCase
             $this->travelTo("{$event['done_on']} 12:00:00");
             match ($event['type']) {
                 'bank_start' => $this->startFromTheFixture($event),
-                // A payment put in undeposited funds has no form yet.
-                'payment' => $event['account'] === '1050' ? $this->standInFor($event['key']) : $this->replayEvent($event, $drafts),
-                'invoice' => $this->replayEvent($event, $drafts),
+                'payment', 'invoice' => $this->replayEvent($event, $drafts),
                 'expense', 'vendor_refund' => $this->replayedExpenses[$event['key']] = $this->recordFromTheFixture($event['type'], $event, $event['key'])->id,
                 'transfer' => $this->replayedTransfers[$event['key']] = $this->transferFromTheFixture($event, $event['key'])->id,
-                'deposit' => $this->standInFor($event['key']),
+                'deposit' => $this->depositFromTheFixture($event),
                 'returned_payment' => $this->returned($event),
                 'import' => $this->import($event),
                 'typed_lines' => $this->imports[$event['key']] = (int) app(BankImports::class)->type($this->accountId($event['account']), $this->typed($event['lines']), new ImportTicks, md5($event['key']))->import?->id,
@@ -92,9 +102,10 @@ class BankMatchesFixtureTest extends TestCase
         }
 
         $this->assertTheMatchesAreTheFixtures();
+        $this->assertTheDepositsAreTheFixtures();
         $this->assertSame([
-            'money-line-twice', 'bank-line-twice', 'match-removal-twice', 'match-form-of-an-earlier-attempt', 'start-item-by-its-line', 'settled-line-in-a-match', 'match-form-twice',
-            'take-off-import-with-match', 'take-off-match-reconciled', 'match-across-accounts', 'match-a-cent-off',
+            'deposit-form-twice', 'void-hollis-in-deposit', 'money-line-twice', 'bank-line-twice', 'match-removal-twice', 'match-form-of-an-earlier-attempt', 'start-item-by-its-line', 'settled-line-in-a-match', 'match-form-twice',
+            'take-off-import-with-match', 'take-off-match-reconciled', 'match-across-accounts', 'match-a-cent-off', 'void-deposit-under-a-return',
         ], $this->tried);
         $this->assertSame(['1010' => [], '1020' => [], '2010' => []], array_map(fn (int $account): array => app(BankSuggestions::class)->read($account)->lines, ['1010' => $this->accountId('1010'), '1020' => $this->accountId('1020'), '2010' => $this->accountId('2010')]), 'nothing is left to match');
 
@@ -103,6 +114,7 @@ class BankMatchesFixtureTest extends TestCase
         $this->assertStringContainsString('PASS: 3 bank starts checked', $output);
         $this->assertStringContainsString('PASS: 6 bank imports checked', $output);
         $this->assertStringContainsString('PASS: 19 bank matches checked; the two sides of each are equal to the cent, on one account, and no line is in two.', $output);
+        $this->assertStringContainsString('PASS: 2 deposits and 1 returned payment checked;', $output);
     }
 
     /** What the plan's section L names for each bank line, by the numbers of its lines in the books. */
@@ -147,25 +159,20 @@ class BankMatchesFixtureTest extends TestCase
         return "{$line->entry->number} line {$line->line_no}";
     }
 
-    /** An entry of the fixture's as a journal entry of the same lines, date and number; receivables, which no journal entry may move, are sales in it. */
-    private function standInFor(string $key): void
-    {
-        $entry = array_column($this->expected['entries'], null, 'key')[$key];
-        $journal = app(JournalDrafts::class);
-        $posted = $journal->post($journal->create($entry['date'], $entry['memo'], array_map(fn (array $line): array => ['account_id' => $this->accountId($line['account'] === '1200' ? '4010' : $line['account']), 'amount_minor' => $line['debit'] - $line['credit']], $entry['lines'])));
-        $this->assertSame($entry['number'], $posted->number);
-    }
-
-    /** The payment voided on the bank's date and, when it went through a deposit, the return's entry. @param array<string, mixed> $event */
+    /** The payment voided on the bank's date and, when it went through a deposit, the return's rows: order step 10's to write. @param array<string, mixed> $event */
     private function returned(array $event): void
     {
         $line = $this->bankLine($event['from_line']);
 
-        if (isset($this->replayedPayments[$event['payment']])) {
-            app(DocumentVoids::class)->voidPayment($this->replayedPayments[$event['payment']], Dates::plain($line->line_date), 'The bank returned this payment.', md5($event['key']));
+        $payment = CustomerPayment::query()->findOrFail($this->replayedPayments[$event['payment']]);
+        $date = Dates::plain($line->line_date);
+
+        if (array_column($this->expected['payments'], 'deposit', 'key')[$event['payment']] === null) {
+            app(DocumentVoids::class)->voidPayment($payment, $date, self::RETURNED, md5($event['key']));
         } else {
-            $this->standInFor($event['key']);
-            $this->standInFor("{$event['key']}/return");
+            $this->voidPastItsDeposit($payment, $date, self::RETURNED, md5($event['key']));
+            $memo = array_column($this->expected['entries'], 'memo', 'key')["{$event['key']}/return"];
+            $this->replayedDeposits[$event['key']] = $this->returnRow($payment, $date, memo: $memo)->id;
         }
     }
 
@@ -236,6 +243,9 @@ class BankMatchesFixtureTest extends TestCase
             $attempt['key'] === 'take-off-import-with-match' => fn () => app(BankImports::class)->takeOff($this->imports[$attempt['import_removal']['import']], $attempt['import_removal']['reason']),
             $attempt['action'] === 'repeat' && isset($removals[$attempt['of']]) => fn () => $service->takeOff($this->made[$removals[$attempt['of']]]),
             $attempt['action'] === 'repeat' && str_starts_with($attempt['of'], 'match-') => fn () => $this->makeMatch($this->forms[$attempt['of']], $attempt['of']),
+            $attempt['key'] === 'deposit-form-twice' => fn () => $this->depositFromTheFixture(array_column($this->bank['events'], null, 'key')[$attempt['of']]),
+            $attempt['key'] === 'void-hollis-in-deposit' => fn () => app(DocumentVoids::class)->voidPayment($this->replayedPayments[$attempt['document']], $attempt['date'], $attempt['reason'], md5($attempt['key'])),
+            $attempt['key'] === 'void-deposit-under-a-return' => fn () => app(Deposits::class)->void($this->replayedDeposits[$attempt['document']], $attempt['date'], $attempt['reason'], md5($attempt['key'])),
             default => null,
         };
 
@@ -246,14 +256,72 @@ class BankMatchesFixtureTest extends TestCase
         $this->tried[] = $attempt['key'];
 
         if ($attempt['outcome'] === 'refused') {
-            $this->assertChangesNothing($attempt['refused_because'], $write);
+            // An entry on a finished statement is order step 10's reason to refuse a void; it is the second of two here.
+            $this->assertChangesNothing(array_values(array_diff($attempt['refused_because'], ['entry_reconciled'])), $write);
 
             return;
         }
 
         $before = $this->digestOfTheBank();
+
+        if ($attempt['key'] === 'deposit-form-twice') {
+            $this->assertSame($this->replayedDeposits[$attempt['of']], $write()->getAttribute('id'));
+            $this->assertSame($before, $this->digestOfTheBank());
+
+            return;
+        }
+
         $this->assertSame($removals[$attempt['of']] ?? $attempt['of'], array_search($write()->getAttribute(isset($removals[$attempt['of']]) ? 'bank_match_id' : 'id'), $this->made, true));
         $this->assertSame($before, $this->digestOfTheBank());
+    }
+
+    /** Each deposit, its lines and its entry; each payment and void; every entry's lines; and undeposited funds on every day. */
+    private function assertTheDepositsAreTheFixtures(): void
+    {
+        $number = static fn (?int $entry): ?string => $entry === null ? null : LedgerEntry::query()->findOrFail($entry)->number;
+        $deposits = Deposit::query()->with(['account', 'lines.account'])->orderBy('id')->get();
+        // The return's own request key is written with it, by order step 10.
+        $this->assertSame(array_map(static fn (array $deposit): array => array_diff_key($deposit, ['request_key' => 0]), $this->expected['deposits']), $deposits->map(fn (Deposit $deposit): array => [
+            'id' => $deposit->id, 'key' => array_search($deposit->id, $this->replayedDeposits, true), 'kind' => $deposit->kind, 'account' => $deposit->account?->code,
+            'date' => Dates::plain((string) $deposit->deposit_date), 'amount' => $deposit->amount_minor, 'memo' => $deposit->memo, 'returned_payment_id' => $deposit->returned_payment_id,
+            'entry' => $number($deposit->entry_id),
+            'lines' => $deposit->lines->map(static fn (DepositLine $line): array => ['line_no' => $line->line_no, 'customer_payment_id' => $line->customer_payment_id, 'account' => $line->account?->code, 'amount' => $line->amount_minor, 'memo' => $line->memo])->all(),
+        ])->all());
+
+        foreach ($this->expected['deposits'] as $deposit) {
+            if ($deposit['kind'] === 'deposit') {
+                $this->assertSame(md5($deposit['request_key']), Deposit::query()->findOrFail($deposit['id'])->request_key);
+            }
+        }
+
+        foreach ($this->expected['payments'] as $payment) {
+            $row = CustomerPayment::query()->findOrFail($payment['id']);
+            $void = DocumentVoid::query()->where('document_type', 'customer_payment')->where('document_id', $row->id)->first();
+            $this->assertSame([$payment['amount'], $this->accountId($payment['account']), $payment['entry'], $payment['deposit'], $payment['void']], [
+                $row->amount_minor, $row->account_id, $number($row->entry_id), DepositLine::query()->where('customer_payment_id', $row->id)->first()?->deposit_id,
+                $void === null ? null : ['date' => Dates::plain((string) $void->void_date), 'entry' => $number($void->reversal_entry_id)],
+            ], $payment['key']);
+        }
+
+        foreach ($this->expected['voids'] as $void) {
+            $row = DocumentVoid::query()->findOrFail($void['id']);
+            $this->assertSame([$void['document_type'], $void['date'], $void['reason'], $void['reversal_entry']], [$row->document_type, Dates::plain((string) $row->void_date), $row->reason, $number($row->reversal_entry_id)], $void['key']);
+        }
+
+        foreach ($this->expected['entries'] as $entry) {
+            $row = LedgerEntry::query()->findOrFail($entry['id']);
+            $this->assertSame([$entry['number'], $entry['kind'], $entry['date'], array_values($entry['source']), $entry['memo']], [$row->number, $row->kind, Dates::plain((string) $row->entry_date), [$row->source_type, $row->source_id, $row->source_event], $row->memo], $entry['number']);
+            $this->assertSame(array_map(static fn (array $line): array => [$line['account'], $line['debit'] - $line['credit'], $line['memo']], $entry['lines']), array_map(static fn (array $line): array => [$line[0], $line[1], $line[3]], $this->postedLines($row->id)), $entry['number']);
+        }
+
+        $funds = app(UndepositedFunds::class);
+
+        foreach ($this->expected['undeposited_funds_by_day'] as $date => $balance) {
+            $on = $funds->on($date);
+            $this->assertSame([$balance, $balance, []], [$on['balance']->minor(), $on['waiting']->minor(), $on['other']], "undeposited funds on {$date}");
+        }
+
+        $this->assertSame([], $funds->waiting());
     }
 
     private function assertTheMatchesAreTheFixtures(): void

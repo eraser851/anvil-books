@@ -477,6 +477,9 @@ final class Reasons
     /** A bank start is taken off while a finished statement of the account stands. */
     public const BANK_START_RECONCILED = 'bank_start_reconciled';
 
+    /** The role undeposited funds is moved, or its account made a bank or card account, while payments wait in it (R29). */
+    public const PAYMENTS_WAIT_IN_ACCOUNT = 'payments_wait_in_account';
+
     /** An account is retired while its bank start stands. */
     public const RETIRE_BANK_START_STANDS = 'retire_bank_start_stands';
 
@@ -624,6 +627,44 @@ final class Reasons
 
     /** More lines than a match may have (App\Banking\BankMatches::LINES_LIMIT). */
     public const TOO_MANY_MATCH_LINES = 'too_many_match_lines';
+
+    // Deposits (the bank import plan's order step 9). The bank fixture's names where it has them.
+
+    /** A payment is in a deposit that stands, so it is not voided, nor put in another. (The fixture's name.) */
+    public const PAYMENT_IN_DEPOSIT = 'payment_in_deposit';
+
+    /** A deposit is voided while a return stands for one of its payments (R15). (The fixture's name.) */
+    public const DEPOSIT_HAS_RETURN = 'deposit_has_return';
+
+    /** A return is voided (R15). (The fixture's name.) */
+    public const RETURN_NOT_VOIDED = 'return_not_voided';
+
+    /** A deposit with no payment and no other line. */
+    public const DEPOSIT_EMPTY = 'deposit_empty';
+
+    /** A deposit names a payment that does not exist. */
+    public const DEPOSIT_PAYMENT_UNKNOWN = 'deposit_payment_unknown';
+
+    /** A deposit names a payment twice. */
+    public const DEPOSIT_PAYMENT_TWICE = 'deposit_payment_twice';
+
+    /** A deposit names a void payment. */
+    public const DEPOSIT_PAYMENT_VOID = 'deposit_payment_void';
+
+    /** A deposit names a payment that went straight into a bank account. */
+    public const DEPOSIT_PAYMENT_NOT_UNDEPOSITED = 'deposit_payment_not_undeposited';
+
+    /** A deposit is dated before a payment it holds was received. */
+    public const DEPOSIT_BEFORE_PAYMENT = 'deposit_before_payment';
+
+    /** A deposit is dated before the void of an earlier deposit that held one of its payments. */
+    public const DEPOSIT_BEFORE_DEPOSIT_VOID = 'deposit_before_deposit_void';
+
+    /** A payment's void is dated before the void of a deposit that held it. */
+    public const VOID_BEFORE_DEPOSIT_VOID = 'void_before_deposit_void';
+
+    /** More payments than a deposit may hold (App\Banking\Deposits::PAYMENTS_LIMIT). */
+    public const TOO_MANY_DEPOSIT_PAYMENTS = 'too_many_deposit_payments';
 
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
@@ -775,6 +816,7 @@ final class Reasons
         self::TOO_MANY_START_ITEMS => 'A bank start has at most 1,000 outstanding items.',
         self::BANK_START_HAS_MATCH => 'A bank line of the account is matched. Take its matches off first, then the start.',
         self::BANK_START_RECONCILED => 'A statement of the account is reconciled. Undo its statements first, then take off the start.',
+        self::PAYMENTS_WAIT_IN_ACCOUNT => 'Customers\' payments are waiting in undeposited funds. Deposit them, or void them, first.',
         self::RETIRE_BANK_START_STANDS => 'The account has a bank start. Take the bank start off first, then retire it.',
         self::KIND_BANK_START_STANDS => 'The account has a bank start, so it stays a bank or card account. Take the bank start off first.',
         self::FILE_IS_A_PDF => 'The file is a PDF. Download the statement as CSV, OFX or QFX instead.',
@@ -823,6 +865,18 @@ final class Reasons
         self::GROUP_WITHOUT_A_REASON => 'Say why these lines in the books are matched to each other: none of the bank\'s lines is chosen.',
         self::MATCH_NEEDS_LINES => 'Choose at least one of the bank\'s lines, or two or more lines in the books that add up to $0.00.',
         self::TOO_MANY_MATCH_LINES => 'A match has at most 500 lines. Match them in smaller groups.',
+        self::PAYMENT_IN_DEPOSIT => 'The payment is in a deposit that stands. Void the deposit first.',
+        self::DEPOSIT_HAS_RETURN => 'The bank returned a payment of the deposit, so the deposit stays as it is.',
+        self::RETURN_NOT_VOIDED => 'A returned payment is not voided: it records what the bank did.',
+        self::DEPOSIT_EMPTY => 'Choose at least one payment, or add a line for what the deposit is.',
+        self::DEPOSIT_PAYMENT_UNKNOWN => 'A payment in the deposit does not exist. Choose from the payments waiting in undeposited funds.',
+        self::DEPOSIT_PAYMENT_TWICE => 'A payment is given twice. A payment is in a deposit once.',
+        self::DEPOSIT_PAYMENT_VOID => 'A payment in the deposit is void, so there is nothing to deposit.',
+        self::DEPOSIT_PAYMENT_NOT_UNDEPOSITED => 'A payment in the deposit was not received into undeposited funds, so it is not waiting for a deposit.',
+        self::DEPOSIT_BEFORE_PAYMENT => 'A deposit is dated on or after every payment in it.',
+        self::DEPOSIT_BEFORE_DEPOSIT_VOID => 'A payment in the deposit was in another, voided later. Date this one on or after that void.',
+        self::VOID_BEFORE_DEPOSIT_VOID => 'A deposit that held the payment was voided later. Date the void on or after that.',
+        self::TOO_MANY_DEPOSIT_PAYMENTS => 'A deposit holds at most 500 payments. Record it as two.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

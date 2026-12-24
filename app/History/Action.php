@@ -258,4 +258,14 @@ final class Action
 
     /** A match was taken off. The values hold the account, how it had been made and the reason. */
     public const BANK_MATCH_TAKEN_OFF = 'bank_match.taken_off';
+
+    // Deposits (the bank import plan's order step 9).
+
+    public const SUBJECT_DEPOSIT = 'deposit';
+
+    /** A deposit was recorded. The values hold its date, account, amount, the ids of the payments it holds, its other lines and its entry, whose own line shares the batch. */
+    public const DEPOSIT_RECORDED = 'deposit.recorded';
+
+    /** A deposit was voided. The values are as an expense's void. */
+    public const DEPOSIT_VOIDED = 'deposit.voided';
 }

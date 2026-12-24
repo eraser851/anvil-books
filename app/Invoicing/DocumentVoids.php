@@ -13,6 +13,7 @@ use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
+use App\Ledger\VoidChecks;
 use App\Models\Contact;
 use App\Models\CreditNote;
 use App\Models\CustomerPayment;
@@ -61,7 +62,9 @@ use InvalidArgumentException;
  * is released on the void's date and owed again. A refund's void releases
  * nothing: from its date the credit it drew from is the customer's again.
  * Undoing a write-off releases its application on the undo's date, so the
- * invoice is owed again (write-off undone).
+ * invoice is owed again (write-off undone). Then whatever App\Ledger\VoidChecks
+ * adds: a payment in a deposit that stands is not voided before the deposit is
+ * (App\Banking\PaymentsInDeposits).
  *
  * The locks, always in the order every invoicing writer keeps: the
  * customer's contact row (read from the document before the transaction:
@@ -120,6 +123,7 @@ final class DocumentVoids
         private readonly Settlements $settlements,
         private readonly InvoiceDrafts $drafts,
         private readonly Numbering $numbering,
+        private readonly VoidChecks $checks,
     ) {}
 
     /**
@@ -597,8 +601,10 @@ final class DocumentVoids
     }
 
     /**
-     * The rules every void shares. A null reason is not checked (a page
-     * asking whether the void is possible before the reason is typed).
+     * The rules every void shares, and those registered for the document
+     * (VoidChecks). A null reason is not checked: it is a page asking whether
+     * the void is possible, before the reason is typed and without a lock
+     * (refusals()); the voids themselves always give one, under theirs.
      *
      * @return list<Refusal>
      */
@@ -628,7 +634,7 @@ final class DocumentVoids
             $refusals[] = Refusal::of(Reasons::VOID_BEFORE_APPLICATION, sprintf('Something applied to or from %s is dated %s. Date the void on or after it.', $number, Dates::words($lastApplication)));
         }
 
-        return $refusals;
+        return [...$refusals, ...$this->checks->run($documentType, $documentId, $date, $reason !== null)];
     }
 
     /**

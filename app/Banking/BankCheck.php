@@ -4,9 +4,11 @@ namespace App\Banking;
 
 use Anvil\Core\Money;
 use App\Expenses\ExpenseAccounts;
+use App\Invoicing\DocumentVoids;
 use App\Ledger\Dates;
 use App\Ledger\LedgerFault;
 use App\Models\BankMatch;
+use App\Models\Deposit;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -54,6 +56,23 @@ use Illuminate\Support\Facades\DB;
  *
  * And of a match taken off: one made with a document says why (bank_match_made).
  *
+ * And for every deposit and every return, void ones too, since their rows and
+ * their entries stay:
+ *
+ *  - it is above zero and its lines add up to it (bank_deposit_unequal);
+ *  - its entry says what its rows say, line for line: the bank's account
+ *    first, up by the whole (down, for a return), then one line for each of
+ *    its own, on its date (bank_deposit_entry);
+ *  - each payment in it is one received into undeposited funds, with its own
+ *    amount, on or before the deposit's date, and not void unless the bank
+ *    returned it (bank_deposit_line);
+ *  - no payment is in two that stand, nor twice in one (bank_deposit_twice);
+ *  - a return is of one payment in a deposit that stands, voided on the
+ *    return's date, and has one line; it is of a payment returned once
+ *    (bank_return);
+ *  - its void is the reversal of its own entry, and a return, or a deposit
+ *    one of whose payments was returned, has none (bank_deposit_void).
+ *
  * It only reads.
  */
 final class BankCheck
@@ -82,7 +101,19 @@ final class BankCheck
 
     public const MATCH_MADE = 'bank_match_made';
 
-    /** @return list<LedgerFault> none when every standing start, every import and every standing match holds, or there is none */
+    public const DEPOSIT_UNEQUAL = 'bank_deposit_unequal';
+
+    public const DEPOSIT_ENTRY = 'bank_deposit_entry';
+
+    public const DEPOSIT_LINE = 'bank_deposit_line';
+
+    public const DEPOSIT_TWICE = 'bank_deposit_twice';
+
+    public const DEPOSIT_VOID = 'bank_deposit_void';
+
+    public const RETURN_ROW = 'bank_return';
+
+    /** @return list<LedgerFault> none when every standing start, every import, every standing match and every deposit holds, or there is none */
     public function run(): array
     {
         $faults = [];
@@ -108,7 +139,7 @@ final class BankCheck
             array_push($faults, ...$items, ...$this->sums($start, $name, $outstanding));
         }
 
-        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument()];
+        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument(), ...$this->deposits()];
     }
 
     /** How many bank starts stand, for the command's last line. */
@@ -127,6 +158,14 @@ final class BankCheck
     public function matchCount(): int
     {
         return $this->standingMatches()->count();
+    }
+
+    /** How many deposits there are, and how many returns, for the command's last line. @return array{deposits: int, returns: int} */
+    public function depositCounts(): array
+    {
+        $kinds = DB::table('deposits')->groupBy('kind')->selectRaw('kind, count(*) as many')->pluck('many', 'kind');
+
+        return ['deposits' => (int) ($kinds[Deposit::KIND_DEPOSIT] ?? 0), 'returns' => (int) ($kinds[Deposit::KIND_RETURN] ?? 0)];
     }
 
     /** @return list<LedgerFault> */
@@ -326,6 +365,185 @@ final class BankCheck
         }
 
         return $faults;
+    }
+
+    /** @return list<LedgerFault> */
+    private function deposits(): array
+    {
+        $faults = [];
+        $voids = DB::table('voids')->whereIn('document_type', [Deposit::DOCUMENT_TYPE, DocumentVoids::CUSTOMER_PAYMENT])->orderBy('id')->get(['document_type', 'document_id', 'void_date', 'reversal_entry_id']);
+        $depositVoids = $voids->where('document_type', Deposit::DOCUMENT_TYPE)->keyBy('document_id');
+        $paymentVoids = $voids->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->mapWithKeys(static fn (object $void): array => [(int) $void->document_id => Dates::plain((string) $void->void_date)])->all();
+        $returns = DB::table('deposits')->where('kind', Deposit::KIND_RETURN)->whereNotNull('returned_payment_id')->orderBy('id')->pluck('id', 'returned_payment_id')->all();
+        $holds = [];
+        $lastVoid = [];
+        $returned = [];
+
+        // In order of id, a page at a time, each page's lines and entries read with it.
+        DB::table('deposits')->chunkById(500, function ($page) use (&$faults, &$holds, &$lastVoid, &$returned, $depositVoids, $paymentVoids, $returns): void {
+            $lines = DB::table('deposit_lines')->leftJoin('customer_payments', 'customer_payments.id', '=', 'deposit_lines.customer_payment_id')
+                ->leftJoin('ledger_accounts', 'ledger_accounts.id', '=', 'customer_payments.account_id')
+                ->whereIn('deposit_lines.deposit_id', $page->pluck('id'))->orderBy('deposit_lines.line_no')->orderBy('deposit_lines.id')
+                ->get(['deposit_lines.*', 'customer_payments.id as payment', 'customer_payments.account_id as payment_account', 'customer_payments.amount_minor as payment_minor', 'customer_payments.payment_date', 'ledger_accounts.subtype', 'ledger_accounts.role'])
+                ->groupBy('deposit_id');
+            $entries = DB::table('ledger_entries')->whereIn('id', $page->pluck('entry_id'))->get()->keyBy('id');
+            $posted = DB::table('ledger_lines')->whereIn('entry_id', $page->pluck('entry_id'))->orderBy('line_no')->get(['entry_id', 'account_id', 'amount_minor'])->groupBy('entry_id');
+            $reversals = DB::table('ledger_entries')->whereIn('reverses_entry_id', $page->pluck('entry_id'))->pluck('id', 'reverses_entry_id')->all();
+
+            foreach ($page as $deposit) {
+                $id = (int) $deposit->id;
+                $isReturn = $deposit->kind === Deposit::KIND_RETURN;
+                $name = $isReturn ? "Return {$id}" : "Deposit {$id}";
+                $rows = array_values(($lines[$id] ?? collect())->all());
+                $void = $depositVoids->get($id);
+                $sum = Money::zero();
+
+                foreach ($rows as $row) {
+                    $sum = $sum->plus(Money::ofMinor((string) $row->amount_minor));
+                }
+
+                if (! in_array($deposit->kind, [Deposit::KIND_DEPOSIT, Deposit::KIND_RETURN], true)) {
+                    $faults[] = new LedgerFault(self::DEPOSIT_ENTRY, "{$name} is of the kind \"{$deposit->kind}\", which is neither a deposit nor a return.");
+                }
+
+                if ((int) $deposit->amount_minor <= 0) {
+                    $faults[] = new LedgerFault(self::DEPOSIT_UNEQUAL, "{$name} is of ".Money::ofMinor((string) $deposit->amount_minor)->format().', not above $0.00.');
+                }
+
+                if (! $sum->equals(Money::ofMinor((string) $deposit->amount_minor))) {
+                    $faults[] = new LedgerFault(self::DEPOSIT_UNEQUAL, sprintf('%s is of %s, but its lines add up to %s.', $name, Money::ofMinor((string) $deposit->amount_minor)->format(), $sum->format()));
+                }
+
+                $why = self::wrongEntry($deposit, $rows, $entries->get($deposit->entry_id), array_values(($posted[$deposit->entry_id] ?? collect())->all()));
+
+                if ($why !== null) {
+                    $faults[] = new LedgerFault(self::DEPOSIT_ENTRY, "{$name}: its entry {$why}.");
+                }
+
+                $reversal = $reversals[$deposit->entry_id] ?? null;
+                $why = match (true) {
+                    $void === null && $reversal !== null => 'was reversed, but has no void',
+                    $void === null => null,
+                    $isReturn => 'was voided, and a return never is',
+                    (string) $void->reversal_entry_id !== (string) $reversal => 'has a void whose entry is not the reversal of its own',
+                    default => null,
+                };
+
+                if ($why !== null) {
+                    $faults[] = new LedgerFault(self::DEPOSIT_VOID, "{$name} {$why}.");
+                }
+
+                if ($isReturn) {
+                    $why = self::wrongReturn($deposit, $rows, $holds, $paymentVoids);
+
+                    if ($why === null && isset($returned[(int) $deposit->returned_payment_id])) {
+                        $why = "is of payment {$deposit->returned_payment_id}, which return {$returned[(int) $deposit->returned_payment_id]} is of already";
+                    }
+
+                    $returned[(int) $deposit->returned_payment_id] ??= $id;
+
+                    if ($why !== null) {
+                        $faults[] = new LedgerFault(self::RETURN_ROW, "{$name} {$why}.");
+                    }
+
+                    continue;
+                }
+
+                if ($deposit->returned_payment_id !== null) {
+                    $faults[] = new LedgerFault(self::RETURN_ROW, "{$name} names a returned payment, and only a return does.");
+                }
+
+                foreach ($rows as $row) {
+                    if ($row->customer_payment_id === null) {
+                        if ((int) $row->amount_minor === 0) {
+                            $faults[] = new LedgerFault(self::DEPOSIT_LINE, "{$name}: line {$row->line_no} is \$0.00.");
+                        }
+
+                        continue;
+                    }
+
+                    $payment = (int) $row->customer_payment_id;
+                    $date = Dates::plain((string) $deposit->deposit_date);
+                    $why = match (true) {
+                        $row->payment === null => 'is not there',
+                        // The role can be moved to another account later, so it is not asked for: money received into a bank or card account never waited.
+                        in_array($row->subtype, ExpenseAccounts::MONEY_SUBTYPES, true) && $row->role !== 'undeposited_funds' => 'was received straight into a bank account, not into undeposited funds',
+                        (string) $row->payment_account !== (string) $row->account_id => 'was received into another account than the line takes it from',
+                        (string) $row->payment_minor !== (string) $row->amount_minor => sprintf('is of %s, but the line says %s', Money::ofMinor((string) $row->payment_minor)->format(), Money::ofMinor((string) $row->amount_minor)->format()),
+                        $date < Dates::plain((string) $row->payment_date) => "was received after the deposit's date",
+                        $date < ($lastVoid[$payment] ?? '') => 'was in another deposit until after this one\'s date',
+                        $void === null && isset($paymentVoids[$payment]) && ! isset($returns[$payment]) => 'is void, and the bank did not return it',
+                        default => null,
+                    };
+
+                    if ($why !== null) {
+                        $faults[] = new LedgerFault(self::DEPOSIT_LINE, "{$name}: payment {$payment} {$why}.");
+                    }
+
+                    if ($void !== null) {
+                        $lastVoid[$payment] = max($lastVoid[$payment] ?? '', Dates::plain((string) $void->void_date));
+
+                        continue;
+                    }
+
+                    if (isset($holds[$payment])) {
+                        $faults[] = new LedgerFault(self::DEPOSIT_TWICE, $holds[$payment] === $id
+                            ? "{$name} holds payment {$payment} twice."
+                            : "Deposits {$holds[$payment]} and {$id} both hold payment {$payment}. A payment is in one deposit at most.");
+                    }
+
+                    $holds[$payment] ??= $id;
+                }
+            }
+        });
+
+        return $faults;
+    }
+
+    /**
+     * How a deposit's or a return's entry differs from its rows, or null.
+     *
+     * @param  list<object>  $rows  its lines, in order
+     * @param  list<object>  $posted  the entry's lines, in order
+     */
+    private static function wrongEntry(object $deposit, array $rows, ?object $entry, array $posted): ?string
+    {
+        // A deposit takes the bank up and what it holds down; a return the other way.
+        $sign = $deposit->kind === Deposit::KIND_RETURN ? -1 : 1;
+        $wanted = [[(string) $deposit->account_id, $sign * (int) $deposit->amount_minor], ...array_map(static fn (object $row): array => [(string) $row->account_id, -$sign * (int) $row->amount_minor], $rows)];
+        $has = array_map(static fn (object $line): array => [(string) $line->account_id, (int) $line->amount_minor], $posted);
+
+        return match (true) {
+            $entry === null => 'is not there',
+            $entry->source_type !== Deposit::DOCUMENT_TYPE || (string) $entry->source_id !== (string) $deposit->id => 'was posted from something else',
+            Dates::plain((string) $entry->entry_date) !== Dates::plain((string) $deposit->deposit_date) => 'has another date',
+            ($has[0] ?? null) !== $wanted[0] => 'does not have the bank\'s account, by the whole amount, as its first line',
+            $has !== $wanted => 'does not have one line for each of its own, in their order',
+            default => null,
+        };
+    }
+
+    /**
+     * What is wrong with a return's rows, or null (R14).
+     *
+     * @param  list<object>  $rows  its lines
+     * @param  array<int, int>  $holds  each payment in a deposit that stands, made before the return
+     * @param  array<int, string>  $paymentVoids  each void payment's void date
+     */
+    private static function wrongReturn(object $return, array $rows, array $holds, array $paymentVoids): ?string
+    {
+        $payment = $return->returned_payment_id;
+        $paid = $payment === null ? null : DB::table('customer_payments')->where('id', $payment)->first(['account_id', 'amount_minor']);
+
+        return match (true) {
+            $paid === null => 'does not name the payment the bank returned',
+            count($rows) !== 1 || $rows[0]->customer_payment_id !== null => 'does not have one line, naming no payment on it',
+            (string) $rows[0]->account_id !== (string) $paid->account_id => "puts payment {$payment} back on another account than it was received into",
+            (string) $return->amount_minor !== (string) $paid->amount_minor => "is not of the whole of payment {$payment}",
+            ! isset($holds[(int) $payment]) => "is of payment {$payment}, which is in no deposit that stands",
+            ($paymentVoids[(int) $payment] ?? null) !== Dates::plain((string) $return->deposit_date) => "is of payment {$payment}, which was not voided on the return's date",
+            default => null,
+        };
     }
 
     private function standingMatches(): Builder

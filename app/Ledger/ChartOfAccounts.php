@@ -5,6 +5,7 @@ namespace App\Ledger;
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
 use App\Banking\BankStartReading;
+use App\Banking\UndepositedFunds;
 use App\Expenses\ExpenseAccounts;
 use App\History\Action;
 use App\History\History;
@@ -57,6 +58,7 @@ final class ChartOfAccounts
         private readonly Numbering $numbering,
         private readonly FiscalYear $fiscalYear,
         private readonly BankStartReading $bankStarts,
+        private readonly UndepositedFunds $undeposited,
     ) {}
 
     /**
@@ -68,7 +70,8 @@ final class ChartOfAccounts
      */
     public function create(array $fields, ?string $batch = null): LedgerAccount
     {
-        return $this->guarded(false, function () use ($fields, $batch): LedgerAccount {
+        // An account made with a role takes it from its holder: that is a change to the holder, under the ledger's lock as change() is.
+        return $this->guarded(trim((string) ($fields['role'] ?? '')) !== '', function () use ($fields, $batch): LedgerAccount {
             $values = $this->normalised($fields, null);
             $refusals = $this->refusals($values, null);
 
@@ -273,7 +276,7 @@ final class ChartOfAccounts
             }
         }
 
-        $refusals = [...$refusals, ...$this->roleRefusals($values, $existing)];
+        $refusals = [...$refusals, ...$this->roleRefusals($values, $existing), ...$this->waitingRefusals($values, $existing)];
 
         return $refusals;
     }
@@ -372,6 +375,44 @@ final class ChartOfAccounts
     }
 
     /** Take a role from the account that holds it (not $taker), with its own history line. */
+    /**
+     * Customers' payments that wait in undeposited funds stay where a deposit can find them (the bank import plan's
+     * ruling R29): while any waits, the role does not move to another account, and its account does not become a
+     * bank or card account. Both would leave the payments in an account no deposit takes them from.
+     *
+     * @param  array{code: string, name: string, type: string, subtype: string, contra: bool, role: string|null, description: string|null}  $values
+     * @return list<Refusal>
+     */
+    private function waitingRefusals(array $values, ?LedgerAccount $existing): array
+    {
+        $role = 'undeposited_funds';
+        $holds = $existing?->role === $role;
+
+        if ($values['role'] === $role && ! $holds) {
+            $holder = LedgerAccount::query()->where('role', $role)->when($existing !== null, static fn ($query) => $query->whereKeyNot($existing->id))->first();
+            // A holder that is itself a bank or card account has nothing waiting: money in it is in the bank already.
+            $account = $holder !== null && ! in_array($holder->subtype, ExpenseAccounts::MONEY_SUBTYPES, true) ? $holder : null;
+            $what = 'so the role stays with it';
+        } elseif ($holds && $existing->subtype !== $values['subtype'] && in_array($values['subtype'], ExpenseAccounts::MONEY_SUBTYPES, true)) {
+            $account = $existing;
+            $what = 'so it can\'t become a bank or card account';
+        } else {
+            return [];
+        }
+
+        $waiting = $account === null ? 0 : $this->undeposited->waitingIn($account);
+
+        return $waiting === 0 ? [] : [Refusal::of(Reasons::PAYMENTS_WAIT_IN_ACCOUNT, sprintf(
+            '%s in %s %s, %s. Deposit %s, or void %s, first.',
+            $waiting === 1 ? '1 customer\'s payment is waiting' : "{$waiting} customers' payments are waiting",
+            $account->code,
+            $account->name,
+            $what,
+            $waiting === 1 ? 'it' : 'them',
+            $waiting === 1 ? 'it' : 'them',
+        ))];
+    }
+
     private function releaseRole(?string $role, ?LedgerAccount $taker, ?string $batch): void
     {
         if ($role === null) {
