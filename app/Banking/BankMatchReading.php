@@ -2,6 +2,7 @@
 
 namespace App\Banking;
 
+use App\Models\BankMatch;
 use App\Models\BankMatchLine;
 use App\Models\BankMatchRemoval;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,6 +75,41 @@ final class BankMatchReading
         return $bankLines === [] ? [] : BankMatchLine::query()->whereIn(self::BANK_LINE, $bankLines)->whereHas('match.removal')
             ->toBase()->groupBy(self::BANK_LINE)->selectRaw(self::BANK_LINE.', count(*) as many')
             ->pluck('many', self::BANK_LINE)->map(static fn (mixed $value): int => (int) $value)->all();
+    }
+
+    /**
+     * The rules whose suggestion for each bank line was recorded and then taken off: they are never offered for that line
+     * again. A line with none is left out.
+     *
+     * @param  list<int>|Builder<covariant Model>  $bankLines  ids, or a query that selects them
+     * @return array<int, list<int>>
+     */
+    public function rulesTakenOff(array|Builder $bankLines, bool $locked = false): array
+    {
+        if ($bankLines === []) {
+            return [];
+        }
+
+        $rows = BankMatchLine::query()->whereIn(self::BANK_LINE, $bankLines);
+
+        if ($locked) {
+            // Each table with its own lock, as standing() says.
+            $of = $rows->orderBy('id')->sharedLock()->pluck(self::BANK_LINE, 'bank_match_id')->all();
+            $rules = $of === [] ? [] : BankMatch::query()->whereKey(self::takenOff(array_keys($of)))->whereNotNull('rule_id')->orderBy('id')->sharedLock()->pluck('rule_id', 'id')->all();
+            $found = array_map(static fn (int $match, mixed $rule): array => [(int) $of[$match], (int) $rule], array_keys($rules), $rules);
+        } else {
+            $found = $rows->join('bank_matches', 'bank_matches.id', '=', 'bank_match_lines.bank_match_id')
+                ->whereNotNull('bank_matches.rule_id')->whereHas('match.removal')->orderBy('bank_matches.id')->toBase()
+                ->get([self::BANK_LINE, 'bank_matches.rule_id'])->map(static fn (object $row): array => [(int) $row->bank_line_id, (int) $row->rule_id])->all();
+        }
+
+        $undone = [];
+
+        foreach ($found as [$line, $rule]) {
+            $undone[$line][] = $rule;
+        }
+
+        return $undone;
     }
 
     /**

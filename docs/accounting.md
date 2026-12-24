@@ -235,6 +235,29 @@ The day the payment came in stays true: its match, and a statement finished sinc
 
 It is refused for a payment that is void already, one that is in no deposit that stands ("by the books it never reached the bank"), one that went into another account, and a line dated before the deposit; and whenever the payment's void would be: in closed books, or when its credit was refunded since. **A return is not voided,** and while there is one its deposit can't be voided either. If you picked the wrong line, take the match off, with a reason: the void and the return stand, and the right line can be matched to them.
 
+## Bank rules
+
+**There is no page for this yet either.** It is services in the code (`App\Banking\BankRules` and `App\Banking\BankRuleSuggestions`), tested, for the pages to come.
+
+The bank writes the same words for the same things every month. A rule says what a line with certain words should be recorded as: "When the description contains NORTHGATE PARKING and money goes out, suggest an expense on 6030 Van fuel and upkeep, memo Parking." **A rule only suggests; you record.** Nothing goes into your books until you say so, line by line or for a list you have looked at.
+
+**What a rule says.**
+
+- **Which lines:** one bank or card account, or all of them; words the description contains, starts with, or is exactly, where capitals and extra spaces make no difference; money in, money out, or either; and, if you want, one exact amount.
+- **What to suggest:** an expense (money out), a vendor's refund (money in) or a transfer (either way), with the vendor, the account and the memo. With no memo, the bank's own words are used. A refund needs its vendor, and a transfer has none.
+
+**The first rule that fits speaks.** Your rules are in an order you choose, and a new one is last. Put the narrow ones above the wide ones. You are told which rule spoke and why.
+
+- **What is in your books already comes first.** A line that agrees with something there is offered as a match, and no rule speaks for it, so nothing is recorded twice.
+- **The amount, the account and the date are the bank's,** as whenever you record from its line. You can change the rest before you record it.
+- **Several at once.** You can record the whole list in one go. Each line is recorded by itself: if one can't be, for example because someone matched it meanwhile, the others are recorded and you are told which one was not and why. The same list sent twice records once.
+- **Never again on what you undid.** If you take off the match of something a rule suggested, that rule is not offered for that line again. The next rule that fits may be.
+- **When a vendor or an account was retired,** the rule still speaks, and says why it can't be recorded. Change the rule, or restore what was retired.
+
+**Changing a rule changes nothing recorded.** You can change a rule, move it or remove it at any time, and the history keeps each change. What you see is what you record, also when someone changes the rule in between. If two people move rules at the same time, the second is told to look at the list again.
+
+**"Remember this."** After you record a line by hand, a rule can be filled in from it: this account, the bank's words, the way the money went, and what you recorded. Shorten the words to what stays the same each month. Nothing is kept until you save it. It is not offered for an expense of several lines, or for a kind no rule suggests.
+
 ## Undeposited funds and deposits
 
 **There is no page for this yet either.** It is services in the code (`App\Banking\Deposits` and `App\Banking\UndepositedFunds`), tested, for the pages to come. The form for a payment still offers your bank accounts only.

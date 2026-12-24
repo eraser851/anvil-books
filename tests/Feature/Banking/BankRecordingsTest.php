@@ -198,6 +198,14 @@ class BankRecordingsTest extends TestCase
         $this->assertSame('card', $service->startingForm($charge, RecordAs::Expense)['method']);
         $this->assertSame(['amount_minor' => 4200, 'from_account_id' => $check->account_id, 'transfer_date' => '2027-05-06', 'memo' => 'CHECK 1301', 'reference' => '1301'], $service->startingForm($check, RecordAs::Transfer));
         $this->assertSame(['amount_minor' => 900, 'account_id' => $in->account_id, 'deposit_date' => '2027-05-06', 'memo' => 'DEPOSIT'], $service->startingForm($in, RecordAs::Deposit));
+
+        // A file's words may be longer than a memo holds: the memo starts with as many as fit, and the form is recorded.
+        [$wordy] = $this->bankLines([['2027-05-07', -300, str_repeat('LONG WORDS ', 60)]]);
+        $form = $service->startingForm($wordy, RecordAs::Expense);
+        $this->assertGreaterThan(500, mb_strlen((string) $wordy->description));
+        $this->assertSame(500, mb_strlen($form['memo']));
+        $this->assertTrue($this->recordFrom($wordy, RecordAs::Expense, ['memo' => $form['memo']] + $this->fieldsOf(RecordAs::Expense, -300))->wasRecentlyCreated);
+
         $this->expectExceptionMessage("A deposit can't be recorded from the bank's line of May 6, 2027");
         $service->startingForm($check, RecordAs::Deposit);
     }

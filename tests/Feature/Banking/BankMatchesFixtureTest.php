@@ -5,12 +5,16 @@ namespace Tests\Feature\Banking;
 use App\Banking\BankImports;
 use App\Banking\BankMatches;
 use App\Banking\BankRecordings;
+use App\Banking\BankRules;
+use App\Banking\BankRuleSuggestions;
 use App\Banking\BankSuggestions;
 use App\Banking\Deposits;
 use App\Banking\ImportTicks;
+use App\Banking\IncomingLine;
 use App\Banking\ReadStatement;
 use App\Banking\RecordAs;
 use App\Banking\ReturnedPayments;
+use App\Banking\RuleToTry;
 use App\Banking\UndepositedFunds;
 use App\Expenses\ExpenseVoids;
 use App\Invoicing\DocumentVoids;
@@ -18,6 +22,7 @@ use App\Ledger\Dates;
 use App\Ledger\Reversal;
 use App\Models\BankLine;
 use App\Models\BankMatch;
+use App\Models\BankRule;
 use App\Models\CustomerPayment;
 use App\Models\Deposit;
 use App\Models\DepositLine;
@@ -26,6 +31,7 @@ use App\Models\Expense;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesDeposits;
 use Tests\Support\ReplaysLarkspurBank;
@@ -44,10 +50,11 @@ use Tests\TestCase;
  * their own services, and every deposit, payment, void and entry of the
  * fixture's is compared with the rows.
  *
+ * Its rule is made through BankRules, the two parking charges are recorded as
+ * it suggests them, and what it says and which lines it fits are compared too.
+ *
  * One later piece is stood in for: for order step 12, a finished statement is
- * its row (statementRow()). And the two parking charges, which the fixture
- * records as a rule suggests, are recorded by hand: rules are order step 11's,
- * so the rule those two matches name is the one thing of a match not compared.
+ * its row (statementRow()).
  */
 class BankMatchesFixtureTest extends TestCase
 {
@@ -63,6 +70,12 @@ class BankMatchesFixtureTest extends TestCase
 
     /** @var array<string, array<string, mixed>> the event that made a match => its form */
     private array $forms = [];
+
+    /** @var array<string, int> rule event key => bank_rules id */
+    private array $rules = [];
+
+    /** @var array<string, array<string, mixed>> the event that recorded what a rule suggested => the form it was sent as */
+    private array $byRule = [];
 
     /** @var list<string> */
     private array $tried = [];
@@ -87,7 +100,7 @@ class BankMatchesFixtureTest extends TestCase
                 'match' => $this->matched($event['key'], $this->formOf($event)),
                 'match_removal' => app(BankMatches::class)->takeOff($this->made[$event['match']], $event['reason']),
                 'reconcile' => $this->statementRow($event['account'], $event['end_date']),
-                'rule' => null,
+                'rule' => $this->rules[$event['key']] = app(BankRules::class)->make($this->ruleOf($event))->id,
             };
 
             $this->suggestionsAfter($event['key']);
@@ -101,6 +114,7 @@ class BankMatchesFixtureTest extends TestCase
         }
 
         $this->assertTheMatchesAreTheFixtures();
+        $this->assertTheRulesAreTheFixtures();
         $this->assertTheDepositsAreTheFixtures();
         $this->assertSame([
             'reverse-journal-settled', 'deposit-form-twice', 'void-hollis-in-deposit', 'money-line-twice', 'bank-line-twice', 'match-removal-twice', 'form-of-an-earlier-attempt', 'match-form-of-an-earlier-attempt',
@@ -115,6 +129,7 @@ class BankMatchesFixtureTest extends TestCase
         $this->assertStringContainsString('PASS: 6 bank imports checked', $output);
         $this->assertStringContainsString('PASS: 19 bank matches checked; the two sides of each are equal to the cent, on one account, and no line is in two.', $output);
         $this->assertStringContainsString('PASS: 2 deposits and 1 returned payment checked;', $output);
+        $this->assertStringContainsString('PASS: 1 bank rule checked;', $output);
     }
 
     /** What the plan's section L names for each bank line, by the numbers of its lines in the books. */
@@ -181,16 +196,67 @@ class BankMatchesFixtureTest extends TestCase
             return app(ReturnedPayments::class)->record($line, CustomerPayment::query()->findOrFail($this->replayedPayments[$event['payment']]), $event['attempt']);
         }
 
-        // The form starts as the fixture says a form from a line does; a rule would have filled the parking's memo.
+        if ($event['rule'] !== null) {
+            return $this->recordByRule($event, $line);
+        }
+
+        // The form starts as the fixture says a form from a line does.
         $form = app(BankRecordings::class)->startingForm($line, RecordAs::from($event['type']));
         $this->assertSame([$event['date'], $this->accountId($event['paid_from']), $event['amount'], $event['method'], $event['reference']], [$form['expense_date'], $form['account_id'], $form['amount_minor'], $form['method'], $form['reference']], $event['key']);
-        $this->assertSame($event['rule'] === null ? $event['memo'] : $line->description, $form['memo'], $event['key']);
+        $this->assertSame($event['memo'], $form['memo'], $event['key']);
 
         return app(BankRecordings::class)->record($line, RecordAs::from($event['type']), [
             'memo' => $event['memo'],
             'contact_id' => $event['vendor'] === null ? null : $this->customerIds[$event['vendor']],
-            'lines' => array_map(fn (array $line): array => ['account_id' => $this->accountId($line['account']), 'amount_minor' => $line['amount'], 'memo' => $line['memo']], $event['lines']),
+            'lines' => $this->linesOf($event),
         ] + $form, $event['attempt']);
+    }
+
+    /** @param array<string, mixed> $event @return list<array<string, mixed>> */
+    private function linesOf(array $event): array
+    {
+        return array_map(fn (array $line): array => ['account_id' => $this->accountId($line['account']), 'amount_minor' => $line['amount'], 'memo' => $line['memo']], $event['lines']);
+    }
+
+    /** What the rule suggests for the line is the fixture's whole form, and is sent as it is; the same event again sends the same form. @param array<string, mixed> $event */
+    private function recordByRule(array $event, BankLine $line): BankMatch
+    {
+        if (! isset($this->byRule[$event['key']])) {
+            $all = app(BankRuleSuggestions::class)->read(app(BankSuggestions::class)->read($line->account_id));
+            $this->assertCount(1, $all->lines, "{$event['key']}: the rule speaks for this line alone, of those not matched");
+            $suggested = $all->lines[0];
+            $this->assertSame([$line->id, $this->rules[$event['rule']], 1, $event['type'], $event['attempt'], []], [$suggested->bankLineId, $suggested->ruleId, $suggested->place, $suggested->kind->value, $suggested->attempt, $suggested->refusals]);
+            $this->assertEquals([
+                'expense_date' => $event['date'], 'account_id' => $this->accountId($event['paid_from']), 'amount_minor' => $event['amount'], 'method' => $event['method'], 'reference' => $event['reference'],
+                'memo' => $event['memo'], 'contact_id' => $event['vendor'] === null ? null : $this->customerIds[$event['vendor']], 'lines' => $this->linesOf($event),
+            ], $suggested->fields, $event['key']);
+            $this->byRule[$event['key']] = $suggested->form();
+        }
+
+        [$recorded] = app(BankRecordings::class)->recordEach([$this->byRule[$event['key']]]);
+
+        return $recorded->match ?? throw ($recorded->refused ?? new LogicException('Neither recorded nor refused.'));
+    }
+
+    /** @param array<string, mixed> $rule @return array<string, mixed> */
+    private function ruleOf(array $rule): array
+    {
+        return [
+            'account_id' => $rule['account'] === null ? null : $this->accountId($rule['account']), 'how' => $rule['how'], 'text' => $rule['text'], 'direction' => $rule['direction'], 'amount_minor' => $rule['amount'],
+            'kind' => $rule['kind'], 'contact_id' => $rule['vendor'] === null ? null : $this->customerIds[$rule['vendor']], 'to_account_id' => $this->accountId($rule['to_account']), 'memo' => $rule['memo'],
+        ];
+    }
+
+    private function assertTheRulesAreTheFixtures(): void
+    {
+        $lines = BankLine::query()->orderBy('id')->get();
+        $this->assertSame($this->expected['rules'], BankRule::query()->with(['account', 'contact', 'toAccount'])->orderBy('id')->get()->map(fn (BankRule $rule): array => [
+            'id' => $rule->id, 'key' => array_search($rule->id, $this->rules, true), 'done_on' => $rule->created_at?->format('Y-m-d'), 'order' => $rule->sort_order, 'account' => $rule->account?->code,
+            'how' => $rule->how, 'text' => $rule->text, 'direction' => $rule->direction, 'amount' => $rule->amount_minor, 'kind' => $rule->kind, 'vendor' => $rule->contact?->name,
+            'to_account' => $rule->toAccount?->code, 'memo' => $rule->memo,
+            // Matched or not, as the fixture counts them.
+            'speaks_for_bank_lines' => $lines->filter(static fn (BankLine $line): bool => (new RuleToTry($rule, 1))->fits($line->account_id, $line->amount_minor, IncomingLine::words((string) $line->description)))->values()->modelKeys(),
+        ])->all());
     }
 
     /** @param array<string, mixed> $event */
@@ -360,16 +426,13 @@ class BankMatchesFixtureTest extends TestCase
                 'start_items' => $match->lines->pluck('start_item_id')->filter()->values()->all(),
                 'bank_side' => $sum(true), 'books_side' => $sum(false),
                 'done_on' => $match->matched_at->format('Y-m-d'),
-                'made' => $match->made, 'document' => $match->document_type === null ? null : ['type' => $match->document_type, 'id' => $match->document_id], 'request_key' => $match->request_key,
+                'made' => $match->made, 'rule' => $match->rule_id === null ? null : array_search($match->rule_id, $this->rules, true), 'document' => $match->document_type === null ? null : ['type' => $match->document_type, 'id' => $match->document_id], 'request_key' => $match->request_key,
                 'taken_off' => $match->removal === null ? null : ['id' => $match->removal->id, 'reason' => $match->removal->reason, 'on' => $match->removal->removed_at->format('Y-m-d')],
             ];
         })->all();
 
         $this->assertCount(20, $matches);
-        // The rule is order step 11's to write: no match names one yet.
-        $this->assertEquals(array_map(static fn (array $match): array => array_diff_key(['request_key' => self::key($match['request_key'])] + $match, ['rule' => 0]), $this->expected['matches']), $matches);
-        $this->assertSame(['exp-parking-1', 'exp-parking-2'], array_column(array_filter($this->expected['matches'], static fn (array $match): bool => $match['rule'] !== null), 'key'));
-        $this->assertSame(0, BankMatch::query()->whereNotNull('rule_id')->count());
+        $this->assertEquals(array_map(static fn (array $match): array => ['request_key' => self::key($match['request_key'])] + $match, $this->expected['matches']), $matches);
     }
 
     /** A form's key as the tests make it from the event's, or the bank line's own (T12), which the fixture writes whole. */

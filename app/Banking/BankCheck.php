@@ -63,6 +63,15 @@ use Illuminate\Support\Facades\DB;
  *
  * And of a match taken off: one made with a document says why (bank_match_made).
  *
+ * And of the rules, for every match, taken off or not (bank_match_rule): one
+ * that names a rule names one that is there, and was recorded from the bank's
+ * line, never matched by hand and never a returned payment's; and no line is
+ * recorded twice by one rule, since what was undone is not suggested again.
+ *
+ * And for every rule, removed or not, that it says something BankRules would
+ * take, whatever became of the vendor and the account it names; and of those
+ * in use, that no two have one place in the order or say the same (bank_rule).
+ *
  * And for every deposit and every return, void ones too, since their rows and
  * their entries stay:
  *
@@ -123,6 +132,10 @@ final class BankCheck
 
     public const RETURN_ROW = 'bank_return';
 
+    public const MATCH_RULE = 'bank_match_rule';
+
+    public const RULE = 'bank_rule';
+
     /** What can be recorded from a bank line, by what a match names it: its table and its date's column. */
     private const RECORDED = [
         Expense::DOCUMENT_TYPE => ['expenses', 'expense_date'],
@@ -158,7 +171,7 @@ final class BankCheck
             array_push($faults, ...$items, ...$this->sums($start, $name, $outstanding));
         }
 
-        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument(), ...$this->documents(), ...$this->deposits()];
+        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument(), ...$this->documents(), ...$this->deposits(), ...$this->matchesByRule(), ...$this->rules()];
     }
 
     /** How many bank starts stand, for the command's last line. */
@@ -185,6 +198,77 @@ final class BankCheck
         $kinds = DB::table('deposits')->groupBy('kind')->selectRaw('kind, count(*) as many')->pluck('many', 'kind');
 
         return ['deposits' => (int) ($kinds[Deposit::KIND_DEPOSIT] ?? 0), 'returns' => (int) ($kinds[Deposit::KIND_RETURN] ?? 0)];
+    }
+
+    /** How many rules are in use, for the command's last line. */
+    public function ruleCount(): int
+    {
+        return DB::table('bank_rules')->whereNull('retired_at')->count();
+    }
+
+    /** @return list<LedgerFault> */
+    private function matchesByRule(): array
+    {
+        $faults = [];
+        $matches = DB::table('bank_matches')->whereNotNull('rule_id')->leftJoin('bank_rules', 'bank_rules.id', '=', 'bank_matches.rule_id')
+            ->orderBy('bank_matches.id')->select(['bank_matches.id', 'bank_matches.made', 'bank_matches.rule_id', 'bank_rules.id as rule']);
+
+        foreach ($matches->cursor() as $match) {
+            if ($match->rule === null) {
+                $faults[] = new LedgerFault(self::MATCH_RULE, "Bank match {$match->id} names bank rule {$match->rule_id}, which is not there.");
+            }
+
+            if ($match->made !== 'recorded') {
+                $faults[] = new LedgerFault(self::MATCH_RULE, "Bank match {$match->id} names a bank rule, but nothing was recorded with it. A rule only suggests what to record.");
+            }
+        }
+
+        $twice = DB::table('bank_match_lines')->join('bank_matches', 'bank_matches.id', '=', 'bank_match_lines.bank_match_id')
+            ->whereNotNull('rule_id')->whereNotNull('bank_line_id')->groupBy('bank_line_id', 'rule_id')->havingRaw('count(distinct bank_matches.id) > 1')
+            ->orderBy('bank_line_id')->orderBy('rule_id')->get(['bank_line_id', 'rule_id']);
+
+        foreach ($twice as $pair) {
+            $faults[] = new LedgerFault(self::MATCH_RULE, "Bank line {$pair->bank_line_id} was recorded by bank rule {$pair->rule_id} more than once. What was undone is not suggested again.");
+        }
+
+        return $faults;
+    }
+
+    /** @return list<LedgerFault> */
+    private function rules(): array
+    {
+        $faults = [];
+        $places = [];
+        $same = [];
+
+        foreach (DB::table('bank_rules')->orderBy('id')->cursor() as $rule) {
+            $number = static fn (mixed $value): ?int => $value === null ? null : (int) $value;
+            $wrong = BankRules::shape([
+                'account_id' => $number($rule->account_id), 'how' => $rule->how, 'text' => trim((string) $rule->text), 'direction' => $rule->direction, 'amount_minor' => $number($rule->amount_minor),
+                'kind' => $rule->kind, 'contact_id' => $number($rule->contact_id), 'to_account_id' => $number($rule->to_account_id), 'memo' => $rule->memo,
+            ]);
+
+            foreach ($wrong as $refusal) {
+                $faults[] = new LedgerFault(self::RULE, "Bank rule {$rule->id} is not one that can be made. {$refusal->sentence}");
+            }
+
+            if ($rule->retired_at === null) {
+                if (isset($places[(int) $rule->sort_order])) {
+                    $faults[] = new LedgerFault(self::RULE, "Bank rules {$places[(int) $rule->sort_order]} and {$rule->id} have the same place in the order.");
+                }
+
+                $places[(int) $rule->sort_order] ??= (int) $rule->id;
+                $says = (string) json_encode([$rule->account_id, $rule->how, IncomingLine::words((string) $rule->text), $rule->direction, $rule->amount_minor, $rule->kind, $rule->contact_id, $rule->to_account_id, $rule->memo], JSON_INVALID_UTF8_SUBSTITUTE);
+
+                if (isset($same[$says])) {
+                    $faults[] = new LedgerFault(self::RULE, "Bank rules {$same[$says]} and {$rule->id} say the same.");
+                }
+
+                $same[$says] ??= (int) $rule->id;
+            }
+        }
+
+        return $faults;
     }
 
     /** @return list<LedgerFault> */

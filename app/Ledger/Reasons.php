@@ -702,6 +702,33 @@ final class Reasons
     /** The bank's line is dated before the deposit that took the payment to the bank. */
     public const RETURN_BEFORE_DEPOSIT = 'return_before_deposit';
 
+    /** A bank rule says no words to look for. */
+    public const BANK_RULE_NEEDS_WORDS = 'bank_rule_needs_words';
+
+    /** One of a bank rule's choices (how the words fit, which way the money goes, what it suggests) is none of those there are. */
+    public const BANK_RULE_CHOICE = 'bank_rule_choice';
+
+    /** A bank rule suggests an expense for money in, or a vendor's refund for money out. */
+    public const BANK_RULE_WRONG_WAY = 'bank_rule_wrong_way';
+
+    /** A bank rule suggests a transfer and names a vendor. */
+    public const BANK_RULE_TRANSFER_VENDOR = 'bank_rule_transfer_vendor';
+
+    /** A bank rule is changed to say what another in use says. */
+    public const BANK_RULE_TWICE = 'bank_rule_twice';
+
+    /** A bank rule that was removed is changed. */
+    public const BANK_RULE_REMOVED = 'bank_rule_removed';
+
+    /** The bank rules are not the ones, or not in the order, the form was made from. */
+    public const BANK_RULES_CHANGED = 'bank_rules_changed';
+
+    /** What is recorded from a bank line names a bank rule that is not there. */
+    public const UNKNOWN_BANK_RULE = 'unknown_bank_rule';
+
+    /** What a bank rule suggested for this line was recorded and undone before. */
+    public const BANK_RULE_UNDONE = 'bank_rule_undone';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -924,6 +951,15 @@ final class Reasons
         self::RETURN_OF_ANOTHER_ACCOUNT => 'The payment did not go into the account the bank\'s line is on.',
         self::RETURN_NOT_DEPOSITED => 'The payment is in no deposit that stands, so by the books it never reached the bank. Record its deposit first, or void the payment.',
         self::RETURN_BEFORE_DEPOSIT => 'The bank\'s line is dated before the payment was deposited.',
+        self::BANK_RULE_NEEDS_WORDS => 'Give the words the rule looks for in the bank\'s description.',
+        self::BANK_RULE_CHOICE => 'Choose one of the choices given.',
+        self::BANK_RULE_WRONG_WAY => 'What the rule suggests goes the other way than the money it is for.',
+        self::BANK_RULE_TRANSFER_VENDOR => 'A transfer is between your own accounts and has no vendor. Leave the vendor empty.',
+        self::BANK_RULE_TWICE => 'Another rule says the same already.',
+        self::BANK_RULE_REMOVED => 'This rule was removed. Make it again if you need it.',
+        self::BANK_RULES_CHANGED => 'The rules changed since you opened the page: one was made, moved or removed. Look at the list again, then move it.',
+        self::UNKNOWN_BANK_RULE => 'The rule that suggested this is not there. Record it by hand.',
+        self::BANK_RULE_UNDONE => 'What this rule suggested for this line was undone before. Record it by hand, or choose something else.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

@@ -271,4 +271,20 @@ final class Action
 
     /** The bank took back a payment that had been deposited: a deposit's row of the kind "return". The values hold its date, account, amount, the payment, the deposit it had been in and its entry, whose own line shares the batch. */
     public const DEPOSIT_RETURNED = 'deposit.returned';
+
+    // Bank rules (the bank import plan's order step 11).
+
+    public const SUBJECT_BANK_RULE = 'bank_rule';
+
+    /** A bank rule was made. The values hold what it says and its place in the order. Nothing posts, now or by it. */
+    public const BANK_RULE_MADE = 'bank_rule.made';
+
+    /** What a bank rule says was changed. The values hold the fields that changed. */
+    public const BANK_RULE_CHANGED = 'bank_rule.changed';
+
+    /** A bank rule was removed: it suggests nothing more. The old values hold what it said. */
+    public const BANK_RULE_REMOVED = 'bank_rule.removed';
+
+    /** The bank rules were put in another order: one line for the whole list, of no one rule. The values hold the rules' ids, first to last. */
+    public const BANK_RULES_REORDERED = 'bank_rule.reordered';
 }

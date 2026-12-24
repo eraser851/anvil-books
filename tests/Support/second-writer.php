@@ -28,7 +28,9 @@
 use App\Banking\BankImports;
 use App\Banking\BankMatches;
 use App\Banking\BankRecordings;
+use App\Banking\BankRules;
 use App\Banking\BankStarts;
+use App\Banking\ConfirmedMatch;
 use App\Banking\Deposits;
 use App\Banking\ImportChoices;
 use App\Banking\ImportResult;
@@ -154,6 +156,12 @@ $imported = static fn (ImportResult $result): array => [
     'already_here' => $result->counts->alreadyHere,
 ];
 
+$reorder = static function (array $wanted, array $seen): array {
+    app(BankRules::class)->reorder($wanted, $seen);
+
+    return ['ids' => app(BankRules::class)->inOrder()->modelKeys()];
+};
+
 // A file is given before the wait too, as a page before the form would have it: its columns are the ones kept for the account.
 $waiting = $order['do'] === 'import_file' ? app(BankImports::class)->offer((int) $order['account'], 'second.csv', (string) base64_decode((string) $order['bytes'], true))->id : '';
 
@@ -197,6 +205,9 @@ try {
         'match_bank_lines' => $bank(app(BankMatches::class)->make($order['fields'], (string) $order['key'])),
         'take_off_match' => $bank(app(BankMatches::class)->takeOff((int) $order['match'], $order['reason'] ?? null)),
         'record_from_line' => $bank(app(BankRecordings::class)->record((int) $order['line'], RecordAs::from((string) $order['kind']), $order['fields'], (int) $order['attempt'])),
+        'reorder_rules' => $reorder($order['wanted'], $order['seen']),
+        'make_rule' => ['id' => app(BankRules::class)->make($order['fields'])->id],
+        'record_lines' => array_map(static fn (ConfirmedMatch $of): array => ['id' => $of->match?->id, 'created' => $of->match?->wasRecentlyCreated, 'refused' => $of->refused?->reasons()], app(BankRecordings::class)->recordEach($order['forms'])),
         'return_payment' => $bank(app(ReturnedPayments::class)->record((int) $order['line'], (int) $order['document'], (int) $order['attempt'])),
         'deposit' => $deposit(app(Deposits::class)->record($order['fields'], (string) $order['key'])),
         'void_deposit' => $void(app(Deposits::class)->void((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),

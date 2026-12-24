@@ -155,7 +155,7 @@ trait ImportsBankFiles
     {
         $rows = [$this->digestOfTheBooks()];
 
-        foreach (['bank_accounts', 'bank_imports', 'bank_import_removals', 'bank_lines', 'bank_matches', 'bank_match_lines', 'bank_match_removals', 'deposits', 'deposit_lines', 'voids', 'customer_payments', 'applications', 'invoices', 'customer_refunds', 'refund_draws', 'expenses', 'expense_lines', 'transfers', 'receipts', 'contacts'] as $table) {
+        foreach (['bank_accounts', 'bank_rules', 'bank_imports', 'bank_import_removals', 'bank_lines', 'bank_matches', 'bank_match_lines', 'bank_match_removals', 'deposits', 'deposit_lines', 'voids', 'customer_payments', 'applications', 'invoices', 'customer_refunds', 'refund_draws', 'expenses', 'expense_lines', 'transfers', 'receipts', 'contacts'] as $table) {
             $rows[$table] = DB::table($table)->orderBy('id')->get()->all();
         }
 

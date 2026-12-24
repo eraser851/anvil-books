@@ -11,14 +11,14 @@ use Illuminate\Console\Command;
  * App\Ledger\LedgerCheck) and names every fault. Plain lines, one per fault,
  * then "PASS: ..." or "FAIL: ...". Exit 0 when the ledger is whole, 1 when a
  * fault is found. A PASS line more says how many bank starts, imports,
- * matches and deposits were checked with it, for each of these there is. It
- * only reads.
+ * matches, deposits and rules were checked with it, for each of these there
+ * is. It only reads.
  */
 final class LedgerCheckCommand extends Command
 {
     protected $signature = 'anvil:ledger:check';
 
-    protected $description = 'Check that every entry balances, the ledger sums to zero, numbers have no gap, the fingerprint chain verifies, nothing was posted into closed books, every reversal mirrors its original, every bank start agrees to the cent, every bank import agrees with its lines, every bank match agrees to the cent and every deposit agrees with its entry';
+    protected $description = 'Check that every entry balances, the ledger sums to zero, numbers have no gap, the fingerprint chain verifies, nothing was posted into closed books, every reversal mirrors its original, every bank start agrees to the cent, every bank import agrees with its lines, every bank match agrees to the cent, every deposit agrees with its entry and every bank rule can be followed';
 
     public function handle(LedgerCheck $check, BankCheck $bank): int
     {
@@ -57,6 +57,10 @@ final class LedgerCheckCommand extends Command
                 number_format($deposits['returns']),
                 $deposits['returns'] === 1 ? 'payment' : 'payments',
             ));
+        }
+
+        if (($rules = $bank->ruleCount()) > 0) {
+            $this->line(sprintf('PASS: %s bank %s checked; each says something that can be suggested, and no two have the same place.', number_format($rules), $rules === 1 ? 'rule' : 'rules'));
         }
 
         return self::SUCCESS;

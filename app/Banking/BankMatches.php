@@ -175,7 +175,7 @@ final class BankMatches
      * line was posted in this very transaction, so nobody else has it yet and
      * a plain read says all there is of it.
      *
-     * @param  array{made: 'recorded'|'returned', document_type: string, document_id: int}  $made
+     * @param  array{made: 'recorded'|'returned', document_type: string, document_id: int, rule_id?: int}  $made  rule_id: the bank rule that suggested it
      *
      * @throws Refused the line changed, is matched, or does not count: the caller's transaction must not commit
      */
@@ -418,7 +418,7 @@ final class BankMatches
      * last ids read as everything else there is, with a shared lock.
      *
      * @param  array{account: LedgerAccount, bank: Collection<int, BankLine>, money: Collection<int, LedgerLine>, items: Collection<int, BankStartItem>, reason: string|null}  $read
-     * @param  array{made: string, document_type?: string, document_id?: int}  $made
+     * @param  array{made: string, document_type?: string, document_id?: int, rule_id?: int}  $made
      */
     private function write(array $read, string $requestKey, array $made = ['made' => 'matched'], bool $locked = false): BankMatch
     {

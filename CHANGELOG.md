@@ -46,6 +46,13 @@ What is built now: the ledger, invoicing and expenses, with their pages. The led
 
 ### Added
 
+- **Bank rules (December 23, 2026).** Services and tests, with no page yet. See "Bank rules" in `docs/accounting.md` and `docs/databases.md`. Tested on SQLite; not run on MySQL or MariaDB yet.
+  - A rule says what a bank line with certain words should be recorded as: an expense, a vendor's refund or a transfer, with its vendor, account and memo. It is for one bank or card account or all; the description contains, starts with or is exactly its words, without case; for money in, out or either; and for one exact amount, if given. It suggests and never records.
+  - The first rule in the person's order that fits speaks, for the lines nothing in the books agrees with. The answer names the rule and why it fits, and holds the whole form. Once what a rule suggested for a line is undone, that rule is not offered for that line again.
+  - What is suggested is recorded one by one or as a list, by the service that records any bank line; the match keeps the rule. One line refused leaves the rest of the list recorded, and the same list sent twice records once.
+  - Rules are made, changed, moved and removed with a history line each, and nothing recorded changes with them. Two people moving rules at once: the second is told to look again.
+  - "Remember this": the rule that a line recorded by hand would make is filled in, and kept only when saved.
+  - `anvil:ledger:check` also names a match with a rule it may not have (`bank_match_rule`) and a rule that could not have been made (`bank_rule`), and says how many rules are in use.
 - **Recording from a bank line, and what the bank has is not voided (December 23, 2026).** Services and tests, with no page yet. See "Recording from a bank line" in `docs/accounting.md` and `docs/databases.md`. Tested on SQLite; not run on MySQL or MariaDB yet.
   - From a bank line that is not matched, an expense, a vendor's refund, a transfer, a sales tax payment, a customer's payment with its invoices, a refund to a customer or a deposit is recorded by the service that always records it, and matched to the line in the same step, or neither is written. The amount and the account are the bank's; the date is the bank's or an earlier one.
   - An expense, a transfer, a payment, a refund, a deposit or a journal entry is not voided or reversed while it is matched to the bank's line (`entry_matched`), is on a finished statement (`entry_reconciled`), or was at the bank before the bank start (`entry_settled`). The opening entry is not corrected either while a bank start counts on it.
