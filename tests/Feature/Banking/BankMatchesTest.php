@@ -4,8 +4,13 @@ namespace Tests\Feature\Banking;
 
 use App\Banking\BankImports;
 use App\Banking\BankMatches;
+use App\Banking\BankRecordings;
 use App\Banking\BankStarts;
 use App\Banking\ConfirmedMatch;
+use App\Banking\RecordAs;
+use App\Banking\ReturnedPayments;
+use App\Invoicing\CustomerPayments;
+use App\Invoicing\InvoicingSettings;
 use App\Ledger\ChartOfAccounts;
 use App\Models\BankMatch;
 use App\Models\BankMatchLine;
@@ -276,6 +281,7 @@ class BankMatchesTest extends TestCase
 
     public function test_a_reason_is_asked_only_when_the_match_made_a_document(): void
     {
+        app(InvoicingSettings::class)->change(['start_date' => '2027-02-01']);
         [$one, $two, $three] = $this->bankLines([['2027-05-05', -2500], ['2027-05-06', -2600], ['2027-05-07', -2700]]);
         $service = app(BankMatches::class);
         $plain = $this->makeMatch($this->matchForm([$one], [$this->moneyLine('2027-05-03', -2500)]));
@@ -283,14 +289,16 @@ class BankMatchesTest extends TestCase
         $this->assertChangesNothing(['too_long'], fn () => $service->takeOff($plain, str_repeat('x', 201)));
         $this->assertSame(str_repeat('x', 200), $service->takeOff($plain, ' '.str_repeat('x', 200).' ')->reason);
 
-        // Recorded and returned matches are written by later pieces, so their rows are written here.
-        foreach (['recorded' => $two, 'returned' => $three] as $made => $line) {
-            $money = $this->moneyLine('2027-05-05', $line->amount_minor);
-            $id = DB::table('bank_matches')->insertGetId(['account_id' => $line->account_id, 'made' => $made, 'document_type' => 'expense', 'document_id' => 1, 'request_key' => md5($made), 'matched_at' => now(), 'matched_by' => 1]);
-            DB::table('bank_match_lines')->insert([
-                ['bank_match_id' => $id, 'bank_line_id' => $line->id, 'ledger_line_id' => null, 'amount_minor' => $line->amount_minor],
-                ['bank_match_id' => $id, 'bank_line_id' => null, 'ledger_line_id' => $money->id, 'amount_minor' => $line->amount_minor],
-            ]);
+        $payment = app(CustomerPayments::class)->record([
+            'contact_id' => $this->customerOnly()->id, 'payment_date' => '2027-05-03', 'amount_minor' => 2700, 'method' => 'check', 'account_id' => $three->account_id, 'applications' => [], 'keep_credit' => true,
+        ], md5('payment'));
+        $made = [
+            'recorded' => app(BankRecordings::class)->record($two, RecordAs::Expense, ['method' => 'other', 'lines' => [['account_id' => $this->accountId('6040'), 'amount_minor' => 2600]]], 0)->id,
+            'returned' => app(ReturnedPayments::class)->record($three, $payment, 0)->id,
+        ];
+
+        foreach ($made as $how => $id) {
+            $this->assertSame($how, BankMatch::query()->findOrFail($id)->made);
             $this->assertChangesNothing(['reason_required'], fn () => $service->takeOff($id, '  '), 'Say why the match is taken off');
             $this->assertSame('A wrong account', $service->takeOff($id, 'A wrong account')->reason);
         }

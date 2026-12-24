@@ -9,6 +9,8 @@ use App\Ledger\Dates;
 use App\Ledger\LedgerFault;
 use App\Models\BankMatch;
 use App\Models\Deposit;
+use App\Models\Expense;
+use App\Models\Transfer;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -52,7 +54,12 @@ use Illuminate\Support\Facades\DB;
  *  - no line is in two of them, on either side, nor under two names
  *    (bank_match_twice);
  *  - it says how it was made, and names a document only when it was made with
- *    one (bank_match_made).
+ *    one (bank_match_made);
+ *  - one made with a document is of one bank line and one money line, that of
+ *    the document's own entry. A document recorded from the bank's line is not
+ *    void, unless the bank returned the payment: its void is refused while the
+ *    match stands. A returned payment's match names the payment's void or its
+ *    return, dated as the bank's line is (bank_match_document).
  *
  * And of a match taken off: one made with a document says why (bank_match_made).
  *
@@ -68,8 +75,9 @@ use Illuminate\Support\Facades\DB;
  *    returned it (bank_deposit_line);
  *  - no payment is in two that stand, nor twice in one (bank_deposit_twice);
  *  - a return is of one payment in a deposit that stands, voided on the
- *    return's date, and has one line; it is of a payment returned once
- *    (bank_return);
+ *    return's date and not before the deposit, and has one line; it is of a
+ *    payment returned once, and a match was made with it, taken off since or
+ *    not (bank_return);
  *  - its void is the reversal of its own entry, and a return, or a deposit
  *    one of whose payments was returned, has none (bank_deposit_void).
  *
@@ -101,6 +109,8 @@ final class BankCheck
 
     public const MATCH_MADE = 'bank_match_made';
 
+    public const MATCH_DOCUMENT = 'bank_match_document';
+
     public const DEPOSIT_UNEQUAL = 'bank_deposit_unequal';
 
     public const DEPOSIT_ENTRY = 'bank_deposit_entry';
@@ -112,6 +122,15 @@ final class BankCheck
     public const DEPOSIT_VOID = 'bank_deposit_void';
 
     public const RETURN_ROW = 'bank_return';
+
+    /** What can be recorded from a bank line, by what a match names it: its table and its date's column. */
+    private const RECORDED = [
+        Expense::DOCUMENT_TYPE => ['expenses', 'expense_date'],
+        Transfer::DOCUMENT_TYPE => ['transfers', 'transfer_date'],
+        DocumentVoids::CUSTOMER_PAYMENT => ['customer_payments', 'payment_date'],
+        DocumentVoids::CUSTOMER_REFUND => ['customer_refunds', 'refund_date'],
+        Deposit::DOCUMENT_TYPE => ['deposits', 'deposit_date'],
+    ];
 
     /** @return list<LedgerFault> none when every standing start, every import, every standing match and every deposit holds, or there is none */
     public function run(): array
@@ -139,7 +158,7 @@ final class BankCheck
             array_push($faults, ...$items, ...$this->sums($start, $name, $outstanding));
         }
 
-        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument(), ...$this->deposits()];
+        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument(), ...$this->documents(), ...$this->deposits()];
     }
 
     /** How many bank starts stand, for the command's last line. */
@@ -367,6 +386,90 @@ final class BankCheck
         return $faults;
     }
 
+    /**
+     * The document of every match that was made with one and stands. One with no bank line is named by matches() already.
+     *
+     * @return list<LedgerFault>
+     */
+    private function documents(): array
+    {
+        $faults = [];
+
+        $this->standingMatches()->whereIn('made', ['recorded', 'returned'])->whereNotNull('document_type')->whereNotNull('document_id')->chunkById(500, function ($page) use (&$faults): void {
+            $lines = DB::table('bank_match_lines')->leftJoin('ledger_lines', 'ledger_lines.id', '=', 'bank_match_lines.ledger_line_id')->leftJoin('bank_lines', 'bank_lines.id', '=', 'bank_match_lines.bank_line_id')
+                ->whereIn('bank_match_id', $page->pluck('id'))->orderBy('bank_match_lines.id')
+                ->get(['bank_match_id', 'bank_line_id', 'ledger_line_id', 'start_item_id', 'entry_id', 'line_date'])->groupBy('bank_match_id');
+            $documents = $this->documentsNamed($page);
+            $voids = DB::table('voids')->whereIn('document_id', $page->pluck('document_id'))->get(['id', 'document_type', 'document_id'])
+                ->mapWithKeys(static fn (object $void): array => ["{$void->document_type}|{$void->document_id}" => (int) $void->id])->all();
+
+            foreach ($page as $match) {
+                $name = "{$match->document_type}|{$match->document_id}";
+                $document = $documents[$name] ?? null;
+                $rows = $lines[$match->id] ?? collect();
+                $bank = $rows->whereNotNull('bank_line_id')->values();
+                $money = $rows->whereNotNull('ledger_line_id')->values();
+                $void = $voids[$name] ?? null;
+                $why = match (true) {
+                    count($bank) === 0 => null,
+                    $document === null => $match->made === 'returned' ? 'names no payment\'s void and no return' : 'names a document that is not there',
+                    count($rows) !== 2 || count($bank) !== 1 || count($money) !== 1 => 'is not of one bank line and one line in the books',
+                    (string) $money[0]->entry_id !== (string) $document->entry_id => 'names a document, but holds a line of another',
+                    $match->made === 'returned' && Dates::plain((string) $bank[0]->line_date) !== Dates::plain((string) $document->date) => 'names what is not dated as the bank\'s line is',
+                    $match->made === 'recorded' && $void !== null && ! $this->wasReturned($match, $void) => 'stands, but what it recorded from the bank\'s line is void, and the bank did not return it',
+                    default => null,
+                };
+
+                if ($why !== null) {
+                    $faults[] = new LedgerFault(self::MATCH_DOCUMENT, "Bank match {$match->id} {$why}.");
+                }
+            }
+        });
+
+        return $faults;
+    }
+
+    /**
+     * The documents a page of matches names, each with its entry and date: of a returned payment, its void or its return.
+     *
+     * @param  iterable<object>  $page
+     * @return array<string, object> by "type|id"
+     */
+    private function documentsNamed(iterable $page): array
+    {
+        $ids = [];
+
+        foreach ($page as $match) {
+            $ids[$match->made][$match->document_type][] = (int) $match->document_id;
+        }
+
+        $found = [];
+        $keep = static function (string $type, Builder $query) use (&$found): void {
+            foreach ($query->get() as $row) {
+                $found["{$type}|{$row->id}"] = $row;
+            }
+        };
+
+        foreach (self::RECORDED as $type => [$table, $date]) {
+            $keep($type, DB::table($table)->whereIn('id', $ids['recorded'][$type] ?? [])->select(['id', 'entry_id', "{$date} as date"])
+                ->when($type === Deposit::DOCUMENT_TYPE, static fn (Builder $query): Builder => $query->where('kind', Deposit::KIND_DEPOSIT)));
+        }
+
+        $keep('void', DB::table('voids')->whereIn('id', $ids['returned']['void'] ?? [])->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->select(['id', 'reversal_entry_id as entry_id', 'void_date as date']));
+        $keep(Deposit::DOCUMENT_TYPE, DB::table('deposits')->whereIn('id', $ids['returned'][Deposit::DOCUMENT_TYPE] ?? [])->where('kind', Deposit::KIND_RETURN)->select(['id', 'entry_id', 'deposit_date as date']));
+
+        return $found;
+    }
+
+    /** Whether the bank returned the payment a match recorded: a match was made by its void, or it has a return. */
+    private function wasReturned(object $match, int $void): bool
+    {
+        return $match->document_type === DocumentVoids::CUSTOMER_PAYMENT && (
+            DB::table('bank_matches')->where('made', 'returned')->where('document_type', 'void')->where('document_id', $void)->exists()
+            || DB::table('deposits')->where('kind', Deposit::KIND_RETURN)->where('returned_payment_id', $match->document_id)->exists()
+        );
+    }
+
     /** @return list<LedgerFault> */
     private function deposits(): array
     {
@@ -375,12 +478,14 @@ final class BankCheck
         $depositVoids = $voids->where('document_type', Deposit::DOCUMENT_TYPE)->keyBy('document_id');
         $paymentVoids = $voids->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->mapWithKeys(static fn (object $void): array => [(int) $void->document_id => Dates::plain((string) $void->void_date)])->all();
         $returns = DB::table('deposits')->where('kind', Deposit::KIND_RETURN)->whereNotNull('returned_payment_id')->orderBy('id')->pluck('id', 'returned_payment_id')->all();
+        $matched = DB::table('bank_matches')->where('made', 'returned')->where('document_type', Deposit::DOCUMENT_TYPE)->pluck('id', 'document_id')->all();
+        $dates = DB::table('deposits')->where('kind', Deposit::KIND_DEPOSIT)->pluck('deposit_date', 'id')->all();
         $holds = [];
         $lastVoid = [];
         $returned = [];
 
         // In order of id, a page at a time, each page's lines and entries read with it.
-        DB::table('deposits')->chunkById(500, function ($page) use (&$faults, &$holds, &$lastVoid, &$returned, $depositVoids, $paymentVoids, $returns): void {
+        DB::table('deposits')->chunkById(500, function ($page) use (&$faults, &$holds, &$lastVoid, &$returned, $depositVoids, $paymentVoids, $returns, $matched, $dates): void {
             $lines = DB::table('deposit_lines')->leftJoin('customer_payments', 'customer_payments.id', '=', 'deposit_lines.customer_payment_id')
                 ->leftJoin('ledger_accounts', 'ledger_accounts.id', '=', 'customer_payments.account_id')
                 ->whereIn('deposit_lines.deposit_id', $page->pluck('id'))->orderBy('deposit_lines.line_no')->orderBy('deposit_lines.id')
@@ -441,6 +546,11 @@ final class BankCheck
                     }
 
                     $returned[(int) $deposit->returned_payment_id] ??= $id;
+                    $why ??= match (true) {
+                        Dates::plain((string) $deposit->deposit_date) < Dates::plain((string) $dates[$holds[(int) $deposit->returned_payment_id]]) => "is of payment {$deposit->returned_payment_id}, which was deposited after the return's date",
+                        ! isset($matched[$id]) => 'was never matched to the bank\'s line it was made from',
+                        default => null,
+                    };
 
                     if ($why !== null) {
                         $faults[] = new LedgerFault(self::RETURN_ROW, "{$name} {$why}.");

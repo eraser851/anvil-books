@@ -2,26 +2,22 @@
 
 namespace Tests\Support;
 
+use App\Banking\BankStartReading;
 use App\Banking\Deposits;
+use App\Banking\ReturnedPayments;
 use App\Invoicing\CustomerPayments;
 use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoicingSettings;
-use App\Ledger\EntryInput;
-use App\Ledger\LineInput;
-use App\Ledger\Posting;
-use App\Ledger\Source;
-use App\Ledger\VoidChecks;
+use App\Models\BankMatch;
 use App\Models\Contact;
 use App\Models\CustomerPayment;
 use App\Models\Deposit;
 use App\Models\DocumentVoid;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Short ways to receive payments into undeposited funds, to pay them in and to
  * void either, on the small books of RecordsExpenses (May 10, 2027) with
- * invoicing begun; and the return of a payment, which no service writes yet,
- * written straight into its tables.
+ * invoicing begun; and to have the bank return one, from its own line.
  */
 trait MakesDeposits
 {
@@ -88,40 +84,23 @@ trait MakesDeposits
     }
 
     /**
-     * A stand-in for the bank import plan's order step 10: the return's own
-     * entry and rows (R14), as the bank took a payment back. The payment's
-     * void, which goes with it, is not written here.
+     * The bank takes a payment back on a date, from its own line of an account, which gets a bank start of April 30, 2027
+     * when it has none (App\Banking\ReturnedPayments).
      */
-    protected function returnRow(CustomerPayment $payment, string $date, string $code = '1010', ?string $memo = null): Deposit
+    protected function returned(CustomerPayment $payment, string $date, string $code = '1010'): BankMatch
     {
-        $id = (int) DB::table('deposits')->max('id') + 1;
-        $entry = app(Posting::class)->post(new EntryInput(new Source('deposit', $id, 'returned'), $date, $memo ?? "Return {$id}", 'deposit', [
-            new LineInput($this->accountId($code), -$payment->amount_minor), new LineInput($payment->account_id, $payment->amount_minor),
-        ]));
-        DB::table('deposits')->insert([
-            'id' => $id, 'kind' => 'return', 'account_id' => $this->accountId($code), 'deposit_date' => $date, 'amount_minor' => $payment->amount_minor, 'memo' => null,
-            'returned_payment_id' => $payment->id, 'entry_id' => $entry->id, 'request_key' => md5("return {$id}"), 'recorded_at' => "{$date} 12:00:00", 'recorded_by' => 1,
-        ]);
-        DB::table('deposit_lines')->insert(['deposit_id' => $id, 'line_no' => 1, 'customer_payment_id' => null, 'account_id' => $payment->account_id, 'amount_minor' => $payment->amount_minor, 'memo' => null]);
+        app(BankStartReading::class)->standing($this->accountId($code)) ?? $this->giveStart($this->startForm(code: $code), "start {$code}");
+        [$line] = $this->bankLines([[$date, -$payment->amount_minor, "RETURNED CHECK {$payment->id}"]], $code);
 
-        return Deposit::query()->findOrFail($id);
+        return app(ReturnedPayments::class)->record($line, $payment, 0);
     }
 
-    /**
-     * The same stand-in for the void of a payment in a deposit that stands,
-     * which only a returned payment may have: the payment's own void, asked
-     * with no registered rule. The app has no way to do this yet.
-     */
-    protected function voidPastItsDeposit(CustomerPayment|int $payment, string $date, string $reason, string $key): DocumentVoid
+    /** The return's row a match was made with. */
+    protected function returnOf(BankMatch $match): Deposit
     {
-        $checks = app(VoidChecks::class);
-        app()->instance(VoidChecks::class, new VoidChecks);
+        $this->assertSame(['returned', 'deposit'], [$match->made, $match->document_type]);
 
-        try {
-            return app(DocumentVoids::class)->voidPayment($payment, $date, $reason, $key);
-        } finally {
-            app()->instance(VoidChecks::class, $checks);
-        }
+        return Deposit::query()->findOrFail($match->document_id);
     }
 
     protected function assertTheBooksHold(): string

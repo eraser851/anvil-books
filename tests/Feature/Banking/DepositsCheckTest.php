@@ -41,8 +41,9 @@ class DepositsCheckTest extends TestCase
      * @param  array<string, mixed>  $row  what the deposit's row says instead
      * @param  list<array{0: string, 1: int}>|null  $posted  what the entry has instead: account codes and amounts
      * @param  array<string, mixed>  $entry  what the entry says instead: source, date
+     * @param  bool  $matched  whether a return has the match it was made with
      */
-    public function write(array $lines, array $row = [], ?array $posted = null, array $entry = []): int
+    public function write(array $lines, array $row = [], ?array $posted = null, array $entry = [], bool $matched = true): int
     {
         $id = (int) DB::table('deposits')->max('id') + 1;
         $sign = ($row['kind'] ?? 'deposit') === 'return' ? -1 : 1;
@@ -67,15 +68,23 @@ class DepositsCheckTest extends TestCase
             DB::table('deposit_lines')->insert(['deposit_id' => $id, 'line_no' => $index + 1, 'memo' => null] + $line);
         }
 
+        if (($row['kind'] ?? 'deposit') === 'return' && $matched) {
+            // The match it was made with, taken off since.
+            $match = DB::table('bank_matches')->insertGetId([
+                'account_id' => $this->accountId('1010'), 'made' => 'returned', 'document_type' => 'deposit', 'document_id' => $id, 'request_key' => md5("wrong {$id}"), 'matched_at' => '2027-05-10 12:00:00', 'matched_by' => 1,
+            ]);
+            DB::table('bank_match_removals')->insert(['bank_match_id' => $match, 'reason' => 'Another line', 'removed_at' => '2027-05-10 12:00:00', 'removed_by' => 1]);
+        }
+
         return $id;
     }
 
     public function test_deposits_written_right_have_no_fault(): void
     {
         $one = $this->payment();
+        $this->voidPayment($one, '2027-05-09');
         $this->write([[$one], ['6030', -100]]);
         $this->write([['8010', 5]]);
-        $this->voidPastItsDeposit($one, '2027-05-09', 'Returned', md5('void'));
         $this->write([['1050', 10000]], ['kind' => 'return', 'returned_payment_id' => $one->id, 'deposit_date' => '2027-05-09']);
         $this->assertSame([], app(BankCheck::class)->run());
         $this->assertSame(['deposits' => 2, 'returns' => 1], app(BankCheck::class)->depositCounts());
@@ -84,18 +93,19 @@ class DepositsCheckTest extends TestCase
     /** @return array<string, array{Closure(self): mixed, list<string>, string}> what is written wrong, the faults' codes, one sentence */
     public static function wrongDeposits(): array
     {
-        $returned = static function (self $test, array $row = [], ?array $lines = null, bool $void = true, bool $deposited = true): void {
+        $returned = static function (self $test, array $row = [], ?array $lines = null, bool $void = true, bool $deposited = true, bool $matched = true): void {
             $payment = $test->payment();
+
+            // Voided before its deposit's rows are written: once they stand, only a payment the bank returned can be.
+            if ($void) {
+                $test->voidPayment($payment, '2027-05-09');
+            }
 
             if ($deposited) {
                 $test->write([[$payment]]);
             }
 
-            if ($void) {
-                $test->voidPastItsDeposit($payment, '2027-05-09', 'Returned', md5('void'));
-            }
-
-            $test->write($lines ?? [['1050', 10000]], $row + ['kind' => 'return', 'returned_payment_id' => $payment->id, 'deposit_date' => '2027-05-09']);
+            $test->write($lines ?? [['1050', 10000]], $row + ['kind' => 'return', 'returned_payment_id' => $payment->id, 'deposit_date' => '2027-05-09'], matched: $matched);
         };
 
         return [
@@ -144,8 +154,8 @@ class DepositsCheckTest extends TestCase
             'a return of no payment' => [static fn (self $test) => $test->write([['1050', 10000]], ['kind' => 'return']), [BankCheck::RETURN_ROW], 'Return 1 does not name the payment the bank returned.'],
             'a return with the payment on its line' => [static function (self $test): void {
                 $payment = $test->payment();
+                $test->voidPayment($payment, '2027-05-09');
                 $test->write([[$payment]]);
-                $test->voidPastItsDeposit($payment, '2027-05-09', 'Returned', md5('void'));
                 $test->write([[$payment]], ['kind' => 'return', 'returned_payment_id' => $payment->id, 'deposit_date' => '2027-05-09']);
             }, [BankCheck::RETURN_ROW], 'Return 2 does not have one line, naming no payment on it.'],
             'a return of part' => [static fn (self $test) => $returned($test, lines: [['1050', 9000]]), [BankCheck::RETURN_ROW], 'Return 2 is not of the whole of payment 1.'],
@@ -153,6 +163,13 @@ class DepositsCheckTest extends TestCase
             'a return of a payment in no deposit' => [static fn (self $test) => $returned($test, deposited: false), [BankCheck::RETURN_ROW], 'is of payment 1, which is in no deposit that stands.'],
             'a return whose payment is not void' => [static fn (self $test) => $returned($test, void: false), [BankCheck::RETURN_ROW], "is of payment 1, which was not voided on the return's date."],
             'a return on another day than the void' => [static fn (self $test) => $returned($test, ['deposit_date' => '2027-05-10']), [BankCheck::RETURN_ROW], "was not voided on the return's date."],
+            'a return before the deposit' => [static function (self $test): void {
+                $payment = $test->payment();
+                $test->voidPayment($payment, '2027-05-04');
+                $test->write([[$payment]]);
+                $test->write([['1050', 10000]], ['kind' => 'return', 'returned_payment_id' => $payment->id, 'deposit_date' => '2027-05-04']);
+            }, [BankCheck::RETURN_ROW], "Return 2 is of payment 1, which was deposited after the return's date."],
+            'a return no match was made with' => [static fn (self $test) => $returned($test, matched: false), [BankCheck::RETURN_ROW], "Return 2 was never matched to the bank's line it was made from."],
             'two returns of one payment' => [static function (self $test) use ($returned): void {
                 $returned($test);
                 $test->write([['1050', 10000]], ['kind' => 'return', 'returned_payment_id' => 1, 'deposit_date' => '2027-05-09']);

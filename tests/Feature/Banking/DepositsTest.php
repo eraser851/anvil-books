@@ -370,20 +370,19 @@ class DepositsTest extends TestCase
         $this->assertTheBooksHold();
     }
 
-    /** R15, with the return's rows written by the test: writing them is order step 10's. */
+    /** R15. A return is matched to the bank's line it was made from, so two rules hold it. */
     public function test_a_return_holds_its_deposit_and_is_never_voided(): void
     {
         [$payment, $other] = [$this->payment(), $this->payment(2500)];
         $deposit = $this->deposit($this->depositForm([$payment, $other]));
         $apart = $this->deposit($this->depositForm([$this->payment(300)]));
-        $this->voidPastItsDeposit($payment, '2027-05-09', 'The bank returned this payment.', md5('returned'));
-        $return = $this->returnRow($payment, '2027-05-09');
+        $return = $this->returnOf($this->returned($payment, '2027-05-09'));
 
         $this->assertChangesNothing(['deposit_has_return'], fn () => $this->voidDeposit($deposit), "The bank returned payment {$payment->id} of Deposit 1 on May 9, 2027 (Return 3)");
         $this->assertSame(['deposit_has_return'], array_column(app(Deposits::class)->voidRefusalsOn($deposit, '2027-05-10'), 'reason'));
-        $this->assertChangesNothing(['return_not_voided'], fn () => $this->voidDeposit($return), 'Return 3 records that the bank took a payment back');
-        $this->assertSame(['return_not_voided'], array_column(app(Deposits::class)->voidRefusalsOn($return, '2027-05-10'), 'reason'));
-        $this->assertChangesNothing(['entry_from_document'], fn () => app(Reversal::class)->reverse($return->entry_id, '2027-05-10', 'By hand'));
+        $this->assertChangesNothing(['return_not_voided', 'entry_matched'], fn () => $this->voidDeposit($return), 'Return 3 records that the bank took a payment back');
+        $this->assertSame(['return_not_voided', 'entry_matched'], array_column(app(Deposits::class)->voidRefusalsOn($return, '2027-05-10'), 'reason'));
+        $this->assertChangesNothing(['entry_from_document', 'entry_matched'], fn () => app(Reversal::class)->reverse($return->entry_id, '2027-05-10', 'By hand'));
         $this->assertSame('Return 3', app(EntrySources::class)->describe([LedgerEntry::query()->findOrFail($return->entry_id)])[$return->entry_id]['name']);
 
         // The deposit stands and still lists the payment; undeposited funds is empty.

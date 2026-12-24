@@ -24,9 +24,9 @@ use Illuminate\Database\Eloquent\Builder;
  *    the bank by the books (void_before_deposit_void).
  *
  * A payment the bank returned is voided while its deposit stands: the void and
- * the "return" beside it are one act (ruling R16). Nothing does that yet. It
- * is order step 10's, and this class is the one place that void will have to
- * pass: there is no way past it today.
+ * the "return" beside it are one act (ruling R16). ReturnedPayments writes
+ * both, and while it does, the first rule lets that one payment pass; the
+ * second does not, and nothing else can ask for the pass.
  *
  * Under the void's locks its two reads ask for shared locks (VoidCheck says
  * why), of the deposit's lines and of its void, and never of the deposit's own
@@ -45,7 +45,7 @@ final class PaymentsInDeposits implements VoidCheck
         [$standing, $lastVoid] = self::holding($documentId, $locked);
         $refusals = [];
 
-        if ($standing !== null) {
+        if ($standing !== null && ! ReturnedPayments::isReturning($documentId)) {
             $refusals[] = Refusal::of(Reasons::PAYMENT_IN_DEPOSIT, "Payment {$documentId} is in deposit {$standing}, which stands. Void the deposit first, then void the payment.");
         }
 

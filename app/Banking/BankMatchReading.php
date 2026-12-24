@@ -3,6 +3,7 @@
 namespace App\Banking;
 
 use App\Models\BankMatchLine;
+use App\Models\BankMatchRemoval;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as Rows;
@@ -16,7 +17,11 @@ use Illuminate\Database\Query\Builder as Rows;
  * by the column of bank_match_lines that holds it. A match stands until it is
  * taken off; its rows stay after that and hold nothing.
  *
- * It only reads, plainly. A writer asks it once it holds the ledger.
+ * It only reads, plainly unless told otherwise. A writer asks it once it holds
+ * the ledger. One that may have read something plainly before it waited for
+ * the ledger asks with $locked: on MySQL its plain reads would show the rows as
+ * they were then, and only a locking one shows the newest. Every writer of
+ * these rows holds the ledger, so such a read never waits for one of them.
  */
 final class BankMatchReading
 {
@@ -33,8 +38,19 @@ final class BankMatchReading
      * @param  list<int>  $ids
      * @return array<int, int>
      */
-    public function standing(string $column, array $ids): array
+    public function standing(string $column, array $ids, bool $locked = false): array
     {
+        if ($locked) {
+            // Each table with its own lock: a locking read's inner query would still read plainly.
+            $matches = $ids === [] ? [] : BankMatchLine::query()->whereIn($column, $ids)->orderBy('id')->sharedLock()
+                ->pluck('bank_match_id', 'id')->map(static fn (mixed $value): int => (int) $value)->all();
+            $off = self::takenOff(array_values(array_unique($matches)));
+            $standing = array_keys(array_diff($matches, $off));
+
+            return $standing === [] ? [] : BankMatchLine::query()->whereKey($standing)->sharedLock()
+                ->pluck('bank_match_id', $column)->map(static fn (mixed $value): int => (int) $value)->all();
+        }
+
         return $ids === [] ? [] : BankMatchLine::query()->whereIn($column, $ids)->whereDoesntHave('match.removal')
             ->pluck('bank_match_id', $column)->map(static fn (mixed $value): int => (int) $value)->all();
     }
@@ -46,11 +62,30 @@ final class BankMatchReading
      * @param  list<int>|Builder<covariant Model>  $bankLines  ids, or a query that selects them
      * @return array<int, int>
      */
-    public function attempts(array|Builder $bankLines): array
+    public function attempts(array|Builder $bankLines, bool $locked = false): array
     {
+        if ($locked && $bankLines !== []) {
+            $rows = BankMatchLine::query()->whereIn(self::BANK_LINE, $bankLines)->orderBy('id')->sharedLock()->get([self::BANK_LINE, 'bank_match_id']);
+            $off = self::takenOff(array_values(array_unique($rows->map(static fn (BankMatchLine $row): int => $row->bank_match_id)->all())));
+
+            return array_count_values($rows->whereIn('bank_match_id', $off)->map(static fn (BankMatchLine $row): int => (int) $row->bank_line_id)->all());
+        }
+
         return $bankLines === [] ? [] : BankMatchLine::query()->whereIn(self::BANK_LINE, $bankLines)->whereHas('match.removal')
             ->toBase()->groupBy(self::BANK_LINE)->selectRaw(self::BANK_LINE.', count(*) as many')
             ->pluck('many', self::BANK_LINE)->map(static fn (mixed $value): int => (int) $value)->all();
+    }
+
+    /**
+     * Of these matches, the ones that were taken off (a shared lock).
+     *
+     * @param  list<int>  $matches
+     * @return list<int>
+     */
+    private static function takenOff(array $matches): array
+    {
+        return $matches === [] ? [] : BankMatchRemoval::query()->whereIn('bank_match_id', $matches)->orderBy('id')->sharedLock()
+            ->pluck('bank_match_id')->map(static fn (mixed $value): int => (int) $value)->all();
     }
 
     /**

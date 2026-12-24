@@ -139,9 +139,13 @@ trait WritesBankRows
             ['deposit_id' => $returned, 'line_no' => 1, 'customer_payment_id' => null, 'account_id' => $waiting, 'amount_minor' => 10000, 'memo' => null],
         ]);
 
+        // The match the return was made with, taken off since: its bank line is not among these.
+        $gone = $match('9', ['made' => 'returned', 'document_type' => 'deposit', 'document_id' => $returned]);
+        DB::table('bank_match_removals')->insert(['bank_match_id' => $gone, 'reason' => 'Another line', 'removed_at' => $at, 'removed_by' => 1]);
+
         return [
             'bank_accounts' => 1, 'bank_starts' => 2, 'bank_start_items' => 2, 'bank_start_removals' => 1, 'bank_imports' => 2, 'bank_import_removals' => 1, 'bank_lines' => 4,
-            'bank_rules' => 1, 'bank_matches' => 2, 'bank_match_lines' => 3, 'bank_match_removals' => 1, 'reconciliations' => 2, 'reconciliation_undos' => 1, 'deposits' => 2, 'deposit_lines' => 3,
+            'bank_rules' => 1, 'bank_matches' => 3, 'bank_match_lines' => 3, 'bank_match_removals' => 2, 'reconciliations' => 2, 'reconciliation_undos' => 1, 'deposits' => 2, 'deposit_lines' => 3,
         ];
     }
 }

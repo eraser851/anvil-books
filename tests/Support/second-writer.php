@@ -27,11 +27,14 @@
 
 use App\Banking\BankImports;
 use App\Banking\BankMatches;
+use App\Banking\BankRecordings;
 use App\Banking\BankStarts;
 use App\Banking\Deposits;
 use App\Banking\ImportChoices;
 use App\Banking\ImportResult;
 use App\Banking\ImportTicks;
+use App\Banking\RecordAs;
+use App\Banking\ReturnedPayments;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
 use App\Expenses\Transfers;
@@ -193,6 +196,8 @@ try {
         'take_off_import' => $bank(app(BankImports::class)->takeOff((int) $order['import'], $order['reason'] ?? null)),
         'match_bank_lines' => $bank(app(BankMatches::class)->make($order['fields'], (string) $order['key'])),
         'take_off_match' => $bank(app(BankMatches::class)->takeOff((int) $order['match'], $order['reason'] ?? null)),
+        'record_from_line' => $bank(app(BankRecordings::class)->record((int) $order['line'], RecordAs::from((string) $order['kind']), $order['fields'], (int) $order['attempt'])),
+        'return_payment' => $bank(app(ReturnedPayments::class)->record((int) $order['line'], (int) $order['document'], (int) $order['attempt'])),
         'deposit' => $deposit(app(Deposits::class)->record($order['fields'], (string) $order['key'])),
         'void_deposit' => $void(app(Deposits::class)->void((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),

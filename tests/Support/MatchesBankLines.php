@@ -6,6 +6,7 @@ use App\Banking\BankMatches;
 use App\Banking\BankMatchReading;
 use App\Banking\BankSuggestions;
 use App\Banking\ImportChoices;
+use App\Banking\ImportTicks;
 use App\Banking\SuggestedLine;
 use App\Banking\SuggestedMatch;
 use App\Ledger\Refused;
@@ -25,7 +26,7 @@ trait MatchesBankLines
     use ImportsBankFiles;
 
     /**
-     * Bring in lines of an account as a CSV file.
+     * Bring in lines of an account as a CSV file, one that looks like another line here ticked.
      *
      * @param  list<array{0: string, 1: int, 2?: string, 3?: string}>  $lines  date, cents, words, check number
      * @return list<BankLine> in the order given
@@ -33,8 +34,8 @@ trait MatchesBankLines
     protected function bankLines(array $lines, string $code = '1010'): array
     {
         $lines = array_map(static fn (array $line): array => $line + [2 => 'LINE'], $lines);
-        $import = $this->importFile($code, $this->csvFile($lines), choices: new ImportChoices(columns: $this->columns(), signsTurned: false))->import;
-        $this->assertSame(count($lines), $import?->new_count, 'every line is new');
+        $import = $this->importFile($code, $this->csvFile($lines), choices: new ImportChoices(columns: $this->columns(), signsTurned: false), ticks: new ImportTicks(ticked: range(1, count($lines))))->import;
+        $this->assertSame(count($lines), $import?->lines()->count(), 'every line comes in');
 
         return array_values($import->lines()->orderBy('id')->get()->all());
     }

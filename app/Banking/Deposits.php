@@ -69,12 +69,12 @@ use LogicException;
  * VOIDING ONE posts the ledger's Reversal of its entry and writes one row of
  * voids. The deposit's own row is locked, then the ledger; then the first
  * void, if there is one, answers. It is refused while a "return" stands for
- * one of its payments, and a return is never voided (R15). The posting check
- * that refuses a void once the bank's line is matched is order step 10's: it
- * is asked by the posting, or from VoidChecks, not here.
+ * one of its payments, and a return is never voided (R15). Once the bank's
+ * line is matched to it, EntriesAtTheBank refuses its void: that rule is asked
+ * from VoidChecks, and again by the posting.
  *
- * Writing a return is order step 10's too. It must hold the payment's row
- * before the ledger, as record() does.
+ * A return is written by ReturnedPayments, never here. It holds the payment's
+ * row before the ledger, as record() does.
  */
 final class Deposits
 {
@@ -457,7 +457,10 @@ final class Deposits
     private function voidRefusals(Deposit $deposit, string $date, ?string $reason, bool $locked): array
     {
         if ($deposit->kind === Deposit::KIND_RETURN) {
-            return [Refusal::of(Reasons::RETURN_NOT_VOIDED, "{$deposit->label()} records that the bank took a payment back, so it is not voided. If the bank paid it again, record a new payment.")];
+            return [
+                Refusal::of(Reasons::RETURN_NOT_VOIDED, "{$deposit->label()} records that the bank took a payment back, so it is not voided. If the bank paid it again, record a new payment."),
+                ...$this->checks->run(Deposit::DOCUMENT_TYPE, $deposit->id, $date, $locked),
+            ];
         }
 
         $refusals = match (true) {

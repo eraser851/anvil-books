@@ -4,6 +4,7 @@ namespace App\Banking;
 
 use App\Models\BankStart;
 use App\Models\BankStartItem;
+use App\Models\BankStartRemoval;
 use App\Models\LedgerLine;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -19,29 +20,42 @@ use Illuminate\Database\Eloquent\Builder;
  * instead of slipping under the start), and the start's own items. Whether an
  * open one is matched is not asked here.
  *
- * It only reads, plainly. A writer asks it once it holds the ledger.
+ * It only reads, plainly unless told otherwise: with $locked, the rows that
+ * decide are read with a shared lock, as BankMatchReading says. A writer asks
+ * it once it holds the ledger.
  */
 final class BankStartReading
 {
     /** The account's bank start that stands, or null when none was given or it was taken off. */
-    public function standing(int $accountId): ?BankStart
+    public function standing(int $accountId, bool $locked = false): ?BankStart
     {
+        if ($locked) {
+            $starts = BankStart::query()->where('account_id', $accountId)->orderByDesc('id')->sharedLock()->get();
+            $off = $starts->isEmpty() ? [] : BankStartRemoval::query()->whereIn('bank_start_id', $starts->modelKeys())->orderBy('id')->sharedLock()->pluck('bank_start_id')->all();
+
+            return $starts->first(static fn (BankStart $start): bool => ! in_array($start->id, $off));
+        }
+
         return BankStart::query()->where('account_id', $accountId)->whereDoesntHave('removal')->orderByDesc('id')->first();
     }
 
     /** Where a money line stands against its account's bank start; open when the account has none. */
-    public function at(LedgerLine $line): LineAtStart
+    public function at(LedgerLine $line, bool $locked = false): LineAtStart
     {
-        $start = $this->standing($line->account_id);
+        $start = $this->standing($line->account_id, $locked);
 
         if ($start === null) {
             return LineAtStart::Open;
         }
 
-        if (BankStartItem::query()->where('bank_start_id', $start->id)->where('ledger_line_id', $line->id)->exists()) {
+        $item = BankStartItem::query()->where('bank_start_id', $start->id)->where('ledger_line_id', $line->id)
+            ->when($locked, static fn (Builder $query) => $query->sharedLock())->first(['id']);
+
+        if ($item !== null) {
             return LineAtStart::StartItem;
         }
 
+        // What is left to ask is about the line and the start in hand, neither of which changes: a plain read will do.
         return $this->settledLines($start)->whereKey($line->id)->exists() ? LineAtStart::Settled : LineAtStart::Open;
     }
 
@@ -61,11 +75,11 @@ final class BankStartReading
      * an entry is not reversed while the start stands (R19). An entry has a
      * settled line on two accounts when it is a transfer between them.
      */
-    public function settling(int $entryId): ?BankStart
+    public function settling(int $entryId, bool $locked = false): ?BankStart
     {
         foreach (LedgerLine::query()->where('entry_id', $entryId)->orderBy('line_no')->get() as $line) {
-            if ($this->at($line) === LineAtStart::Settled) {
-                return $this->standing($line->account_id);
+            if ($this->at($line, $locked) === LineAtStart::Settled) {
+                return $this->standing($line->account_id, $locked);
             }
         }
 

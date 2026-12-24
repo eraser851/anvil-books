@@ -4,7 +4,9 @@ namespace App\Providers;
 
 use Anvil\Core\Currency;
 use App\Banking\DepositSources;
+use App\Banking\EntriesAtTheBank;
 use App\Banking\PaymentsInDeposits;
+use App\Banking\ReversalsAtTheBank;
 use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Expenses\ExpenseSources;
@@ -49,15 +51,19 @@ class AppServiceProvider extends ServiceProvider
             $checks->register(new EntriesCorrectedFromTheirDocument($app->make(EntrySources::class)));
             // Invoicing's own: from the invoicing start date receivables move only through its documents.
             $checks->register($app->make(ReceivablesOnlyThroughDocuments::class));
+            // The bank's own: an entry matched to the bank's line, on a finished statement, or settled at the bank start is not reversed.
+            $checks->register($app->make(ReversalsAtTheBank::class));
 
             return $checks;
         });
         $this->app->singleton(YearCloseChecks::class);
         // The extra rules a void of a document keeps to, asked by every service that voids one.
-        $this->app->singleton(VoidChecks::class, static function (): VoidChecks {
+        $this->app->singleton(VoidChecks::class, static function ($app): VoidChecks {
             $checks = new VoidChecks;
             // The bank's own: a customer payment in a deposit that stands is not voided before the deposit is.
             $checks->register(new PaymentsInDeposits);
+            // The same rule the posting asks, said before the question page: what the bank has is not voided.
+            $checks->register($app->make(EntriesAtTheBank::class));
 
             return $checks;
         });

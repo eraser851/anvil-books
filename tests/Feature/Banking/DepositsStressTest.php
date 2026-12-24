@@ -144,7 +144,7 @@ class DepositsStressTest extends TestCase
         }
     }
 
-    /** The bank takes a payment back: written by the test, as order step 10 will. */
+    /** The bank takes a payment back, from its own line. */
     private function takeBack(): void
     {
         $id = $this->one(array_keys(array_filter($this->payments, static fn (array $payment): bool => $payment['deposit'] !== null && $payment['void'] === null)));
@@ -155,8 +155,7 @@ class DepositsStressTest extends TestCase
 
         $deposit = (int) $this->payments[$id]['deposit'];
         $date = max($this->day(), $this->deposits[$deposit]['date']);
-        $this->voidPastItsDeposit($id, $date, 'The bank returned this payment.', md5("returned {$id}"));
-        $this->returnRow(CustomerPayment::query()->findOrFail($id), $date);
+        $this->returned(CustomerPayment::query()->findOrFail($id), $date);
         $this->payments[$id]['void'] = $date;
         $this->deposits[$deposit]['returned'] = true;
     }

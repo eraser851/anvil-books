@@ -2,11 +2,16 @@
 
 namespace App\Banking;
 
+use App\Ledger\Dates;
+use App\Models\BankImportRemoval;
 use App\Models\BankLine;
+use App\Models\BankMatch;
 use App\Models\BankMatchLine;
 use App\Models\BankStart;
 use App\Models\Reconciliation;
+use App\Models\ReconciliationUndo;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * The bank's lines of an account as they count now, and what a new line is to
@@ -19,7 +24,9 @@ use Illuminate\Database\Eloquent\Builder;
  * "already here", but are never offered for matching and are in no statement
  * (R27). So matching and the statements ask counting(), never standing().
  *
- * It only reads, plainly. A writer asks it once it holds the ledger.
+ * It only reads, plainly unless told otherwise: with $locked, the rows that
+ * decide are read with a shared lock, as BankMatchReading says. A writer asks
+ * it once it holds the ledger.
  */
 final class BankLineReading
 {
@@ -49,6 +56,25 @@ final class BankLineReading
     }
 
     /**
+     * Of these lines, the ones that count under a start.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    public function countingOf(BankStart $start, array $ids, bool $locked = false): array
+    {
+        if (! $locked) {
+            return $this->counting($start)->whereIn('id', $ids)->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all();
+        }
+
+        $lines = BankLine::query()->whereIn('id', $ids)->orderBy('id')->sharedLock()->get()
+            ->filter(static fn (BankLine $line): bool => $line->account_id === $start->account_id && Dates::plain($line->line_date) > Dates::plain($start->start_date));
+        $off = $lines->isEmpty() ? [] : BankImportRemoval::query()->whereIn('bank_import_id', $lines->pluck('bank_import_id')->unique()->values()->all())->orderBy('id')->sharedLock()->pluck('bank_import_id')->all();
+
+        return array_values($lines->reject(static fn (BankLine $line): bool => in_array($line->bank_import_id, $off))->map(static fn (BankLine $line): int => $line->id)->all());
+    }
+
+    /**
      * The lines that stand and are dated on or before a start, brought in under an earlier one. They are kept and do not count.
      *
      * @return Builder<BankLine>
@@ -59,11 +85,9 @@ final class BankLineReading
     }
 
     /** The end date of the account's last finished statement that stands, or null. */
-    public function reconciledThrough(int $accountId): ?string
+    public function reconciledThrough(int $accountId, bool $locked = false): ?string
     {
-        $end = Reconciliation::query()->where('account_id', $accountId)->whereDoesntHave('undo')->max('end_date');
-
-        return $end === null ? null : substr((string) $end, 0, 10);
+        return self::lastEnd(Reconciliation::query()->where('account_id', $accountId), $locked);
     }
 
     /**
@@ -71,10 +95,47 @@ final class BankLineReading
      * (R13a): one that stands, ends on or after the last of the match's lines, and was finished when the match was made
      * already, by the last match id it keeps.
      */
-    public function reconciledOver(int $accountId, string $lastLine, int $matchId): ?string
+    public function reconciledOver(int $accountId, string $lastLine, int $matchId, bool $locked = false): ?string
     {
-        $end = Reconciliation::query()->where('account_id', $accountId)->whereDoesntHave('undo')
-            ->where('end_date', '>=', $lastLine)->where('last_match_id', '>=', $matchId)->max('end_date');
+        return self::lastEnd(Reconciliation::query()->where('account_id', $accountId)->where('end_date', '>=', $lastLine)->where('last_match_id', '>=', $matchId), $locked);
+    }
+
+    /**
+     * The end date of the finished statement that holds a match that stands, or null when none does (T17): one of its
+     * bank lines is dated by the last statement's end; or, for lines in the books alone, reconciledOver(). It reads the
+     * finished statements and nothing else of a reconciliation's.
+     */
+    public function reconciledWith(BankMatch $match, bool $locked = false): ?string
+    {
+        $lock = static fn (Builder|Relation $query) => $locked ? $query->sharedLock() : $query;
+        $lines = $lock(BankMatchLine::query()->where('bank_match_id', $match->id)->orderBy('id'))
+            ->with(['ledgerLine' => $lock, 'startItem' => $lock, 'startItem.ledgerLine' => $lock])->get();
+        $bank = $lines->pluck('bank_line_id')->filter()->values()->all();
+
+        if ($bank !== []) {
+            $first = $lock(BankLine::query()->whereIn('id', $bank)->orderBy('line_date')->orderBy('id'))->value('line_date');
+            $through = $this->reconciledThrough($match->account_id, $locked);
+
+            return $through !== null && Dates::plain((string) $first) <= $through ? $through : null;
+        }
+
+        // Lines in the books alone have no bank line's date to go by (R13a).
+        $dates = $lines->map(static fn (BankMatchLine $line): string => $line->startItem !== null ? MoneyItem::ofStartItem($line->startItem)->date : Dates::plain((string) $line->ledgerLine?->entry_date));
+
+        return $this->reconciledOver($match->account_id, (string) $dates->max(), $match->id, $locked);
+    }
+
+    /** @param Builder<Reconciliation> $statements */
+    private static function lastEnd(Builder $statements, bool $locked): ?string
+    {
+        if ($locked) {
+            $ends = $statements->orderBy('id')->sharedLock()->pluck('end_date', 'id')->all();
+            $undone = $ends === [] ? [] : ReconciliationUndo::query()->whereIn('reconciliation_id', array_keys($ends))->orderBy('id')->sharedLock()->pluck('reconciliation_id')->all();
+            $ends = array_diff_key($ends, array_flip($undone));
+            $end = $ends === [] ? null : max($ends);
+        } else {
+            $end = $statements->whereDoesntHave('undo')->max('end_date');
+        }
 
         return $end === null ? null : substr((string) $end, 0, 10);
     }

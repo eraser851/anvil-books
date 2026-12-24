@@ -666,6 +666,42 @@ final class Reasons
     /** More payments than a deposit may hold (App\Banking\Deposits::PAYMENTS_LIMIT). */
     public const TOO_MANY_DEPOSIT_PAYMENTS = 'too_many_deposit_payments';
 
+    // Recording from a bank line, a void after matching, and a returned payment (the bank import plan's order step 10).
+    // The bank fixture's names where it has them.
+
+    /** An entry is reversed while a line of it is matched to the bank's. (The fixture's name.) */
+    public const ENTRY_MATCHED = 'entry_matched';
+
+    /** An entry is reversed while a line of it is on a finished statement. (The fixture's name.) */
+    public const ENTRY_RECONCILED = 'entry_reconciled';
+
+    /** An entry is reversed while a bank start that settled a line of it stands (R19). (The fixture's name.) */
+    public const ENTRY_SETTLED = 'entry_settled';
+
+    /** What is recorded from a bank line is of another amount than the line. */
+    public const RECORDED_AMOUNT_DIFFERS = 'recorded_amount_differs';
+
+    /** What is recorded from a bank line is on another account than the line. */
+    public const RECORDED_ACCOUNT_DIFFERS = 'recorded_account_differs';
+
+    /** What is recorded from a bank line is dated after the line. */
+    public const RECORDED_AFTER_THE_BANK = 'recorded_after_the_bank';
+
+    /** Money in is recorded from a line of money out, or the other way round. */
+    public const RECORDED_WRONG_WAY = 'recorded_wrong_way';
+
+    /** The payment picked as returned is of another amount than the bank's line. */
+    public const RETURN_AMOUNT_DIFFERS = 'return_amount_differs';
+
+    /** The payment picked as returned went into another account than the bank's line is on. */
+    public const RETURN_OF_ANOTHER_ACCOUNT = 'return_of_another_account';
+
+    /** The payment picked as returned is in undeposited funds, in no deposit that stands. */
+    public const RETURN_NOT_DEPOSITED = 'return_not_deposited';
+
+    /** The bank's line is dated before the deposit that took the payment to the bank. */
+    public const RETURN_BEFORE_DEPOSIT = 'return_before_deposit';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -877,6 +913,17 @@ final class Reasons
         self::DEPOSIT_BEFORE_DEPOSIT_VOID => 'A payment in the deposit was in another, voided later. Date this one on or after that void.',
         self::VOID_BEFORE_DEPOSIT_VOID => 'A deposit that held the payment was voided later. Date the void on or after that.',
         self::TOO_MANY_DEPOSIT_PAYMENTS => 'A deposit holds at most 500 payments. Record it as two.',
+        self::ENTRY_MATCHED => 'This is matched to the bank\'s line. Take the match off first.',
+        self::ENTRY_RECONCILED => 'This is on a reconciled statement. It cannot be voided.',
+        self::ENTRY_SETTLED => 'This was already at the bank when the bank start was given. It cannot be voided while that start stands.',
+        self::RECORDED_AMOUNT_DIFFERS => 'The amount is not the bank\'s. What is recorded from a line of the bank\'s is of the line\'s own amount.',
+        self::RECORDED_ACCOUNT_DIFFERS => 'The account is not the bank line\'s. What is recorded from a line of the bank\'s is on the line\'s own account.',
+        self::RECORDED_AFTER_THE_BANK => 'The date is after the bank\'s. Give the bank\'s date or an earlier one.',
+        self::RECORDED_WRONG_WAY => 'The bank\'s line goes the other way: this kind can\'t be recorded from it.',
+        self::RETURN_AMOUNT_DIFFERS => 'The payment is not of the amount the bank took back. Choose the payment of that amount.',
+        self::RETURN_OF_ANOTHER_ACCOUNT => 'The payment did not go into the account the bank\'s line is on.',
+        self::RETURN_NOT_DEPOSITED => 'The payment is in no deposit that stands, so by the books it never reached the bank. Record its deposit first, or void the payment.',
+        self::RETURN_BEFORE_DEPOSIT => 'The bank\'s line is dated before the payment was deposited.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

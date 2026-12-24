@@ -167,7 +167,7 @@ What each void does:
 
 A void is refused when it would leave something inconsistent; see the table below. Each order is the same: undo or void the later thing first (the write-off before the invoice, the credit note before its invoice, the refund before the payment whose credit it paid back).
 
-A payment recorded by mistake (the wrong customer, the wrong amount) is voided and recorded again. A carried-in item has no entry and can't be voided (see [carried-in items](#carried-in-invoices-and-credits)).
+A payment recorded by mistake (the wrong customer, the wrong amount) is voided and recorded again. Once a payment or a refund is matched to the bank's line, its void is refused until the match is off, and one on a reconciled statement or from before the bank start is not voided at all while those stand: see [why a void is refused once the bank has it](accounting.md#why-a-void-is-refused-once-the-bank-has-it). A check the bank returned is another matter: it is recorded [from the bank's own line](accounting.md#a-payment-the-bank-returned), which voids the payment on the bank's date. Neither has a page yet. A carried-in item has no entry and can't be voided (see [carried-in items](#carried-in-invoices-and-credits)).
 
 ## Credit notes
 
@@ -244,6 +244,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 | A payment, credit, credit note or void on an invoice with a write-off standing | "A write-off of INV-1053 stands (April 28, 2027). Undo the write-off first." | Undo the write-off. |
 | Voiding an invoice a credit note names | "Credit note CN-0001 names INV-1047. Void the credit note first, then void the invoice." | |
 | Voiding a payment that is in a bank deposit (no page makes a deposit yet) | "Payment 15 is in deposit 1, which stands. Void the deposit first, then void the payment." | |
+| Voiding a payment or a refund that is matched to the bank's line (no page matches one yet) | "This is matched to the bank's line of August 20, 2027. Take the match off first." | Take the match off, or, if the bank returned the payment, record that from the bank's line. |
 | A void that would leave credit below zero | "Voiding it would leave Westbrook Community Choir's credit at −$600.00: $600.00 of it was refunded on March 24, 2027 (refund 1, J-0131). Void the refund first." | Void what used the credit first: the refund, or the invoice it was applied to. |
 | A void dated before the document, or before something applied to or from it | "INV-1047 is dated February 12, 2027. Date the void on or after it." / "Something applied to or from INV-1047 is dated March 8, 2027. Date the void on or after it." | |
 | Voiding a document twice | "It is void already; a document is voided once." | |
@@ -265,7 +266,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 
 - **No email.** Nothing is sent from Anvil Books; Copy message gives you text to paste into your own email, and you attach the PDF. No reminders, no "sent" record.
 - **No estimates or quotes, recurring invoices, reminders, late fees or interest, online payment links, card processing, or a portal for customers.**
-- **No partial write-offs**, no returned (bounced) payments with bank fees (void the payment instead), no card processor fees or payouts.
+- **No partial write-offs**, no page for a returned (bounced) payment (void the payment, and record the bank's fee as an expense; [recording it from the bank's line](accounting.md#a-payment-the-bank-returned) is built and has no page yet), no card processor fees or payouts.
 - **No undeposited funds or bank deposits on its pages:** the payment form offers bank-type accounts only. Receiving a payment into undeposited funds and paying several into the bank together are built and have no page yet; see [undeposited funds and deposits](accounting.md#undeposited-funds-and-deposits). Matching to a bank statement comes with bank import, a later version.
 - **No cash-basis report.** The records needed for one are kept (what paid which invoice, and when); the report is not built.
 - **One currency**, one invoice layout (with your logo and accent), US Letter paper only. No custom layouts, attachments on invoices, time tracking or projects.

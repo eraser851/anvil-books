@@ -12,8 +12,9 @@ namespace App\Ledger;
  * type, and none knows the rules by name.
  *
  * A rule is registered from a service provider (one instance of this lives in
- * the container). There is one: a payment in a deposit that stands
- * (App\Banking\PaymentsInDeposits).
+ * the container). There are two: a payment in a deposit that stands
+ * (App\Banking\PaymentsInDeposits), and an entry the bank has, which the
+ * posting asks as well (App\Banking\EntriesAtTheBank).
  */
 final class VoidChecks
 {

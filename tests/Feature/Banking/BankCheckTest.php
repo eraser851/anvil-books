@@ -7,9 +7,13 @@ use App\Banking\BankImports;
 use App\Banking\BankMatches;
 use App\Banking\BankStarts;
 use App\Banking\IncomingLine;
+use App\Invoicing\CustomerPayments;
+use App\Invoicing\DocumentVoids;
+use App\Invoicing\InvoicingSettings;
 use App\Ledger\LedgerFault;
 use App\Models\BankImport;
 use App\Models\BankLine;
+use App\Models\Expense;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -293,6 +297,33 @@ class BankCheckTest extends TestCase
                 [BankCheck::MATCH_MADE], 'Bank match 1 does not say how it was made.'],
             'a plain match with a document' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('money')]], ['document_type' => 'expense', 'document_id' => 1]),
                 [BankCheck::MATCH_MADE], 'names a document it was made with.'],
+            'one recorded with a document that is not there' => [static fn (self $test) => $test->writeMadeWith('expense', 99),
+                [BankCheck::MATCH_DOCUMENT], 'Bank match 1 names a document that is not there.'],
+            'one recorded with a document of another entry' => [static fn (self $test) => $test->writeMadeWith('expense', $test->anExpense()->id),
+                [BankCheck::MATCH_DOCUMENT], 'Bank match 1 names a document, but holds a line of another.'],
+            'one recorded with a kind there is not' => [static fn (self $test) => $test->writeMadeWith('invoice', 1),
+                [BankCheck::MATCH_DOCUMENT], 'Bank match 1 names a document that is not there.'],
+            'one recorded with two lines of the bank' => [static function (self $test): void {
+                $expense = $test->anExpense(5000);
+                $test->writeMatch([['bank_line_id' => $test->line('bank')], ['bank_line_id' => $test->line('other')], ['ledger_line_id' => $test->moneyOf($expense), 'amount_minor' => -5000]], ['made' => 'recorded', 'document_type' => 'expense', 'document_id' => $expense->id]);
+            }, [BankCheck::MATCH_DOCUMENT], 'Bank match 1 is not of one bank line and one line in the books.'],
+            'one whose document was voided under it' => [static function (self $test): void {
+                $expense = $test->anExpense();
+                $test->voidOf($expense, '2027-05-04');
+                $test->writeMadeWith('expense', $expense->id, $test->moneyOf($expense));
+            }, [BankCheck::MATCH_DOCUMENT], "Bank match 1 stands, but what it recorded from the bank's line is void, and the bank did not return it."],
+            'a returned one that names a document' => [static fn (self $test) => $test->writeMadeWith('expense', $test->anExpense()->id, made: 'returned'),
+                [BankCheck::MATCH_DOCUMENT], "Bank match 1 names no payment's void and no return."],
+            'a returned one that names another document\'s void' => [static function (self $test): void {
+                $void = $test->voidOf($test->anExpense(), '2027-05-04');
+                $test->writeMadeWith('void', $void->id, made: 'returned');
+            }, [BankCheck::MATCH_DOCUMENT], "Bank match 1 names no payment's void and no return."],
+            'a returned one of another day' => [static function (self $test): void {
+                app(InvoicingSettings::class)->change(['start_date' => '2027-02-01']);
+                $payment = app(CustomerPayments::class)->record(['contact_id' => $test->customerOnly()->id, 'payment_date' => '2027-05-01', 'amount_minor' => 2500, 'method' => 'check', 'account_id' => $test->accountId('1010'), 'applications' => [], 'keep_credit' => true], md5('payment'));
+                $void = app(DocumentVoids::class)->voidPayment($payment, '2027-05-04', 'Returned', md5('void'));
+                $test->writeMadeWith('void', $void->id, (int) DB::table('ledger_lines')->where('entry_id', $void->reversal_entry_id)->where('account_id', $test->accountId('1010'))->value('id'), 'returned');
+            }, [BankCheck::MATCH_DOCUMENT], "Bank match 1 names what is not dated as the bank's line is."],
             'a recorded one with none' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('money')]], ['made' => 'recorded']),
                 [BankCheck::MATCH_MADE], 'was made with a document, but does not name it.'],
         ];
@@ -352,6 +383,23 @@ class BankCheckTest extends TestCase
         $this->writeMatch([], ['made' => 'recorded', 'document_type' => 'expense', 'document_id' => 1]);
         DB::table('bank_match_removals')->insert(['bank_match_id' => 2, 'removed_at' => '2027-05-10 12:00:00', 'removed_by' => 1]);
         $this->assertSame(['Bank match 2 was made with a document and taken off with no reason.'], $sentences());
+    }
+
+    /** An expense of checking, dated the day of the first bank line. */
+    public function anExpense(int $amount = 2500): Expense
+    {
+        return $this->recordExpense($this->expenseForm(['expense_date' => '2027-05-03', 'account_id' => $this->accountId('1010'), 'amount_minor' => $amount, 'method' => 'other']), 'an expense');
+    }
+
+    public function moneyOf(Expense $expense): int
+    {
+        return (int) DB::table('ledger_lines')->where('entry_id', $expense->entry_id)->where('account_id', $expense->account_id)->value('id');
+    }
+
+    /** A match of the first bank line and a money line, made with a document. */
+    public function writeMadeWith(string $type, int $document, ?int $money = null, string $made = 'recorded'): void
+    {
+        $this->writeMatch([['bank_line_id' => $this->line('bank')], ['ledger_line_id' => $money ?? $this->line('money')]], ['made' => $made, 'document_type' => $type, 'document_id' => $document]);
     }
 
     /** @var array<string, int> */

@@ -72,6 +72,7 @@ Open the document and choose **Void**. Give the date of the void and the reason 
 - **The date** is on or after the document's own date, and after the date the books are closed through. A document in a closed month can be voided: the closed month keeps its figures, and the void lowers the month it is dated.
 - **A void is final.** It can't be undone. If you void the wrong one, record it again.
 - **An expense with a linked refund can't be voided** while the refund stands. Void the refund first.
+- **What the bank has can't be voided** while it is matched to the bank's line: take the match off first. On a reconciled statement, or from before the account's bank start, it stays; a journal entry puts right what was wrong about it. See [why](accounting.md#why-a-void-is-refused-once-the-bank-has-it). Matching has no page yet, so no void is refused for this today.
 
 A document's journal entry can't be reversed on its own from the journal: the void does it, so the two never disagree.
 

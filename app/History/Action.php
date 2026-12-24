@@ -268,4 +268,7 @@ final class Action
 
     /** A deposit was voided. The values are as an expense's void. */
     public const DEPOSIT_VOIDED = 'deposit.voided';
+
+    /** The bank took back a payment that had been deposited: a deposit's row of the kind "return". The values hold its date, account, amount, the payment, the deposit it had been in and its entry, whose own line shares the batch. */
+    public const DEPOSIT_RETURNED = 'deposit.returned';
 }

@@ -79,8 +79,7 @@ class UndepositedFundsTest extends TestCase
         $this->voidDeposit($deposit, '2027-05-06');
         $this->deposit($this->depositForm([$one], [], ['deposit_date' => '2027-05-07']));
         $this->voidPayment($two, '2027-05-08');
-        $this->voidPastItsDeposit($one, '2027-05-09', 'Returned', md5('returned'));
-        $this->returnRow($one, '2027-05-09');
+        $this->returned($one, '2027-05-09');
         $this->assertSame([['$548.56', '$548.56', []], ['$198.56', '$198.56', []], ['$0.00', '$0.00', []], ['$0.00', '$0.00', []]], array_map($this->on(...), ['2027-05-06', '2027-05-07', '2027-05-08', '2027-05-09']));
 
         // A journal entry on the account is no payment: it is named beside them.

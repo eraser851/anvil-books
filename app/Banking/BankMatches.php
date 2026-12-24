@@ -161,10 +161,39 @@ final class BankMatches
         }
     }
 
-    /** The match a form already made, if any, taken off since or not (a plain read, under the ledger's lock). */
-    public function byRequestKey(string $requestKey): ?BankMatch
+    /**
+     * Match a bank line with what was just recorded from it: the one way a
+     * match says it was made with a document. Only BankRecordings and
+     * ReturnedPayments call it, inside their own transaction, once the service
+     * that wrote the document has taken every lock; the ledger is asked for
+     * again here and is held already.
+     *
+     * The bank line is judged as make() judges one, but each row that decides
+     * is read with a shared lock: the service before may have read something
+     * plainly before it waited for the ledger (the void of a payment does), and
+     * on MySQL a plain read would then miss a match made meanwhile. The money
+     * line was posted in this very transaction, so nobody else has it yet and
+     * a plain read says all there is of it.
+     *
+     * @param  array{made: 'recorded'|'returned', document_type: string, document_id: int}  $made
+     *
+     * @throws Refused the line changed, is matched, or does not count: the caller's transaction must not commit
+     */
+    public function ofWhatWasMade(BankLine $line, int $attempt, LedgerLine $money, string $requestKey, array $made): BankMatch
     {
-        return BankMatch::query()->where('request_key', $requestKey)->first();
+        $this->numbering->holdLedger();
+
+        return $this->write($this->read([
+            'account_id' => $line->account_id,
+            'bank_lines' => [['id' => $line->id, 'attempt' => $attempt]],
+            'ledger_lines' => [$money->id],
+        ], true), $requestKey, $made, true);
+    }
+
+    /** The match a form already made, if any, taken off since or not (under the ledger's lock; a plain read unless told otherwise). */
+    public function byRequestKey(string $requestKey, bool $locked = false): ?BankMatch
+    {
+        return BankMatch::query()->where('request_key', $requestKey)->when($locked, static fn ($query) => $query->sharedLock())->first();
     }
 
     private function removalOf(int $matchId): ?BankMatchRemoval
@@ -176,13 +205,14 @@ final class BankMatches
      * The form read against the books as they are now. Call it with the ledger held.
      *
      * @param  array<string, mixed>  $fields
+     * @param  bool  $locked  whether what decides about the bank's side is read with shared locks (ofWhatWasMade() says why)
      * @return array{account: LedgerAccount, bank: Collection<int, BankLine>, money: Collection<int, LedgerLine>, items: Collection<int, BankStartItem>, reason: string|null}
      *
      * @throws Refused every reason that applies; the sums are judged last, once everything they are made of may be matched
      */
-    private function read(array $fields): array
+    private function read(array $fields, bool $locked = false): array
     {
-        [$account, $start] = $this->accountAndStart(SettlementForms::integer($fields['account_id'] ?? null));
+        [$account, $start] = $this->accountAndStart(SettlementForms::integer($fields['account_id'] ?? null), $locked);
         $attempts = self::attemptsGiven($fields['bank_lines'] ?? null);
         $moneyIds = self::ids($fields['ledger_lines'] ?? null);
         $itemIds = self::ids($fields['start_items'] ?? null);
@@ -198,12 +228,12 @@ final class BankMatches
             throw Refused::because(Reasons::TOO_MANY_MATCH_LINES);
         }
 
-        $bank = BankLine::query()->whereIn('id', array_keys($attempts))->orderBy('id')->get();
+        $bank = BankLine::query()->whereIn('id', array_keys($attempts))->orderBy('id')->when($locked, static fn ($query) => $query->sharedLock())->get();
         $money = LedgerLine::query()->with('entry')->whereIn('id', $moneyIds)->orderBy('id')->get();
         $items = BankStartItem::query()->with(['start', 'ledgerLine'])->whereIn('id', $itemIds)->orderBy('id')->get();
 
         $refusals = [
-            ...$this->bankSide($account, $start, $attempts, $bank),
+            ...$this->bankSide($account, $start, $attempts, $bank, $locked),
             ...$this->moneySide($account, $start, $moneyIds, $money),
             ...$this->startItems($account, $start, $itemIds, $items),
         ];
@@ -226,7 +256,7 @@ final class BankMatches
      *
      * @throws Refused not a bank or card account, or one with no bank start, which has nothing to match
      */
-    private function accountAndStart(?int $accountId): array
+    private function accountAndStart(?int $accountId, bool $locked): array
     {
         $account = $accountId === null ? null : LedgerAccount::query()->find($accountId);
 
@@ -234,7 +264,7 @@ final class BankMatches
             throw Refused::because(Reasons::ACCOUNT_NOT_MONEY, 'Choose a bank or card account that is in the chart and not retired.');
         }
 
-        return [$account, $this->starts->standing($account->id) ?? throw Refused::because(
+        return [$account, $this->starts->standing($account->id, $locked) ?? throw Refused::because(
             Reasons::NO_BANK_START,
             "{$account->code} {$account->name} has no bank start yet, so it has nothing to match. Give one first.",
         )];
@@ -247,12 +277,12 @@ final class BankMatches
      * @param  Collection<int, BankLine>  $bank
      * @return list<Refusal>
      */
-    private function bankSide(LedgerAccount $account, BankStart $start, array $attempts, Collection $bank): array
+    private function bankSide(LedgerAccount $account, BankStart $start, array $attempts, Collection $bank, bool $locked): array
     {
         $ids = array_keys($attempts);
-        $counting = array_flip($this->lines->counting($start)->whereIn('id', $ids)->pluck('id')->all());
-        $now = $this->matches->attempts($ids);
-        $matched = $this->matches->standing(BankMatchReading::BANK_LINE, $ids);
+        $counting = array_flip($this->lines->countingOf($start, $ids, $locked));
+        $now = $this->matches->attempts($ids, $locked);
+        $matched = $this->matches->standing(BankMatchReading::BANK_LINE, $ids, $locked);
         $refusals = $bank->count() === count($ids) ? [] : [Refusal::of(Reasons::BANK_LINE_NOT_COUNTED, 'One of the bank\'s lines chosen is not in the books. Look at the list again.')];
 
         foreach ($bank as $line) {
@@ -370,24 +400,9 @@ final class BankMatches
     /** @return list<Refusal> why the match cannot be taken off, none when it can: a finished statement holds it (T17) */
     private function whyItStays(BankMatch $match): array
     {
-        $lines = $match->lines()->with(['bankLine', 'ledgerLine', 'startItem.ledgerLine'])->get();
-        $bank = $lines->pluck('bankLine')->filter();
+        $through = $this->lines->reconciledWith($match);
 
-        if ($bank->isNotEmpty()) {
-            $through = $this->lines->reconciledThrough($match->account_id);
-            $held = $through !== null && $bank->contains(static fn (BankLine $line): bool => Dates::plain($line->line_date) <= $through);
-        } else {
-            // Lines in the books alone have no bank line's date to go by (R13a).
-            $dates = $lines->map(static fn (BankMatchLine $line): string => $line->startItem !== null ? MoneyItem::ofStartItem($line->startItem)->date : Dates::plain((string) $line->ledgerLine?->entry_date));
-            $through = $this->lines->reconciledOver($match->account_id, (string) $dates->max(), $match->id);
-            $held = $through !== null;
-        }
-
-        if (! $held || $through === null) {
-            return [];
-        }
-
-        return [Refusal::of(Reasons::MATCH_RECONCILED, sprintf('This match is on the statement reconciled through %s. Undo that statement first.', Dates::words($through)))];
+        return $through === null ? [] : [Refusal::of(Reasons::MATCH_RECONCILED, sprintf('This match is on the statement reconciled through %s. Undo that statement first.', Dates::words($through)))];
     }
 
     private static function reasonTooLong(): Refusal
@@ -398,22 +413,24 @@ final class BankMatches
     /**
      * Write a match that was read and not refused. Call it with the ledger held.
      *
-     * Recording from a bank line, and the return of a payment, will write theirs
-     * here too, in their own transaction, with what made the match in $made.
+     * Recording from a bank line, and the return of a payment, write theirs here
+     * too, through ofWhatWasMade(), with what made the match in $made and the
+     * last ids read as everything else there is, with a shared lock.
      *
      * @param  array{account: LedgerAccount, bank: Collection<int, BankLine>, money: Collection<int, LedgerLine>, items: Collection<int, BankStartItem>, reason: string|null}  $read
-     * @param  array{made: string, rule_id?: int|null, document_type?: string, document_id?: int}  $made
+     * @param  array{made: string, document_type?: string, document_id?: int}  $made
      */
-    private function write(array $read, string $requestKey, array $made = ['made' => 'matched']): BankMatch
+    private function write(array $read, string $requestKey, array $made = ['made' => 'matched'], bool $locked = false): BankMatch
     {
         ['account' => $account, 'bank' => $bank, 'money' => $money, 'items' => $items, 'reason' => $reason] = $read;
 
+        $lock = static fn ($query) => $query->sharedLock();
         $match = BankMatch::query()->create($made + [
-            'id' => (int) BankMatch::query()->max('id') + 1, 'account_id' => $account->id, 'reason' => $reason,
+            'id' => (int) BankMatch::query()->when($locked, $lock)->max('id') + 1, 'account_id' => $account->id, 'reason' => $reason,
             'request_key' => $requestKey, 'matched_at' => Clock::utc(), 'matched_by' => auth()->id(),
         ]);
 
-        $id = (int) BankMatchLine::query()->max('id');
+        $id = (int) BankMatchLine::query()->when($locked, $lock)->max('id');
         $rows = [];
 
         foreach ([[BankMatchReading::BANK_LINE, $bank], [BankMatchReading::MONEY_LINE, $money], [BankMatchReading::START_ITEM, $items]] as [$column, $lines]) {

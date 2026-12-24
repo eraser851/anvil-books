@@ -266,7 +266,9 @@ final class DocumentVoids
     {
         [$date, $reason] = $this->checked($date, $reason, $requestKey);
         $paymentId = $payment instanceof CustomerPayment ? $payment->id : $payment;
-        $contactId = CustomerPayment::query()->whereKey($paymentId)->value('contact_id');
+        // The row never changes, so one that was given is not read again: a caller's transaction would begin with a plain read,
+        // and on MySQL then miss what was applied from the payment while the void waited for the customer's row.
+        $contactId = $payment instanceof CustomerPayment ? $payment->contact_id : CustomerPayment::query()->whereKey($paymentId)->value('contact_id');
 
         try {
             return DB::transaction(function () use ($paymentId, $contactId, $date, $reason, $requestKey): DocumentVoid {
