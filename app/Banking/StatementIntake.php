@@ -73,7 +73,14 @@ final class StatementIntake
     {
         $settings = BankAccount::query()->where('account_id', $account->id)->first();
         $kept = self::keptColumns($settings);
-        $file = $this->reader->read($bytes, new ReadLimits(self::MAX_BYTES, self::MAX_LINES), $this->settings->currency(), $choices->columns ?? $kept);
+        $limits = new ReadLimits(self::MAX_BYTES, self::MAX_LINES);
+        $file = $this->reader->read($bytes, $limits, $this->settings->currency(), $choices->columns ?? $kept);
+
+        // The bank changed how it writes its dates, say, under the same headings: the kept answers no longer read the
+        // file. Read it as a first one, so that they can be answered anew and no file is refused for an old answer.
+        if ($file instanceof StatementRefusal && $choices->columns === null && $kept !== null) {
+            $file = $this->reader->read($bytes, $limits, $this->settings->currency(), null);
+        }
 
         if ($file instanceof StatementRefusal) {
             throw new Refused([Refusal::of(self::REASONS[$file->reason], self::sentence($file), $file->fileLine)]);

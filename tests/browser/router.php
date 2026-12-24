@@ -4,10 +4,10 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 
 /*
- * The router of PHP's built-in server for the browser test's invoicing and expense pages
+ * The router of PHP's built-in server for the browser test's invoicing, expense and bank pages
  * (tests/browser/app.cjs, started with a "today"): the framework's own router, with
  * the clock held on the day in ANVIL_BROWSER_TODAY (noon UTC), so a fixture's pages
- * show its last day (April 30 or July 31, 2027) as today whatever day the test runs.
+ * show its last day (April 30, July 31 or September 1, 2027) as today whatever day the test runs.
  *
  * The clock is held only on a data folder the browser test made for this run (see
  * test-folder.php); anywhere else this router refuses every request, so it cannot

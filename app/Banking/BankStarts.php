@@ -142,15 +142,7 @@ final class BankStarts
                     return $existing;
                 }
 
-                $refusals = [];
-
-                if (BankMatch::query()->where('account_id', $start->account_id)->whereDoesntHave('removal')->exists()) {
-                    $refusals[] = Refusal::of(Reasons::BANK_START_HAS_MATCH);
-                }
-
-                if (Reconciliation::query()->where('account_id', $start->account_id)->whereDoesntHave('undo')->exists()) {
-                    $refusals[] = Refusal::of(Reasons::BANK_START_RECONCILED);
-                }
+                $refusals = $this->whyItStays($start);
 
                 if ($reason !== null && mb_strlen($reason) > self::REASON_LIMIT) {
                     $refusals[] = Refusal::of(Reasons::TOO_LONG, 'The reason is at most '.self::REASON_LIMIT.' characters.');
@@ -173,6 +165,22 @@ final class BankStarts
         } catch (UniqueConstraintViolationException $collision) {
             return $this->removalOf($id) ?? throw $collision;
         }
+    }
+
+    /** @return list<Refusal> why the start cannot be taken off now, none when it can: what takeOff() asks, and its page before the question */
+    public function whyItStays(BankStart $start): array
+    {
+        $refusals = [];
+
+        if (BankMatch::query()->where('account_id', $start->account_id)->whereDoesntHave('removal')->exists()) {
+            $refusals[] = Refusal::of(Reasons::BANK_START_HAS_MATCH);
+        }
+
+        if (Reconciliation::query()->where('account_id', $start->account_id)->whereDoesntHave('undo')->exists()) {
+            $refusals[] = Refusal::of(Reasons::BANK_START_RECONCILED);
+        }
+
+        return $refusals;
     }
 
     /** The start a form already gave, if any, taken off since or not (a plain read, under the ledger's lock). */

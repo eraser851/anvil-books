@@ -1,0 +1,365 @@
+/*
+ * The bank pages' own components (the approved 0.9 mockups' books-09.css), on the look, the Sales pages'
+ * (invoicing.css) and the expense pages' (expenses.css). Screen only, like figures.css; every colour is a token.
+ *
+ *   .bank             on the stack a bank page is made of: what follows it changes other pages' components here only
+ *   .match-list       bank lines and what they are: each row the bank's side, the books' side (.m-books), what to do
+ *                     (.m-act); three columns from 901 px, one under the other below that, each side with its own
+ *                     label. .two-col has no third column; .one-col is the bank's side alone
+ *   .m-lines          the lines on one side: date and words at the left, the amount and its direction at the right
+ *   .m-why            why it is said, in words
+ *   .tick-table       a table whose first cell is a checkbox (the import check page, a bank start's lines)
+ *   .money-lines      a table whose rows are one line of money: on a phone the date and the amount share a row
+ *   .count-list       the counts, in words, above the groups of the check page
+ *   .short-table      a small table of figures
+ *   .old-item         one item older than the books, on the bank start's form
+ */
+
+@media screen {
+  /* ===== Bank lines and what they may be ===== */
+  .app-shell .match-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .app-shell .match-list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app-shell .match-list > li:first-child {
+    padding-top: 2px;
+  }
+
+  .app-shell .match-list > li:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .app-shell .m-label {
+    margin: 0 0 4px;
+    color: var(--look-muted-strong);
+    font-size: 0.78125rem;
+    font-weight: 600;
+  }
+
+  .app-shell .m-lines {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .app-shell .m-lines > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 0 12px;
+    align-items: start;
+  }
+
+  .app-shell .m-what {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell .m-what strong,
+  .app-shell .m-what .entry-no {
+    display: block;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .app-shell .m-what a.entry-no {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--accent);
+  }
+
+  .app-shell .m-sub {
+    display: block;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+  }
+
+  .app-shell .m-amt {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .app-shell .m-amt .m-dir {
+    display: block;
+    color: var(--look-muted-strong);
+    font-family: var(--font-body);
+    font-size: 0.78125rem;
+    font-weight: 400;
+  }
+
+  .app-shell .m-lines > li.m-sum {
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+    font-size: 0.875rem;
+  }
+
+  /* On one column the books' side is set in from the bank's, so which line belongs to which is seen as well as said. */
+  .app-shell .m-books {
+    padding: 10px 12px;
+    border: 1px solid var(--look-card-line);
+    border-radius: var(--radius-md);
+    background: var(--look-head);
+  }
+
+  .app-shell .m-books + .m-books {
+    margin-top: 8px;
+  }
+
+  .app-shell .m-why {
+    margin: 8px 0 0;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+  }
+
+  .app-shell .m-act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .app-shell .m-books .m-act {
+    margin-top: 10px;
+  }
+
+  @media (min-width: 901px) {
+    .app-shell .match-list > li {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 9.5rem;
+      gap: 16px 20px;
+      align-items: start;
+    }
+
+    .app-shell .match-list.two-col > li {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    }
+
+    .app-shell .match-list.one-col > li {
+      grid-template-columns: minmax(0, 40rem);
+    }
+
+    .app-shell .match-list > li > .m-act {
+      flex-direction: column;
+      align-items: stretch;
+      padding-top: 20px;
+    }
+
+    .app-shell .match-list > li > .m-side:first-child {
+      padding: 11px 0;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .app-shell .match-list > li > .m-act > .button {
+      flex: 1 1 8rem;
+    }
+  }
+
+  .app-shell .match-list .m-tick {
+    grid-column: 1 / -1;
+    font-weight: 600;
+  }
+
+  @media (max-width: 760px) {
+    .app-shell .match-list .m-tick {
+      align-items: center;
+      min-height: 44px;
+    }
+  }
+
+  /* ===== Tables with a checkbox first ===== */
+  .app-shell .tick-table .c-tick {
+    width: 11rem;
+  }
+
+  .app-shell .tick-table.narrow-tick .c-tick {
+    width: 3.5rem;
+  }
+
+  .app-shell .tick-table .c-tick .choice {
+    align-items: center;
+    min-height: 24px;
+    font-weight: 600;
+  }
+
+  .app-shell .tick-table .c-tick .choice input {
+    margin-top: 0;
+  }
+
+  @media (max-width: 900px) {
+    .app-shell .tick-table .c-tick {
+      grid-column: 1 / -1;
+      width: auto;
+    }
+
+    .app-shell .tick-table .c-tick .choice {
+      min-height: 32px;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .app-shell .tick-table .c-tick .choice {
+      min-height: 44px;
+    }
+  }
+
+  @media (min-width: 901px) {
+    .app-shell .hide-wide {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  .app-shell .num .m-dir {
+    display: block;
+    color: var(--look-muted-strong);
+    font-family: var(--font-body);
+    font-size: 0.78125rem;
+    font-weight: 400;
+  }
+
+  .app-shell .group-count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The counts, in words, above the groups. */
+  .app-shell .count-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+  }
+
+  .app-shell .count-list a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+
+  .app-shell .bank input.amount-in {
+    font-family: var(--font-numbers);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .app-shell .bank .readonly-value.num {
+    justify-content: flex-end;
+  }
+
+  .app-shell .short-table {
+    max-width: 44rem;
+  }
+
+  .app-shell .old-item {
+    margin-top: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* ===== Money lines on a phone: the date at the left, the amount at the right edge, on one row ===== */
+  .app-shell .bank .amount-table td.act,
+  .app-shell .bank .amount-table td > time {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 900px) {
+    .app-shell .amount-table.rtable.money-lines tr {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+
+    .app-shell .amount-table.rtable.money-lines.top tr {
+      align-items: start;
+    }
+
+    .app-shell .rtable.tick-table .c-tick {
+      grid-column: 1 / -1;
+      width: auto;
+    }
+  }
+
+  /* An account's three tabs: a count stays beside its word, also when it is the page's own. */
+  @media (max-width: 420px) {
+    .app-shell .account-tabs .tabs a {
+      padding-inline: 0;
+      white-space: nowrap;
+    }
+  }
+
+  /* Bank's four tabs, two by two on the narrowest phones. */
+  @media (max-width: 420px) {
+    .app-shell .bank-tabs .tabs:has(> li:nth-child(4)) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* From the books' balance to the bank's: figures in one column at every width. */
+  .app-shell .bank .figure-rows.doc-totals > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 14px;
+  }
+
+  /* An empty page's words in a short measure, its button under their middle. */
+  .app-shell .bank .empty-state > p {
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+
+  .app-shell .bank .empty-state > .cluster {
+    justify-content: center;
+    margin-top: 16px;
+  }
+
+  /* ===== The space between the parts of a panel ===== */
+  .app-shell .bank .facts-note {
+    margin: 10px 0 0;
+  }
+
+  .app-shell .bank .form-actions + .help {
+    margin-top: 10px;
+  }
+
+  .app-shell .bank .choice-stack .choice > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell .bank .defs + table,
+  .app-shell .bank .panel > .notice + *,
+  .app-shell .bank .panel > .match-list + .form-actions,
+  .app-shell .bank .panel > table + .form-actions {
+    margin-top: 16px;
+  }
+
+  /* A long heading of a file in a list, on the narrowest phones (as expenses.css does for .exp-lines). */
+  @media (max-width: 360px) {
+    .app-shell .bank .doc-head select,
+    .app-shell .bank .form-grid select {
+      padding-inline: 8px;
+      font-size: 0.9375rem;
+    }
+  }
+}

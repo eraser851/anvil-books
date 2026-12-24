@@ -1,5 +1,12 @@
 <?php
 
+use App\Http\Controllers\Banking\AccountLinesController;
+use App\Http\Controllers\Banking\BankController;
+use App\Http\Controllers\Banking\BankStartsController;
+use App\Http\Controllers\Banking\FileNumberController;
+use App\Http\Controllers\Banking\ImportFileController;
+use App\Http\Controllers\Banking\ImportsController;
+use App\Http\Controllers\Banking\TypedLinesController;
 use App\Http\Controllers\Books\AccountsController;
 use App\Http\Controllers\Books\ChartImportController;
 use App\Http\Controllers\Books\CloseController;
@@ -260,6 +267,35 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/sales/customers/{contact}/edit', [CustomersController::class, 'edit'])->name('sales.customers.edit')->whereNumber('contact');
             Route::post('/sales/customers/{contact}', [CustomersController::class, 'update'])->name('sales.customers.update')->whereNumber('contact');
         });
+    });
+
+    // Bank (the bank import plan; the approved 0.9 mockups): the accounts, a bank start, a statement file from choosing it to
+    // what came in, the imports, a typed line, and an account's lines. Reading asks view-books; every form and change asks reconcile-bank.
+    Route::middleware('can:view-books')->group(function (): void {
+        Route::get('/bank', [BankController::class, 'index'])->name('bank');
+        Route::get('/bank/accounts/{account}', [AccountLinesController::class, 'toMatch'])->name('bank.account')->whereNumber('account');
+        Route::get('/bank/accounts/{account}/matched', [AccountLinesController::class, 'matched'])->name('bank.account.matched')->whereNumber('account');
+        Route::get('/bank/accounts/{account}/lines', [AccountLinesController::class, 'all'])->name('bank.account.lines')->whereNumber('account');
+        Route::get('/bank/starts/{start}', [BankStartsController::class, 'show'])->name('bank.starts.show')->whereNumber('start');
+        Route::get('/bank/imports', [ImportsController::class, 'index'])->name('bank.imports');
+        Route::get('/bank/imports/{import}', [ImportsController::class, 'show'])->name('bank.imports.show')->whereNumber('import');
+    });
+
+    Route::middleware('can:reconcile-bank')->group(function (): void {
+        Route::get('/bank/accounts/{account}/start', [BankStartsController::class, 'create'])->name('bank.starts.create')->whereNumber('account');
+        Route::post('/bank/accounts/{account}/start', [BankStartsController::class, 'store'])->name('bank.starts.store')->whereNumber('account');
+        Route::get('/bank/starts/{start}/take-off', [BankStartsController::class, 'takeOffForm'])->name('bank.starts.take-off')->whereNumber('start');
+        Route::post('/bank/starts/{start}/take-off', [BankStartsController::class, 'takeOff'])->name('bank.starts.take-off.store')->whereNumber('start');
+        Route::get('/bank/accounts/{account}/file-number', [FileNumberController::class, 'form'])->name('bank.file-number')->whereNumber('account');
+        Route::post('/bank/accounts/{account}/file-number', [FileNumberController::class, 'forget'])->name('bank.file-number.forget')->whereNumber('account');
+        Route::get('/bank/import', [ImportFileController::class, 'choose'])->name('bank.import');
+        Route::post('/bank/import', [ImportFileController::class, 'offer'])->name('bank.import.offer');
+        Route::get('/bank/import/{file}', [ImportFileController::class, 'step'])->name('bank.import.step')->where('file', '[0-9a-f]{40}');
+        Route::post('/bank/import/{file}', [ImportFileController::class, 'answer'])->name('bank.import.answer')->where('file', '[0-9a-f]{40}');
+        Route::get('/bank/imports/{import}/take-off', [ImportsController::class, 'takeOffForm'])->name('bank.imports.take-off')->whereNumber('import');
+        Route::post('/bank/imports/{import}/take-off', [ImportsController::class, 'takeOff'])->name('bank.imports.take-off.store')->whereNumber('import');
+        Route::get('/bank/lines/new', [TypedLinesController::class, 'create'])->name('bank.lines.create');
+        Route::post('/bank/lines/new', [TypedLinesController::class, 'store'])->name('bank.lines.store');
     });
 
     // Settings › About: "Check the ledger now" (the result is kept; see App\Ledger\LedgerCheckRecord).

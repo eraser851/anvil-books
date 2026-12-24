@@ -455,8 +455,8 @@ final class BankImports
         return new ImportResult($import, $counts);
     }
 
-    /** @return list<Refusal> why the import cannot be taken off, none when it can */
-    private function whyItStays(BankImport $import): array
+    /** @return list<Refusal> why the import cannot be taken off now, none when it can: what takeOff() asks, and its page before the question */
+    public function whyItStays(BankImport $import): array
     {
         $start = $this->starts->standing($import->account_id);
         $first = $import->lines()->when($start !== null, static fn ($query) => $query->where('line_date', '>', $start?->start_date))->min('line_date');
@@ -524,9 +524,9 @@ final class BankImports
     /**
      * A file's own name, to be shown and kept: no path, no control characters, and cut to its column. A run of nine
      * digits or more, or four groups of four, may be an account's number, which a CSV file does not say: its last four
-     * stay. (A date is eight.)
+     * stay. (A date is eight.) A page that names a file that was refused, and so is kept nowhere, asks it too.
      */
-    private static function tidyName(string $name): string
+    public static function tidyName(string $name): string
     {
         $name = mb_check_encoding($name, 'UTF-8') ? $name : mb_convert_encoding($name, 'UTF-8', 'Windows-1252');
         $name = (string) preg_replace('/^.*[\/\\\\]/su', '', $name);

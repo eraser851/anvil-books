@@ -14,6 +14,7 @@
 //            --workers=4          servers and browser tabs in parallel (default 4)
 //            --port=48180         the first server's port; the others follow it
 //            --out=<folder>       where the report goes (default: a temporary folder)
+//            --shots=<folder>     a picture of every render as well, whole pages (default: none)
 //            --report-only        exit 0 even when there are findings (a baseline run)
 //            --keep               keep the temporary data folder for a look afterwards
 //   environment: ANVIL_PHP (default "php"), ANVIL_CHROME (a browser to use instead of
@@ -52,7 +53,9 @@
 // the pages about issued invoices and the reading pages of Sales ("sales, invoicing
 // fixture: ..."); and a third (on the ports after those) has the expenses fixture on top of
 // that (helper.php replay-expenses), its clock held on July 31, 2027, for the pages of
-// Expenses ("expenses, fixture: ..."). All refuse any data folder but the one made for
+// Expenses ("expenses, fixture: ..."); and a fourth has the bank fixture on that, in stages
+// (helper.php replay-bank), its clock held on September 1, 2027, for the pages of Bank
+// ("bank, fixture: ..."). All refuse any data folder but the one made for
 // this run.
 
 'use strict';
@@ -91,6 +94,7 @@ const WIDTHS = (list('widths') || (sample ? SAMPLE_WIDTHS : ALL_WIDTHS)).map(Num
 const PAGES = list('pages');
 const WORKERS = Math.max(1, Number(opt('workers') || 4));
 const OUT = path.resolve(opt('out') || fs.mkdtempSync(path.join(os.tmpdir(), 'anvil-browser-report-')));
+const SHOTS = opt('shots') ? path.resolve(opt('shots')) : null;
 const REPORT_ONLY = argv.includes('--report-only');
 const PORT = Number(opt('port') || 48180);
 const KEEP = argv.includes('--keep');
@@ -197,6 +201,8 @@ async function check(w, name, cell, prepare) {
   const shown = await page.evaluate(() => [document.documentElement.dataset.palette, document.documentElement.dataset.theme]);
   const wantedMode = DARK_ONLY.includes(cell.theme) ? 'dark' : cell.mode;
   if (shown[0] !== cell.theme || shown[1] !== wantedMode) add({ ...where, rule: 'theme-not-applied', source: 'test', target: 'html', detail: `HTTP ${status}; the page shows ${shown.filter(Boolean).join(' ') || 'no theme'}` });
+
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${cell.width}-${cell.theme}-${cell.mode}.png`), fullPage: true });
 
   const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   axeStats.runs++;
@@ -844,6 +850,122 @@ async function expensesWorker(w, ids) {
   await each(w, name('home'), cells, at('/'));
 }
 
+/**
+ * Bank on the bank fixture (tests/Support/LarkspurBank): a fourth throwaway app, its servers
+ * holding the clock on September 1, 2027, the day the fixture's August statements were agreed.
+ * tests/browser/helper.php replay-bank takes it through four stages, the workers waiting for
+ * each other between them: no account started; August's files in, with lines still to match;
+ * every account reconciled; and one line typed after that, so that a file can hold all five
+ * groups of the check page. Nothing is imported here, but two things are kept as a person goes:
+ * the card's and the checking account's number once its question is answered (so that question is
+ * looked at first), and a file that waits, which goes with the data folder.
+ */
+const BANK_TODAY = '2027-09-01';
+const BANK_PREFIX = 'bank, fixture: ';
+
+async function bankWorker(w, bankApp, sync) {
+  const cells = CELLS.filter((_, i) => i % WORKERS === w.index);
+  const at = (p) => async (pg) => go(pg, p);
+  const name = (s) => BANK_PREFIX + s;
+  let ids = null;
+  const stage = async (which) => {
+    await sync();
+    if (w.index === 0) bankApp.ids = JSON.parse(App.helper(bankApp.env, ['replay-bank', which], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
+    await sync();
+    ids = bankApp.ids;
+  };
+  const account = (code) => String(ids.accounts[code]);
+  const fixture = (file) => path.join(App.REPO, 'tests', 'Support', 'LarkspurBank', 'files', file);
+  const csv = (file, lines) => ({ name: file, mimeType: 'text/csv', buffer: Buffer.from(['Date,Description,Check No.,Amount,Balance', ...lines, ''].join('\n')) });
+  // A file chosen for an account: the first page that asks something of it, or the check page.
+  const choose = async (pg, code, file) => {
+    await go(pg, `/bank/import?account=${account(code)}`);
+    return submit(pg, 'Read the file', { file: typeof file === 'string' ? fixture(file) : file });
+  };
+  const asks = (pg, heading) => pg.locator('main h1', { hasText: heading }).count();
+  // As far as the check page, answering as the fixture does (the account's number once, below).
+  const checkPage = async (pg, code, file) => {
+    let status = await choose(pg, code, file);
+    if (await asks(pg, 'Is this the account')) status = await submit(pg, 'Yes, this is');
+    if (await asks(pg, 'Which column is which')) status = await submit(pg, 'These are right');
+    return status;
+  };
+
+  await stage('none');
+  await signIn(w.page, OWNER);
+  await each(w, name('no account started'), cells, at('/bank'));
+  await each(w, name('import, no account started'), cells, at('/bank/import'));
+  await each(w, name('type a line, no account started'), cells, at('/bank/lines/new'));
+  await each(w, name('imports, none yet'), cells, at('/bank/imports'));
+  const start = async (pg, code, button, fields = {}) => { await go(pg, `/bank/accounts/${account(code)}/start`); return submit(pg, button, { date: '2027-07-31', ...fields }); };
+  // Check 1205 of July, not at the bank yet: of the lines listed on July 31.
+  const outstanding = async (pg, button, bank) => {
+    await start(pg, '1010', 'Update the sums');
+    await pg.locator('main tr', { hasText: 'check 1205' }).locator('input[name="out[]"]').check();
+    return submit(pg, button, { bank });
+  };
+  await each(w, name('start an account'), cells, at(`/bank/accounts/${account('1010')}/start`));
+  await each(w, name('start an account, an item outstanding'), cells, async (pg) => outstanding(pg, 'Update the sums', '5747.65'));
+  await each(w, name('start an account, a cent off'), cells, async (pg) => outstanding(pg, 'Start 1010', '5747.64'));
+  await each(w, name('start an account, an old item'), cells, async (pg) => start(pg, '1010', 'Add an old item'));
+  await each(w, name('start an account, an old item refused'), cells, async (pg) => { await start(pg, '1010', 'Add an old item'); return submit(pg, 'Start 1010', { bank: '', 'old[0][number]': '988' }); });
+  await each(w, name('start a card'), cells, at(`/bank/accounts/${account('2010')}/start`));
+
+  await stage('imported');
+  await each(w, name('the accounts, lines to match'), cells, at('/bank'));
+  await each(w, name('an account, to match'), cells, at(`/bank/accounts/${account('1010')}`));
+  await each(w, name('an account, matched'), cells, at(`/bank/accounts/${account('1010')}/matched`));
+  await each(w, name('an account, all lines'), cells, at(`/bank/accounts/${account('1010')}/lines`));
+  await each(w, name('an account, all lines, a date that cannot be read'), cells, at(`/bank/accounts/${account('1010')}/lines?from=soon`));
+  await each(w, name('an account, no line yet'), cells, at(`/bank/accounts/${account('1020')}`));
+  await each(w, name('a bank start'), cells, at('/bank/starts/1'));
+  await each(w, name('take a start off'), cells, at('/bank/starts/2/take-off'));
+  await each(w, name('take a start off, refused'), cells, at('/bank/starts/1/take-off'));
+  await each(w, name('imports'), cells, at('/bank/imports'));
+  await each(w, name('an import'), cells, at('/bank/imports/2'));
+  await each(w, name('take an import off'), cells, at('/bank/imports/2/take-off'));
+  await each(w, name('take an import off, no reason'), cells, async (pg) => { await go(pg, '/bank/imports/2/take-off'); return submit(pg, 'Take these 5 lines off'); });
+  await each(w, name('take an import off, refused'), cells, at('/bank/imports/1/take-off'));
+  await each(w, name('type a line'), cells, at(`/bank/lines/new?account=${account('1020')}`));
+  await each(w, name('type a line, refused'), cells, async (pg) => { await go(pg, '/bank/lines/new'); return submit(pg, 'Add the line', { account: account('1020'), date: '2027-07-30', amount: '-1.15' }); });
+  await each(w, name('type a line, a second one alike'), cells, async (pg) => { await go(pg, '/bank/lines/new'); return submit(pg, 'Add the line', { account: account('1010'), date: '2027-08-31', way: 'out', amount: '12.00', words: 'Account fee' }); });
+  await each(w, name('choose a file'), cells, at('/bank/import'));
+  await each(w, name('choose a file, none chosen'), cells, async (pg) => { await go(pg, '/bank/import'); return submit(pg, 'Read the file'); });
+  for (const file of ['refused-amount-on-line-4.csv', 'refused-canadian-dollars.ofx', 'refused-investment-only.ofx', 'refused-other-account.ofx', 'refused-pdf-renamed.csv', 'refused-sign-in-page.ofx', 'refused-sign-on-error.ofx']) {
+    await each(w, name(`a file refused, ${file.replace(/^refused-|\.[a-z]+$/g, '').replace(/-/g, ' ')}`), cells, async (pg) => choose(pg, '1010', file));
+  }
+  await each(w, name('a file, its columns'), cells, async (pg) => choose(pg, '1010', 'checking-aug-a.csv'));
+  await each(w, name('a file, a column that is not one'), cells, async (pg) => { await choose(pg, '1010', 'checking-aug-a.csv'); return submit(pg, 'These are right', { 'col[date]': '2' }); });
+  await each(w, name('a file, its dates'), cells, async (pg) => choose(pg, '1010', 'checking-sep.csv'));
+  await each(w, name('a file, its dates not answered'), cells, async (pg) => { await choose(pg, '1020', 'checking-sep.csv'); return submit(pg, 'Read the dates that way'); });
+  await each(w, name('a file, which account'), cells, async (pg) => choose(pg, '1010', 'checking-aug.qfx'));
+  await each(w, name('forget the number, none kept'), cells, at(`/bank/accounts/${account('1010')}/file-number`));
+  // Both numbers are answered for by one worker: two at the same moment are two writers, which SQLite refuses one of.
+  await sync();
+  if (w.index === 0 && ['a file, every line looks alike', 'a file, a number used twice', 'forget the number', 'a file, its signs', 'a file, its signs not answered', 'a file, its signs turned'].some((n) => wanted(name(n)))) {
+    await checkPage(w.page, '1010', 'checking-aug.qfx');
+    await checkPage(w.page, '2010', 'card-reversed.ofx');
+  }
+  await sync();
+  await each(w, name('a file, every line looks alike'), cells, async (pg) => checkPage(pg, '1010', 'checking-aug.qfx'));
+  await each(w, name('a file, a number used twice'), cells, async (pg) => checkPage(pg, '1010', 'reused-id.ofx'));
+  await each(w, name('forget the number'), cells, at(`/bank/accounts/${account('1010')}/file-number`));
+  await each(w, name('a file, its signs'), cells, async (pg) => checkPage(pg, '2010', 'card-reversed.ofx'));
+  await each(w, name('a file, its signs not answered'), cells, async (pg) => { await checkPage(pg, '2010', 'card-reversed.ofx'); return submit(pg, 'Read the signs that way'); });
+  await each(w, name('a file, its signs turned'), cells, async (pg) => { await checkPage(pg, '2010', 'card-reversed.ofx'); return submit(pg, 'Read the signs that way', { signs: 'plus' }); });
+  await each(w, name('a file, nothing new'), cells, async (pg) => checkPage(pg, '1010', 'checking-aug-a.csv'));
+
+  await stage('reconciled');
+  await each(w, name('the accounts, everything matched'), cells, at('/bank'));
+  await each(w, name('an account, nothing to match'), cells, at(`/bank/accounts/${account('1010')}`));
+  await each(w, name('the card, all lines'), cells, at(`/bank/accounts/${account('2010')}/lines`));
+  await each(w, name('imports, some taken off'), cells, at('/bank/imports'));
+  await each(w, name('an import taken off'), cells, at('/bank/imports/4'));
+
+  await stage('typed');
+  await each(w, name('a file, the five groups'), cells, async (pg) => checkPage(pg, '1010', csv('checking-late.csv', ['07/30/2027,DEPOSIT,,40.00,', '08/12/2027,NORTHGATE PARKING,,-7.50,', '08/20/2027,CARD 9900110022332216 SOMETHING ELSE,,-3.00,', '09/01/2027,PARKING NORTHGATE LOT 2,,-7.50,', '09/01/2027,MONTHLY ACCOUNT FEE,,-12.00,', '09/01/2027,DEPOSIT,,165.00,'])));
+}
+
 /** A browser context and page for one worker, on one server. */
 async function makeWorker(browser, index, base, customCookie) {
   const context = await browser.newContext({ baseURL: base, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
@@ -932,10 +1054,12 @@ function summarise(meta) {
   const startedAt = new Date();
   const wantsInvoicing = !PAGES || PAGES.some((p) => p.startsWith(INVOICING_PREFIX) || INVOICING_PREFIX.startsWith(p));
   const wantsExpenses = !PAGES || PAGES.some((p) => p.startsWith(EXPENSES_PREFIX) || EXPENSES_PREFIX.startsWith(p));
+  const wantsBank = !PAGES || PAGES.some((p) => p.startsWith(BANK_PREFIX) || BANK_PREFIX.startsWith(p));
   let app = null;
   let browser;
   let invoicingApp = null;
   let expensesApp = null;
+  let bankApp = null;
   let exitCode = 1;
   try {
     // Every install's servers start here, before the browser opens, so each port is taken while
@@ -945,6 +1069,7 @@ function summarise(meta) {
     app = await App.start({ count: WORKERS, port: PORT });
     if (wantsInvoicing) invoicingApp = await App.start({ count: WORKERS, port: PORT + WORKERS, today: INVOICING_TODAY });
     if (wantsExpenses) expensesApp = await App.start({ count: WORKERS, port: PORT + 2 * WORKERS, today: EXPENSES_TODAY });
+    if (wantsBank) bankApp = await App.start({ count: WORKERS, port: PORT + 3 * WORKERS, today: BANK_TODAY });
     const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
     browser = await chromium.launch(process.env.ANVIL_CHROME ? { executablePath: process.env.ANVIL_CHROME } : { channel: 'chrome' });
     const workers = [];
@@ -968,6 +1093,15 @@ function summarise(meta) {
       const expensesWorkers = [];
       for (let index = 0; index < WORKERS; index++) expensesWorkers.push(await makeWorker(browser, index, expensesApp.servers[index].base, expensesCookie));
       await Promise.all(expensesWorkers.map((w) => expensesWorker(w, ids)));
+    }
+
+    // Bank on the bank fixture, in a fourth, on the ports after the third's.
+    if (bankApp) {
+      const bankCookie = App.helper(bankApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
+      const bankWorkers = [];
+      for (let index = 0; index < WORKERS; index++) bankWorkers.push(await makeWorker(browser, index, bankApp.servers[index].base, bankCookie));
+      const bankSync = barrier(WORKERS);
+      await Promise.all(bankWorkers.map((w) => bankWorker(w, bankApp, bankSync)));
     }
     const finishedAt = new Date();
     const pageStates = new Set(findings.map((f) => f.page)).size;
@@ -995,7 +1129,8 @@ function summarise(meta) {
     if (app) await App.stop({ ...app, keep: KEEP });
     if (invoicingApp) await App.stop({ ...invoicingApp, keep: KEEP });
     if (expensesApp) await App.stop({ ...expensesApp, keep: KEEP });
-    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp].filter(Boolean).map((a) => a.data).join(', ')}`);
+    if (bankApp) await App.stop({ ...bankApp, keep: KEEP });
+    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp, bankApp].filter(Boolean).map((a) => a.data).join(', ')}`);
   }
   process.exit(exitCode);
 })().catch((error) => { console.error(error); process.exit(2); });

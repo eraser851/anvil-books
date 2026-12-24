@@ -42,6 +42,13 @@
  *       July 2027, its expenses, vendor refund, sales tax payment, transfers, receipts,
  *       voids and invoices, each on its own day. The same rules and the same refusals.
  *
+ *   php tests/browser/helper.php replay-bank <none | imported | reconciled | typed>
+ *       The bank fixture (tests/Support/LarkspurBank) on the expenses fixture, in stages
+ *       (tests/Support/StagesLarkspurBank.php), each going on from the one before: the books
+ *       with no account started; August's files in, some lines still to match; every account
+ *       reconciled; one line typed after that. The first asks for an empty database, as above;
+ *       the others only for the test's own data folder.
+ *
  *   php tests/browser/helper.php receipt-pdf
  *       A small PDF to choose as a receipt (tests/Support/MakesReceiptFiles.php), in
  *       base64. The browser test starts programs, so it holds no file's bytes itself.
@@ -60,6 +67,7 @@ use Tests\Support\MakesReceiptFiles;
 use Tests\Support\ReplaysLarkspurExpenses;
 use Tests\Support\ReplaysLarkspurInvoicing;
 use Tests\Support\ReplaysTheLarkspurYear;
+use Tests\Support\StagesLarkspurBank;
 
 require __DIR__.'/../../vendor/autoload.php';
 require __DIR__.'/test-folder.php';
@@ -185,7 +193,9 @@ if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || pr
     exit(0);
 }
 
-if ($command === 'replay-invoicing' || $command === 'replay-expenses') {
+$stage = $command === 'replay-bank' && in_array($argv[2] ?? '', ['none', 'imported', 'reconciled', 'typed'], true) ? $argv[2] : null;
+
+if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage !== null) {
     if (! isTheTestsDataFolder()) {
         fwrite(STDERR, "{$command} runs only on a data folder the browser test made for this run (tests/browser/app.cjs): the folder's .anvil-browser-test file must hold this run's ANVIL_BROWSER_TOKEN, and the database must be SQLite in that folder.\n");
         exit(2);
@@ -198,12 +208,26 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses') {
         exit(2);
     }
 
-    if (DB::table('users')->exists() || DB::table('ledger_entries')->exists() || DB::table('invoices')->exists()) {
+    if (! in_array($stage, ['imported', 'reconciled', 'typed'], true) && (DB::table('users')->exists() || DB::table('ledger_entries')->exists() || DB::table('invoices')->exists())) {
         fwrite(STDERR, "The database is not empty; {$command} starts on a new one.\n");
         exit(2);
     }
 
-    $replay = $command === 'replay-expenses' ? new class($app)
+    $replay = $stage !== null ? new class($app, $stage)
+    {
+        use InteractsWithAuthentication;
+        use InteractsWithTime;
+        use StagesLarkspurBank;
+
+        public function __construct(public $app, private string $stage) {}
+
+        public function run(): void
+        {
+            $this->stageOfTheBank($this->stage, dirname((string) config('database.connections.sqlite.database')).DIRECTORY_SEPARATOR.'bank-stage.json');
+            $this->travelBack();
+        }
+    }
+    : ($command === 'replay-expenses' ? new class($app)
     {
         use InteractsWithAuthentication;
         use InteractsWithTime;
@@ -217,22 +241,27 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses') {
             $this->travelBack();
         }
     }
-    : new class($app)
-    {
-        use InteractsWithAuthentication;
-        use InteractsWithTime;
-        use ReplaysLarkspurInvoicing;
-
-        public function __construct(public $app) {}
-
-        public function run(): void
+        : new class($app)
         {
-            $this->replayLarkspurInvoicing();
-            $this->travelBack();
-        }
-    };
+            use InteractsWithAuthentication;
+            use InteractsWithTime;
+            use ReplaysLarkspurInvoicing;
+
+            public function __construct(public $app) {}
+
+            public function run(): void
+            {
+                $this->replayLarkspurInvoicing();
+                $this->travelBack();
+            }
+        });
     $replay->run();
-    DB::table('users')->where('id', 1)->update(['password' => Hash::make($password)]);
+
+    // Once: a password changed under a signed-in browser would sign it out.
+    if ($stage === null || $stage === 'none') {
+        DB::table('users')->where('id', 1)->update(['password' => Hash::make($password)]);
+    }
+
     app(InstallState::class)->markInstalled();
     // The ids the browser test opens pages by.
     $ids = fn (string $table): array => DB::table($table)->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -248,5 +277,5 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses') {
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | receipt-pdf\n");
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | replay-bank <stage> | receipt-pdf\n");
 exit(2);
