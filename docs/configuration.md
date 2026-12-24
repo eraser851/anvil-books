@@ -135,7 +135,7 @@ Either way, finishing setup gets the database ready by itself: it creates the SQ
 
 Before setup has finished, the app keeps its sessions and its rate-limit counts in files, because the database may have no tables yet.
 
-**SQLite's safety settings.** Every SQLite connection waits up to five seconds for another writer instead of failing at once, and on this computer's own disk it uses write-ahead logging (see [SQLite's two extra files](databases.md#sqlites-two-extra-files)). One setting decides the second by hand:
+**SQLite's safety settings.** Every SQLite connection waits up to five seconds for another writer instead of failing at once, a save takes the write lock when it begins so that the wait can happen, and on this computer's own disk it uses write-ahead logging (see [SQLite's two extra files](databases.md#sqlites-two-extra-files)). One setting decides the second by hand:
 
 | Setting | What it does | Default |
 |---|---|---|

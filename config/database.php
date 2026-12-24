@@ -43,7 +43,10 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // A transaction takes SQLite's write lock when it begins. Every writer reads before it writes (the
+            // ledger's lock is a read here), and with "DEFERRED" the second of two that had both read failed at
+            // once with "database is locked": the busy timeout does not wait for that. Now the second waits its turn.
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [

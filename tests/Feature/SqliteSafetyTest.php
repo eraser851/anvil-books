@@ -89,6 +89,44 @@ class SqliteSafetyTest extends TestCase
         $this->assertSame('wal', config('database.connections.sqlite.journal_mode'));
     }
 
+    public function test_a_transaction_takes_the_write_lock_when_it_begins_so_a_second_writer_waits_its_turn(): void
+    {
+        $this->file();
+        $settings = DatabaseConnection::config(['driver' => 'sqlite', 'file' => 'books.sqlite'], (array) config('database.connections.sqlite'));
+
+        $this->assertSame('IMMEDIATE', config('database.connections.sqlite.transaction_mode'));
+        $this->assertSame('IMMEDIATE', $settings['transaction_mode'], 'the database setup chose begins its transactions the same way');
+
+        // Two requests: the second one's wait is cut to nothing, so that it shows the wait and nothing after it.
+        $this->connect('first', $settings);
+        $this->connect('second', [...$settings, 'busy_timeout' => 0]);
+        DB::connection('first')->statement('create table notes (id integer primary key, body text)');
+        DB::connection('first')->table('notes')->insert(['body' => 'one']);
+
+        // The first has only read so far, as a writer has that holds the ledger's lock and has not written yet.
+        DB::connection('first')->beginTransaction();
+        $this->assertSame(1, DB::connection('first')->table('notes')->count());
+
+        try {
+            DB::connection('second')->beginTransaction();
+            $this->fail('The second writer began while the first held the database.');
+        } catch (\PDOException $locked) {
+            $this->assertStringContainsString('locked', $locked->getMessage());
+        }
+
+        // Begun deferred, both would have read here, and the first one's write or the second's would have failed
+        // at once. The first writes and is done; the second then begins, sees what it wrote, and writes too.
+        DB::connection('first')->table('notes')->insert(['body' => 'two']);
+        DB::connection('first')->commit();
+
+        DB::connection('second')->transaction(function (): void {
+            $this->assertSame(2, DB::connection('second')->table('notes')->count());
+            DB::connection('second')->table('notes')->insert(['body' => 'three']);
+        });
+
+        $this->assertSame(['one', 'two', 'three'], DB::connection('first')->table('notes')->orderBy('id')->pluck('body')->all());
+    }
+
     /** @return array<string, array{bool, array{kind: string, reason: string}|null, bool|null, string|null}> */
     public static function places(): array
     {
