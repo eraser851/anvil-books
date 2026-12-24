@@ -4,6 +4,7 @@ namespace Tests\Feature\Banking;
 
 use App\Banking\BankBalance;
 use App\Banking\BankCheck;
+use App\Banking\BankMatches;
 use App\Banking\BankStarts;
 use App\History\Action;
 use App\History\History;
@@ -19,6 +20,7 @@ use App\Models\LedgerEntry;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\FinishesStatements;
 use Tests\Support\GivesBankStarts;
 use Tests\TestCase;
 
@@ -31,6 +33,7 @@ use Tests\TestCase;
  */
 class BankStartsTest extends TestCase
 {
+    use FinishesStatements;
     use GivesBankStarts;
     use RunsOnEngines;
 
@@ -290,13 +293,9 @@ class BankStartsTest extends TestCase
     {
         $start = $this->giveStart($this->startForm());
         $card = $this->giveStart($this->startForm([], '2010'), 'card');
-        $at = '2027-05-10 12:00:00';
-        // Matching and statements are later steps, so their rows are written here as section M shapes them.
-        $match = DB::table('bank_matches')->insertGetId(['account_id' => $start->account_id, 'made' => 'matched', 'request_key' => md5('match'), 'matched_at' => $at]);
-        $statement = DB::table('reconciliations')->insertGetId([
-            'account_id' => $start->account_id, 'end_date' => '2027-05-09', 'closing_minor' => 0, 'book_minor' => 0, 'outstanding_minor' => 0, 'straddling_minor' => 0, 'bank_line_count' => 0,
-            'outstanding_count' => 0, 'straddling_count' => 0, 'last_entry_id' => 1, 'last_match_id' => $match, 'request_key' => md5('statement'), 'finished_at' => $at,
-        ]);
+        $statement = $this->finishStatement('1010', '2027-05-09');
+        // Two lines in the books alone, matched after it was finished, are not on it.
+        $match = app(BankMatches::class)->make(['account_id' => $start->account_id, 'bank_lines' => [], 'start_items' => [], 'reason' => 'Entered twice', 'ledger_lines' => [$this->moneyLine('2027-05-03', -500)->id, $this->moneyLine('2027-05-03', 500)->id]], md5('match'));
 
         $refused = function (array $reasons, ?string $reason = null) use ($start): void {
             $before = $this->digestOfTheBooks();
@@ -312,11 +311,11 @@ class BankStartsTest extends TestCase
         };
 
         $refused(['bank_start_has_match', 'bank_start_reconciled', 'too_long'], str_repeat('x', 201));
-        DB::table('bank_match_removals')->insert(['bank_match_id' => $match, 'removed_at' => $at]);
+        app(BankMatches::class)->takeOff($match);
         $refused(['bank_start_reconciled']);
         // Another account's are nothing to it.
         $this->assertNotNull(app(BankStarts::class)->takeOff($card)->id);
-        DB::table('reconciliation_undos')->insert(['reconciliation_id' => $statement, 'reason' => 'A wrong match', 'undone_at' => $at]);
+        $this->undoStatement($statement);
         $this->assertNull(app(BankStarts::class)->takeOff($start)->reason);
     }
 

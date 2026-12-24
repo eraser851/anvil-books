@@ -218,7 +218,7 @@ A document or a journal entry that is matched to the bank's line is something th
 | What you see | What to do |
 |---|---|
 | "This is matched to the bank's line of August 20, 2027. Take the match off first." | If the match is wrong, take it off; then void. |
-| "This is on the statement reconciled through August 31, 2027. It cannot be voided." | If that statement is the latest, it can be undone first (finishing and undoing a statement are not built yet). If only the account was wrong, record a journal entry that moves the amount from the one account to the other: the bank is not touched. If the bank returned a customer's payment, record that from the bank's own line, below. |
+| "This is on the statement reconciled through August 31, 2027. It cannot be voided." | If that statement is the latest, it can be [undone](#undoing-a-statement) first. If only the account was wrong, record a journal entry that moves the amount from the one account to the other: the bank is not touched. If the bank returned a customer's payment, record that from the bank's own line, below. |
 | "This was already at the bank when the bank start of July 31, 2027 was given. It cannot be voided while that start stands." | Record a journal entry that puts it right, or take the bank start off, void, and give the start again. |
 
 This holds for expenses, vendor refunds, sales tax payments, transfers, customers' payments, refunds, deposits and plain journal entries alike, and for the opening entry once a bank start counts on it. A payment that waits in undeposited funds has no line at the bank; its deposit holds it.
@@ -257,6 +257,43 @@ The bank writes the same words for the same things every month. A rule says what
 **Changing a rule changes nothing recorded.** You can change a rule, move it or remove it at any time, and the history keeps each change. What you see is what you record, also when someone changes the rule in between. If two people move rules at the same time, the second is told to look at the list again.
 
 **"Remember this."** After you record a line by hand, a rule can be filled in from it: this account, the bank's words, the way the money went, and what you recorded. Shorten the words to what stays the same each month. Nothing is kept until you save it. It is not offered for an expense of several lines, or for a kind no rule suggests.
+
+## Reconciling a statement
+
+**There is no page for this yet either.** It is services in the code (`App\Banking\Reconciliations` and `App\Banking\StatementReading`), tested, for the pages to come.
+
+Reconciling is checking, once a month, that your books and the bank tell the same story. It finds what a month hides: a check nobody cashed, a fee nobody recorded, something entered twice. It posts nothing and changes no balance, so it works in closed books too.
+
+You take the bank's statement and give two things from it: its **end date** and its **closing balance** (for a card, what is owed). The statement can be finished when two things are true:
+
+- **Every line of the bank's up to the end date is matched.** What has nothing in your books yet is recorded from its line first.
+- **The bank's balance at the start and all its lines since come to the closing balance, to the cent.**
+
+If they come to something else, the statement is not finished and the difference is said. There is no button that makes a difference go away. Look for a line missing here, one brought in twice, or an end date or closing balance read wrongly. When a file of the bank's gives its balance for a day, that day is where to look first.
+
+**Why your books' balance is another figure.** Usually it differs from the bank's, and every cent of that is listed:
+
+- **Outstanding:** in your books by the end date, and not yet at the bank. Checking on August 31, 2027 was $3,626.71 in the books and $3,746.71 at the bank, because a check of $120.00 was not cashed. It stays on the list, statement after statement, until the bank shows it.
+- **On the other side of the end date:** a match of which one side is dated by the end date and the other after it, such as a fee the bank took on August 31 and you recorded on September 1.
+- **A document and its void** that the bank never saw are left out together, since they come to nothing. Lines in your books that you matched to each other are left out when all of them are dated by the end date.
+
+**Statements go forward.** Each ends after the one before it, and the first after the bank start; none ends after today. A month with no line of the bank's can be finished like any other.
+
+### What a finished statement holds
+
+- Its matches can't be taken off, and what is matched can't be voided ([why](#why-a-void-is-refused-once-the-bank-has-it)).
+- No line of the bank's dated in it can be brought in or typed, and an import with a line in it can't be taken off.
+- The account's bank start can't be taken off.
+
+Everything else goes on as before. You can record something late with a date inside the statement: the statement does not change, and its report lists it apart, as recorded since.
+
+**The report** shows the two balances and what lies between them, what was outstanding, and every line of the bank's on the statement with what it is in your books and the balance after it. It is worked out again each time it is asked for and says the same as on the day you finished, whatever you matched, voided or recorded later. It can be had as a CSV file. A long number in the bank's words, such as a card's, shows its last four digits only.
+
+### Undoing a statement
+
+The latest finished statement of an account can be undone, with a reason. To undo an earlier one, undo the later ones first, from the last back. Nothing is posted and **its matches stay**; they are only unlocked, so you can take off the wrong one, put it right, and finish the statement again. That is a new statement: the one undone, and why, stays in the records. Its report is not shown any more, because what it was made of may have changed; its figures are kept.
+
+It is refused with no reason, and while a later statement of the account is finished. The same form sent twice finishes one statement. `php artisan anvil:ledger:check` works out every finished statement again.
 
 ## Undeposited funds and deposits
 
@@ -345,7 +382,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds or reconciling (the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines), [matching](#matching), [recording from a bank line](#recording-from-a-bank-line) and [deposits](#undeposited-funds-and-deposits) are built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds, and no page for reconciling (the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines), [matching](#matching), [recording from a bank line](#recording-from-a-bank-line), [reconciling a statement](#reconciling-a-statement) and [deposits](#undeposited-funds-and-deposits) are built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.

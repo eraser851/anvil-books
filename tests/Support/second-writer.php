@@ -35,6 +35,7 @@ use App\Banking\Deposits;
 use App\Banking\ImportChoices;
 use App\Banking\ImportResult;
 use App\Banking\ImportTicks;
+use App\Banking\Reconciliations;
 use App\Banking\RecordAs;
 use App\Banking\ReturnedPayments;
 use App\Expenses\ExpenseVoids;
@@ -65,6 +66,8 @@ use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\LedgerEntry;
 use App\Models\Receipt;
+use App\Models\Reconciliation;
+use App\Models\ReconciliationUndo;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Opening\OpeningBalances;
@@ -144,7 +147,7 @@ $receipt = static fn (Receipt $receipt): array => [
     'created' => $receipt->wasRecentlyCreated,
 ];
 
-$bank = static fn (BankStart|BankStartRemoval|BankImportRemoval|BankMatch|BankMatchRemoval $row): array => [
+$bank = static fn (BankStart|BankStartRemoval|BankImportRemoval|BankMatch|BankMatchRemoval|Reconciliation|ReconciliationUndo $row): array => [
     'id' => $row->id,
     'created' => $row->wasRecentlyCreated,
 ];
@@ -209,6 +212,8 @@ try {
         'make_rule' => ['id' => app(BankRules::class)->make($order['fields'])->id],
         'record_lines' => array_map(static fn (ConfirmedMatch $of): array => ['id' => $of->match?->id, 'created' => $of->match?->wasRecentlyCreated, 'refused' => $of->refused?->reasons()], app(BankRecordings::class)->recordEach($order['forms'])),
         'return_payment' => $bank(app(ReturnedPayments::class)->record((int) $order['line'], (int) $order['document'], (int) $order['attempt'])),
+        'finish_statement' => $bank(app(Reconciliations::class)->finish($order['fields'], (string) $order['key'])),
+        'undo_statement' => $bank(app(Reconciliations::class)->undo((int) $order['statement'], $order['reason'] ?? null)),
         'deposit' => $deposit(app(Deposits::class)->record($order['fields'], (string) $order['key'])),
         'void_deposit' => $void(app(Deposits::class)->void((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),

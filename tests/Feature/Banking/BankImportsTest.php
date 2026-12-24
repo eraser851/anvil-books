@@ -123,8 +123,8 @@ class BankImportsTest extends TestCase
     public function test_the_six_groups_in_their_order(): void
     {
         $this->importFile('1010', $this->csvFile([self::RENT, ['2027-05-02', -100, 'FEE']]));
-        $this->statementRow('1010', '2027-05-03');
-        $this->statementRow('1010', '2027-05-06', undone: true);
+        $this->finishStatement('1010', '2027-05-03');
+        $this->undoStatement($this->finishStatement('1010', '2027-05-06'));
 
         $file = $this->csvFile([
             ['2027-04-29', -100, 'EARLY'], ['2027-04-30', -100, 'ON THE DAY'], // before the start
@@ -209,7 +209,7 @@ class BankImportsTest extends TestCase
         $this->assertRefusedFor([Reasons::IMPORT_CHANGED], fn () => $this->importFile('1010', $file, 'stale', null, $anyway));
 
         // And no tick opens a finished statement, or the days before the start.
-        $this->statementRow('1010', '2027-05-04');
+        $this->finishStatement('1010', '2027-05-04');
         $this->assertRefusedFor([Reasons::DATE_IN_RECONCILED_STATEMENT], fn () => $this->importFile('1010', $file, 'shut', null, new ImportTicks(anyway: [1 => 2])));
         $this->assertSame([0, 0], [$this->importFile('1010', $this->csvFile([['2027-05-04', -1, 'NEW']]), null, null, new ImportTicks(ticked: [1], anyway: [1 => 0]))->counts->new, $this->importFile('1010', $this->csvFile([['2027-04-30', -1, 'OLD']]), null, null, new ImportTicks(ticked: [1], anyway: [1 => 0]))->counts->new]);
     }
@@ -514,7 +514,7 @@ class BankImportsTest extends TestCase
         $this->assertNull($type([$line], 'again')->import, 'here already, so nothing comes in');
         $this->assertSame(2, $type([$line], 'anyway', new ImportTicks(anyway: [1 => 1]))->import?->lines()->sole()->ordinal);
 
-        $this->statementRow('1010', '2027-05-02');
+        $this->finishStatement('1010', '2027-05-02');
         $this->assertRefusedFor([Reasons::NO_LINES], fn () => $type([$empty], 'x'));
         $this->assertRefusedFor([Reasons::TOO_MANY_LINES], fn () => $type(array_fill(0, 101, $line), 'x'));
         $refused = $this->assertRefusedFor([
@@ -552,9 +552,9 @@ class BankImportsTest extends TestCase
         // The first form, sent once more, still answers with its import, off or not.
         $this->assertSame($import?->id, $this->service()->import('gone', new ImportChoices, new ImportTicks, md5('first'))->import?->id);
 
-        $this->matchRow($again->lines()->firstOrFail());
+        $this->explained($again->lines()->firstOrFail());
         $this->assertRefusedFor([Reasons::IMPORT_HAS_A_MATCH], fn () => $this->service()->takeOff($again, 'x'), '1 of the import\'s 3 lines are matched. Take that match off first, then the import.');
-        $this->statementRow('1010', '2027-05-03');
+        $this->finishStatement('1010', '2027-05-03');
         $this->assertRefusedFor([Reasons::IMPORT_RECONCILED], fn () => $this->service()->takeOff($again, 'x'), 'reconciled through May 3, 2027');
     }
 

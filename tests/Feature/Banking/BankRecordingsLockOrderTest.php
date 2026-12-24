@@ -157,7 +157,7 @@ class BankRecordingsLockOrderTest extends TestCase
         $straight = CustomerPayment::query()->findOrFail($this->recordFrom($in, RecordAs::CustomerPayment)->document_id);
         $waited = $this->payment();
         $this->deposit($this->depositForm([$waited]));
-        $this->statementRow('1010', '2027-05-05');
+        $this->finishStatement('1010', '2027-05-05');
         $this->showLocksInQueries();
 
         foreach ([[$one, $straight, ['contacts', 'invoices', 'customer_payments']], [$two, $waited, ['contacts', 'customer_payments']]] as [$line, $payment, $asked]) {

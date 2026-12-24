@@ -25,7 +25,6 @@ use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
 use App\Models\Transfer;
 use App\Opening\OpeningBalances;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\RecordsFromBankLines;
@@ -93,13 +92,13 @@ class EntriesAtTheBankTest extends TestCase
         // Its entry cannot be reversed past its document either, and the posting asks the same.
         $this->assertChangesNothing(['entry_from_document', 'entry_matched'], fn () => app(Reversal::class)->reverse($document->entry_id, '2027-05-10', 'By hand'));
 
-        $statement = $this->statementRow('1010', '2027-05-07');
+        $statement = $this->finishStatement('1010', '2027-05-07');
         $says = 'This is on the statement reconciled through May 7, 2027. It cannot be voided. If that statement is the latest, it can be undone first. If only the account was wrong, a journal entry moves the amount between the two accounts, and the bank is not touched.';
         $this->assertChangesNothing(['entry_reconciled'], fn () => $this->voidAny($document), $says.($kind === RecordAs::CustomerPayment ? ' If the bank returned the payment, record that from the bank\'s own line.' : ''));
         $this->assertSame(['entry_reconciled'], $this->toldBefore($document));
 
         // Undone, it is only matched; and with the match off, it is voided.
-        DB::table('reconciliation_undos')->insert(['reconciliation_id' => $statement, 'reason' => 'A wrong match', 'undone_at' => '2027-05-10 12:00:00', 'undone_by' => 1]);
+        $this->undoStatement($statement);
         $this->assertChangesNothing(['entry_matched'], fn () => $this->voidAny($document));
         $this->takeOff($match);
         $this->assertSame([], $this->toldBefore($document));
@@ -135,7 +134,7 @@ class EntriesAtTheBankTest extends TestCase
         $this->assertChangesNothing(['entry_matched'], $reverse($later), 'of May 5, 2027');
         $this->assertChangesNothing(['entry_matched'], $reverse($outstanding), 'of May 6, 2027');
 
-        $this->statementRow('1010', '2027-05-05');
+        $this->finishStatement('1010', '2027-05-05');
         $this->assertChangesNothing(['entry_reconciled'], $reverse($later), 'It cannot be reversed. If that statement is the latest');
         $this->assertChangesNothing(['match_reconciled'], fn () => $this->takeOff($match, null));
         $this->assertChangesNothing(['entry_matched'], $reverse($outstanding), 'of May 6, 2027');
@@ -157,9 +156,9 @@ class EntriesAtTheBankTest extends TestCase
 
         // The books' error and its correction, matched to each other with a reason.
         [$error, $correction] = [$this->moneyLine('2027-05-04', -800), $this->moneyLine('2027-05-05', 800)];
-        $match = $this->makeMatch(['reason' => 'Entered twice'] + $this->matchForm([], [$error, $correction]));
+        $this->makeMatch(['reason' => 'Entered twice'] + $this->matchForm([], [$error, $correction]));
         $this->assertChangesNothing(['entry_matched'], $reverse($error), 'matched to other lines in the books.');
-        $this->statementRow('1010', '2027-05-06', lastMatch: $match->id);
+        $this->finishStatement('1010', '2027-05-06');
         $this->assertChangesNothing(['entry_reconciled'], $reverse($correction), 'reconciled through May 6, 2027');
     }
 

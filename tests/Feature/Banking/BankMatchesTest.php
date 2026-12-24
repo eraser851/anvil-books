@@ -172,27 +172,27 @@ class BankMatchesTest extends TestCase
 
         // Its last line on the end date, and it is the last match the statement knew.
         $locked = $group('2027-05-05');
-        $this->statementRow('1010', '2027-05-05', undone: true, lastMatch: $locked->id);
-        $this->statementRow('1020', '2027-05-05', lastMatch: $locked->id);
-        $statement = $this->statementRow('1010', '2027-05-05', lastMatch: $locked->id);
+        $this->undoStatement($this->finishStatement('1010', '2027-05-05'));
+        $this->giveStart($this->startForm([], '1020'), 'savings');
+        $this->finishStatement('1020', '2027-05-05');
+        $statement = $this->finishStatement('1010', '2027-05-05');
         $this->assertChangesNothing(['match_reconciled'], fn () => $service->takeOff($locked), 'This match is on the statement reconciled through May 5, 2027. Undo that statement first.');
 
         // One line after the end date, and one made later: the statement still lists their lines, so neither is locked.
         $after = $group('2027-05-05');
         $this->assertNotNull($service->takeOff($after)->id);
         $across = $group('2027-05-06');
-        $this->statementRow('1010', '2027-05-05', lastMatch: $across->id);
+        $this->undoStatement($statement);
+        $statement = $this->finishStatement('1010', '2027-05-05');
         $this->assertNotNull($service->takeOff($across)->id);
 
         // Statements taken back, it comes off; so it does when only an undone one or another account's has it.
-        foreach (DB::table('reconciliations')->where('account_id', $this->accountId('1010'))->where('id', '>=', $statement)->pluck('id') as $id) {
-            DB::table('reconciliation_undos')->insert(['reconciliation_id' => $id, 'undone_at' => now(), 'undone_by' => 1, 'reason' => 'Wrong']);
-        }
+        $this->undoStatement($statement);
         $this->assertNotNull($service->takeOff($locked)->id);
 
         // An outstanding item goes by its own date, before the start.
         $item = $this->makeMatch(['reason' => 'Never cashed'] + $this->matchForm([], [$this->start->items->last(), $this->moneyLine('2027-05-07', 4000)]));
-        $this->statementRow('1010', '2027-05-06', lastMatch: $item->id);
+        $this->finishStatement('1010', '2027-05-06');
         $this->assertNotNull($service->takeOff($item)->id);
     }
 
@@ -312,11 +312,11 @@ class BankMatchesTest extends TestCase
         $match = $this->makeMatch($this->matchForm([$bank], [$this->moneyLine('2027-05-03', -2500)]));
         // Its money line is dated inside the statement and its bank line after it: check 1207's case.
         $straddles = $this->makeMatch($this->matchForm([$later], [$this->moneyLine('2027-05-04', -2600)]));
-        $this->statementRow('1010', '2027-05-04');
-        $this->statementRow('1010', '2027-05-09', undone: true);
+        $this->finishStatement('1010', '2027-05-04');
+        $this->undoStatement($this->finishStatement('1010', '2027-05-09'));
 
         $this->assertNotNull(app(BankMatches::class)->takeOff($straddles)->id);
-        $this->statementRow('1010', '2027-05-05');
+        $this->finishStatement('1010', '2027-05-05');
         $this->assertChangesNothing(['match_reconciled'], fn () => app(BankMatches::class)->takeOff($match), 'This match is on the statement reconciled through May 5, 2027. Undo that statement first.');
     }
 

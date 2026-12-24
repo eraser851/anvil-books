@@ -729,6 +729,23 @@ final class Reasons
     /** What a bank rule suggested for this line was recorded and undone before. */
     public const BANK_RULE_UNDONE = 'bank_rule_undone';
 
+    // Finishing a statement (the bank import plan's order step 12). The bank fixture's names where it has them.
+
+    /** A statement is finished while a bank line up to its end date is not matched. (The fixture's name.) */
+    public const BANK_LINE_UNMATCHED = 'bank_line_unmatched';
+
+    /** The bank start's balance and the bank's lines do not come to the closing balance. (The fixture's name.) */
+    public const CLOSING_BALANCE_DIFFERS = 'closing_balance_differs';
+
+    /** A statement ends on or before the account's last finished one, or its bank start (R2). (The fixture's name.) */
+    public const END_DATE_NOT_LATER = 'end_date_not_later';
+
+    /** A statement ends after today: the bank has not closed it. */
+    public const STATEMENT_NOT_ENDED = 'statement_not_ended';
+
+    /** A statement is undone while a later one of the account is finished. (The fixture's name.) */
+    public const NOT_THE_LATEST_STATEMENT = 'not_the_latest_statement';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -960,6 +977,11 @@ final class Reasons
         self::BANK_RULES_CHANGED => 'The rules changed since you opened the page: one was made, moved or removed. Look at the list again, then move it.',
         self::UNKNOWN_BANK_RULE => 'The rule that suggested this is not there. Record it by hand.',
         self::BANK_RULE_UNDONE => 'What this rule suggested for this line was undone before. Record it by hand, or choose something else.',
+        self::BANK_LINE_UNMATCHED => 'A line of the bank\'s up to the end date is not matched yet. Match it first, or record what it is.',
+        self::CLOSING_BALANCE_DIFFERS => 'The bank\'s lines do not come to the closing balance. Look for a line missing here, one brought in twice, or a wrong end date or closing balance.',
+        self::END_DATE_NOT_LATER => 'The account is reconciled through that date already. Statements go forward only: give a later end date.',
+        self::STATEMENT_NOT_ENDED => 'The end date is after today. Finish a statement once the bank has closed it.',
+        self::NOT_THE_LATEST_STATEMENT => 'A later statement of this account is finished. Undo that one first: statements are undone from the latest back.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

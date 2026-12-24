@@ -47,7 +47,7 @@ class BankGuardPackTest extends TestCase
         'bank_lines_amount_not_zero' => ['bank_lines', [['amount_minor' => 0, 'ordinal' => 9]]],
         'bank_match_lines_one_of_three' => ['bank_match_lines', [['bank_line_id' => null], ['start_item_id' => 1], ['ledger_line_id' => 1], ['ledger_line_id' => 1, 'start_item_id' => 1]]],
         'bank_match_lines_amount_not_zero' => ['bank_match_lines', [['amount_minor' => 0, 'bank_line_id' => 2]]],
-        'reconciliations_figures_agree' => ['reconciliations', [['closing_minor' => 100501], ['straddling_minor' => 0]]],
+        'reconciliations_figures_agree' => ['reconciliations', [['closing_minor' => 1], ['straddling_minor' => 1]]],
         'deposits_amount_above_zero' => ['deposits', [['amount_minor' => 0], ['amount_minor' => -1]]],
         'deposit_lines_amount_not_zero' => ['deposit_lines', [['amount_minor' => 0, 'line_no' => 9]]],
     ];
@@ -138,7 +138,7 @@ class BankGuardPackTest extends TestCase
 
         $kept = [
             'bank_start_items' => ['ledger_line_id' => null, 'old_date' => '2025-12-22'], 'bank_imports' => ['new_count' => 4, 'left_out_count' => 0], 'bank_lines' => ['ordinal' => 9],
-            'bank_match_lines' => ['bank_line_id' => 2], 'reconciliations' => ['closing_minor' => 100000, 'straddling_minor' => 0], 'deposits' => ['amount_minor' => 1],
+            'bank_match_lines' => ['bank_line_id' => 2], 'reconciliations' => ['closing_minor' => 105, 'book_minor' => 90, 'outstanding_minor' => -10, 'straddling_minor' => 5], 'deposits' => ['amount_minor' => 1],
             'deposit_lines' => ['line_no' => 9, 'amount_minor' => -1],
         ];
 

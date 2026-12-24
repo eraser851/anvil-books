@@ -90,6 +90,8 @@ use Illuminate\Support\Facades\DB;
  *  - its void is the reversal of its own entry, and a return, or a deposit
  *    one of whose payments was returned, has none (bank_deposit_void).
  *
+ * And for every finished statement, what StatementCheck says.
+ *
  * It only reads.
  */
 final class BankCheck
@@ -145,7 +147,9 @@ final class BankCheck
         Deposit::DOCUMENT_TYPE => ['deposits', 'deposit_date'],
     ];
 
-    /** @return list<LedgerFault> none when every standing start, every import, every standing match and every deposit holds, or there is none */
+    public function __construct(private readonly StatementCheck $statements) {}
+
+    /** @return list<LedgerFault> none when every standing start, every import, every standing match, every deposit, every rule and every statement holds, or there is none */
     public function run(): array
     {
         $faults = [];
@@ -171,7 +175,7 @@ final class BankCheck
             array_push($faults, ...$items, ...$this->sums($start, $name, $outstanding));
         }
 
-        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument(), ...$this->documents(), ...$this->deposits(), ...$this->matchesByRule(), ...$this->rules()];
+        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument(), ...$this->documents(), ...$this->deposits(), ...$this->matchesByRule(), ...$this->rules(), ...$this->statements->run()];
     }
 
     /** How many bank starts stand, for the command's last line. */
@@ -204,6 +208,12 @@ final class BankCheck
     public function ruleCount(): int
     {
         return DB::table('bank_rules')->whereNull('retired_at')->count();
+    }
+
+    /** How many finished statements stand, for the command's last line. */
+    public function statementCount(): int
+    {
+        return $this->statements->count();
     }
 
     /** @return list<LedgerFault> */

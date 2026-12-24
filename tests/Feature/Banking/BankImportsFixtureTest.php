@@ -59,7 +59,7 @@ class BankImportsFixtureTest extends TestCase
                 'import_removal' => $this->takeOff($event),
                 'match' => $this->match($event),
                 'match_removal' => DB::table('bank_match_removals')->insert(['bank_match_id' => DB::table('bank_matches')->max('id'), 'removed_at' => now(), 'removed_by' => 1]),
-                'reconcile' => $this->statementRow($event['account'], $event['end_date']),
+                'reconcile' => $this->statementRow($event),
                 default => null,
             };
 
@@ -89,6 +89,11 @@ class BankImportsFixtureTest extends TestCase
             DB::table('bank_match_removals')->insert(['bank_match_id' => $id, 'removed_at' => now(), 'removed_by' => 1]);
         }
 
+        // So are the statements, latest first.
+        foreach (DB::table('reconciliations')->orderByDesc('id')->pluck('id') as $id) {
+            DB::table('reconciliation_undos')->insert(['reconciliation_id' => $id, 'reason' => 'A row only', 'undone_at' => now(), 'undone_by' => 1]);
+        }
+
         [$exit, $output] = $this->artisanRun('anvil:ledger:check');
         $this->assertSame(0, $exit, $output);
         $this->assertStringContainsString('PASS: 6 bank imports checked, with 21 bank lines; the counts add up to each file\'s lines, and no line is here twice.', $output);
@@ -115,6 +120,16 @@ class BankImportsFixtureTest extends TestCase
         $before = $this->digestOfTheBank();
         $this->assertSame($removal->id, $service->takeOff($this->imports[$event['import']], 'Another reason')->id, 'twice answers with the first (R11)');
         $this->assertSame($before, $this->digestOfTheBank());
+    }
+
+    /** The statement's row, with its account and end date and no figures: with no matches of its own here, none could be finished. @param  array<string, mixed>  $event */
+    private function statementRow(array $event): void
+    {
+        DB::table('reconciliations')->insert([
+            'account_id' => $this->accountId($event['account']), 'end_date' => $event['end_date'], 'closing_minor' => 0, 'book_minor' => 0, 'outstanding_minor' => 0, 'straddling_minor' => 0,
+            'bank_line_count' => 0, 'outstanding_count' => 0, 'straddling_count' => 0, 'last_entry_id' => (int) DB::table('ledger_entries')->max('id'), 'last_match_id' => 0,
+            'request_key' => md5($event['key']), 'finished_at' => now(), 'finished_by' => 1,
+        ]);
     }
 
     /** The match's row, with its bank lines only: what taking an import off asks. @param  array<string, mixed>  $event */

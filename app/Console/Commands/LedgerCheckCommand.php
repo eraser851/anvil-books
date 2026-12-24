@@ -11,14 +11,14 @@ use Illuminate\Console\Command;
  * App\Ledger\LedgerCheck) and names every fault. Plain lines, one per fault,
  * then "PASS: ..." or "FAIL: ...". Exit 0 when the ledger is whole, 1 when a
  * fault is found. A PASS line more says how many bank starts, imports,
- * matches, deposits and rules were checked with it, for each of these there
- * is. It only reads.
+ * matches, deposits, rules and finished statements were checked with it, for
+ * each of these there is. It only reads.
  */
 final class LedgerCheckCommand extends Command
 {
     protected $signature = 'anvil:ledger:check';
 
-    protected $description = 'Check that every entry balances, the ledger sums to zero, numbers have no gap, the fingerprint chain verifies, nothing was posted into closed books, every reversal mirrors its original, every bank start agrees to the cent, every bank import agrees with its lines, every bank match agrees to the cent, every deposit agrees with its entry and every bank rule can be followed';
+    protected $description = 'Check that every entry balances, the ledger sums to zero, numbers have no gap, the fingerprint chain verifies, nothing was posted into closed books, every reversal mirrors its original, every bank start agrees to the cent, every bank import agrees with its lines, every bank match agrees to the cent, every deposit agrees with its entry, every bank rule can be followed and every finished statement still adds up';
 
     public function handle(LedgerCheck $check, BankCheck $bank): int
     {
@@ -61,6 +61,10 @@ final class LedgerCheckCommand extends Command
 
         if (($rules = $bank->ruleCount()) > 0) {
             $this->line(sprintf('PASS: %s bank %s checked; each says something that can be suggested, and no two have the same place.', number_format($rules), $rules === 1 ? 'rule' : 'rules'));
+        }
+
+        if (($statements = $bank->statementCount()) > 0) {
+            $this->line(sprintf('PASS: %s finished %s checked; the bank\'s lines come to each closing balance, all are matched, and the books say the same as when it was finished.', number_format($statements), $statements === 1 ? 'statement' : 'statements'));
         }
 
         return self::SUCCESS;

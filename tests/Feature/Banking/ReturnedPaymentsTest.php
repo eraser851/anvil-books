@@ -59,7 +59,7 @@ class ReturnedPaymentsTest extends TestCase
         $payment = CustomerPayment::query()->findOrFail($received->document_id);
         $invoice = InvoiceApplication::query()->where('from_type', InvoiceApplication::FROM_PAYMENT)->where('from_id', $payment->id)->sole()->invoice_id;
         // The month it came in is finished; the return is a line of the next statement.
-        $this->statementRow('1010', '2027-05-05');
+        $this->finishStatement('1010', '2027-05-05');
         $this->assertChangesNothing(['entry_reconciled'], fn () => $this->voidPayment($payment), 'record that from the bank\'s own line.');
         $entries = DB::table('ledger_entries')->count();
 
@@ -128,7 +128,7 @@ class ReturnedPaymentsTest extends TestCase
     public function test_the_match_of_a_return_on_a_finished_statement_stays(): void
     {
         $match = $this->returned($this->payment(code: '1010'), '2027-05-06');
-        $this->statementRow('1010', '2027-05-07');
+        $this->finishStatement('1010', '2027-05-07');
         $this->assertChangesNothing(['match_reconciled'], fn () => $this->takeOff($match));
     }
 

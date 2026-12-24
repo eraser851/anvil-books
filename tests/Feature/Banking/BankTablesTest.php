@@ -245,7 +245,7 @@ class BankTablesTest extends TestCase
         $this->assertSame(['1010', '6030', null, false], [$rule->account?->code, $rule->toAccount?->code, $rule->contact, $rule->isRetired()]);
 
         $statement = Reconciliation::query()->whereDoesntHave('undo')->firstOrFail();
-        $this->assertSame([$statement->book_minor - $statement->outstanding_minor + $statement->straddling_minor, '2027-02-28'], [$statement->closing_minor, $statement->end_date]);
+        $this->assertSame([$statement->book_minor - $statement->outstanding_minor + $statement->straddling_minor, '2027-02-02'], [$statement->closing_minor, $statement->end_date]);
 
         $deposit = Deposit::query()->where('kind', Deposit::KIND_DEPOSIT)->firstOrFail();
         $this->assertSame($deposit->amount_minor, (int) $deposit->lines->sum('amount_minor'));

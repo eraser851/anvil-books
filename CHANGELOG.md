@@ -46,6 +46,12 @@ What is built now: the ledger, invoicing and expenses, with their pages. The led
 
 ### Added
 
+- **Reconciling a bank statement (December 23, 2026).** Services and tests, with no page yet. See "Reconciling a statement" in `docs/accounting.md` and "Finished statements" in `docs/databases.md`. Tested on SQLite; not run on MySQL or MariaDB yet.
+  - A statement of a bank or card account is finished with its end date and closing balance, when every bank line up to that date is matched and the lines come to the closing balance to the cent. A difference is said and never taken. Statements go forward, one after the other, and post nothing.
+  - What is outstanding and what lies across the end date is listed, and explains the books' balance to the cent. The report is worked out from the rows each time, says the same whatever is recorded, matched or voided later, lists apart what was recorded since, and can be had as a CSV file.
+  - A finished statement keeps its matches, its bank lines, the entries they are matched to and the bank start. The latest one of an account can be undone, with a reason; its matches stay.
+  - A refusal because of a finished statement now names the statement the match or import is on. With two finished, it named the last.
+  - `anvil:ledger:check` works out every finished statement again and names six more faults (`bank_statement_start`, `_order`, `_lines`, `_unequal`, `_marks` and `_undo`). No migration.
 - **Bank rules (December 23, 2026).** Services and tests, with no page yet. See "Bank rules" in `docs/accounting.md` and `docs/databases.md`. Tested on SQLite; not run on MySQL or MariaDB yet.
   - A rule says what a bank line with certain words should be recorded as: an expense, a vendor's refund or a transfer, with its vendor, account and memo. It is for one bank or card account or all; the description contains, starts with or is exactly its words, without case; for money in, out or either; and for one exact amount, if given. It suggests and never records.
   - The first rule in the person's order that fits speaks, for the lines nothing in the books agrees with. The answer names the rule and why it fits, and holds the whole form. Once what a rule suggested for a line is undone, that rule is not offered for that line again.

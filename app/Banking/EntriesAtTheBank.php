@@ -43,7 +43,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Which finished statement holds a match is BankLineReading::reconciledWith()'s
  * to say. It reads the rows of finished statements that were not undone, their
  * end dates and, for lines in the books alone, their last match, and nothing
- * else of them: order step 12 writes those rows, and nothing here changes.
+ * else of them (Reconciliations writes those rows).
  *
  * Under the ledger's lock every row that decides is read with a shared lock
  * (VoidCheck says why). They are the bank's own rows, whose every writer holds

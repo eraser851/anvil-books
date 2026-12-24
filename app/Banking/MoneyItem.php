@@ -34,6 +34,14 @@ final readonly class MoneyItem
         return new self($item->id, $item->ledger_line_id, substr($date, 0, 10), $item->amount_minor, $item->old_number, $item->ledgerLine);
     }
 
+    /** "J-0188: Expense 28, Ashgrove Accounting, check 1207", or, for an old item, "Outstanding at the bank start, 988". Its line's entry is read with it. */
+    public function words(): string
+    {
+        return $this->line === null
+            ? 'Outstanding at the bank start'.($this->oldNumber === null ? '' : ", {$this->oldNumber}")
+            : "{$this->line->entry->number}: {$this->line->entry->memo}";
+    }
+
     /** Whether a match names it by its start item (R12), not by its ledger line. */
     public function isStartItem(): bool
     {

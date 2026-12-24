@@ -25,8 +25,9 @@ use Illuminate\Support\Facades\DB;
  *    before it (reversal_mismatch);
  *  - every bank start that stands holds to the cent, every import of the
  *    bank's lines agrees with its lines, every match that stands has two equal
- *    sides, and every deposit agrees with its entry, by their own check
- *    (App\Banking\BankCheck, whose faults are among these).
+ *    sides, every deposit agrees with its entry, and every finished statement
+ *    still adds up, by their own check (App\Banking\BankCheck, whose faults
+ *    are among these).
  *
  * It only reads. It is evidence, not a lock.
  */

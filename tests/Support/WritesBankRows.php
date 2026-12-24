@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * import plan says, so the insert-only, guard pack, export, import and backup
  * tests have something in every table. The start's figures do agree, so
  * App\Banking\BankCheck finds nothing wrong with it, nor with the imports, the
- * match and the deposits.
+ * match, the statement and the deposits.
  */
 trait WritesBankRows
 {
@@ -90,13 +90,17 @@ trait WritesBankRows
         ]);
         DB::table('bank_match_removals')->insert(['bank_match_id' => $alone, 'reason' => 'It did', 'removed_at' => $at, 'removed_by' => 1]);
 
-        $statement = static fn (string $key, string $end): int => DB::table('reconciliations')->insertGetId([
-            'account_id' => $checking, 'end_date' => $end, 'closing_minor' => 100500, 'book_minor' => 90000, 'outstanding_minor' => -10000, 'straddling_minor' => 500,
-            'bank_line_count' => 3, 'outstanding_count' => 1, 'straddling_count' => 1, 'last_entry_id' => $last, 'last_match_id' => $toOld,
+        // Finished before the two parking lines came: the check cashed on its last day is its one bank line, and the line ticked at the start is still outstanding.
+        $since = DB::table('ledger_lines')->where('account_id', $checking)->where('entry_date', '>', '2027-01-31')->where('entry_date', '<=', '2027-02-02')->where('entry_id', '<=', $last)->pluck('amount_minor')->map(static fn (mixed $minor): int => (int) $minor);
+        $statement = static fn (string $key, string $end, array $row): int => DB::table('reconciliations')->insertGetId($row + [
+            'account_id' => $checking, 'end_date' => $end, 'straddling_minor' => 0, 'straddling_count' => 0, 'bank_line_count' => 1, 'last_entry_id' => $last, 'last_match_id' => $toOld,
             'request_key' => str_repeat($key, 32), 'finished_at' => $at, 'finished_by' => 1,
         ]);
-        $statement('7', '2027-02-28');
-        $undone = $statement('8', '2027-03-31');
+        $statement('7', '2027-02-02', [
+            'closing_minor' => $balance($checking) - (int) $line->amount_minor, 'book_minor' => $balance($checking) + $since->sum(),
+            'outstanding_minor' => (int) $line->amount_minor + $since->sum(), 'outstanding_count' => 1 + $since->count(),
+        ]);
+        $undone = $statement('8', '2027-03-31', ['closing_minor' => 100500, 'book_minor' => 90000, 'outstanding_minor' => -10000, 'outstanding_count' => 1, 'straddling_minor' => 500, 'straddling_count' => 1]);
         DB::table('reconciliation_undos')->insert(['reconciliation_id' => $undone, 'reason' => 'A wrong match', 'undone_at' => $at, 'undone_by' => 1]);
 
         // A payment received into undeposited funds, paid in less a fee, then returned by the bank and voided the same day.

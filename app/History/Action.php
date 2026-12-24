@@ -287,4 +287,14 @@ final class Action
 
     /** The bank rules were put in another order: one line for the whole list, of no one rule. The values hold the rules' ids, first to last. */
     public const BANK_RULES_REORDERED = 'bank_rule.reordered';
+
+    // Finished statements (the bank import plan's order step 12).
+
+    public const SUBJECT_STATEMENT = 'reconciliation';
+
+    /** A bank statement was finished. The values hold the account, the end date, the closing and the books' balance, what was outstanding and what straddled the end date with the count of each, how many bank lines there were, and the last entry and match then. Nothing posts. */
+    public const STATEMENT_FINISHED = 'reconciliation.finished';
+
+    /** The latest finished statement of an account was undone. The values hold the account, the end date and the reason. Its matches stay. */
+    public const STATEMENT_UNDONE = 'reconciliation.undone';
 }

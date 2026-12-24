@@ -2,19 +2,24 @@
 
 namespace Tests\Feature\Banking;
 
+use App\Banking\BankBalance;
 use App\Banking\BankImports;
 use App\Banking\BankMatches;
 use App\Banking\BankRecordings;
 use App\Banking\BankRules;
 use App\Banking\BankRuleSuggestions;
+use App\Banking\BankStartReading;
 use App\Banking\BankSuggestions;
 use App\Banking\Deposits;
 use App\Banking\ImportTicks;
 use App\Banking\IncomingLine;
+use App\Banking\MoneyItem;
 use App\Banking\ReadStatement;
+use App\Banking\Reconciliations;
 use App\Banking\RecordAs;
 use App\Banking\ReturnedPayments;
 use App\Banking\RuleToTry;
+use App\Banking\StatementReading;
 use App\Banking\UndepositedFunds;
 use App\Expenses\ExpenseVoids;
 use App\Invoicing\DocumentVoids;
@@ -30,6 +35,7 @@ use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
+use App\Models\Reconciliation;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Tests\Concerns\RunsOnEngines;
@@ -53,8 +59,10 @@ use Tests\TestCase;
  * Its rule is made through BankRules, the two parking charges are recorded as
  * it suggests them, and what it says and which lines it fits are compared too.
  *
- * One later piece is stood in for: for order step 12, a finished statement is
- * its row (statementRow()).
+ * Its statements are finished through Reconciliations with its closing
+ * balances, and each statement's row and its report, read again when the whole
+ * story is over, are compared with the fixture's figures, as are the balances
+ * of every day and the four cases of the formula the story itself has not.
  */
 class BankMatchesFixtureTest extends TestCase
 {
@@ -80,13 +88,21 @@ class BankMatchesFixtureTest extends TestCase
     /** @var list<string> */
     private array $tried = [];
 
-    public function test_the_fixtures_matches_attempts_and_suggestions(): void
+    /** @var array<string, int> the event that finished a statement => reconciliations id */
+    private array $finished = [];
+
+    /** The story, as far as an event when one is named. */
+    private function replayTheStory(?string $before = null): void
     {
         $this->readTheBankFixture();
         $this->replayLarkspurExpenses();
         $drafts = [];
 
         foreach ($this->bank['events'] as $event) {
+            if ($event['key'] === $before) {
+                return;
+            }
+
             $this->travelTo("{$event['done_on']} 12:00:00");
             isset($event['from_line']) ? $this->fromTheLine($event) : match ($event['type']) {
                 'bank_start' => $this->startFromTheFixture($event),
@@ -99,7 +115,7 @@ class BankMatchesFixtureTest extends TestCase
                 'import_removal' => app(BankImports::class)->takeOff($this->imports[$event['import']], $event['reason']),
                 'match' => $this->matched($event['key'], $this->formOf($event)),
                 'match_removal' => app(BankMatches::class)->takeOff($this->made[$event['match']], $event['reason']),
-                'reconcile' => $this->statementRow($event['account'], $event['end_date']),
+                'reconcile' => $this->finished[$event['key']] = $this->finish($event, $event['key'])->id,
                 'rule' => $this->rules[$event['key']] = app(BankRules::class)->make($this->ruleOf($event))->id,
             };
 
@@ -112,14 +128,20 @@ class BankMatchesFixtureTest extends TestCase
                 }
             }
         }
+    }
 
+    public function test_the_fixtures_matches_attempts_and_suggestions(): void
+    {
+        $this->replayTheStory();
         $this->assertTheMatchesAreTheFixtures();
+        $this->assertTheStatementsAreTheFixtures();
         $this->assertTheRulesAreTheFixtures();
         $this->assertTheDepositsAreTheFixtures();
         $this->assertSame([
             'reverse-journal-settled', 'deposit-form-twice', 'void-hollis-in-deposit', 'money-line-twice', 'bank-line-twice', 'match-removal-twice', 'form-of-an-earlier-attempt', 'match-form-of-an-earlier-attempt',
-            'start-item-by-its-line', 'settled-line-in-a-match', 'match-form-twice', 'void-rent-while-matched', 'take-off-import-with-match', 'record-form-twice', 'return-form-twice', 'take-off-match-reconciled', 'void-rent-reconciled',
-            'reverse-journal-under-a-statement', 'match-across-accounts', 'match-a-cent-off', 'return-hollis-twice', 'void-deposit-under-a-return', 'void-return-row',
+            'start-item-by-its-line', 'settled-line-in-a-match', 'match-form-twice', 'void-rent-while-matched', 'take-off-import-with-match', 'record-form-twice', 'return-form-twice',
+            'finish-with-one-unmatched', 'closing-a-cent-off', 'reconcile-form-twice', 'end-date-before-the-last', 'end-date-the-same', 'take-off-match-reconciled', 'void-rent-reconciled',
+            'reverse-journal-under-a-statement', 'match-across-accounts', 'match-a-cent-off', 'return-hollis-twice', 'void-deposit-under-a-return', 'void-return-row', 'undo-august-under-september',
         ], $this->tried);
         $this->assertSame(['1010' => [], '1020' => [], '2010' => []], array_map(fn (int $account): array => app(BankSuggestions::class)->read($account)->lines, ['1010' => $this->accountId('1010'), '1020' => $this->accountId('1020'), '2010' => $this->accountId('2010')]), 'nothing is left to match');
 
@@ -130,6 +152,95 @@ class BankMatchesFixtureTest extends TestCase
         $this->assertStringContainsString('PASS: 19 bank matches checked; the two sides of each are equal to the cent, on one account, and no line is in two.', $output);
         $this->assertStringContainsString('PASS: 2 deposits and 1 returned payment checked;', $output);
         $this->assertStringContainsString('PASS: 1 bank rule checked;', $output);
+        $this->assertStringContainsString('PASS: 4 finished statements checked;', $output);
+    }
+
+    public function test_the_fixtures_cases_of_the_formula(): void
+    {
+        $this->replayTheStory('rec-checking-aug');
+        $this->travelTo('2027-10-01 12:00:00');
+
+        foreach ($this->expected['formula_cases'] as $name => $case) {
+            DB::beginTransaction();
+            $typed = [];
+
+            foreach ($case['bank_lines'] as $date => $amount) {
+                $typed[] = ['date' => $date, 'amount_minor' => $amount, 'description' => 'FORMULA CASE', 'check_number' => null];
+            }
+
+            $bank = $typed === [] ? [] : app(BankImports::class)->type($this->accountId('1010'), $typed, new ImportTicks, md5($name))->import?->lines()->orderBy('id')->get()->all() ?? [];
+            $money = [];
+
+            foreach ($case['money_lines'] as $date => $amount) {
+                $money[] = $this->moneyLine($date, $amount);
+            }
+
+            $this->makeMatch(['reason' => $bank === [] ? 'A formula case' : null] + $this->matchForm($bank, $money), "case {$name}");
+            $statement = app(Reconciliations::class)->finish(['account_id' => $this->accountId('1010'), 'end_date' => $case['end_date'], 'closing_minor' => $case['bank']], md5("finish {$name}"));
+            $this->assertSame(
+                [$case['bank'], $case['books'], $case['outstanding_total'], $case['outstanding_count'], $case['straddling_total']],
+                [$statement->closing_minor, $statement->book_minor, $statement->outstanding_minor, $statement->outstanding_count, $statement->straddling_minor],
+                $name,
+            );
+            $this->assertSame($case['straddling_total'] === 0 ? 0 : 1, $statement->straddling_count, $name);
+            [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+            $this->assertSame(0, $exit, $output);
+            DB::rollBack();
+        }
+    }
+
+    /** @param array{account: string, end_date: string, closing: array{amount: int, owed: bool}} $form */
+    private function finish(array $form, string $key): Reconciliation
+    {
+        return app(Reconciliations::class)->finish([
+            'account_id' => $this->accountId($form['account']), 'end_date' => $form['end_date'], 'closing_minor' => BankBalance::stored($form['closing']['amount'], $form['closing']['owed']),
+        ], md5($key));
+    }
+
+    /** The rows as they were kept, the reports worked again now that the story is over, and the four balances of every day. */
+    private function assertTheStatementsAreTheFixtures(): void
+    {
+        $reading = app(StatementReading::class);
+        $this->assertSame(array_column($this->expected['reconciliations'], 'id', 'key'), $this->finished);
+
+        foreach ($this->expected['reconciliations'] as $says) {
+            $row = Reconciliation::query()->with('account')->findOrFail($says['id']);
+            $this->assertSame(
+                [$says['account'], $says['end_date'], $says['closing'], $says['books'], $says['outstanding_total'], $says['outstanding_count'], $says['straddling_total'], count($says['straddling']), $says['bank_lines'], $says['last_entry_id'], $says['done_on']],
+                [$row->account?->code, Dates::plain((string) $row->end_date), $row->closing_minor, $row->book_minor, $row->outstanding_minor, $row->outstanding_count, $row->straddling_minor, $row->straddling_count, $row->bank_line_count, $row->last_entry_id, $row->finished_at->format('Y-m-d')],
+                $says['key'],
+            );
+
+            $report = $reading->report($row);
+            $this->assertNotNull($report);
+            $this->assertSame([
+                'every_line_matched' => $says['every_line_matched'], 'start_balance' => $says['start_balance'], 'bank_lines' => $says['bank_lines'], 'bank_lines_total' => $says['bank_lines_total'], 'bank_balance' => $says['bank_balance'],
+                'balance_agrees' => $says['balance_agrees'], 'books' => $says['books'], 'outstanding' => $says['outstanding'], 'outstanding_total' => $says['outstanding_total'], 'straddling' => $says['straddling'],
+                'straddling_total' => $says['straddling_total'], 'recorded_since' => $says['recorded_since'],
+            ], [
+                'every_line_matched' => $report->unmatched() === [], 'start_balance' => $report->start->bank_minor, 'bank_lines' => $report->bankLineCount, 'bank_lines_total' => $report->comesTo - $report->start->bank_minor, 'bank_balance' => $report->comesTo,
+                'balance_agrees' => $report->difference() === 0, 'books' => $report->books, 'outstanding' => array_map(static fn (MoneyItem $item): array => [
+                    'entry' => $item->line?->entry->number, 'line_no' => $item->line?->line_no, 'date' => $item->date, 'memo' => $item->line?->entry->memo, 'amount' => $item->amountMinor,
+                ], $report->outstanding), 'outstanding_total' => $report->outstandingTotal(), 'straddling' => $report->straddling,
+                'straddling_total' => $report->straddlingTotal(), 'recorded_since' => $report->recordedSince,
+            ], $says['key']);
+            $this->assertTrue($report->addsUp() && $report->canBeFinished(), $says['key']);
+        }
+
+        // No statement need end on a day for its figures to be worked out: the fixture has them for every day.
+        $this->assertSame(['bank', 'books', 'outstanding', 'straddling'], $this->expected['bank_and_books_by_day']['columns']);
+
+        foreach ($this->expected['bank_and_books_by_day']['accounts'] as $code => $days) {
+            $start = app(BankStartReading::class)->standing($this->accountId((string) $code));
+            $this->assertNotNull($start);
+
+            foreach ($days as $date => $figures) {
+                if ($date > Dates::plain((string) $start->start_date)) {
+                    $on = $reading->upTo($start, $date, null);
+                    $this->assertSame($figures, [$on->comesTo, $on->books, $on->outstandingTotal(), $on->straddlingTotal()], "{$code} on {$date}");
+                }
+            }
+        }
     }
 
     /** What the plan's section L names for each bank line, by the numbers of its lines in the books. */
@@ -334,6 +445,9 @@ class BankMatchesFixtureTest extends TestCase
             $attempt['action'] === 'reverse_entry' => fn () => app(Reversal::class)->reverse(LedgerEntry::query()->where('number', $attempt['entry'])->sole(), $attempt['date']),
             // The fixture gives the line, the kind and the attempt; the rest of the form is any that would do.
             $attempt['action'] === 'record_from_line' => fn () => app(BankRecordings::class)->record($this->bankLine($attempt['record_from_line']['from_line']), RecordAs::from($attempt['record_from_line']['kind']), ['method' => 'check', 'lines' => [['account_id' => $this->accountId('6010'), 'amount_minor' => 85000, 'memo' => null]]], $attempt['record_from_line']['attempt']),
+            $attempt['action'] === 'reconcile' => fn () => $this->finish($attempt['reconcile'], $attempt['key']),
+            $attempt['action'] === 'repeat' && isset($this->finished[$attempt['of']]) => fn () => $this->finish($events[$attempt['of']], $attempt['of']),
+            $attempt['action'] === 'reconciliation_undo' => fn () => app(Reconciliations::class)->undo($this->finished[$attempt['reconciliation_undo']['reconciliation']], $attempt['reconciliation_undo']['reason']),
             $attempt['action'] === 'repeat' && isset($events[$attempt['of']]['from_line']) => fn () => $this->recordFromTheLine($events[$attempt['of']]),
             default => null,
         };
@@ -355,6 +469,13 @@ class BankMatchesFixtureTest extends TestCase
 
         if ($attempt['key'] === 'deposit-form-twice') {
             $this->assertSame($this->replayedDeposits[$attempt['of']], $write()->getAttribute('id'));
+            $this->assertSame($before, $this->digestOfTheBank());
+
+            return;
+        }
+
+        if ($attempt['key'] === 'reconcile-form-twice') {
+            $this->assertSame($this->finished[$attempt['of']], $write()->getAttribute('id'));
             $this->assertSame($before, $this->digestOfTheBank());
 
             return;

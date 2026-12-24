@@ -458,11 +458,12 @@ final class BankImports
     /** @return list<Refusal> why the import cannot be taken off, none when it can */
     private function whyItStays(BankImport $import): array
     {
-        $through = $this->reading->reconciledThrough($import->account_id);
         $start = $this->starts->standing($import->account_id);
+        $first = $import->lines()->when($start !== null, static fn ($query) => $query->where('line_date', '>', $start?->start_date))->min('line_date');
+        $through = $first === null ? null : $this->reading->reconciledOn($import->account_id, Dates::plain((string) $first));
 
         // A finished statement holds the lines after the start. Its matches are locked, so "take the match off" would mislead.
-        if ($through !== null && $import->lines()->where('line_date', '<=', $through)->when($start !== null, static fn ($query) => $query->where('line_date', '>', $start?->start_date))->exists()) {
+        if ($through !== null) {
             return [Refusal::of(Reasons::IMPORT_RECONCILED, sprintf('Lines of this import are on the statement reconciled through %s. Undo that statement first.', Dates::words($through)))];
         }
 

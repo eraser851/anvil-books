@@ -16,7 +16,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 /**
  * The bank's lines of an account as they count now, and what a new line is to
  * them (the bank import plan's section D; R4, R6 and R9), asked in one place
- * by the import, and later by matching and the statements.
+ * by the import, matching and the statements; and which finished statement
+ * holds a day or a match.
  *
  * A line stands while its import does, and a file is sorted against every line
  * that stands. Fewer of them count: a start taken off and a later one given
@@ -87,23 +88,34 @@ final class BankLineReading
     /** The end date of the account's last finished statement that stands, or null. */
     public function reconciledThrough(int $accountId, bool $locked = false): ?string
     {
-        return self::lastEnd(Reconciliation::query()->where('account_id', $accountId), $locked);
+        $ends = self::ends(Reconciliation::query()->where('account_id', $accountId), $locked);
+
+        return $ends === [] ? null : max($ends);
     }
 
     /**
-     * The end date of the latest finished statement that a match of lines in the books alone is locked with, or null
-     * (R13a): one that stands, ends on or after the last of the match's lines, and was finished when the match was made
+     * The end date of the finished statement that a day is on, or null when it is on none: the first of the account's
+     * that ends on or after it. Later ones begin where that one ends.
+     */
+    public function reconciledOn(int $accountId, string $date, bool $locked = false): ?string
+    {
+        return self::firstEnd(Reconciliation::query()->where('account_id', $accountId)->where('end_date', '>=', $date), $locked);
+    }
+
+    /**
+     * The end date of the finished statement that a match of lines in the books alone is locked with, or null (R13a):
+     * the first that stands, ends on or after the last of the match's lines, and was finished when the match was made
      * already, by the last match id it keeps.
      */
     public function reconciledOver(int $accountId, string $lastLine, int $matchId, bool $locked = false): ?string
     {
-        return self::lastEnd(Reconciliation::query()->where('account_id', $accountId)->where('end_date', '>=', $lastLine)->where('last_match_id', '>=', $matchId), $locked);
+        return self::firstEnd(Reconciliation::query()->where('account_id', $accountId)->where('end_date', '>=', $lastLine)->where('last_match_id', '>=', $matchId), $locked);
     }
 
     /**
-     * The end date of the finished statement that holds a match that stands, or null when none does (T17): one of its
-     * bank lines is dated by the last statement's end; or, for lines in the books alone, reconciledOver(). It reads the
-     * finished statements and nothing else of a reconciliation's.
+     * The end date of the finished statement that holds a match that stands, or null when none does (T17): the one the
+     * first of its bank lines is on; or, for lines in the books alone, reconciledOver(). It reads the finished statements
+     * and nothing else of a reconciliation's.
      */
     public function reconciledWith(BankMatch $match, bool $locked = false): ?string
     {
@@ -114,9 +126,8 @@ final class BankLineReading
 
         if ($bank !== []) {
             $first = $lock(BankLine::query()->whereIn('id', $bank)->orderBy('line_date')->orderBy('id'))->value('line_date');
-            $through = $this->reconciledThrough($match->account_id, $locked);
 
-            return $through !== null && Dates::plain((string) $first) <= $through ? $through : null;
+            return $this->reconciledOn($match->account_id, Dates::plain((string) $first), $locked);
         }
 
         // Lines in the books alone have no bank line's date to go by (R13a).
@@ -126,18 +137,30 @@ final class BankLineReading
     }
 
     /** @param Builder<Reconciliation> $statements */
-    private static function lastEnd(Builder $statements, bool $locked): ?string
+    private static function firstEnd(Builder $statements, bool $locked): ?string
+    {
+        $ends = self::ends($statements, $locked);
+
+        return $ends === [] ? null : min($ends);
+    }
+
+    /**
+     * The end dates of those of the statements that were not undone.
+     *
+     * @param  Builder<Reconciliation>  $statements
+     * @return array<int, string>
+     */
+    private static function ends(Builder $statements, bool $locked): array
     {
         if ($locked) {
             $ends = $statements->orderBy('id')->sharedLock()->pluck('end_date', 'id')->all();
             $undone = $ends === [] ? [] : ReconciliationUndo::query()->whereIn('reconciliation_id', array_keys($ends))->orderBy('id')->sharedLock()->pluck('reconciliation_id')->all();
             $ends = array_diff_key($ends, array_flip($undone));
-            $end = $ends === [] ? null : max($ends);
         } else {
-            $end = $statements->whereDoesntHave('undo')->max('end_date');
+            $ends = $statements->whereDoesntHave('undo')->pluck('end_date', 'id')->all();
         }
 
-        return $end === null ? null : substr((string) $end, 0, 10);
+        return array_map(static fn (mixed $end): string => Dates::plain((string) $end), $ends);
     }
 
     /**
