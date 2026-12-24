@@ -2,11 +2,12 @@
 
 {{--
     Bank (BankController@index; mockups/books-0.9, bank-none, bank and bank-all-matched): each bank and
-    card account. "Not paid in yet" (undeposited funds) joins it with the deposits' pages, at the seam below.
+    card account, and what waits to be paid in.
       rows     App\Banking\AccountsAtTheBank::all()
       started  those of them with a bank start
       today    the books' day
       books    every account's balance in the books today, by its id
+      funds    the undeposited funds account, or null; waiting, balance: what waits in it, and its balance today
 --}}
 
 @use('App\Http\Banking\BankPages')
@@ -98,7 +99,9 @@
             </section>
         @endif
 
-        {{-- Part C of the screens: "Not paid in yet", the payments waiting in undeposited funds, stands here. --}}
+        @if ($funds !== null && ($started !== [] || $waiting !== []))
+            @include('bank.partials.waiting')
+        @endif
 
         <p class="sign-rule">@if ($started !== [])A card's balance is shown as its statement prints it: "owed" is what you owe the card company. @endif Anvil Books reads files you choose and lines you type. It has no connection to a bank, and nothing here leaves this install.</p>
     </div>

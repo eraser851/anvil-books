@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Books;
 
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
+use App\Http\Banking\AccountStanding;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Ledger\Balances;
@@ -202,6 +203,7 @@ class AccountsController extends Controller
             'problems' => $problems,
             'used' => $used,
             'activity' => $activity,
+            'standing' => app(AccountStanding::class)->of($account),
         ], $code);
     }
 

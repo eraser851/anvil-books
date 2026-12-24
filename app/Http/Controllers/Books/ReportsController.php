@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Books;
 
 use Anvil\Core\Clock;
 use Anvil\Platform\SettingsStore;
+use App\Http\Banking\AccountStanding;
 use App\Http\Books\Choices;
 use App\Http\Controllers\Controller;
 use App\Ledger\Dates;
@@ -66,7 +67,7 @@ class ReportsController extends Controller
             return JournalController::csv($report->csv(), "general-ledger-{$account?->code}-{$from}-to-{$to}.csv");
         }
 
-        return $this->page('ledger', ['report' => $report, 'account' => $account, 'accounts' => Choices::allAccounts(), 'from' => $from, 'to' => $to]);
+        return $this->page('ledger', ['report' => $report, 'account' => $account, 'accounts' => Choices::allAccounts(), 'from' => $from, 'to' => $to, 'standing' => app(AccountStanding::class)->of($account)]);
     }
 
     public function balanceSheet(Request $request, BalanceSheet $reports): Response

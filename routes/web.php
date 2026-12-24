@@ -3,10 +3,13 @@
 use App\Http\Controllers\Banking\AccountLinesController;
 use App\Http\Controllers\Banking\BankController;
 use App\Http\Controllers\Banking\BankStartsController;
+use App\Http\Controllers\Banking\DepositsController;
 use App\Http\Controllers\Banking\FileNumberController;
+use App\Http\Controllers\Banking\FinishedStatementsController;
 use App\Http\Controllers\Banking\ImportFileController;
 use App\Http\Controllers\Banking\ImportsController;
 use App\Http\Controllers\Banking\MatchesController;
+use App\Http\Controllers\Banking\ReconcileController;
 use App\Http\Controllers\Banking\RecordingsController;
 use App\Http\Controllers\Banking\ReturnsController;
 use App\Http\Controllers\Banking\RuledLinesController;
@@ -275,13 +278,17 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // Bank (the bank import plan; the approved 0.9 mockups): the accounts, a bank start, a statement file from choosing it to
-    // what came in, the imports, a typed line, and an account's lines: matching them, recording what they are, and the rules that suggest it. Reading asks view-books; every form and change asks reconcile-bank.
+    // what came in, the imports, a typed line, an account's lines (matching them, recording what they are, and the rules that suggest it), the deposits, and agreeing a statement. Reading asks view-books; every form and change asks reconcile-bank.
     Route::middleware('can:view-books')->group(function (): void {
         Route::get('/bank', [BankController::class, 'index'])->name('bank');
         Route::get('/bank/accounts/{account}', [AccountLinesController::class, 'toMatch'])->name('bank.account')->whereNumber('account');
         Route::get('/bank/accounts/{account}/matched', [AccountLinesController::class, 'matched'])->name('bank.account.matched')->whereNumber('account');
         Route::get('/bank/accounts/{account}/lines', [AccountLinesController::class, 'all'])->name('bank.account.lines')->whereNumber('account');
         Route::get('/bank/starts/{start}', [BankStartsController::class, 'show'])->name('bank.starts.show')->whereNumber('start');
+        Route::get('/bank/deposits', [DepositsController::class, 'index'])->name('bank.deposits');
+        Route::get('/bank/deposits/{deposit}', [DepositsController::class, 'show'])->name('bank.deposits.show')->whereNumber('deposit');
+        Route::get('/bank/undeposited', [DepositsController::class, 'undeposited'])->name('bank.undeposited');
+        Route::get('/bank/statements/{statement}', [FinishedStatementsController::class, 'show'])->name('bank.statements.show')->whereNumber('statement');
         Route::get('/bank/matches/{match}', [MatchesController::class, 'show'])->name('bank.matches.show')->whereNumber('match');
         Route::get('/bank/rules', [RulesController::class, 'index'])->name('bank.rules');
         Route::get('/bank/imports', [ImportsController::class, 'index'])->name('bank.imports');
@@ -315,6 +322,14 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/bank/accounts/{account}/record', [RuledLinesController::class, 'store'])->name('bank.record-each.store')->whereNumber('account');
         Route::get('/bank/lines/{line}/returned', [ReturnsController::class, 'pick'])->name('bank.returned')->whereNumber('line');
         Route::post('/bank/lines/{line}/returned', [ReturnsController::class, 'store'])->name('bank.returned.store')->whereNumber('line');
+        Route::get('/bank/deposits/new', [DepositsController::class, 'create'])->name('bank.deposits.create');
+        Route::post('/bank/deposits/new', [DepositsController::class, 'store'])->name('bank.deposits.store');
+        Route::get('/bank/deposits/{deposit}/void', [DepositsController::class, 'voidForm'])->name('bank.deposits.void')->whereNumber('deposit');
+        Route::post('/bank/deposits/{deposit}/void', [DepositsController::class, 'void'])->name('bank.deposits.void.store')->whereNumber('deposit');
+        Route::get('/bank/accounts/{account}/reconcile', [ReconcileController::class, 'show'])->name('bank.reconcile')->whereNumber('account');
+        Route::post('/bank/accounts/{account}/reconcile', [ReconcileController::class, 'store'])->name('bank.reconcile.store')->whereNumber('account');
+        Route::get('/bank/statements/{statement}/undo', [FinishedStatementsController::class, 'undoForm'])->name('bank.statements.undo')->whereNumber('statement');
+        Route::post('/bank/statements/{statement}/undo', [FinishedStatementsController::class, 'undo'])->name('bank.statements.undo.store')->whereNumber('statement');
         Route::get('/bank/rules/new', [RulesController::class, 'create'])->name('bank.rules.create');
         Route::post('/bank/rules/new', [RulesController::class, 'store'])->name('bank.rules.store');
         Route::post('/bank/rules/order', [RulesController::class, 'reorder'])->name('bank.rules.reorder');

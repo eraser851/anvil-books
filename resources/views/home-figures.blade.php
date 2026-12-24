@@ -14,6 +14,7 @@
       backupReminder for the owner, while backups need something
       sales          App\Invoicing\SalesHome::on(today) once invoicing is in use, or null
       issued         whether any invoice has been issued (carried-in ones aside)
+      bankPanel, waitingLong  for bank.partials.home
       moneyOut       App\Expenses\MoneyOut::on(today) once an expense is recorded, or null
       card           the business's one card account and what it is owed, or null when it has none or several
 --}}
@@ -99,6 +100,8 @@
             </div>
             @endif
         </div>
+
+        @include('bank.partials.home')
 
         @if ($sales !== null && ! $issued)
             <section class="panel empty-state" aria-label="No invoices yet">

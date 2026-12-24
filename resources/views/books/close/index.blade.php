@@ -9,6 +9,7 @@
       startMonth     the fiscal year's first month
       thisYear       the fiscal year of today
       closedYear     the year the lock date ends, or null
+      reconciled, before  for books.close.bank
 --}}
 
 @use('Anvil\Core\Clock')
@@ -46,6 +47,7 @@
                 </section>
             </div>
         @endcan
+        @include('books.close.bank')
         <section class="panel" aria-labelledby="closes">
             <div class="panel-heading"><div><p class="eyebrow">History</p><h2 id="closes">Every close and reopen</h2></div></div>
             <table class="amount-table rtable">

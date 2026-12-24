@@ -7,6 +7,7 @@ use App\Banking\AccountLines;
 use App\Banking\AccountsAtTheBank;
 use App\Banking\BankLineReading;
 use App\Banking\BankStartReading;
+use App\Banking\StatementReading;
 use App\Expenses\ExpenseAccounts;
 use App\Http\Banking\BankPages;
 use App\Http\Banking\ToMatch;
@@ -120,7 +121,7 @@ class AccountLinesController extends Controller
             'start' => $start,
             'toMatchCount' => $this->accounts->toMatch($start)->count(),
             'balance' => $this->accounts->lastBalance($start),
-            'reconciledThrough' => $this->reading->reconciledThrough($account->id),
+            'latest' => app(StatementReading::class)->latest($account->id),
             ...$data,
         ], $code);
     }

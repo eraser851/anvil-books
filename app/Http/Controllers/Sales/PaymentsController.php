@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Sales;
 
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
+use App\Banking\UndepositedFunds;
 use App\Http\Banking\AtTheBank;
+use App\Http\Books\Choices;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Http\Sales\SalesChoices;
@@ -142,7 +144,7 @@ class PaymentsController extends Controller
             if (in_array(Reasons::DATE_INVALID, $refused->reasons(), true)) {
                 $contact = ctype_digit($form['customer']) ? Contact::query()->find((int) $form['customer']) : null;
                 $forms = app(SettlementForms::class);
-                $refusals = [...$forms->customer($contact), ...$refusals, ...$forms->money($amount ?? 0, ctype_digit($form['account']) ? (int) $form['account'] : null, $form['method'], SettlementForms::text($form['reference']), SettlementForms::text($form['memo']))];
+                $refusals = [...$forms->customer($contact), ...$refusals, ...$forms->money($amount ?? 0, ctype_digit($form['account']) ? (int) $form['account'] : null, $form['method'], SettlementForms::text($form['reference']), SettlementForms::text($form['memo']), mayWait: true)];
             }
 
             self::refused($this->payments, $refusals, $rows, $form, $problems);
@@ -316,6 +318,23 @@ class PaymentsController extends Controller
         }
     }
 
+    /**
+     * Where a payment can go: what CustomerPayments takes, and no more. The bank accounts, and undeposited funds for
+     * money to be paid in later. An account sent that is neither stays in the list, to be refused where it was chosen.
+     *
+     * @return list<array{label: string, options: list<array{0: int, 1: string}>}>
+     */
+    private static function receivedInto(string $chosen): array
+    {
+        $funds = app(UndepositedFunds::class)->account();
+        $named = ctype_digit($chosen) && (int) $chosen !== $funds?->id ? (int) $chosen : null;
+
+        return array_values(array_filter([
+            ['label' => 'Bank accounts', 'options' => Settling::bankAccounts($named)],
+            $funds === null ? null : ['label' => 'Not paid in yet', 'options' => [[$funds->id, Choices::accountLabel($funds)]]],
+        ]));
+    }
+
     /** @param array{customer: string, date: string, amount: string, method: string, reference: string, account: string, memo: string, rows: array<int, string>, keep: bool, key: string} $form */
     private function page(array $form, Problems $problems, int $code = 200): Response
     {
@@ -339,7 +358,7 @@ class PaymentsController extends Controller
             'applied' => $applied,
             'left' => $amount === null ? null : $amount - $applied,
             'customers' => SalesChoices::customers($contact === null ? [] : [$contact->id]),
-            'accounts' => Settling::bankAccounts(ctype_digit($form['account']) ? (int) $form['account'] : null),
+            'accounts' => self::receivedInto($form['account']),
             'closedThrough' => $this->lock->closedThrough(),
         ], $code);
     }

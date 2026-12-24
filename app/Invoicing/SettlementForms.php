@@ -190,7 +190,7 @@ final class SettlementForms
         $account = $accountId === null ? null : LedgerAccount::query()->find($accountId);
 
         if (($account === null || $account->subtype !== 'bank' || $account->retired_at !== null) && ! ($mayWait && self::isUndepositedFunds($account))) {
-            $refusals[] = Refusal::of(Reasons::ACCOUNT_NOT_BANK);
+            $refusals[] = Refusal::of(Reasons::ACCOUNT_NOT_BANK, $mayWait ? 'Choose a bank account or a cash box kept as one, or undeposited funds for money you will pay in later.' : null);
         }
 
         if (! in_array($method, CustomerPayment::METHODS, true)) {

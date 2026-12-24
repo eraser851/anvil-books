@@ -41,9 +41,9 @@ class BankStartPagesTest extends TestCase
         $rows = $this->tableRows($page, 'none started');
         $this->assertSame(['1010 Checking', 'Not started'], array_slice($rows[0], 0, 2));
         $this->assertStringEndsWith(' owed', $rows[count($rows) - 1][2], 'a card\'s balance is what is owed');
-        // Only the tabs whose pages are built.
+        // The four tabs, in the mockups' order.
         preg_match('~<nav class="subnav bank-tabs".*?</nav>~s', $page, $tabs);
-        $this->assertSame('Accounts Imports Rules', trim((string) preg_replace('/\s+/', ' ', strip_tags($tabs[0]))));
+        $this->assertSame('Accounts Deposits Imports Rules', trim((string) preg_replace('/\s+/', ' ', strip_tags($tabs[0]))));
 
         $this->giveStart($this->startForm());
         $this->bankLines([['2027-05-03', -85000, 'CHECK 1205', '1205'], ['2027-05-04', -750, 'PARKING']]);

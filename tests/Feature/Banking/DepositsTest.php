@@ -169,7 +169,7 @@ class DepositsTest extends TestCase
         $this->assertSame([null, []], [$read['void'], $read['returned']]);
 
         $described = app(EntrySources::class)->describe([$entry])[$entry->id];
-        $this->assertSame(['', 'Deposit 1', null], [$described['before'], $described['name'], $described['url']]);
+        $this->assertSame(['', 'Deposit 1', route('bank.deposits.show', $deposit)], [$described['before'], $described['name'], $described['url']]);
         $this->assertStringContainsString('PASS: 1 deposit and 0 returned payments checked; each agrees with its entry line for line, and no payment is in two deposits.', $this->assertTheBooksHold());
     }
 

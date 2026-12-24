@@ -8,6 +8,7 @@
       monthEnd        the last month end before today
       owedAtMonthEnd  what was owed then (Money)
       lastPaid        App\Models\Transfer, or null
+      standing        App\Http\Banking\AccountStanding::of(), or null
       ledger          the general ledger's lines for the dates shown, or null when they can't be read
       before          the day before the dates shown
       from, to        the dates shown (as typed, when they can't be read)
@@ -41,6 +42,7 @@
                 <div role="listitem"><p>{{ Icon::svg('check', 'stat-icon') }}Last paid</p><strong class="word"><time datetime="{{ $paidOn }}">{{ Figures::words($paidOn) }}</time></strong><span class="stat-note"><a href="{{ route('expenses.transfers.show', $lastPaid) }}">{{ $lastPaid->label() }}</a>, {{ Settling::words($lastPaid->amount_minor) }}</span></div>
             @endif
         </div>
+        @include('bank.partials.standing')
 
         @can('record-expenses')
             @if (! $card->isRetired())

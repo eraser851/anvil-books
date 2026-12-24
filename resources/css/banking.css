@@ -17,6 +17,10 @@
  *   .money-lines      a table whose rows are one line of money: on a phone the date and the amount share a row
  *   .count-list       the counts, in words, above the groups of the check page
  *   .short-table      a small table of figures
+ *   .owed-in          a card's balance with "owed" beside the box
+ *   .from-file        a file's own balance, beside the box it is compared with
+ *   .day-table        each day's balance here and in the bank's file; .first-off marks the first day apart
+ *   .wide-rows        sums whose rows are sentences, with a note under each (.fig-note)
  *   .old-item         one item older than the books, on the bank start's form
  */
 
@@ -580,9 +584,67 @@
     }
   }
 
+  /* ===== Agreeing a statement ===== */
+  .app-shell .owed-in {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .app-shell .owed-in input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .app-shell .from-file {
+    display: grid;
+    gap: 2px;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+  }
+
+  .app-shell .from-file strong {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-shell .day-table caption {
+    padding-bottom: 8px;
+    text-align: left;
+  }
+
+  .app-shell .day-table tr.first-off > * {
+    background: var(--fig-tint-off);
+  }
+
+  .app-shell .doc-totals.wide-rows {
+    max-width: 34rem;
+    margin-left: 0;
+  }
+
+  .app-shell .figure-rows .fig-note {
+    display: block;
+    color: var(--look-muted-strong);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .app-shell .bank .statement h3 {
+    margin: 26px 0 8px;
+  }
+
   /* ===== The space between the parts of a panel ===== */
+  .app-shell .figure-rows + .facts-note {
+    margin-top: 14px;
+  }
+
   .app-shell .bank .facts-note {
     margin: 10px 0 0;
+  }
+
+  .app-shell .bank .choice.facts-note .help {
+    display: block;
+    margin-top: 2px;
   }
 
   .app-shell .bank .form-actions + .help {
@@ -594,6 +656,11 @@
     overflow-wrap: anywhere;
   }
 
+  .app-shell .bank .help + .exp-lines {
+    margin-top: 8px;
+  }
+
+  .app-shell .bank .amount-table + .amount-table,
   .app-shell .bank .defs + table,
   .app-shell .bank .panel > .notice + *,
   .app-shell .bank .panel > .match-list + .form-actions,
@@ -608,5 +675,28 @@
       padding-inline: 8px;
       font-size: 0.9375rem;
     }
+  }
+}
+
+/* A finished statement's report on paper: the sums keep their notes under their words, and its parts stand apart. */
+@media print {
+  .app-shell .bank .fig-note,
+  .app-shell .bank .m-sub {
+    display: block;
+    font-size: 9pt;
+  }
+
+  .app-shell .bank .figure-rows > .total-fig {
+    border-top: 1pt solid var(--ink);
+    font-weight: 700;
+  }
+
+  .app-shell .bank .statement h3 {
+    margin: 10pt 0 2pt;
+  }
+
+  .app-shell .bank .statement .sign-rule {
+    margin: 8pt 0 0;
+    font-size: 9pt;
   }
 }

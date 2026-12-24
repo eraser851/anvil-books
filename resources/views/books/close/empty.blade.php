@@ -19,5 +19,6 @@
         @can('close-books')
             @include('books.close.month-form', ['id' => 'close-first-through'])
         @endcan
+        @include('books.close.bank')
     </div>
 @endsection

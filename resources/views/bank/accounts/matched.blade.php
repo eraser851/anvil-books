@@ -7,7 +7,7 @@
       inTheBooks  what each row's match has in the books, by its place (BankPages::inTheBooksOfEach())
       names      people's names by id
       recorders  the names of everyone who made a match that stands
-      account, start, toMatchCount, balance, reconciledThrough
+      account, start, toMatchCount, balance, latest
 --}}
 
 @use('Anvil\Core\Clock')

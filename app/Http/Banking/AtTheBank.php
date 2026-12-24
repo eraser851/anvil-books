@@ -9,6 +9,7 @@ use App\Banking\LineAtStart;
 use App\Banking\PaymentsInDeposits;
 use App\Expenses\ExpenseAccounts;
 use App\Http\Books\Figures;
+use App\Invoicing\SettlementForms;
 use App\Ledger\Dates;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
@@ -17,6 +18,7 @@ use App\Models\BankMatchLine;
 use App\Models\CustomerPayment;
 use App\Models\Deposit;
 use App\Models\DocumentVoid;
+use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
 
@@ -108,9 +110,9 @@ final class AtTheBank
     }
 
     /**
-     * The deposit a payment was paid in with, and the bank's line that took it back.
+     * Whether a payment still waits in undeposited funds, the deposit it was paid in with, and the bank's line that took it back.
      *
-     * @return array{paidInWith: array{name: string, entry: int, bank: list<Fact>}|null, returned: array{date: string, url: string, name: string|null, entry: LedgerEntry|null}|null}
+     * @return array{waits: bool, paidInWith: array{name: string, url: string, bank: list<Fact>}|null, returned: array{date: string, url: string, name: string|null, deposit: string|null, entry: LedgerEntry|null}|null}
      */
     public function ofPayment(CustomerPayment $payment, ?DocumentVoid $void): array
     {
@@ -121,8 +123,9 @@ final class AtTheBank
             ->where('document_type', $return === null ? 'void' : Deposit::DOCUMENT_TYPE)->where('document_id', $return->id ?? $void->id)->first();
 
         return [
-            'paidInWith' => $deposit === null ? null : ['name' => $deposit->label(), 'entry' => $deposit->entry_id, 'bank' => $this->of($deposit->entry_id)],
-            'returned' => $match === null || $void === null ? null : ['date' => Dates::plain((string) $void->void_date), 'url' => route('bank.matches.show', $match), 'name' => $return?->label(), 'entry' => $return?->entry],
+            'waits' => $void === null && $deposit === null && SettlementForms::isUndepositedFunds(LedgerAccount::query()->find($payment->account_id)),
+            'paidInWith' => $deposit === null ? null : ['name' => $deposit->label(), 'url' => route('bank.deposits.show', $deposit), 'bank' => $this->of($deposit->entry_id)],
+            'returned' => $match === null || $void === null ? null : ['date' => Dates::plain((string) $void->void_date), 'url' => route('bank.matches.show', $match), 'name' => $return?->label(), 'deposit' => $return === null ? null : route('bank.deposits.show', $return), 'entry' => $return?->entry],
         ];
     }
 

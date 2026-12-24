@@ -6,7 +6,7 @@
     its receipt, and its void.
       payment       App\Models\CustomerPayment
       contact       App\Models\Contact, or null
-      account       the bank account it went into, or null
+      account       the account it was received into, or null
       entry         its entry (id, number), or null; reversal: its void's entry, or null
       void          App\Models\DocumentVoid, or null
       rows          date, name, url, what, amount_minor: what it paid, oldest first
@@ -14,7 +14,7 @@
       applied       what it has paid on invoices, on the date; refunded: refunded from it
       left          what is left of it as credit, on the date
       voidRefusals  why it can't be voided on the date (empty when it can)
-      atTheBank     what the bank has of it (App\Http\Banking\AtTheBank::of()); paidInWith, returned: its deposit, and the bank's line that took it back, or null
+      atTheBank     what the bank has of it (App\Http\Banking\AtTheBank::of()); waits: whether it is still to be paid in; paidInWith, returned: its deposit, and the bank's line that took it back, or null
       news          what was just recorded (invoicing.partials.news), or null
 --}}
 
@@ -65,8 +65,9 @@
                 @if ($account !== null)<div><dt>Into</dt><dd>{{ $account->code }} {{ $account->name }}</dd></div>@endif
                 @if ($entry !== null)<div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry->id) }}">{{ $entry->number }}</a></dd></div>@endif
                 @include('bank.partials.at-the-bank')
-                @if ($paidInWith !== null)<div><dt>Paid in with</dt><dd><a class="entry-no" href="{{ route('journal.entry', $paidInWith['entry']) }}">{{ $paidInWith['name'] }}</a>@foreach ($paidInWith['bank'] as $fact), {{ lcfirst($fact['term']) }}: @include('bank.partials.at-the-bank-words')@endforeach</dd></div>@endif
-                @if ($returned !== null)<div><dt>Returned by the bank</dt><dd><a href="{{ $returned['url'] }}"><time datetime="{{ $returned['date'] }}">{{ Figures::words($returned['date']) }}</time></a>@if ($returned['name'] !== null), with {{ $returned['name'] }}@endif @if ($returned['entry'] !== null)(<a class="entry-no" href="{{ route('journal.entry', $returned['entry']) }}">{{ $returned['entry']->number }}</a>)@endif</dd></div>@endif
+                @if ($waits)<div><dt>Paid in</dt><dd>Not yet. It waits in <a href="{{ route('bank.undeposited') }}">undeposited funds</a></dd></div>@endif
+                @if ($paidInWith !== null)<div><dt>Paid in with</dt><dd><a class="entry-no" href="{{ $paidInWith['url'] }}">{{ $paidInWith['name'] }}</a>@foreach ($paidInWith['bank'] as $fact), {{ lcfirst($fact['term']) }}: @include('bank.partials.at-the-bank-words')@endforeach</dd></div>@endif
+                @if ($returned !== null)<div><dt>Returned by the bank</dt><dd><a href="{{ $returned['url'] }}"><time datetime="{{ $returned['date'] }}">{{ Figures::words($returned['date']) }}</time></a>@if ($returned['name'] !== null), with <a class="entry-no" href="{{ $returned['deposit'] }}">{{ $returned['name'] }}</a>@endif @if ($returned['entry'] !== null)(<a class="entry-no" href="{{ route('journal.entry', $returned['entry']) }}">{{ $returned['entry']->number }}</a>)@endif</dd></div>@endif
                 @if ($payment->memo !== null && $payment->memo !== '')<div><dt>Memo</dt><dd>{{ $payment->memo }}</dd></div>@endif
             </dl>
             @if ($rows === [])

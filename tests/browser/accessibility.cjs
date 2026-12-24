@@ -853,10 +853,11 @@ async function expensesWorker(w, ids) {
 /**
  * Bank on the bank fixture (tests/Support/LarkspurBank): a fourth throwaway app, its servers
  * holding the clock on September 1, 2027, the day the fixture's August statements were agreed.
- * tests/browser/helper.php replay-bank takes it through five stages, the workers waiting for
+ * tests/browser/helper.php replay-bank takes it through six stages, the workers waiting for
  * each other between them: no account started; August's files in, with lines still to match;
  * every account reconciled; one line typed after that, so that a file can hold all five
- * groups of the check page; and lines for each thing that can be suggested beside one, with rules.
+ * groups of the check page; lines for each thing that can be suggested beside one, with rules; and
+ * deposits and statements in each state their pages can be in.
  * Nothing is imported here, but three things are kept as a person goes: what each worker records
  * from a line of its own, taken off again before the next look (the last state);
  * the card's and the checking account's number once its question is answered (so that question is
@@ -914,7 +915,20 @@ async function bankWorker(w, bankApp, sync) {
   await each(w, name('start an account, an old item refused'), cells, async (pg) => { await start(pg, '1010', 'Add an old item'); return submit(pg, 'Start 1010', { bank: '', 'old[0][number]': '988' }); });
   await each(w, name('start a card'), cells, at(`/bank/accounts/${account('2010')}/start`));
 
+  await each(w, name('deposits, no start yet'), cells, at('/bank/deposits'));
+  await each(w, name('nothing waits to be paid in'), cells, at('/bank/undeposited'));
+  await each(w, name('new deposit, no payment waits'), cells, at('/bank/deposits/new'));
+  await each(w, name('home, no account started'), cells, at('/'));
+
   await stage('imported');
+  const agree = (code, closing, more = '') => `/bank/accounts/${account(code)}/reconcile?end=2027-08-31&closing=${closing}${more}`;
+  await each(w, name('reconcile, the first statement'), cells, at(`/bank/accounts/${account('1010')}/reconcile`));
+  await each(w, name('reconcile a card'), cells, at(`/bank/accounts/${account('2010')}/reconcile`));
+  await each(w, name('reconcile, refused'), cells, at(`/bank/accounts/${account('1010')}/reconcile?end=2027-07-31&closing=lots`));
+  await each(w, name('reconcile, lines to match'), cells, at(agree('1010', '3746.71')));
+  await each(w, name('reconcile, lines to match and the sum off'), cells, at(agree('1010', '3739.21')));
+  await each(w, name('home, lines to match'), cells, at('/'));
+  await each(w, name('close the books, nothing reconciled'), cells, at('/close'));
   await each(w, name('the accounts, lines to match'), cells, at('/bank'));
   await each(w, name('an account, to match'), cells, at(`/bank/accounts/${account('1010')}`));
   const matchOf = (type) => ids.matches.find((m) => m.document_type === type) || ids.matches.find((m) => m.made === type);
@@ -967,6 +981,18 @@ async function bankWorker(w, bankApp, sync) {
   await each(w, name('a file, nothing new'), cells, async (pg) => checkPage(pg, '1010', 'checking-aug-a.csv'));
 
   await stage('reconciled');
+  await each(w, name('home, everything matched'), cells, at('/'));
+  await each(w, name('close the books, reconciled'), cells, at('/close'));
+  await each(w, name('a report'), cells, at(`/bank/statements/${ids.statements['1010']}`));
+  await each(w, name('a card\'s report'), cells, at(`/bank/statements/${ids.statements['2010']}`));
+  await each(w, name('reconcile, a statement before'), cells, at(`/bank/accounts/${account('1010')}/reconcile`));
+  await each(w, name('undo a statement'), cells, at(`/bank/statements/${ids.statements['1010']}/undo`));
+  await each(w, name('undo a statement, no reason'), cells, async (pg) => { await go(pg, `/bank/statements/${ids.statements['1010']}/undo`); return submit(pg, 'Undo the statement'); });
+  await each(w, name('checking\'s general ledger'), cells, at(`/reports/general-ledger?account=${account('1010')}&from=2027-08-01&to=2027-08-31`));
+  await each(w, name('checking\'s details'), cells, at(`/accounts/${account('1010')}`));
+  await each(w, name('the card\'s own page'), cells, at(`/accounts/${account('2010')}/card`));
+  await each(w, name('a deposit, on a reconciled statement'), cells, at(`/bank/deposits/${ids.deposits[0]}`));
+  await each(w, name('void a deposit, refused'), cells, at(`/bank/deposits/${ids.deposits[0]}/void`));
   await each(w, name('the accounts, everything matched'), cells, at('/bank'));
   await each(w, name('an account, nothing to match'), cells, at(`/bank/accounts/${account('1010')}`));
   await each(w, name('the card, all lines'), cells, at(`/bank/accounts/${account('2010')}/lines`));
@@ -1027,6 +1053,35 @@ async function bankWorker(w, bankApp, sync) {
     await submit(pg, 'Record and match', { 'lines[1][account]': account('6050') });
     return submit(pg, 'Record');
   });
+
+  await stage('waiting');
+  // The stage recorded its three last: one that can be voided, one that is void, and the return of a payment of the first.
+  const [first] = ids.deposits;
+  const [open, isVoid, returned] = ids.deposits.slice(-3);
+  await each(w, name('deposits'), cells, at('/bank/deposits'));
+  await each(w, name('payments waiting to be paid in'), cells, at('/bank/undeposited'));
+  await each(w, name('the accounts, payments waiting'), cells, at('/bank'));
+  await each(w, name('home, payments waiting too long'), cells, at('/'));
+  await each(w, name('new deposit'), cells, at('/bank/deposits/new'));
+  const withFee = async (pg, button, fields = {}) => { await go(pg, '/bank/deposits/new'); return submit(pg, button, { 'lines[1][account]': account('6040'), 'lines[1][amount]': '-3.00', 'lines[1][memo]': 'Kept back by the bank', ...fields }); };
+  await each(w, name('new deposit, with a fee'), cells, async (pg) => withFee(pg, 'Add a line'));
+  await each(w, name('new deposit, refused'), cells, async (pg) => withFee(pg, 'Record the deposit', { date: '2027-08-01', 'lines[1][amount]': 'some' }));
+  await each(w, name('new deposit, the question'), cells, async (pg) => withFee(pg, 'Record the deposit'));
+  await each(w, name('a deposit, with a fee'), cells, at(`/bank/deposits/${open}`));
+  await each(w, name('a deposit, void'), cells, at(`/bank/deposits/${isVoid}`));
+  await each(w, name('a deposit, one payment returned'), cells, at(`/bank/deposits/${first}`));
+  await each(w, name('a return'), cells, at(`/bank/deposits/${returned}`));
+  await each(w, name('void a deposit'), cells, at(`/bank/deposits/${open}/void`));
+  await each(w, name('void a deposit, no reason'), cells, async (pg) => { await go(pg, `/bank/deposits/${open}/void`); return submit(pg, 'Void Deposit'); });
+  await each(w, name('reconcile, the days apart'), cells, at(agree('1010', '3746.71')));
+  await each(w, name('reconcile, ready, a match across the end date'), cells, at(agree('1020', '4522.08')));
+  await each(w, name('reconcile, the question'), cells, async (pg) => { await go(pg, agree('1020', '4522.08')); return submit(pg, 'Finish this statement'); });
+  await each(w, name('a report, recorded since'), cells, at(`/bank/statements/${ids.statements['2010']}`));
+  await each(w, name('a statement undone'), cells, at(`/bank/statements/${ids.statements['1010']}`));
+  await each(w, name('a payment, waiting to be paid in'), cells, at(`/sales/payments/${ids.payments[ids.payments.length - 4]}`));
+  await each(w, name('a payment, paid in with a deposit'), cells, at(`/sales/payments/${ids.payments[ids.payments.length - 2]}`));
+  await each(w, name('record a payment'), cells, at('/sales/payments/new'));
+  await each(w, name('record a payment, refused'), cells, async (pg) => { await go(pg, '/sales/payments/new'); return submit(pg, 'Record the payment', { account: '' }); });
 }
 
 /** A browser context and page for one worker, on one server. */

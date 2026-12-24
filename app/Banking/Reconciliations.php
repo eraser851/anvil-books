@@ -155,21 +155,7 @@ final class Reconciliations
                     return $existing;
                 }
 
-                $latest = $this->reading->latest($statement->account_id);
-                $refusals = [];
-
-                if ($latest !== null && $latest->id !== $id) {
-                    $refusals[] = Refusal::of(Reasons::NOT_THE_LATEST_STATEMENT, sprintf(
-                        'A later statement of this account is finished, to %s. Undo that one first: statements are undone from the latest back.',
-                        Dates::words(Dates::plain($latest->end_date)),
-                    ));
-                }
-
-                if ($reason === null) {
-                    $refusals[] = Refusal::of(Reasons::REASON_REQUIRED, 'Say why the statement is undone.');
-                } elseif (mb_strlen($reason) > self::REASON_LIMIT) {
-                    $refusals[] = Refusal::of(Reasons::TOO_LONG, 'The reason is at most '.self::REASON_LIMIT.' characters.');
-                }
+                $refusals = $this->undoRefusalsOn($statement, (string) $reason);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -188,6 +174,40 @@ final class Reconciliations
         } catch (UniqueConstraintViolationException $collision) {
             return $this->undoOf($id) ?? throw $collision;
         }
+    }
+
+    /**
+     * Why a statement can't be undone now: every reason undo() would give,
+     * writing nothing and locking nothing, for its page. With no reason given
+     * (null) the reason is not asked about. One undone already has nothing in
+     * its way: undo() gives back that undo.
+     *
+     * @return list<Refusal>
+     */
+    public function undoRefusalsOn(Reconciliation $statement, ?string $reason = null): array
+    {
+        if ($this->undoOf($statement->id) !== null) {
+            return [];
+        }
+
+        $latest = $this->reading->latest($statement->account_id);
+        $given = SettlementForms::text($reason);
+        $refusals = [];
+
+        if ($latest !== null && $latest->id !== $statement->id) {
+            $refusals[] = Refusal::of(Reasons::NOT_THE_LATEST_STATEMENT, sprintf(
+                'A later statement of this account is finished, to %s. Undo that one first: statements are undone from the latest back.',
+                Dates::words(Dates::plain($latest->end_date)),
+            ));
+        }
+
+        if ($reason !== null && $given === null) {
+            $refusals[] = Refusal::of(Reasons::REASON_REQUIRED, 'Say why the statement is undone.');
+        } elseif ($given !== null && mb_strlen($given) > self::REASON_LIMIT) {
+            $refusals[] = Refusal::of(Reasons::TOO_LONG, 'The reason is at most '.self::REASON_LIMIT.' characters.');
+        }
+
+        return $refusals;
     }
 
     /** The statement a form already finished, if any, undone since or not (a plain read, under the ledger's lock). */

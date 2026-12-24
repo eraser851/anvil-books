@@ -26,12 +26,10 @@ use Illuminate\Support\Str;
  */
 final class BankPages
 {
-    /**
-     * Bank's tabs, in the order of the mockups' answer 10: Accounts, Deposits, Imports, Rules. One is added with its page:
-     * 'bank.deposits' => 'Deposits' after the first line.
-     */
+    /** Bank's tabs, in the order of the mockups' answer 10. */
     public const TABS = [
         'bank' => 'Accounts',
+        'bank.deposits' => 'Deposits',
         'bank.imports' => 'Imports',
         'bank.rules' => 'Rules',
     ];

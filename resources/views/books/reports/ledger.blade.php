@@ -7,6 +7,7 @@
       account   App\Models\LedgerAccount
       accounts  list of [id, label], every account
       from, to  the dates
+      standing  App\Http\Banking\AccountStanding::of(), or null
 --}}
 
 @use('App\Http\Books\Figures')
@@ -38,6 +39,7 @@
                 <a class="button secondary push" href="{{ route('reports.ledger', $query + ['format' => 'csv']) }}">Download CSV</a>
             @endif
         </form>
+        @include('bank.partials.standing')
 
         @if ($ledger === null || $ledger['lines'] === [])
             <section class="panel empty-state" aria-label="Nothing posted to this account between these dates">

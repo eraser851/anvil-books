@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Expenses;
 
 use Anvil\Core\Clock;
 use App\Expenses\CardAccounts;
+use App\Http\Banking\AccountStanding;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Http\Sales\ReadingDates;
@@ -39,6 +40,7 @@ class CardController extends Controller
             'owedAtMonthEnd' => $cards->owed($account, $monthEnd),
             'lastPaid' => $cards->lastPaid($account, $today),
             'ledger' => $from === null || $to === null ? null : $ledger->between($from, $to, $account)->ledgers[0],
+            'standing' => app(AccountStanding::class)->of($account),
             'before' => $from === null ? null : Dates::addDays($from, -1),
             'from' => ReadingDates::shown($request, 'from', $from ?? $monthStart),
             'to' => ReadingDates::shown($request, 'to', $to ?? $today),

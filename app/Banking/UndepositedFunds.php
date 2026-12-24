@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class UndepositedFunds
 {
-    /** After how many days a waiting payment is worth a word on Home. The page is the bank import plan's order step 13. */
+    /** After how many days a waiting payment is worth a word on Home. */
     public const WAITING_LONG_DAYS = 14;
 
     /** The account with the role, or null when there is none a payment can be received into (SettlementForms::isUndepositedFunds()). */
@@ -78,7 +78,7 @@ final class UndepositedFunds
 
     /**
      * The payments that have waited more than WAITING_LONG_DAYS days, oldest
-     * first: what Home will say.
+     * first: what Home says.
      *
      * @return list<array{payment: CustomerPayment, customer: string, days: int}>
      */

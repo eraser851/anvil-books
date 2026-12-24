@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Books;
 
 use Anvil\Core\Clock;
+use App\Banking\StatementReading;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Ledger\Balances;
@@ -49,7 +50,9 @@ class CloseController extends Controller
             'closedThrough' => $closedThrough,
             'since' => $last === null ? null : Clock::local($last->changed_at)->format('Y-m-d'),
             'history' => $history,
-            'monthEnds' => $this->monthEndsToClose($closedThrough),
+            'monthEnds' => $monthEnds = $this->monthEndsToClose($closedThrough),
+            'reconciled' => app(StatementReading::class)->accounts(),
+            'before' => $monthEnds === [] ? $closedThrough : max($monthEnds),
             'yearToClose' => $yearToClose,
             'startMonth' => $this->fiscalYear->startMonth,
             'thisYear' => $this->fiscalYear->of(Clock::date()),

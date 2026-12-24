@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\FinishesStatements;
 use Tests\Support\MakesBankRules;
 use Tests\Support\SendsBankForms;
 use Tests\TestCase;
@@ -25,6 +26,7 @@ use Tests\TestCase;
  */
 class BankPageRoutesTest extends TestCase
 {
+    use FinishesStatements;
     use MakesBankRules;
     use RunsOnEngines;
     use SendsBankForms;
@@ -71,6 +73,18 @@ class BankPageRoutesTest extends TestCase
         'bank.rules.reorder' => 'can:reconcile-bank',
         'bank.rules.edit' => 'can:reconcile-bank',
         'bank.rules.update' => 'can:reconcile-bank',
+        'bank.deposits' => 'can:view-books',
+        'bank.deposits.show' => 'can:view-books',
+        'bank.undeposited' => 'can:view-books',
+        'bank.statements.show' => 'can:view-books',
+        'bank.deposits.create' => 'can:reconcile-bank',
+        'bank.deposits.store' => 'can:reconcile-bank',
+        'bank.deposits.void' => 'can:reconcile-bank',
+        'bank.deposits.void.store' => 'can:reconcile-bank',
+        'bank.reconcile' => 'can:reconcile-bank',
+        'bank.reconcile.store' => 'can:reconcile-bank',
+        'bank.statements.undo' => 'can:reconcile-bank',
+        'bank.statements.undo.store' => 'can:reconcile-bank',
     ];
 
     private string $waiting = '';
@@ -96,6 +110,10 @@ class BankPageRoutesTest extends TestCase
         $this->recordFrom($this->lines[5], RecordAs::Transfer);
         $this->makeRule();
         $this->makeRule(['text' => 'QUARRY TOOLS']);
+        $this->deposit($this->depositForm([$this->payment(2000)]));
+        $this->payment(3000);
+        // A statement before the first of the bank's lines, so that the others stay free to be matched and taken off.
+        $this->finishStatement('1010', '2027-05-02');
     }
 
     /** @return list<RouteDefinition> */
@@ -107,7 +125,7 @@ class BankPageRoutesTest extends TestCase
     private function url(RouteDefinition $route): string
     {
         // The start's form is an account's that has none.
-        $ids = ['account' => $this->accountId(str_starts_with((string) $route->getName(), 'bank.starts.') ? '1020' : '1010'), 'start' => 2, 'import' => 1, 'file' => $this->waiting, 'match' => 1, 'rule' => 1, 'kind' => 'expense', 'line' => $this->lines[str_starts_with((string) $route->getName(), 'bank.returned') ? 4 : 2]->id];
+        $ids = ['account' => $this->accountId(str_starts_with((string) $route->getName(), 'bank.starts.') ? '1020' : '1010'), 'start' => 2, 'import' => 1, 'file' => $this->waiting, 'match' => 1, 'rule' => 1, 'deposit' => 1, 'statement' => 1, 'kind' => 'expense', 'line' => $this->lines[str_starts_with((string) $route->getName(), 'bank.returned') ? 4 : 2]->id];
 
         return route((string) $route->getName(), array_intersect_key($ids, array_flip($route->parameterNames())));
     }
@@ -137,6 +155,10 @@ class BankPageRoutesTest extends TestCase
             'bank.imports.take-off.store' => ['reason' => 'Would work'],
             'bank.starts.store' => ['key' => md5('would start'), 'date' => '2027-04-30', 'bank' => self::typedCents($this->booksOn('1020', '2027-04-30')), 'action' => 'start'],
             'bank.starts.take-off.store' => ['step' => 'confirm', 'reason' => 'Would work'],
+            'bank.deposits.store' => ['key' => md5('would deposit'), 'date' => '2027-05-08', 'account' => (string) $this->accountId('1010'), 'payments' => ['3'], 'step' => 'confirm'],
+            'bank.deposits.void.store' => ['key' => md5('would void'), 'date' => '2027-05-10', 'reason' => 'Would work'],
+            'bank.statements.undo.store' => ['reason' => 'Would work'],
+            'bank.reconcile.store' => ['key' => md5('would finish'), 'end' => '2027-05-01', 'closing' => self::typedCents($this->bankOn('1010', '2027-05-01')), 'step' => 'confirm'],
         ];
     }
 
@@ -230,7 +252,7 @@ class BankPageRoutesTest extends TestCase
 
     public function test_what_is_not_there_is_not_found_and_every_page_is_under_bank(): void
     {
-        foreach ([route('bank.account', 9999), route('bank.starts.show', 99), route('bank.starts.take-off', 99), route('bank.imports.show', 99), route('bank.imports.take-off', 99), route('bank.file-number', 9999), route('bank.matches.show', 99), route('bank.match', 9999), route('bank.record', [9999, 'expense']), url("/bank/lines/{$this->lines[2]->id}/record/loan"), route('bank.returned', 9999), route('bank.rules.edit', 99), route('bank.import.step', str_repeat('0', 40)), url('/bank/import/x')] as $url) {
+        foreach ([route('bank.account', 9999), route('bank.starts.show', 99), route('bank.starts.take-off', 99), route('bank.imports.show', 99), route('bank.imports.take-off', 99), route('bank.file-number', 9999), route('bank.matches.show', 99), route('bank.match', 9999), route('bank.record', [9999, 'expense']), url("/bank/lines/{$this->lines[2]->id}/record/loan"), route('bank.returned', 9999), route('bank.rules.edit', 99), route('bank.deposits.show', 99), route('bank.deposits.void', 99), route('bank.reconcile', 9999), route('bank.reconcile', $this->accountId('6030')), route('bank.statements.show', 99), route('bank.statements.undo', 99), route('bank.import.step', str_repeat('0', 40)), url('/bank/import/x')] as $url) {
             $this->get($url)->assertNotFound();
         }
 

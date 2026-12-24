@@ -5,7 +5,7 @@
     match, match-two-possible, bank-no-suggestion, bank-all-matched).
       list     App\Http\Banking\ToMatch::read(): the page's lines in their panels
       chart, contacts  what the rules' suggestions name, by id
-      account, start, toMatchCount, balance, reconciledThrough
+      account, start, toMatchCount, balance, latest
 --}}
 
 @use('App\Banking\AccountLines')

@@ -8,6 +8,7 @@
       problems  App\Http\Books\Problems
       used      whether the account has lines (its type is then fixed)
       activity  year, lines (entry_id, number), balances (list of [date, Money]); null for a new one
+      standing  App\Http\Banking\AccountStanding::of(), or null
 --}}
 
 @use('Anvil\Core\Clock')
@@ -78,6 +79,8 @@
                 </dl>
                 <p class="card-foot"><a class="button secondary small" href="{{ route('reports.ledger', ['account' => $account->id]) }}">General ledger</a>@if ($account->subtype === CardAccounts::SUBTYPE) <a class="button secondary small" href="{{ route('accounts.card', $account) }}">What the card is owed</a>@endif</p>
             </section>
+
+            @include('bank.partials.standing')
 
             <section class="panel" aria-labelledby="acc-retire">
                 @if ($account->retired_at !== null)

@@ -4,19 +4,15 @@ namespace App\Http\Banking;
 
 use App\Banking\UndepositedFunds;
 use App\Http\Books\Problems;
-use App\Http\Expenses\ExpenseChoices;
 use App\Http\Expenses\ExpenseForm;
-use App\Http\Expenses\ExpenseWords;
-use App\Ledger\Reasons;
-use App\Ledger\Refusal;
 use Illuminate\Http\Request;
 
 /**
  * A deposit from a bank line: payments that waited in undeposited funds, paid
  * in together, and other money that came in with them, or alone. Its other
  * lines are typed as an expense's are, so App\Http\Expenses\ExpenseForm keeps
- * them. The deposits' own pages are part C of the screens; this is only what
- * recording one from a line needs.
+ * them, and DepositForm reads and says what the two deposit forms have in
+ * common.
  */
 final class DepositRecord extends RecordForm
 {
@@ -34,9 +30,8 @@ final class DepositRecord extends RecordForm
     protected function typed(Request $request): void
     {
         $sent = ExpenseForm::fromRequest($request);
-        $given = $request->input('payments');
         $this->form = $this->lines($sent->date, $sent->memo, $sent->rows);
-        $this->payments = array_values(array_unique(array_map(static fn (mixed $id): int => is_string($id) && preg_match('/\A\d{1,18}\z/', $id) === 1 ? (int) $id : 0, is_array($given) ? array_values($given) : [])));
+        $this->payments = DepositForm::ticked($request);
     }
 
     /** @param  list<array{account: string, amount: string, memo: string}>  $rows */
@@ -47,13 +42,7 @@ final class DepositRecord extends RecordForm
 
     public function pressed(Request $request, Problems $problems): void
     {
-        $remove = $request->input('remove');
-
-        if (is_string($remove) && ctype_digit($remove)) {
-            $this->form = $this->form->withoutRow((int) $remove);
-        } elseif ($request->input('action') === 'add') {
-            $this->form->takesARow() ? $this->form = $this->form->withRow() : $problems->add(Reasons::sentence(Reasons::TOO_MANY_LINES));
-        }
+        $this->form = DepositForm::linesPressed($this->form, $request, $problems);
     }
 
     public function fields(Problems $problems): array
@@ -63,46 +52,17 @@ final class DepositRecord extends RecordForm
 
     public function refused(array $refusals, Problems $problems, ?string $closedThrough): void
     {
-        $refusals = $this->aboutTheLine($refusals, $problems);
-        $ofALine = static fn (Refusal $refusal): bool => $refusal->line !== null && $refusal->reason !== Reasons::PAYABLES_NEEDS_VENDOR;
-
-        foreach ($refusals as $refusal) {
-            if (! $ofALine($refusal)) {
-                $problems->add($refusal->sentence, match ($refusal->reason) {
-                    Reasons::DATE_INVALID, Reasons::DATE_IN_CLOSED_BOOKS, Reasons::BEFORE_BOOKS_START, Reasons::DEPOSIT_BEFORE_PAYMENT, Reasons::DEPOSIT_BEFORE_DEPOSIT_VOID => 'x-date',
-                    Reasons::TOO_LONG => 'x-memo',
-                    Reasons::PAYABLES_NEEDS_VENDOR => 'l'.($this->form->rowOfLine()[$refusal->line] ?? 1).'-account',
-                    default => null,
-                });
-            }
-        }
-
-        ExpenseWords::refused(array_values(array_filter($refusals, $ofALine)), $this->form, $problems, ExpenseChoices::chart(), $closedThrough);
+        DepositForm::say($this->aboutTheLine($refusals, $problems), $this->form, $problems, $closedThrough, 'x');
     }
 
     public function hidden(): array
     {
-        $hidden = $this->carried() + ['date' => $this->form->date, 'memo' => $this->form->memo];
-
-        foreach ($this->payments as $index => $id) {
-            $hidden["payments[{$index}]"] = (string) $id;
-        }
-
-        return $hidden + array_filter($this->form->hidden(), static fn (string $name): bool => str_starts_with($name, 'lines['), ARRAY_FILTER_USE_KEY);
+        return $this->carried() + ['date' => $this->form->date, 'memo' => $this->form->memo] + DepositForm::hiddenRows($this->form, $this->payments);
     }
 
     public function data(): array
     {
-        $chart = ExpenseChoices::chart();
-        $funds = app(UndepositedFunds::class);
-        $waiting = $funds->waiting();
-        $ticked = array_sum(array_map(fn (array $row): int => in_array($row['payment']->id, $this->payments, true) ? $row['payment']->amount_minor : 0, $waiting));
-
-        return [
-            'form' => $this->form, 'chart' => $chart, 'lineAccounts' => ExpenseChoices::lineAccounts($chart),
-            'waiting' => $waiting, 'payments' => $this->payments, 'funds' => $funds->account(),
-            'totals' => ['payments' => $ticked, 'other' => $this->form->placed()['lines'], 'total' => $ticked + $this->form->placed()['lines']],
-        ];
+        return DepositForm::data($this->form, $this->payments);
     }
 
     public function facts(): array

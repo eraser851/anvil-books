@@ -286,7 +286,15 @@ class ReconciliationsTest extends TestCase
         $this->assertChangesNothing(['reason_required'], fn () => $this->undoStatement($second, " \n "));
         $this->assertChangesNothing(['too_long'], fn () => $this->undoStatement($second, str_repeat('x', 201)));
 
+        // The page asks the same without recording anything; with no reason given yet, only what stands in the way is said.
+        $service = app(Reconciliations::class);
+        $this->assertSame(['not_the_latest_statement'], array_column($service->undoRefusalsOn($first), 'reason'));
+        $this->assertSame(['not_the_latest_statement', 'reason_required'], array_column($service->undoRefusalsOn($first, ''), 'reason'));
+        $this->assertSame([], $service->undoRefusalsOn($second));
+        $this->assertSame(['too_long'], array_column($service->undoRefusalsOn($second, str_repeat('x', 201)), 'reason'));
+
         $undo = $this->undoStatement($second, str_repeat('é', 200));
+        $this->assertSame([], $service->undoRefusalsOn($second, ''), 'undone already: the undo is the answer');
         $before = $this->digestOfTheBank();
         $this->assertSame($undo->id, $this->undoStatement($second, null)->id, 'undone once: the first undo is the answer (R11)');
         $this->assertSame($before, $this->digestOfTheBank());

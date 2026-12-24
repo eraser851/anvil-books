@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
 use Anvil\Platform\Backup\KeyCopy;
+use App\Banking\AccountsAtTheBank;
+use App\Banking\UndepositedFunds;
 use App\Expenses\MoneyOut;
 use App\Invoicing\InvoicingSettings;
 use App\Invoicing\SalesHome;
@@ -38,7 +40,8 @@ use Illuminate\Support\Facades\Gate;
  * Once invoicing is in use, its sales panel too (mockups/books-0.7, home and
  * home-first): owed, overdue and credits, and the most overdue invoices.
  * With expenses (mockups/books-0.8, home): the money out this month and last,
- * and what the card is owed in place of the ledger check.
+ * and what the card is owed in place of the ledger check. With a bank start
+ * (mockups/books-0.9, home): the bank's lines to match.
  *
  * The owner (and no one else) is reminded here about backups until they are
  * set up: no backup key yet, or a key file whose copy has not been confirmed
@@ -125,7 +128,7 @@ class HomeController extends Controller
             'byContact' => app(ByContact::class)->on($today),
             'latest' => $latest,
             'totals' => $totals,
-        ] + $this->sales($today) + $this->moneyOut($today);
+        ] + $this->sales($today) + $this->moneyOut($today) + $this->bank();
     }
 
     /**
@@ -161,6 +164,23 @@ class HomeController extends Controller
         $out = app(MoneyOut::class)->on($today);
 
         return ['moneyOut' => Expense::query()->exists() ? $out : null, 'card' => count($out['cards']) === 1 ? $out['cards'][0] : null];
+    }
+
+    /**
+     * The bank's panel, once an account has a bank start (mockups/books-0.9: home, home-undeposited): the lines to match
+     * and how far each account is reconciled; and the payments that have waited too long to be paid in, whether or not
+     * the bank's lines are kept here.
+     *
+     * @return array{bankPanel: array{to_match: int, accounts: list<array<string, mixed>>}|null, waitingLong: list<array<string, mixed>>}
+     */
+    private function bank(): array
+    {
+        $started = array_values(array_filter(app(AccountsAtTheBank::class)->all(), static fn (array $row): bool => $row['start'] !== null));
+
+        return [
+            'bankPanel' => $started === [] ? null : ['to_match' => array_sum(array_column($started, 'to_match')), 'accounts' => $started],
+            'waitingLong' => app(UndepositedFunds::class)->waitingLong(),
+        ];
     }
 
     /**

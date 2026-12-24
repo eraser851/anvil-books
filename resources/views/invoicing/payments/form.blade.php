@@ -9,7 +9,8 @@
       contact       the customer chosen, or null
       open          the customer's open invoices on the date, the oldest due first: invoice, open
       amount        the payment in cents, or null; applied, left: the sums of the form as typed
-      customers, accounts   lists of [id, label]
+      customers     list of [id, label]
+      accounts      where it can go: groups of label, options (list of [id, label])
       closedThrough the lock date, or null
 --}}
 
@@ -23,7 +24,7 @@
 @section('heading', 'Record a payment')
 
 @section('content')
-    <p class="page-lead">Money received from a customer, into a bank account. It can pay several invoices at once, part of one, or more than is owed.</p>
+    <p class="page-lead">Money received from a customer. It can pay several invoices at once, part of one, or more than is owed.</p>
     <div class="stack-lg">
         @include('books.partials.problems', ['title' => 'The payment wasn\'t recorded.'])
         @include('books.partials.lock-line', ['through' => $closedThrough, 'after' => 'Payments dated after it can be recorded.'])
@@ -52,12 +53,10 @@
                     @endforeach
                 </select><p class="help" id="p-method-help">A label only: nothing is charged or processed.</p>@include('books.partials.field-error', ['id' => 'p-method'])</div>
                 <div class="field"><label for="p-ref">Reference</label><input id="p-ref" name="reference" value="{{ $form['reference'] }}" maxlength="100" {!! $problems->attributesWithHelp('p-ref') !!}><p class="help" id="p-ref-help">A check number, for example</p>@include('books.partials.field-error', ['id' => 'p-ref'])</div>
-                <div class="field"><label for="p-account">Into account</label><select id="p-account" name="account" {!! $problems->attributes('p-account') !!}>
+                <div class="field"><label for="p-account">Received into</label><select id="p-account" name="account" {!! count($accounts) > 1 ? $problems->attributesWithHelp('p-account') : $problems->attributes('p-account') !!}>
                     <option value="">Choose an account</option>
-                    @foreach ($accounts as [$id, $label])
-                        <option value="{{ $id }}" @selected((string) $id === $form['account'])>{{ $label }}</option>
-                    @endforeach
-                </select>@include('books.partials.field-error', ['id' => 'p-account'])</div>
+                    @include('expenses.partials.options', ['groups' => $accounts, 'chosen' => $form['account']])
+                </select>@if (count($accounts) > 1)<p class="help" id="p-account-help">Choose Undeposited funds for a check or cash you will pay in later, with others. A deposit then moves it to the bank.</p>@endif @include('books.partials.field-error', ['id' => 'p-account'])</div>
                 <div class="field"><label for="p-memo">Memo</label><input id="p-memo" name="memo" value="{{ $form['memo'] }}" maxlength="500" {!! $problems->attributes('p-memo') !!}>@include('books.partials.field-error', ['id' => 'p-memo'])</div>
             </div>
 

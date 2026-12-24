@@ -42,7 +42,7 @@
  *       July 2027, its expenses, vendor refund, sales tax payment, transfers, receipts,
  *       voids and invoices, each on its own day. The same rules and the same refusals.
  *
- *   php tests/browser/helper.php replay-bank <none | imported | reconciled | typed>
+ *   php tests/browser/helper.php replay-bank <none | imported | reconciled | typed | ruled | waiting>
  *       The bank fixture (tests/Support/LarkspurBank) on the expenses fixture, in stages
  *       (tests/Support/StagesLarkspurBank.php), each going on from the one before: the books
  *       with no account started; August's files in, some lines still to match; every account
@@ -193,7 +193,7 @@ if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || pr
     exit(0);
 }
 
-$stage = $command === 'replay-bank' && in_array($argv[2] ?? '', ['none', 'imported', 'reconciled', 'typed', 'ruled'], true) ? $argv[2] : null;
+$stage = $command === 'replay-bank' && in_array($argv[2] ?? '', ['none', 'imported', 'reconciled', 'typed', 'ruled', 'waiting'], true) ? $argv[2] : null;
 
 if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage !== null) {
     if (! isTheTestsDataFolder()) {
@@ -208,7 +208,7 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage 
         exit(2);
     }
 
-    if (! in_array($stage, ['imported', 'reconciled', 'typed', 'ruled'], true) && (DB::table('users')->exists() || DB::table('ledger_entries')->exists() || DB::table('invoices')->exists())) {
+    if (! in_array($stage, ['imported', 'reconciled', 'typed', 'ruled', 'waiting'], true) && (DB::table('users')->exists() || DB::table('ledger_entries')->exists() || DB::table('invoices')->exists())) {
         fwrite(STDERR, "The database is not empty; {$command} starts on a new one.\n");
         exit(2);
     }
@@ -277,6 +277,9 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage 
         // The newest line of each wording, and the matches that stand, with what each recorded.
         'bankLines' => DB::table('bank_lines')->orderBy('id')->pluck('id', 'description')->map(fn ($id): int => (int) $id)->all(),
         'matches' => DB::table('bank_matches')->whereNotIn('id', DB::table('bank_match_removals')->select('bank_match_id'))->orderBy('id')->get(['id', 'made', 'document_type', 'document_id'])->all(),
+        'deposits' => $ids('deposits'),
+        // Each account's first statement, by the account's code.
+        'statements' => DB::table('reconciliations')->join('ledger_accounts', 'ledger_accounts.id', '=', 'reconciliations.account_id')->orderByDesc('reconciliations.id')->pluck('reconciliations.id', 'ledger_accounts.code')->map(fn ($id): int => (int) $id)->all(),
     ]), JSON_THROW_ON_ERROR)."\n";
     exit(0);
 }
