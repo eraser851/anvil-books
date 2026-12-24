@@ -526,7 +526,7 @@ trait MakesRandomInvoicing
 
         $key = $this->nextKey();
         $method = $this->oneOfThese(['cash', 'check', 'card', 'bank_transfer', 'other']);
-        $bank = $this->oneOfThese($this->genBanks);
+        $bank = $this->oneOfThese($this->accountsPaymentsGoInto());
         $fields = ['contact_id' => $contact, 'payment_date' => $date, 'amount_minor' => $amount, 'method' => $method, 'reference' => null, 'account_id' => $bank, 'memo' => null, 'applications' => $applications, 'keep_credit' => true];
         $payment = $this->expectWritten(fn () => app(CustomerPayments::class)->record($fields, $key), "a payment ({$mode})");
         $this->genPaymentForms[] = ['key' => $key, 'contact' => $contact, 'amount' => $amount, 'date' => $date, 'method' => $method, 'account' => $bank];
@@ -540,6 +540,12 @@ trait MakesRandomInvoicing
         );
 
         return "payment {$mode}";
+    }
+
+    /** @return list<int> what a payment may be received into; the books with a bank add undeposited funds */
+    private function accountsPaymentsGoInto(): array
+    {
+        return $this->genBanks;
     }
 
     private function genPaymentRefused(): string

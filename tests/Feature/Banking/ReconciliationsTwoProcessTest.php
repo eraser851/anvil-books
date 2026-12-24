@@ -4,14 +4,18 @@ namespace Tests\Feature\Banking;
 
 use App\Banking\BankMatches;
 use App\Banking\Reconciliations;
+use App\Banking\RecordAs;
+use App\Banking\StatementReading;
 use App\Ledger\Reversal;
 use App\Models\BankMatch;
+use App\Models\Expense;
 use App\Models\Reconciliation;
 use App\Models\ReconciliationUndo;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
-use Tests\Support\MatchesBankLines;
+use Tests\Support\RecordsFromBankLines;
 use Tests\Support\StartsASecondWriter;
 use Tests\TestCase;
 
@@ -27,7 +31,7 @@ use Tests\TestCase;
  */
 class ReconciliationsTwoProcessTest extends TestCase
 {
-    use MatchesBankLines;
+    use RecordsFromBankLines;
     use RunsOnEngines;
     use StartsASecondWriter;
 
@@ -84,10 +88,25 @@ class ReconciliationsTwoProcessTest extends TestCase
         $this->assertTheBooksHold();
     }
 
-    private function assertTheBooksHold(): void
+    /**
+     * The first goes through, and the second, which waited for the ledger with its own locks held, goes through after it.
+     *
+     * @param  Closure(): mixed  $first
+     * @param  array<string, mixed>  $order  the second, for another process
+     * @param  Closure(): Model  $second  the same, here
+     * @return int the id of what the second made
+     */
+    private function theSecondGoesThrough(Closure $first, array $order, Closure $second): int
     {
-        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
-        $this->assertSame(0, $exit, $output);
+        if (! $this->onMysqlFamily()) {
+            $first();
+
+            return (int) $second()->getKey();
+        }
+
+        [, $answer] = $this->answerAtTheLedger($order, $first, (string) $order['do']);
+
+        return (int) $this->assertTheSecondWriterWentThrough($answer, (string) $order['do'])['id'];
     }
 
     public function test_two_people_finishing_one_statement(): void
@@ -187,6 +206,47 @@ class ReconciliationsTwoProcessTest extends TestCase
         $answer = $this->assertTheSecondWriterWentThrough($this->answerAfterCommitting(['do' => 'undo_statement', 'statement' => $second->id, 'reason' => 'Another']), 'the same undo');
         $this->assertSame([$undone->id, false, 2], [$answer['id'], $answer['created'], ReconciliationUndo::query()->count()]);
         $this->assertNotNull($undo->id);
+        $this->assertTheBooksHold();
+    }
+
+    /** The last line of the month is recorded, and the statement, which waited, is of the books with it in. */
+    public function test_a_statement_finished_as_its_last_line_is_recorded(): void
+    {
+        [$line] = $this->bankLines([['2027-05-05', -4200]]);
+        $fields = $this->fieldsOf(RecordAs::Expense, -4200);
+        $id = $this->theSecondGoesThrough(fn () => $this->recordFrom($line, RecordAs::Expense, $fields), $this->finishing('2027-05-05', 'second'), fn () => $this->finish('2027-05-05', 'second'));
+        $statement = Reconciliation::query()->findOrFail($id);
+        $this->assertSame([2, 0, (int) DB::table('ledger_entries')->max('id')], [$statement->bank_line_count, $statement->outstanding_count, $statement->last_entry_id]);
+        $this->assertTheBooksHold();
+    }
+
+    /** Recorded from a line after the statement and dated inside it: posted once it was finished, so it changes no figure of it. */
+    public function test_a_line_recorded_into_a_statement_as_it_is_finished(): void
+    {
+        [$line] = $this->bankLines([['2027-05-06', -4200]]);
+        $fields = ['expense_date' => '2027-05-04'] + $this->fieldsOf(RecordAs::Expense, -4200);
+        $report = '';
+        $first = function () use (&$report): void {
+            $report = (string) app(StatementReading::class)->report($this->finish('2027-05-05', 'first'))?->csv();
+        };
+        $this->theSecondGoesThrough($first, ['do' => 'record_from_line', 'line' => $line->id, 'kind' => 'expense', 'fields' => $fields, 'attempt' => 0], fn () => $this->recordFrom($line, RecordAs::Expense, $fields));
+        $statement = Reconciliation::query()->sole();
+        $expense = Expense::query()->sole();
+        $this->assertSame([1, 0], [$statement->bank_line_count, $statement->outstanding_count]);
+        $this->assertLessThan($expense->entry_id, $statement->last_entry_id);
+        $this->assertNotSame('', $report);
+        $this->assertSame($report, app(StatementReading::class)->report($statement)?->csv());
+        $this->assertTheBooksHold();
+    }
+
+    /** What was voided meanwhile is still a line in the books, so the match goes through; the void's own line is left to explain. */
+    public function test_an_expense_matched_as_it_is_voided(): void
+    {
+        [$line] = $this->bankLines([['2027-05-06', -4200]]);
+        $expense = $this->recordExpense($this->expenseForm(['expense_date' => '2027-05-05', 'account_id' => $this->accountId('1010'), 'amount_minor' => 4200, 'method' => 'other']), 'expense');
+        $form = $this->matchForm([$line], [$this->lineOn($expense->entry_id)]);
+        $this->theSecondGoesThrough(fn () => $this->voidOf($expense), ['do' => 'match_bank_lines', 'fields' => $form, 'key' => md5('second')], fn () => $this->makeMatch($form, 'second'));
+        $this->assertSame([2, 1], [BankMatch::query()->count(), DB::table('voids')->count()]);
         $this->assertTheBooksHold();
     }
 }

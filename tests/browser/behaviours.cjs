@@ -27,6 +27,10 @@
 //     its last step, a refund of it, and a card's balance filled in by the server; its split
 //     lines added, moved between, filled from the account list and removed, with the focus on
 //     the line that is there now after each.
+//   - the bank with the keyboard and no JavaScript: an account started, a statement file read
+//     and brought in, a suggestion confirmed, that match taken off and made again by hand, a
+//     line matched to two in the books, one recorded and matched in one step, and the
+//     statement finished.
 //
 //   npm run test:behaviours
 //   options: --port=48190   the server's port
@@ -533,39 +537,42 @@ function printedPage() {
       await page.setViewportSize({ width: 1280, height: 900 });
     });
 
+    // ---------- The keyboard alone, for the groups below ----------
+    // Tab to the control, as a person without a mouse would; then type, or press it.
+    const tabTo = async (selector) => {
+      for (let i = 0; i < 80; i++) {
+        await plain.keyboard.press('Tab');
+        if (await plain.evaluate((s) => document.activeElement !== null && document.activeElement.matches(s), selector)) return;
+      }
+      throw new Error(`Tab never reached ${selector}`);
+    };
+    const type = async (selector, text) => { await tabTo(selector); await plain.keyboard.type(text); };
+    const press = async (selector) => { await tabTo(selector); await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.keyboard.press('Enter')]); };
+    // A file field: reached by Tab alone, named, in view and not covered where the focus leaves it; then given its file.
+    // The chooser that Enter or Space opens is the browser's own, not the app's, and it is not waited for: Chrome on
+    // Linux under test does not raise its event on Enter, and Chrome on Windows does not always.
+    const choose = async (selector, what, file) => {
+      await tabTo(selector);
+      const field = await plain.evaluate(() => {
+        const el = document.activeElement;
+        const box = el.getBoundingClientRect();
+        const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        const style = getComputedStyle(el);
+        return {
+          file: el.matches('input[type="file"]') && !el.disabled,
+          name: (el.getAttribute('aria-label') || [...(el.labels || [])].map((l) => l.textContent).join(' ')).trim(),
+          shown: box.width >= 24 && box.height >= 24 && style.visibility === 'visible' && Number(style.opacity) > 0,
+          uncovered: at === el,
+        };
+      });
+      check(`${what}: the file field is reached by Tab, named, in view and not covered`, field.file && field.name !== '' && field.shown && field.uncovered, JSON.stringify(field));
+      await plain.locator('input[type="file"]:focus').setInputFiles({ mimeType: 'application/pdf', ...file });
+    };
+    const says = async () => (await plain.locator('main').textContent()).replace(/\s+/g, ' ');
+
     // ---------- Expenses, with the keyboard and no JavaScript ----------
     await group('expenses', async () => {
       if (pathOf(plain) === '/login') await signIn(plain);
-      // Tab to the control, as a person without a mouse would; then type, or press it.
-      const tabTo = async (selector) => {
-        for (let i = 0; i < 80; i++) {
-          await plain.keyboard.press('Tab');
-          if (await plain.evaluate((s) => document.activeElement !== null && document.activeElement.matches(s), selector)) return;
-        }
-        throw new Error(`Tab never reached ${selector}`);
-      };
-      const type = async (selector, text) => { await tabTo(selector); await plain.keyboard.type(text); };
-      const press = async (selector) => { await tabTo(selector); await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.keyboard.press('Enter')]); };
-      // A file field: reached by Tab alone, named, in view and not covered where the focus leaves it; then given its file.
-      // The chooser that Enter or Space opens is the browser's own, not the app's, and it is not waited for: Chrome on
-      // Linux under test does not raise its event on Enter, and Chrome on Windows does not always.
-      const choose = async (selector, what, file) => {
-        await tabTo(selector);
-        const field = await plain.evaluate(() => {
-          const el = document.activeElement;
-          const box = el.getBoundingClientRect();
-          const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-          const style = getComputedStyle(el);
-          return {
-            file: el.matches('input[type="file"]') && !el.disabled,
-            name: (el.getAttribute('aria-label') || [...(el.labels || [])].map((l) => l.textContent).join(' ')).trim(),
-            shown: box.width >= 24 && box.height >= 24 && style.visibility === 'visible' && Number(style.opacity) > 0,
-            uncovered: at === el,
-          };
-        });
-        check(`expenses: ${what}: the file field is reached by Tab, named, in view and not covered`, field.file && field.name !== '' && field.shown && field.uncovered, JSON.stringify(field));
-        await plain.locator('input[type="file"]:focus').setInputFiles({ mimeType: 'application/pdf', ...file });
-      };
       // A vendor to pay, who can give money back.
       await go(plain, '/contacts/new');
       await type('#ct-name', 'Birch Lane Felts');
@@ -580,7 +587,6 @@ function printedPage() {
         }));
       })();
       const lines = () => plain.locator('main .exp-lines tbody tr').count();
-      const says = async () => (await plain.locator('main').textContent()).replace(/\s+/g, ' ');
 
       // The vendor's default account: chosen by keyboard on its contact page, then on line 1 of a new expense to it.
       await go(plain, '/expenses/vendors');
@@ -670,7 +676,7 @@ function printedPage() {
       await press('button[value="record"]');
       check('expenses: the question comes before anything is recorded', (await plain.locator('main').textContent()).includes('Record this expense?'));
       // A receipt is chosen on this last step.
-      await choose('#x-files', 'the last step', { name: 'felts.pdf', buffer: Buffer.from(App.helper(app.env, ['receipt-pdf']), 'base64') });
+      await choose('#x-files', 'expenses: the last step', { name: 'felts.pdf', buffer: Buffer.from(App.helper(app.env, ['receipt-pdf']), 'base64') });
       await press('main button[name="step"][value="confirm"]');
       check('expenses: yes records it, and its page says so', /^\/expenses\/\d+$/.test(pathOf(plain)) && (await plain.locator('main').textContent()).includes('was recorded'), pathOf(plain));
       const expense = pathOf(plain);
@@ -703,7 +709,7 @@ function printedPage() {
 
       // The forms left: a receipt added and taken off, a transfer and its void, a sales tax payment, and "Void and copy".
       await go(plain, expense);
-      await choose('#receipts input[type="file"]', 'the expense\'s page', { name: 'second.pdf', buffer: Buffer.concat([Buffer.from(App.helper(app.env, ['receipt-pdf']), 'base64'), Buffer.from('\n')]) });
+      await choose('#receipts input[type="file"]', 'expenses: the expense\'s page', { name: 'second.pdf', buffer: Buffer.concat([Buffer.from(App.helper(app.env, ['receipt-pdf']), 'base64'), Buffer.from('\n')]) });
       await press('#receipts form button[type="submit"]');
       check('expenses: a receipt is added on the expense\'s page by keyboard', (await plain.locator('#receipts .receipt-list').textContent()).includes('second.pdf'));
       await press('#receipts a[href$="/2/remove"]');
@@ -806,6 +812,120 @@ function printedPage() {
       }
       check('expenses: at 320 px no expense page scrolls sideways', wide.length === 0, wide.join(', '));
       await plain.setViewportSize({ width: 390, height: 800 });
+    });
+
+    // ---------- Matching at the bank, with the keyboard and no JavaScript ----------
+    await group('bank', async () => {
+      if (pathOf(plain) === '/login') await signIn(plain);
+      const heading = async () => (await plain.locator('h1').textContent()).trim();
+      // Tab to a box and tick it, or untick it.
+      const tick = async (selector) => { await tabTo(selector); await plain.keyboard.press('Space'); };
+
+      await go(plain, '/bank');
+      await press('main a[href$="/start"]');
+      const account = /accounts\/(\d+)\/start$/.exec(pathOf(plain))[1];
+      const page = `/bank/accounts/${account}`;
+      const code = /\d+/.exec(await heading())[0];
+
+      // What is in the books: three expenses of today, paid from that account.
+      let today = '';
+      for (const amount of ['12.34', '5.66', '7.05']) {
+        await go(plain, '/expenses/new');
+        today = await plain.locator('#x-date').inputValue();
+        await type('#x-money', code);
+        await type('#x-amount', amount);
+        await type('#l1-account', '6');
+        await type('#l1-amount', amount);
+        await press('main button[value="record"]');
+        await press('main button[name="step"][value="confirm"]');
+        if (!/^\/expenses\/\d+$/.test(pathOf(plain))) throw new Error(`the expense of ${amount} was not recorded: ${pathOf(plain)}`);
+      }
+
+      const day = new Date(`${today}T12:00:00Z`);
+      const before = new Date(day.getTime() - 86400000).toISOString().slice(0, 10);
+      await go(plain, `${page}/start`);
+      await tabTo('#s-date');
+      await plain.locator('#s-date').fill(before);
+      await type('#s-bank', '0.00');
+      await press('main button[value="start"]:not([tabindex="-1"])');
+      check('bank: a start that does not agree is refused, and says by how much', pathOf(plain) === `${page}/start` && (await says()).includes('$100.00 less than'), pathOf(plain));
+      // Tab into a field chooses what is in it, so typing replaces it.
+      await type('#s-bank', '100.00');
+      await press('main button[value="start"]:not([tabindex="-1"])');
+      check('bank: an account is started by keyboard', pathOf(plain) !== `${page}/start` && !(await says()).includes('wasn\'t started'), pathOf(plain));
+
+      // A statement file: chosen, its columns agreed to, looked at and brought in.
+      const [year, month, date] = today.split('-');
+      const csv = ['Date,Description,Check No.,Amount', ...[['SHOP ONE', '-12.34'], ['SHOP TWO', '-12.71'], ['MONTHLY FEE', '-3.21']].map(([words, amount]) => `${month}/${date}/${year},${words},,${amount}`), ''].join('\n');
+      await go(plain, page);
+      await press('main a[href*="/bank/import"]');
+      await choose('#i-file', 'bank', { name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+      await press('main form button[type="submit"]');
+      check('bank: the file is read, and its columns are asked about', (await heading()) === 'Which column is which?', await heading());
+      if ((await plain.locator('#c-format').inputValue()) === '') await type('#c-format', 'M');
+      await press('main button[value="columns"]');
+      check('bank: every line is shown before any comes in', (await says()).includes('SHOP TWO') && (await plain.locator('main button[value="import"]').count()) > 0, await heading());
+      await press('main button[value="import"]:not([tabindex="-1"])');
+      await go(plain, page);
+      const waiting = async () => plain.evaluate(() => [...document.querySelectorAll('main .match-list > li')].map((li) => li.textContent.replace(/\s+/g, ' ')));
+      const line = async (words) => plain.evaluate((w) => ([...document.querySelectorAll('main .match-list > li')].find((li) => li.textContent.includes(w)) || {}).id || '', words);
+      check('bank: the three lines wait to be matched', (await waiting()).length === 3, `${(await waiting()).length} waiting`);
+
+      // A suggestion confirmed; then that match taken off again.
+      await press(`#${await line('SHOP ONE')} form button[value="match"]`);
+      check('bank: a suggestion is confirmed by keyboard, and the page says so', pathOf(plain) === page && (await says()).includes('Matched.') && (await line('SHOP ONE')) === '', pathOf(plain));
+      await press('main a[href*="/bank/matches/"]');
+      const match = pathOf(plain);
+      await press('main a[href$="/take-off"]');
+      check('bank: taking a match off is asked about first', (await heading()) === 'Take this match off' && (await says()).includes('Nothing is posted.'), pathOf(plain));
+      await press('main form button[type="submit"]');
+      await go(plain, page);
+      check('bank: the match is taken off by keyboard, and its line waits again', (await line('SHOP ONE')) !== '', match);
+
+      // By hand: both sides ticked, the sums asked for, and the wrong pair refused before the right one.
+      await press(`#${await line('SHOP ONE')} a[href*="/match?line="]`);
+      check('bank: "Choose by hand" opens with the line ticked', (await plain.locator('main input[name="bank[]"]:checked').count()) === 1, await heading());
+      const inBooks = async (amount) => plain.evaluate((a) => ([...document.querySelectorAll('main input[name="books[]"]')].find((box) => box.closest('label').querySelector('.m-amt').textContent.includes(a)) || {}).value, amount);
+      await tick(`main input[name="books[]"][value="${await inBooks('5.66')}"]`);
+      await press('main button[value="match"]');
+      check('bank: sides that differ are not matched, and the page says by how much', (await says()).includes('These weren\'t matched.') && (await says()).includes('$6.68 apart'), pathOf(plain));
+      await tick(`main input[name="books[]"][value="${await inBooks('5.66')}"]`);
+      await tick(`main input[name="books[]"][value="${await inBooks('12.34')}"]`);
+      await press('main button[value="sums"]:not([tabindex="-1"])');
+      check('bank: "Update the sums" says the sides are equal and matches nothing', (await says()).includes('the sides are equal') && (await plain.locator('main button[value="match"]').count()) === 1, pathOf(plain));
+      await press('main button[value="match"]');
+      check('bank: chosen lines are matched by keyboard', pathOf(plain) === page && (await says()).includes('Matched.') && (await line('SHOP ONE')) === '', pathOf(plain));
+
+      // One line of the bank's that is two in the books.
+      await press(`#${await line('SHOP TWO')} a[href*="/match?line="]`);
+      await tick(`main input[name="books[]"][value="${await inBooks('5.66')}"]`);
+      await tick(`main input[name="books[]"][value="${await inBooks('7.05')}"]`);
+      await press('main button[value="match"]');
+      check('bank: one line is matched to two in the books by keyboard', pathOf(plain) === page && (await says()).includes('Matched.') && (await waiting()).length === 1, `${(await waiting()).length} waiting`);
+
+      // What is not in the books yet: "Record as" opened, an expense filled in, recorded and matched in one step.
+      const fee = await line('MONTHLY FEE');
+      await tabTo(`#${fee} details.record-as > summary`);
+      await plain.keyboard.press('Enter');
+      await press(`#${fee} details.record-as a[href$="/record/expense"]`);
+      check('bank: "Record as" opens the form with the bank\'s amount and day', /\/bank\/lines\/\d+\/record\/expense$/.test(pathOf(plain)) && (await says()).includes('3.21'), pathOf(plain));
+      await type('#l1-account', '6');
+      await plain.keyboard.press('Tab');
+      if ((await plain.locator('#l1-amount').inputValue()) === '') await plain.keyboard.type('3.21');
+      await press('main button[value="record"]');
+      if ((await plain.locator('main button[value="confirm"]').count()) > 0) await press('main button[value="confirm"]');
+      await go(plain, page);
+      check('bank: it is recorded and matched, and nothing is left to match', (await says()).includes('Nothing to match'), `${(await waiting()).length} waiting`);
+
+      // The statement, now that every line is matched.
+      await press('main a[href$="/reconcile"]');
+      await tabTo('#q-end');
+      await plain.locator('#q-end').fill(today);
+      await type('#q-close', '71.74');
+      await press('main form button[type="submit"]:not([tabindex="-1"])');
+      await press('main button[value="finish"]');
+      if ((await plain.locator('main button[value="confirm"]').count()) > 0) await press('main button[value="confirm"]');
+      check('bank: the statement is finished by keyboard', /^\/bank\/statements\/\d+$/.test(pathOf(plain)) && (await says()).includes('71.74'), pathOf(plain));
     });
 
     check('no script errors on the way', errors.length === 0, errors.slice(0, 3).join(' | '));

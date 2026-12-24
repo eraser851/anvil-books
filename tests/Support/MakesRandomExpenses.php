@@ -197,8 +197,21 @@ trait MakesRandomExpenses
         }
 
         $key = $this->nextKey();
-        $type = $kind === Transfer::DOCUMENT_TYPE ? Transfer::DOCUMENT_TYPE : Expense::DOCUMENT_TYPE;
         $row = $this->expectWritten(fn () => $this->send($kind, ['receipts' => $files] + $form, $key), "recording {$kind}");
+
+        return $this->nowRecorded($kind, $form, $row, $key, $files);
+    }
+
+    /**
+     * Check a document just recorded, and its entry, against its form, and put it in the model.
+     *
+     * @param  array<string, mixed>  $form
+     * @param  list<array{name: string, bytes: string}>  $files
+     * @return array<string, mixed> the model's document
+     */
+    private function nowRecorded(string $kind, array $form, Expense|Transfer $row, string $key, array $files = []): array
+    {
+        $type = $row::DOCUMENT_TYPE;
         $this->assertTrue($row->wasRecentlyCreated && ! isset($this->expDocuments["{$type} {$row->id}"]), $this->invoicingContext('a new form makes a new document'));
 
         $lines = array_map(static fn (array $line): array => [$line['account_id'], $line['amount_minor'], $line['memo']], $form['lines'] ?? []);
@@ -226,6 +239,15 @@ trait MakesRandomExpenses
         }
 
         return $this->expDocuments["{$type} {$row->id}"];
+    }
+
+    /**
+     * Whether nothing at the bank holds a document, so that its void is judged by its own rules alone. Without bank rows,
+     * as here, always; MakesRandomBankBooks says otherwise.
+     */
+    private function isFreeOfTheBank(array $document): bool
+    {
+        return true;
     }
 
     /** @param array<string, mixed> $form */
@@ -267,7 +289,7 @@ trait MakesRandomExpenses
     private function expVoid(): string
     {
         $kind = $this->oneOfThese([Expense::KIND_EXPENSE, Expense::KIND_EXPENSE, Expense::KIND_VENDOR_REFUND, Expense::KIND_VENDOR_REFUND, Expense::KIND_SALES_TAX_PAYMENT, Transfer::DOCUMENT_TYPE]);
-        $document = $this->oneOfThese(array_filter($this->standing($kind), fn (array $d): bool => $this->refundsOf($d) === []));
+        $document = $this->oneOfThese(array_filter($this->standing($kind), fn (array $d): bool => $this->refundsOf($d) === [] && $this->isFreeOfTheBank($d)));
 
         if ($document === null) {
             return $this->expExpense();
@@ -280,7 +302,7 @@ trait MakesRandomExpenses
 
     private function expVoidAndCopy(): string
     {
-        $document = $this->oneOfThese(array_filter($this->standing(Expense::KIND_EXPENSE), fn (array $d): bool => $this->refundsOf($d) === []));
+        $document = $this->oneOfThese(array_filter($this->standing(Expense::KIND_EXPENSE), fn (array $d): bool => $this->refundsOf($d) === [] && $this->isFreeOfTheBank($d)));
 
         if ($document === null) {
             return $this->expExpense();
@@ -509,7 +531,7 @@ trait MakesRandomExpenses
             $attempts['a transfer in closed books'] = [Reasons::DATE_IN_CLOSED_BOOKS, fn () => $this->send(Transfer::DOCUMENT_TYPE, ['transfer_date' => $through] + $transfer, $key)];
         }
 
-        $free = array_filter($this->standing(), fn (array $d): bool => $this->refundsOf($d) === [] && $this->lastRefundVoidOf($d) === null);
+        $free = array_filter($this->standing(), fn (array $d): bool => $this->refundsOf($d) === [] && $this->lastRefundVoidOf($d) === null && $this->isFreeOfTheBank($d));
         $draw = function (string $name, string $reason, array $from, Closure $attempt) use (&$attempts): void {
             $document = $this->oneOfThese($from);
 
@@ -530,8 +552,8 @@ trait MakesRandomExpenses
         $draw('a refund before its expense', Reasons::REFUND_BEFORE_EXPENSE, array_filter($expenses, fn (array $d): bool => $d['date'] > $first && $this->leftOf($d) > 0), static fn (array $d) => $refund($d, 1, ['expense_date' => Dates::addDays($d['date'], -1)]));
         $draw('a refund of a void expense', Reasons::REFUND_LINK_NOT_ALLOWED, array_filter($this->expDocuments, static fn (array $d): bool => $d['kind'] === Expense::KIND_EXPENSE && $d['void'] !== null && $d['contact'] !== null), static fn (array $d) => $refund($d, 1));
         $draw('a refund from another vendor', Reasons::REFUND_LINK_NOT_ALLOWED, $expenses, fn (array $d) => $refund($d, 1, ['contact_id' => $this->oneOfThese(array_diff($this->expVendors, [$d['contact']]))]));
-        $draw('a void while a refund stands', Reasons::REFUND_NAMES_EXPENSE, array_filter($expenses, fn (array $d): bool => $this->refundsOf($d) !== []), fn (array $d) => $this->sendVoid($d, max($first, $d['date'], $this->lastRefundVoidOf($d) ?? ''), 'Entered by mistake', $key));
-        $draw('a void before its refund\'s void', Reasons::VOID_BEFORE_REFUND_VOID, array_filter($expenses, fn (array $d): bool => $this->refundsOf($d) === [] && ($this->lastRefundVoidOf($d) ?? '') > max($first, $d['date'])), fn (array $d) => $this->sendVoid($d, Dates::addDays((string) $this->lastRefundVoidOf($d), -1), 'Entered by mistake', $key));
+        $draw('a void while a refund stands', Reasons::REFUND_NAMES_EXPENSE, array_filter($expenses, fn (array $d): bool => $this->refundsOf($d) !== [] && $this->isFreeOfTheBank($d)), fn (array $d) => $this->sendVoid($d, max($first, $d['date'], $this->lastRefundVoidOf($d) ?? ''), 'Entered by mistake', $key));
+        $draw('a void before its refund\'s void', Reasons::VOID_BEFORE_REFUND_VOID, array_filter($expenses, fn (array $d): bool => $this->refundsOf($d) === [] && ($this->lastRefundVoidOf($d) ?? '') > max($first, $d['date']) && $this->isFreeOfTheBank($d)), fn (array $d) => $this->sendVoid($d, Dates::addDays((string) $this->lastRefundVoidOf($d), -1), 'Entered by mistake', $key));
         $draw('a copy of an expense that stands', Reasons::COPY_LINK_NOT_ALLOWED, $this->standing(Expense::KIND_EXPENSE), static fn (array $d) => $expense(['copied_from_expense_id' => $d['id']])());
 
         // Now and then a document is filled to ten receipts, and the eleventh is tried.

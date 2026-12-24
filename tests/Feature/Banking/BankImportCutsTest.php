@@ -122,8 +122,10 @@ class BankImportCutsTest extends TestCase
         $file = $this->csvFile($lines);
         $started = hrtime(true);
         $import = $this->importFile('1010', $file, 'large')->import;
+        $seconds = (hrtime(true) - $started) / 1e9;
+        fwrite(STDERR, sprintf("\n20,000 bank lines came in within %.1f seconds on %s (the limit is 60)\n", $seconds, $this->engine()));
         $this->assertSame([20000, 20000], [$import?->new_count, BankLine::query()->count()]);
-        $this->assertLessThan(60, (hrtime(true) - $started) / 1e9);
+        $this->assertLessThan(60, $seconds);
 
         $this->assertNull($this->importFile('1010', $file, 'large again')->import);
         [$exit, $output] = $this->artisanRun('anvil:ledger:check');

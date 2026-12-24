@@ -26,6 +26,7 @@ use Random\Randomizer;
  */
 class DamagedStatementFilesTest extends TestCase
 {
+    use DamagesStatementFiles;
     use ReadsStatementSamples;
 
     private const SEED = 20271223;
@@ -53,20 +54,6 @@ class DamagedStatementFilesTest extends TestCase
         restore_error_handler();
     }
 
-    /** @return array<string, string> */
-    private static function samples(): array
-    {
-        $samples = [];
-
-        foreach ([self::SAMPLES, __DIR__.'/../../Support/LarkspurBank/files/'] as $folder) {
-            foreach (glob($folder.'*') ?: [] as $path) {
-                $samples[basename(dirname($path, 2)).'/'.basename($path)] = (string) file_get_contents($path);
-            }
-        }
-
-        return $samples;
-    }
-
     public function test_two_thousand_damaged_files_are_refused_or_read(): void
     {
         $seed = (int) (getenv('ANVIL_STATEMENTS_SEED') ?: self::SEED);
@@ -79,8 +66,7 @@ class DamagedStatementFilesTest extends TestCase
 
         for ($try = 0; $try < $tries; $try++) {
             $name = $names[$try % count($names)];
-            $kinds = ['cut short', 'bytes changed', 'lines repeated', 'a tag taken out', 'tags left open', 'bytes put in'];
-            $kind = $kinds[$random->getInt(0, count($kinds) - 1)];
+            $kind = self::DAMAGE[$random->getInt(0, count(self::DAMAGE) - 1)];
             $bytes = self::damage($samples[$name], $kind, $random);
             $where = "seed {$seed}, try {$try}, {$name}, {$kind}";
 
@@ -158,54 +144,6 @@ class DamagedStatementFilesTest extends TestCase
         $lines = array_merge(...array_map(static fn ($statement): array => $statement->lines, $file->statements));
 
         return array_map(static fn (StatementLine $line): array => [$line->date, $line->amountMinor], $lines);
-    }
-
-    private static function damage(string $bytes, string $kind, Randomizer $random): string
-    {
-        $length = strlen($bytes);
-        $at = static function () use (&$length, $random): int {
-            return $random->getInt(0, $length - 1);
-        };
-
-        switch ($kind) {
-            case 'cut short':
-                return substr($bytes, 0, $at());
-            case 'bytes changed':
-                for ($i = $random->getInt(1, 8); $i > 0; $i--) {
-                    $bytes[$at()] = chr($random->getInt(0, 1) === 0 ? $random->getInt(0, 255) : $random->getInt(32, 126));
-                }
-
-                return $bytes;
-            case 'lines repeated':
-                $lines = explode("\n", $bytes);
-                $from = $random->getInt(0, count($lines) - 1);
-                $piece = array_slice($lines, $from, $random->getInt(1, 5));
-                array_splice($lines, $random->getInt(0, count($lines)), 0, array_merge(...array_fill(0, $random->getInt(1, 40), $piece)));
-
-                return implode("\n", $lines);
-            case 'a tag taken out':
-                preg_match_all('/<[^<>]*>/', $bytes, $tags, PREG_OFFSET_CAPTURE);
-
-                if ($tags[0] === []) {
-                    return $bytes;
-                }
-
-                [$tag, $offset] = $tags[0][$random->getInt(0, count($tags[0]) - 1)];
-
-                return substr_replace($bytes, '', $offset, strlen($tag));
-            case 'tags left open':
-                for ($i = $random->getInt(1, 6); $i > 0; $i--) {
-                    $close = strpos($bytes, $random->getInt(0, 1) === 0 ? '>' : '"', $at());
-                    $bytes = $close === false ? $bytes : substr_replace($bytes, '', $close, 1);
-                    $length = strlen($bytes);
-                }
-
-                return $bytes;
-            default:
-                $pieces = ['<', '>', '"', '</STMTTRN>', '<STMTTRN>', '<!--', '<![CDATA[', '&#0;', '&#x110000;', "\0", "\r", ',', ';', "\xFF\xFE", str_repeat('9', 400), str_repeat("\n", 300), str_repeat(' ', 3000), str_repeat('<A>', 500), str_repeat(',', 300)];
-
-                return substr_replace($bytes, $pieces[$random->getInt(0, count($pieces) - 1)], $at(), 0);
-        }
     }
 
     /** @return array<string, array{string, string, string|null}> what the file begins with, what fills it, and the refusal; null when the columns are asked */

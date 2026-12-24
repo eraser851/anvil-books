@@ -276,7 +276,8 @@ trait ChecksInvoicingInvariants
         }
 
         foreach ($books['payments'] as $id => $payment) {
-            $this->assertSame('bank', $books['accounts'][$payment['account']]['subtype'] ?? null, "invariant posts-its-totals: payment {$id} went into a bank-type account {$context}");
+            $into = $books['accounts'][$payment['account']] ?? null;
+            $this->assertTrue($into !== null && ($into['subtype'] === 'bank' || $into['role'] === 'undeposited_funds'), "invariant posts-its-totals: payment {$id} went into a bank-type account or undeposited funds {$context}");
             $this->assertGreaterThan(0, $payment['amount'], "invariant posts-its-totals: payment {$id} is above zero {$context}");
             $expect("payment {$id}", $payment['entry'], ['customer_payment', $id, 'received'], $payment['date'], [[$payment['account'], $payment['amount'], null], [$receivables, -$payment['amount'], $payment['contact']]]);
         }

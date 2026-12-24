@@ -249,6 +249,10 @@ trait ChecksExpensesInvariants
             }
         }
 
+        foreach ($this->moneyMovedByOtherDocuments() as [$account, $day, $amount]) {
+            $move($account, $day, $amount);
+        }
+
         // The journal entries the generator posts, and the opening entry: named by their source, so nothing else can hide among them.
         foreach (DB::table('ledger_lines')->join('ledger_entries', 'ledger_entries.id', '=', 'ledger_lines.entry_id')->whereIn('ledger_entries.source_type', ['generated', 'opening'])->get(['ledger_lines.account_id', 'ledger_lines.entry_date', 'ledger_lines.amount_minor']) as $line) {
             $move((int) $line->account_id, Dates::plain((string) $line->entry_date), (int) $line->amount_minor);
@@ -264,6 +268,12 @@ trait ChecksExpensesInvariants
         foreach ($money as $account) {
             $this->assertEquals(array_filter($moves[$account] ?? []), array_filter($ledger[$account] ?? []), "invariant money-moves-by-documents: account {$account} moves each day by exactly its documents {$context}");
         }
+    }
+
+    /** @return list<array{0: int, 1: string, 2: int}> account, day, amount: what documents that are not here move; the books with a bank add deposits and returns */
+    private function moneyMovedByOtherDocuments(): array
+    {
+        return [];
     }
 
     /** @param list<string> $days */
@@ -426,6 +436,10 @@ trait ChecksExpensesInvariants
 
             foreach ($home['cards'] as $card) {
                 $owed = 0;
+
+                foreach ($this->moneyMovedByOtherDocuments() as [$account, $date, $amount]) {
+                    $owed -= $account === $card['account']->id && $date <= $day ? $amount : 0;
+                }
 
                 // Nothing but these documents moves a card.
                 foreach ($this->expDocuments as $d) {

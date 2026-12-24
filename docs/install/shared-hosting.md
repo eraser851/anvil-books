@@ -1,12 +1,12 @@
 # Install on shared web hosting
 
-Status: the setup wizard and signing in exist; nothing is installable yet.
+Status: planned as a way to install: there is no ZIP for web hosting. The setup wizard, signing in and the app behind them are built, unreleased.
 
-This page will explain how to run Anvil Books on ordinary shared web hosting. The plan is a ZIP file that you upload to your web space. You point the site's document root (the folder the web server shows to visitors) at the `public/` folder, then open the site in your browser and finish setup with a setup wizard. The wizard asks for the database, the owner account, your business details and how to start your chart of accounts. The page will also cover the scheduled jobs your host must run (cron lines), choosing between SQLite, MySQL 8 and MariaDB 11.8, and updating from inside the app. For several people using one install, a MySQL or MariaDB database is the recommended choice. The ZIP, the cron lines and the updater are not built yet.
+This page will explain how to run Anvil Books on ordinary shared web hosting. The plan is a ZIP file that you upload to your web space. You point the site's document root (the folder the web server shows to visitors) at the `public/` folder, then open the site in your browser and finish setup with a setup wizard. The wizard asks for the database, the owner account, your business details and how to start your chart of accounts. The page will also cover the scheduled jobs your host must run (cron lines: the daily backup, and clearing away statement files that nobody finished importing, which also happens when the next file is given), choosing between SQLite, MySQL 8 and MariaDB 11.8, and updating from inside the app. For several people using one install, a MySQL or MariaDB database is the recommended choice. The ZIP, the cron lines and the updater are not built yet.
 
 ## The setup wizard
 
-What exists today is the wizard at `/install` and signing in afterwards. Behind them is the ledger (journal entries, the chart of accounts, contacts, opening balances, reports and closing the books; see [accounting](../accounting.md)) and invoicing (see [invoicing](../invoicing.md)), unreleased, tested on SQLite and not yet passed on MySQL or MariaDB. There is no ZIP to upload, so nothing is installable yet.
+What exists today is the wizard at `/install` and signing in afterwards. Behind them is the ledger (journal entries, the chart of accounts, contacts, opening balances, reports and closing the books; see [accounting](../accounting.md)), invoicing (see [invoicing](../invoicing.md)), expenses (see [expenses](../expenses.md)) and the bank (statements, deposits and reconciling; see [accounting](../accounting.md#bank)), all unreleased. [Databases](../databases.md) says what of it has been tested on MySQL and MariaDB, which is in CI only: nothing has run on a real web host. There is no ZIP to upload, so nothing is installable yet.
 
 Until setup has finished, every page of the site goes to `/install`. After it has finished, `/install` and every step go to the sign-in page instead. The health check at `/up` and the built assets work in both states.
 
