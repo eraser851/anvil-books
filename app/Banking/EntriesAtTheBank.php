@@ -122,7 +122,7 @@ final class EntriesAtTheBank implements VoidCheck
     }
 
     /** @return list<BankMatch> the standing matches that hold a line of the entry, under its own name or as an item of a bank start, by id */
-    private function matchesOf(int $entryId, bool $locked): array
+    public function matchesOf(int $entryId, bool $locked = false): array
     {
         $lock = self::lock($locked);
         $lines = self::ids(LedgerLine::query()->where('entry_id', $entryId)->pluck('id')->all());

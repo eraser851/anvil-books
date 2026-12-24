@@ -41,6 +41,7 @@ use LogicException;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\MakesDeposits;
 use Tests\Support\ReplaysLarkspurBank;
+use Tests\Support\WatchesWrites;
 use Tests\TestCase;
 
 /**
@@ -69,6 +70,7 @@ class BankMatchesFixtureTest extends TestCase
     use MakesDeposits;
     use ReplaysLarkspurBank;
     use RunsOnEngines;
+    use WatchesWrites;
 
     /** @var array<string, int> import event key => bank_imports id */
     private array $imports = [];
@@ -153,6 +155,13 @@ class BankMatchesFixtureTest extends TestCase
         $this->assertStringContainsString('PASS: 2 deposits and 1 returned payment checked;', $output);
         $this->assertStringContainsString('PASS: 1 bank rule checked;', $output);
         $this->assertStringContainsString('PASS: 4 finished statements checked;', $output);
+    }
+
+    /** The ids of rows rolled back are not given back on MySQL and MariaDB, so what the fixture says of later ids holds only when there are none (R30). */
+    public function test_the_story_puts_no_row_in_and_takes_it_back(): void
+    {
+        $this->assertSame([], $this->insertsRolledBackIn(fn () => $this->replayTheStory()));
+        $this->assertContains('form-of-an-earlier-attempt', $this->tried);
     }
 
     public function test_the_fixtures_cases_of_the_formula(): void

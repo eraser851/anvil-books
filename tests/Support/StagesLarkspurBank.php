@@ -6,11 +6,14 @@ use App\Banking\BankBalance;
 use App\Banking\BankImports;
 use App\Banking\BankMatches;
 use App\Banking\BankRecordings;
+use App\Banking\BankRules;
 use App\Banking\ImportTicks;
 use App\Banking\ReadStatement;
 use App\Banking\Reconciliations;
 use App\Banking\RecordAs;
 use App\Banking\ReturnedPayments;
+use App\Expenses\Expenses;
+use App\Invoicing\CustomerPayments;
 use App\Models\BankLine;
 use App\Models\CustomerPayment;
 use App\Models\Expense;
@@ -31,7 +34,7 @@ trait StagesLarkspurBank
     use ReplaysLarkspurBank;
 
     /** The last event of each stage; the first stage is the books before Bank. */
-    private const STAGES = ['none' => null, 'imported' => 'import-checking-b', 'reconciled' => 'rec-savings-aug', 'typed' => 'rec-savings-aug'];
+    private const STAGES = ['none' => null, 'imported' => 'import-checking-b', 'reconciled' => 'rec-savings-aug', 'typed' => 'rec-savings-aug', 'ruled' => 'rec-savings-aug'];
 
     /** @var array<string, int> */
     protected array $imports = [];
@@ -62,9 +65,40 @@ trait StagesLarkspurBank
             app(BankImports::class)->type($this->accountId('1010'), [['date' => '2027-09-01', 'description' => 'NORTHGATE PARKING', 'check_number' => null, 'amount_minor' => -750]], new ImportTicks, md5('typed after'));
         }
 
+        if ($stage === 'ruled') {
+            $this->travelTo('2027-09-01 12:00:00');
+            $this->whatWaitsAndWhatRulesSay();
+        }
+
         $kept = array_filter(get_object_vars($this), is_array(...));
         unset($kept['bank'], $kept['expected']);
         file_put_contents($keptIn, json_encode($kept, JSON_THROW_ON_ERROR));
+    }
+
+    /** Lines of September 1 for each thing the To match page can show beside one, and three more rules. */
+    private function whatWaitsAndWhatRulesSay(): void
+    {
+        $checking = $this->accountId('1010');
+        $rules = app(BankRules::class);
+        $rules->make(['account_id' => null, 'how' => 'starts_with', 'text' => 'ONLINE TRANSFER TO SAVINGS', 'direction' => 'out', 'amount_minor' => null, 'kind' => 'transfer', 'contact_id' => null, 'to_account_id' => $this->accountId('1020'), 'memo' => null]);
+        $rules->make(['account_id' => $checking, 'how' => 'exactly', 'text' => 'KEYLINE PARTS REFUND', 'direction' => 'in', 'amount_minor' => 1840, 'kind' => 'vendor_refund', 'contact_id' => $this->customerIds['keyline'], 'to_account_id' => $this->accountId('5010'), 'memo' => 'Parts sent back']);
+
+        foreach ([[6420, 'check', '1208'], [3115, 'other', null], [1200, 'other', null], [1200, 'other', null]] as $index => [$amount, $method, $number]) {
+            app(Expenses::class)->record(['expense_date' => '2027-09-01', 'contact_id' => null, 'account_id' => $checking, 'amount_minor' => $amount, 'method' => $method, 'reference' => $number, 'memo' => null,
+                'lines' => [['account_id' => $this->accountId('6050'), 'amount_minor' => $amount, 'memo' => null]]], md5("waits {$index}"));
+        }
+
+        app(CustomerPayments::class)->record(['contact_id' => $this->customerIds['westbrook'], 'payment_date' => '2027-09-01', 'amount_minor' => 4000, 'method' => 'check', 'reference' => '2290',
+            'account_id' => $this->accountId('1050'), 'memo' => null, 'applications' => [], 'keep_credit' => true], md5('waits for a deposit'));
+
+        $typed = static fn (array $lines): array => array_map(static fn (array $line): array => ['date' => '2027-09-01', 'description' => $line[0], 'check_number' => $line[2] ?? null, 'amount_minor' => $line[1]], $lines);
+        app(BankImports::class)->type($checking, $typed([
+            ['CHECK 1208', -6420, '1208'], ['HALVERTON OFFICE SUPPLY', -3115], ['QUARRY COPY SHOP', -1200], ['QUARRY COPY SHOP', -1200],
+            ['NORTHGATE PARKING LOT 2', -900], ['ONLINE TRANSFER TO SAVINGS', -20000], ['KEYLINE PARTS REFUND', 1840],
+            ['CARD 9900110022332216 SOMETHING ELSE', -300], ['BRANCH DEPOSIT', 4000], ['RETURNED CHECK 2274', -33000],
+        ]), new ImportTicks, md5('typed to match'));
+        // One for each of the browser test's workers, to record and take off again.
+        app(BankImports::class)->type($this->accountId('1020'), $typed(array_map(static fn (int $n): array => ["SAVINGS FEE {$n}", -100 - $n], range(0, 7))), new ImportTicks, md5('typed for the workers'));
     }
 
     /** The events after one, up to and with another. */
@@ -88,8 +122,10 @@ trait StagesLarkspurBank
                     'match' => $this->made[$event['key']] = app(BankMatches::class)->make($this->matchOf($event), md5($event['key']))->id,
                     'match_removal' => app(BankMatches::class)->takeOff($this->made[$event['match']], $event['reason']),
                     'reconcile' => app(Reconciliations::class)->finish(['account_id' => $this->accountId($event['account']), 'end_date' => $event['end_date'], 'closing_minor' => BankBalance::stored($event['closing']['amount'], $event['closing']['owed'])], md5($event['key'])),
-                    // No page shows a rule yet.
-                    'rule' => null,
+                    'rule' => app(BankRules::class)->make([
+                        'account_id' => $this->accountId($event['account']), 'how' => $event['how'], 'text' => $event['text'], 'direction' => $event['direction'], 'amount_minor' => $event['amount'],
+                        'kind' => $event['kind'], 'contact_id' => $event['vendor'] === null ? null : $this->customerIds[$event['vendor']], 'to_account_id' => $this->accountId($event['to_account']), 'memo' => $event['memo'],
+                    ]),
                 };
             }
 

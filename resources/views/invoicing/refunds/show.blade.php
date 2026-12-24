@@ -34,6 +34,7 @@
             @if ($reversal !== null)<span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $reversal->id) }}">{{ $reversal->number }}</a></span>@endif
         @else
             <span class="chip ok">Recorded</span>
+            @include('bank.partials.chip')
         @endif
     </div>
 @endsection
@@ -55,6 +56,7 @@
                 <div><dt>Method</dt><dd>{{ Settling::method($refund->method, $refund->reference) }}</dd></div>
                 @if ($account !== null)<div><dt>Paid from</dt><dd>{{ $account->code }} {{ $account->name }}</dd></div>@endif
                 @if ($entry !== null)<div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry->id) }}">{{ $entry->number }}</a></dd></div>@endif
+                @include('bank.partials.at-the-bank')
                 @if ($refund->memo !== null && $refund->memo !== '')<div><dt>Memo</dt><dd>{{ $refund->memo }}</dd></div>@endif
             </dl>
             <table class="amount-table rtable">
@@ -77,7 +79,7 @@
                     @endif
                     <p class="disabled-note">A refund recorded by mistake is voided: the void turns its entry around, and the credit it paid back is the customer's again.</p>
                     @if ($voidRefusals !== [])
-                        <p class="disabled-note">Void is not available: {{ implode(' ', array_map(static fn ($refusal): string => $refusal->sentence, $voidRefusals)) }}</p>
+                        <p class="disabled-note">Void is not available: @include('bank.partials.refusals', ['refusals' => $voidRefusals, 'entryId' => $refund->entry_id])</p>
                     @endif
                 </section>
             @endif

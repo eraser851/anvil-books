@@ -39,6 +39,7 @@
             <span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $void['entry']) }}">{{ $void['entry']->number }}</a></span>
         @else
             <span class="chip ok">Recorded</span>
+            @include('bank.partials.chip')
         @endif
     </div>
 @endsection
@@ -62,6 +63,7 @@
                 @if ($document->reference !== null)<div><dt>Reference</dt><dd>{{ $document->reference }}</dd></div>@endif
                 @if ($document->memo !== null)<div><dt>Memo</dt><dd>{{ $document->memo }}</dd></div>@endif
                 <div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry) }}">{{ $entry->number }}</a></dd></div>
+                @include('bank.partials.at-the-bank')
                 <div><dt>Recorded</dt><dd><time datetime="{{ $recordedOn }}">{{ Figures::words($recordedOn) }}</time>@if ($recordedBy !== null) by {{ $recordedBy }}@endif</dd></div>
             </dl>
             <p>Money moved between your own accounts: it is not an expense, and it is not counted as money out.</p>

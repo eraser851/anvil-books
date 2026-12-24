@@ -51,8 +51,8 @@ final class RuleToRemember
             'text' => trim(mb_substr($words, 0, BankRules::TEXT_LIMIT)),
             'direction' => $line->amount_minor < 0 ? 'out' : 'in',
             'amount_minor' => null,
-            // The bank's own words, kept as they were filled in, are each line's own: the rule then has no memo.
-            'memo' => IncomingLine::words((string) $suggests['memo']) === IncomingLine::words(mb_substr((string) $line->description, 0, BankRules::MEMO_LIMIT)) ? null : $suggests['memo'],
+            // The bank's own words, kept as they were filled in, are each line's own: the rule then has no memo. A page fills them in as it shows them (BankWords::shown()).
+            'memo' => in_array(IncomingLine::words((string) $suggests['memo']), array_map(IncomingLine::words(...), [$asWritten = mb_substr((string) $line->description, 0, BankRules::MEMO_LIMIT), BankWords::shown($asWritten)]), true) ? null : $suggests['memo'],
         ] + $suggests;
 
         return $this->rules->has($fields) ? null : $fields;

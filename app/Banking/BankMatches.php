@@ -190,6 +190,24 @@ final class BankMatches
         ], true), $requestKey, $made, true);
     }
 
+    /**
+     * Why ofWhatWasMade() would refuse the bank's side now, the same rules asked before anything is recorded: writing
+     * nothing and locking nothing, for a question. The money line is not there yet, and nothing can be wrong with it:
+     * one just posted is in no match and is settled by no bank start.
+     *
+     * @return list<Refusal>
+     */
+    public function refusalsFrom(BankLine $line, int $attempt): array
+    {
+        try {
+            [$account, $start] = $this->accountAndStart($line->account_id, false);
+        } catch (Refused $refused) {
+            return $refused->refusals();
+        }
+
+        return $this->bankSide($account, $start, [$line->id => $attempt], BankLine::query()->whereKey($line->id)->get(), false);
+    }
+
     /** The match a form already made, if any, taken off since or not (under the ledger's lock; a plain read unless told otherwise). */
     public function byRequestKey(string $requestKey, bool $locked = false): ?BankMatch
     {
@@ -398,7 +416,7 @@ final class BankMatches
     }
 
     /** @return list<Refusal> why the match cannot be taken off, none when it can: a finished statement holds it (T17) */
-    private function whyItStays(BankMatch $match): array
+    public function whyItStays(BankMatch $match): array
     {
         $through = $this->lines->reconciledWith($match);
 

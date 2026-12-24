@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sales;
 
 use Anvil\Core\Clock;
+use App\Http\Banking\AtTheBank;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Http\Sales\Settling;
@@ -132,7 +133,8 @@ class VoidsController extends Controller
         if (! Dates::isDate($date)) {
             $problems->add('Enter the date as a whole date, such as 2027-03-16.', 'v-date');
         } else {
-            Settling::refused($this->voids->refusals($subject->type, $subject->id, $date), $problems, self::FIELDS);
+            $refusals = $this->voids->refusals($subject->type, $subject->id, $date);
+            Settling::refused($refusals, $problems, self::FIELDS, app(AtTheBank::class)->leads($refusals, $subject->entryId));
         }
 
         if ($reason === '') {
@@ -153,6 +155,7 @@ class VoidsController extends Controller
         Reasons::DATE_IN_CLOSED_BOOKS => 'v-date',
         Reasons::VOID_BEFORE_DOCUMENT_DATE => 'v-date',
         Reasons::VOID_BEFORE_APPLICATION => 'v-date',
+        Reasons::VOID_BEFORE_DEPOSIT_VOID => 'v-date',
         Reasons::REASON_REQUIRED => 'v-reason',
         Reasons::TOO_LONG => 'v-reason',
     ];
@@ -175,7 +178,7 @@ class VoidsController extends Controller
             };
         } catch (Refused $refused) {
             $problems = new Problems;
-            Settling::refused($refused->refusals(), $problems, self::FIELDS);
+            Settling::refused($refused->refusals(), $problems, self::FIELDS, app(AtTheBank::class)->leads($refused->refusals(), $subject->entryId));
 
             return $this->page($subject, $date, $reason, $key, $copy, $problems, 422);
         }

@@ -175,11 +175,12 @@ final class Settling
      *
      * @param  list<Refusal>  $refusals
      * @param  array<string, string>  $fields  reason => the id of its field
+     * @param  array<int, array{text: string, href: string}>  $leads  by the refusal's place: the words it begins with, as a link to what stands in the way
      */
-    public static function refused(array $refusals, Problems $problems, array $fields): void
+    public static function refused(array $refusals, Problems $problems, array $fields, array $leads = []): void
     {
-        foreach ($refusals as $refusal) {
-            $problems->add($refusal->sentence, $fields[$refusal->reason] ?? null);
+        foreach ($refusals as $index => $refusal) {
+            $problems->add($refusal->sentence, $fields[$refusal->reason] ?? null, lead: $leads[$index] ?? null);
         }
     }
 

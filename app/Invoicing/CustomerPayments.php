@@ -21,6 +21,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceApplication;
 use App\Models\LedgerAccount;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -161,42 +162,106 @@ final class CustomerPayments
                     return $existing;
                 }
 
-                $amount = SettlementForms::integer($fields['amount_minor'] ?? null);
-                $accountId = SettlementForms::integer($fields['account_id'] ?? null);
-                $method = (string) ($fields['method'] ?? '');
-                $reference = SettlementForms::text($fields['reference'] ?? null);
-                $memo = SettlementForms::text($fields['memo'] ?? null);
-
-                $refusals = [...$this->forms->customer($contact), ...$this->forms->dates($date, 'a payment'), ...$this->forms->money($amount, $accountId, $method, $reference, $memo, mayWait: true)];
-
-                if ($contact !== null) {
-                    array_push($refusals, ...$this->forms->applications($contact->id, $date, $rows, $invoices));
-                }
-
-                $applied = array_sum(array_map(static fn (array $row): int => max(0, (int) $row[1]), $rows));
-
-                if ($amount !== null && $amount > 0) {
-                    if ($applied > $amount) {
-                        $refusals[] = Refusal::of(Reasons::APPLICATIONS_OVER_PAYMENT, sprintf('The amounts applied add up to %s, %s more than the payment of %s.', Money::ofMinor($applied)->format(), Money::ofMinor($applied - $amount)->format(), Money::ofMinor($amount)->format()));
-                    } elseif ($applied < $amount && ($fields['keep_credit'] ?? false) !== true) {
-                        $over = Money::ofMinor($amount - $applied)->format();
-                        $refusals[] = Refusal::of(Reasons::LEFTOVER_NOT_KEPT_AS_CREDIT, "The payment is {$over} more than the invoices it applies to. Tick \"Keep {$over} as credit\", or change the amounts.");
-                    }
-                }
+                $values = self::values($fields);
+                $refusals = $this->refusals($contact, $date, $values, $rows, $invoices);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
                 }
 
                 /** @var Contact $contact */
-                /** @var int $amount */
-                /** @var int $accountId */
-                return $this->write($contact, $date, $amount, $method, $reference, $accountId, $memo, $rows, $invoices->all(), $requestKey);
+                /** @var array{amount_minor: int, account_id: int, method: string, reference: string|null, memo: string|null, keep_credit: bool} $values */
+                return $this->write($contact, $date, $values['amount_minor'], $values['method'], $values['reference'], $values['account_id'], $values['memo'], $rows, $invoices->all(), $requestKey);
             });
         } catch (UniqueConstraintViolationException $collision) {
             // The same form at the same moment: the other request's payment is the answer. Nothing of this one was written.
             return $this->byRequestKey($requestKey) ?? throw $collision;
         }
+    }
+
+    /**
+     * What record() would do with this form now, writing nothing and locking nothing: every refusal, and, when there
+     * is none, the lines its entry would post. record() checks again. A date that is not one is a refusal like the
+     * others here (App\Expenses\Expenses::preview() is the same question of an expense).
+     *
+     * @param  array<string, mixed>  $fields  as record() takes them
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     */
+    public function preview(array $fields): array
+    {
+        try {
+            $date = SettlementForms::date($fields['payment_date'] ?? null, Clock::date());
+            $refusals = [];
+        } catch (Refused $refused) {
+            $date = null;
+            $refusals = $refused->refusals();
+        }
+
+        $rows = SettlementForms::rows($fields['applications'] ?? []);
+        $contactId = SettlementForms::integer($fields['contact_id'] ?? null);
+        $contact = $contactId === null ? null : Contact::query()->find($contactId);
+        $values = self::values($fields);
+        array_push($refusals, ...$this->refusals($contact, $date, $values, $rows, SettlementForms::invoices($rows)));
+
+        return ['refusals' => $refusals, 'lines' => $refusals === [] ? self::lines((int) $contactId, (int) $values['account_id'], (int) $values['amount_minor']) : []];
+    }
+
+    /**
+     * The form's money fields, read.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{amount_minor: int|null, account_id: int|null, method: string, reference: string|null, memo: string|null, keep_credit: bool}
+     */
+    private static function values(array $fields): array
+    {
+        return [
+            'amount_minor' => SettlementForms::integer($fields['amount_minor'] ?? null),
+            'account_id' => SettlementForms::integer($fields['account_id'] ?? null),
+            'method' => (string) ($fields['method'] ?? ''),
+            'reference' => SettlementForms::text($fields['reference'] ?? null),
+            'memo' => SettlementForms::text($fields['memo'] ?? null),
+            'keep_credit' => ($fields['keep_credit'] ?? false) === true,
+        ];
+    }
+
+    /**
+     * Every refusal, in the order of the class's step 2.
+     *
+     * @param  string|null  $date  null when what was given is not a date (preview() has said so)
+     * @param  array{amount_minor: int|null, account_id: int|null, method: string, reference: string|null, memo: string|null, keep_credit: bool}  $values
+     * @param  list<array{0: int|null, 1: int|null}>  $rows
+     * @param  Collection<int, Invoice>  $invoices  the rows' invoices, by id
+     * @return list<Refusal>
+     */
+    private function refusals(?Contact $contact, ?string $date, array $values, array $rows, Collection $invoices): array
+    {
+        $amount = $values['amount_minor'];
+        $refusals = [
+            ...$this->forms->customer($contact),
+            ...($date === null ? [] : $this->forms->dates($date, 'a payment')),
+            ...$this->forms->money($amount, $values['account_id'], $values['method'], $values['reference'], $values['memo'], mayWait: true),
+            ...($contact === null || $date === null ? [] : $this->forms->applications($contact->id, $date, $rows, $invoices)),
+        ];
+        $applied = array_sum(array_map(static fn (array $row): int => max(0, (int) $row[1]), $rows));
+
+        if ($amount !== null && $amount > 0) {
+            if ($applied > $amount) {
+                $refusals[] = Refusal::of(Reasons::APPLICATIONS_OVER_PAYMENT, sprintf('The amounts applied add up to %s, %s more than the payment of %s.', Money::ofMinor($applied)->format(), Money::ofMinor($applied - $amount)->format(), Money::ofMinor($amount)->format()));
+            } elseif ($applied < $amount && ! $values['keep_credit']) {
+                $over = Money::ofMinor($amount - $applied)->format();
+                $refusals[] = Refusal::of(Reasons::LEFTOVER_NOT_KEPT_AS_CREDIT, "The payment is {$over} more than the invoices it applies to. Tick \"Keep {$over} as credit\", or change the amounts.");
+            }
+        }
+
+        return $refusals;
+    }
+
+    /** @return list<LineInput> the entry's lines (see the class, step 4): what write() posts, and what preview() shows */
+    private static function lines(int $contactId, int $accountId, int $amount): array
+    {
+        $receivables = (int) LedgerAccount::query()->where('role', 'receivables')->value('id');
+
+        return [new LineInput($accountId, $amount), new LineInput($receivables, -$amount, $contactId)];
     }
 
     /** The payment a form recorded, if any (a locking read, so it sees the newest committed row). */
@@ -229,13 +294,12 @@ final class CustomerPayments
         $payment->id = DocumentIds::next(CustomerPayment::class);
 
         $batch = History::batch();
-        $receivables = (int) LedgerAccount::query()->where('role', 'receivables')->value('id');
         $entry = $this->posting->post(new EntryInput(
             new Source(self::SOURCE_TYPE, $payment->id, self::EVENT),
             $date,
             mb_substr('Payment from '.$contact->name.SettlementForms::methodAndReference($method, $reference), 0, 500),
             self::KIND,
-            [new LineInput($accountId, $amount), new LineInput($receivables, -$amount, $contact->id)],
+            self::lines($contact->id, $accountId, $amount),
         ), [], $batch);
 
         if (! $entry->wasRecentlyCreated) {

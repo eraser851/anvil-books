@@ -52,12 +52,8 @@ final class Reversal
             $original = $original instanceof LedgerEntry ? $original : LedgerEntry::query()->findOrFail($original);
             $memo ??= "Reverses {$original->number}";
 
-            $lines = LedgerLine::query()->where('entry_id', $original->id)->orderBy('line_no')->get()
-                ->map(static fn (LedgerLine $line): LineInput => new LineInput($line->account_id, -$line->amount_minor, $line->contact_id, $line->memo))
-                ->all();
-
             $reversal = $this->posting->post(
-                new EntryInput(new Source(self::SOURCE_TYPE, $original->id, self::EVENT), $date, $memo, self::KIND, array_values($lines), $original->id),
+                new EntryInput(new Source(self::SOURCE_TYPE, $original->id, self::EVENT), $date, $memo, self::KIND, self::lines($original->id), $original->id),
                 [$this->ownRules($original)],
                 $batch,
             );
@@ -68,6 +64,14 @@ final class Reversal
 
             return $reversal;
         });
+    }
+
+    /** @return list<LineInput> an entry's lines turned around: what its reversal posts, and what a question shows before it */
+    public static function lines(int $entryId): array
+    {
+        return array_values(LedgerLine::query()->where('entry_id', $entryId)->orderBy('line_no')->get()
+            ->map(static fn (LedgerLine $line): LineInput => new LineInput($line->account_id, -$line->amount_minor, $line->contact_id, $line->memo))
+            ->all());
     }
 
     /** The rules of a reversal, run with the posting rules under the same lock. */

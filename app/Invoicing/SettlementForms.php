@@ -301,9 +301,20 @@ final class SettlementForms
      */
     public static function lockInvoices(array $rows): Collection
     {
+        return self::invoices($rows, true);
+    }
+
+    /**
+     * The invoices a form's rows name, by id: read plainly for a question, or locked for the record it asks about.
+     *
+     * @param  list<array{0: int|null, 1: int|null}>  $rows
+     * @return Collection<int, Invoice>
+     */
+    public static function invoices(array $rows, bool $locked = false): Collection
+    {
         $ids = array_values(array_unique(array_filter(array_column($rows, 0), static fn (?int $id): bool => $id !== null)));
         sort($ids);
 
-        return $ids === [] ? new Collection : Invoice::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        return $ids === [] ? new Collection : Invoice::query()->whereIn('id', $ids)->orderBy('id')->when($locked, static fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
     }
 }

@@ -25,7 +25,7 @@
     <div class="action-words">
         <p>{{ $words }}</p>
         @if ($others !== [])
-            <p class="disabled-note">Void is not available: {{ implode(' ', array_map(static fn ($refusal): string => $refusal->sentence, $others)) }}</p>
+            <p class="disabled-note">Void is not available: @include('bank.partials.refusals', ['refusals' => $others, 'entryId' => $document->entry_id])</p>
         @endif
     </div>
 </div>

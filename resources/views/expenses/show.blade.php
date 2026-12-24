@@ -49,6 +49,7 @@
             <span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $void['entry']) }}">{{ $void['entry']->number }}</a></span>
         @else
             <span class="chip ok">Recorded</span>
+            @include('bank.partials.chip')
             @if ($refundedMinor > 0)<span class="chip accent">{{ $left_to_refund?->isZero() ? 'Refunded in full' : 'Refunded in part' }}</span>@endif
         @endif
     </div>
@@ -78,6 +79,7 @@
                 @if ($document->tax_from !== null && $document->tax_to !== null)<div><dt>Covers</dt><dd><time datetime="{{ Dates::plain((string) $document->tax_from) }}">{{ Figures::words(Dates::plain((string) $document->tax_from)) }}</time> to <time datetime="{{ Dates::plain((string) $document->tax_to) }}">{{ Figures::words(Dates::plain((string) $document->tax_to)) }}</time></dd></div>@endif
                 @if ($document->memo !== null)<div><dt>Memo</dt><dd>{{ $document->memo }}</dd></div>@endif
                 <div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry) }}">{{ $entry->number }}</a></dd></div>
+                @include('bank.partials.at-the-bank')
                 <div><dt>Recorded</dt><dd><time datetime="{{ $recordedOn }}">{{ Figures::words($recordedOn) }}</time>@if ($recordedBy !== null) by {{ $recordedBy }}@endif</dd></div>
                 @if ($refunded !== null)<div><dt>Refunds</dt><dd><a class="entry-no" href="{{ route('expenses.show', $refunded['document']) }}">{{ $refunded['document']->label() }}</a></dd></div>@endif
                 @if ($copied_from !== null)<div><dt>Copied from</dt><dd><a class="entry-no" href="{{ route('expenses.show', $copied_from['document']) }}">{{ $copied_from['document']->label() }}</a></dd></div>@endif

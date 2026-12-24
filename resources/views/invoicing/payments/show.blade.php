@@ -14,6 +14,7 @@
       applied       what it has paid on invoices, on the date; refunded: refunded from it
       left          what is left of it as credit, on the date
       voidRefusals  why it can't be voided on the date (empty when it can)
+      atTheBank     what the bank has of it (App\Http\Banking\AtTheBank::of()); paidInWith, returned: its deposit, and the bank's line that took it back, or null
       news          what was just recorded (invoicing.partials.news), or null
 --}}
 
@@ -40,6 +41,7 @@
             @if ($reversal !== null)<span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $reversal->id) }}">{{ $reversal->number }}</a></span>@endif
         @else
             <span class="chip ok">Recorded</span>
+            @include('bank.partials.chip')
         @endif
     </div>
 @endsection
@@ -47,6 +49,7 @@
 @section('content')
     <div class="stack-lg">
         @include('invoicing.partials.news')
+        @include('bank.partials.news')
         @if ($void !== null)
             @php($voidDate = Dates::plain((string) $void->void_date))
             <div class="notice warning" role="status"><strong>Voided on <time datetime="{{ $voidDate }}">{{ Figures::words($voidDate) }}</time>@if ($reversal !== null) by <a class="entry-no" href="{{ route('journal.entry', $reversal->id) }}">{{ $reversal->number }}</a>@endif:</strong> {{ $sentence($void->reason) }}</div>
@@ -61,6 +64,9 @@
                 <div><dt>Method</dt><dd>{{ Settling::method($payment->method, $payment->reference) }}</dd></div>
                 @if ($account !== null)<div><dt>Into</dt><dd>{{ $account->code }} {{ $account->name }}</dd></div>@endif
                 @if ($entry !== null)<div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry->id) }}">{{ $entry->number }}</a></dd></div>@endif
+                @include('bank.partials.at-the-bank')
+                @if ($paidInWith !== null)<div><dt>Paid in with</dt><dd><a class="entry-no" href="{{ route('journal.entry', $paidInWith['entry']) }}">{{ $paidInWith['name'] }}</a>@foreach ($paidInWith['bank'] as $fact), {{ lcfirst($fact['term']) }}: @include('bank.partials.at-the-bank-words')@endforeach</dd></div>@endif
+                @if ($returned !== null)<div><dt>Returned by the bank</dt><dd><a href="{{ $returned['url'] }}"><time datetime="{{ $returned['date'] }}">{{ Figures::words($returned['date']) }}</time></a>@if ($returned['name'] !== null), with {{ $returned['name'] }}@endif @if ($returned['entry'] !== null)(<a class="entry-no" href="{{ route('journal.entry', $returned['entry']) }}">{{ $returned['entry']->number }}</a>)@endif</dd></div>@endif
                 @if ($payment->memo !== null && $payment->memo !== '')<div><dt>Memo</dt><dd>{{ $payment->memo }}</dd></div>@endif
             </dl>
             @if ($rows === [])
@@ -100,7 +106,7 @@
                     @endif
                     <p>A payment recorded by mistake (the wrong customer, the wrong amount) is voided and recorded again. The void turns its entry around and releases what it paid. It is refused if it would leave the customer's credit below zero.</p>
                     @if ($voidRefusals !== [])
-                        <p class="disabled-note">Void is not available: {{ implode(' ', array_map(static fn ($refusal): string => $refusal->sentence, $voidRefusals)) }}</p>
+                        <p class="disabled-note">Void is not available: @include('bank.partials.refusals', ['refusals' => $voidRefusals, 'entryId' => $payment->entry_id])</p>
                     @endif
                 </section>
             @endif

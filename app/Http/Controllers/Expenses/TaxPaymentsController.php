@@ -53,7 +53,7 @@ class TaxPaymentsController extends MoneyOutController
         $payable = SalesTaxPayments::payable();
         $over = $payable === null || self::paidFor($from, $to) ? 0 : min($this->summary->between($from, $to)['net']['tax'], SalesTaxPayments::holds($payable, $today));
 
-        return $this->page(ExpenseForm::taxPayment($today, $this->lastAgency(), $from, $to, $over > 0 ? Settling::typed($over) : ''), new Problems);
+        return $this->page(ExpenseForm::taxPayment($today, self::lastAgency(), $from, $to, $over > 0 ? Settling::typed($over) : ''), new Problems);
     }
 
     protected function preview(array $fields): array
@@ -96,7 +96,7 @@ class TaxPaymentsController extends MoneyOutController
     }
 
     /** The agency paid last, while it may still be paid; or none. */
-    private function lastAgency(): string
+    public static function lastAgency(): string
     {
         $id = Expense::query()->where('kind', Expense::KIND_SALES_TAX_PAYMENT)->orderByDesc('expense_date')->orderByDesc('id')->value('contact_id');
 
@@ -104,7 +104,7 @@ class TaxPaymentsController extends MoneyOutController
     }
 
     /** @return array{0: string, 1: string} the calendar quarter that ended last before a date */
-    private static function lastQuarter(string $today): array
+    public static function lastQuarter(string $today): array
     {
         $year = (int) substr($today, 0, 4);
         $quarter = intdiv((int) substr($today, 5, 2) - 1, 3);

@@ -97,7 +97,7 @@ final class ExpenseQuestion
      * @param  list<LedgerAccount>  $accounts  the lines' accounts, in order
      * @return list<string>
      */
-    private static function about(ExpenseForm $form, array $accounts, ?Contact $vendor): array
+    public static function about(ExpenseForm $form, array $accounts, ?Contact $vendor): array
     {
         $points = $form->kind === Expense::KIND_SALES_TAX_PAYMENT ? self::taxAndOthers($accounts) : self::notExpenses($accounts, $form->kind === Expense::KIND_VENDOR_REFUND);
 

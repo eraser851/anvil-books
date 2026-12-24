@@ -2,6 +2,7 @@
 
 namespace App\Banking;
 
+use Anvil\Core\Money;
 use App\Expenses\ExpenseForms;
 use App\Expenses\Expenses;
 use App\Expenses\SalesTaxPayments;
@@ -12,6 +13,7 @@ use App\Invoicing\CustomerRefunds;
 use App\Invoicing\DocumentVoids;
 use App\Invoicing\SettlementForms;
 use App\Ledger\Dates;
+use App\Ledger\LineInput;
 use App\Ledger\Lock;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
@@ -69,9 +71,24 @@ use LogicException;
  *  4. The match, by the rules every match keeps: the line counts, is in no
  *     standing match, and is as the form saw it.
  *
- * A refusal at any step rolls all of it back: no document without its match,
- * and no number used. (A receipt's file may stay in the store with no row, as
+ * A refusal at any step rolls all of it back: no document without its match.
+ * (A receipt's file may stay in the store with no row, as
  * App\Expenses\Receipts says; it is harmless.)
+ *
+ * ASKED FIRST (R30). MySQL and MariaDB do not give back the ids of rows rolled
+ * back, so a refusal at step 3 or 4 would use up the ids of the entry, its
+ * lines and the rest that step 1 wrote (not the document's own, which is
+ * chosen). So record() asks first, before the transaction, what the question
+ * asks: preview()'s checks, which write nothing and lock nothing. A refusal
+ * then uses no id, except in a race: the checks under the locks are the
+ * authority, and stay as they are.
+ *
+ * The first asking is left out when this form's match is there already, which
+ * is the answer (step 2); and it is not believed when that match has come by
+ * the time it refuses: the same form sent at the same moment has just been
+ * recorded, and its own match would be read as "matched already". It is left
+ * out inside a caller's transaction too, where on MySQL a plain read before
+ * the locks would hide from step 2 on what was written while it waited.
  *
  * The bank line is read before the transaction. Its row never changes; what
  * may, whether it counts and is matched, is asked in step 4.
@@ -125,6 +142,14 @@ final class BankRecordings
         $fields = self::withTheBanks($line, $kind, $fields);
         $key = self::requestKey($line->id, $kind->value, $attempt);
 
+        if (DB::transactionLevel() === 0 && $this->matches->byRequestKey($key) === null) {
+            $refusals = $this->asked($line, $kind, $fields, $attempt, $rule)['refusals'];
+
+            if ($refusals !== [] && $this->matches->byRequestKey($key) === null) {
+                throw new Refused($refusals);
+            }
+        }
+
         try {
             return DB::transaction(function () use ($line, $kind, $fields, $attempt, $key, $rule): BankMatch {
                 $document = $this->write($kind, $fields, $key);
@@ -139,7 +164,7 @@ final class BankRecordings
                 }
 
                 $money = LedgerLine::query()->where('entry_id', $document->entry_id)->where('account_id', $line->account_id)->orderBy('line_no')->firstOrFail();
-                $refusals = [...self::amount($line, $kind, $money), ...$this->date($line, $money), ...$this->rule($line, $rule)];
+                $refusals = [...self::amount($line, $kind, $money->amount_minor), ...$this->date($line, Dates::plain($money->entry_date)), ...$this->rule($line, $rule, true)];
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -150,6 +175,62 @@ final class BankRecordings
         } catch (UniqueConstraintViolationException $collision) {
             return $this->matches->byRequestKey($key) ?? throw $collision;
         }
+    }
+
+    /**
+     * What record() would do with this form now, writing nothing and locking
+     * nothing: every refusal, and, when there is none, the lines the document's
+     * entry would post, in its order. For the question asked before it; record()
+     * asks the same itself, then checks again under its locks.
+     *
+     * The refusals and the lines of the document are the kind's own service's
+     * to say (its preview()). The bank's are asked here, of the line that would
+     * be matched.
+     *
+     * @param  array<string, mixed>  $fields  as record() takes them
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}|null null when this form was recorded already
+     */
+    public function preview(BankLine $line, RecordAs $kind, array $fields, int $attempt, ?int $rule = null): ?array
+    {
+        try {
+            $fields = self::withTheBanks($line, $kind, $fields);
+        } catch (Refused $refused) {
+            return ['refusals' => $refused->refusals(), 'lines' => []];
+        }
+
+        return $this->matches->byRequestKey(self::requestKey($line->id, $kind->value, $attempt)) !== null ? null : $this->asked($line, $kind, $fields, $attempt, $rule);
+    }
+
+    /**
+     * preview(), of a form that has the bank's amount, account and date in it and was not recorded yet.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     */
+    private function asked(BankLine $line, RecordAs $kind, array $fields, int $attempt, ?int $rule): array
+    {
+        ['refusals' => $refusals, 'lines' => $lines] = match ($kind) {
+            RecordAs::Expense => $this->expenses->preview($fields),
+            RecordAs::VendorRefund => $this->vendorRefunds->preview($fields),
+            RecordAs::Transfer => $this->transfers->preview($fields),
+            RecordAs::SalesTaxPayment => $this->taxPayments->preview($fields),
+            RecordAs::CustomerPayment => $this->payments->preview($fields),
+            RecordAs::CustomerRefund => $this->refunds->preview(self::customerOf($fields), $fields),
+            RecordAs::Deposit => $this->deposits->preview($fields),
+        };
+
+        // The line that would be matched: the first on the bank's account, as record() picks it.
+        $money = array_values(array_filter($lines, static fn (LineInput $input): bool => $input->account === $line->account_id))[0] ?? null;
+        $date = trim((string) $fields[$kind->dateField()]);
+        array_push(
+            $refusals,
+            ...($money === null ? [] : self::amount($line, $kind, $money->amountMinor)),
+            ...(Dates::isDate($date) ? $this->date($line, $date) : []),
+            ...$this->rule($line, $rule, false),
+            ...$this->matches->refusalsFrom($line, $attempt),
+        );
+
+        return ['refusals' => $refusals, 'lines' => $refusals === [] ? $lines : []];
     }
 
     /**
@@ -238,6 +319,12 @@ final class BankRecordings
         };
     }
 
+    /** A refund takes its customer beside the form; 0 is no contact, which it refuses in its own words. @param array<string, mixed> $fields */
+    private static function customerOf(array $fields): int
+    {
+        return SettlementForms::integer($fields['contact_id'] ?? null) ?? 0;
+    }
+
     /** @param array<string, mixed> $fields */
     private function write(RecordAs $kind, array $fields, string $key): Expense|Transfer|CustomerPayment|CustomerRefund|Deposit
     {
@@ -247,8 +334,7 @@ final class BankRecordings
             RecordAs::Transfer => $this->transfers->record($fields, $key),
             RecordAs::SalesTaxPayment => $this->taxPayments->record($fields, $key),
             RecordAs::CustomerPayment => $this->payments->record($fields, $key),
-            // It takes its customer beside the form; 0 is no contact, which it refuses in its own words.
-            RecordAs::CustomerRefund => $this->refunds->pay(SettlementForms::integer($fields['contact_id'] ?? null) ?? 0, $fields, $key),
+            RecordAs::CustomerRefund => $this->refunds->pay(self::customerOf($fields), $fields, $key),
             RecordAs::Deposit => $this->deposits->record($fields, $key),
         };
     }
@@ -302,37 +388,37 @@ final class BankRecordings
         return Refusal::of(Reasons::RECORDED_AMOUNT_DIFFERS, sprintf('The bank\'s line is for %s, and %s. Record what the bank shows; a difference, such as a fee, is a line of its own.', $line->amount()->formatUnsigned(), $has ?? 'the form says another amount'));
     }
 
-    /** A deposit and a sales tax payment work out their own total, so the amount is judged by what was posted. @return list<Refusal> */
-    private static function amount(BankLine $line, RecordAs $kind, LedgerLine $money): array
+    /** A deposit and a sales tax payment work out their own total, so the amount is judged by the money line posted, or that would be. @return list<Refusal> */
+    private static function amount(BankLine $line, RecordAs $kind, int $recorded): array
     {
-        return $money->amount_minor === $line->amount_minor ? [] : [self::otherAmount($line, lcfirst($kind->name())." comes to {$money->amount()->formatUnsigned()}")];
+        return $recorded === $line->amount_minor ? [] : [self::otherAmount($line, lcfirst($kind->name()).' comes to '.Money::ofMinor($recorded)->formatUnsigned())];
     }
 
     /**
      * The rule that suggested it is there, in use or removed since, and what it suggested for this line was never undone.
      *
+     * @param  bool  $locked  whether the ledger is held, and what decides is to be read with shared locks
      * @return list<Refusal>
      */
-    private function rule(BankLine $line, ?int $rule): array
+    private function rule(BankLine $line, ?int $rule, bool $locked): array
     {
         return match (true) {
             $rule === null => [],
-            BankRule::query()->whereKey($rule)->sharedLock()->first(['id']) === null => [Refusal::of(Reasons::UNKNOWN_BANK_RULE)],
-            in_array($rule, $this->reading->rulesTakenOff([$line->id], true)[$line->id] ?? [], true) => [Refusal::of(Reasons::BANK_RULE_UNDONE)],
+            BankRule::query()->whereKey($rule)->when($locked, static fn ($query) => $query->sharedLock())->first(['id']) === null => [Refusal::of(Reasons::UNKNOWN_BANK_RULE)],
+            in_array($rule, $this->reading->rulesTakenOff([$line->id], $locked)[$line->id] ?? [], true) => [Refusal::of(Reasons::BANK_RULE_UNDONE)],
             default => [],
         };
     }
 
     /**
      * Never after the bank's date, except on the first open date when the
-     * bank's is in closed books. The ledger is held, so the lock date stays.
+     * bank's is in closed books. Under the ledger's lock the lock date stays.
      *
      * @return list<Refusal>
      */
-    private function date(BankLine $line, LedgerLine $money): array
+    private function date(BankLine $line, string $recorded): array
     {
         $bank = Dates::plain($line->line_date);
-        $recorded = Dates::plain($money->entry_date);
 
         if ($recorded <= $bank) {
             return [];

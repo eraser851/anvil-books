@@ -7,6 +7,7 @@ use App\Banking\BankWords;
 use App\Banking\MoneyItem;
 use App\Banking\StatementIntake;
 use App\Http\Sales\Settling;
+use App\Ledger\Dates;
 use App\Ledger\EntrySources;
 use App\Models\BankImport;
 use App\Models\BankLine;
@@ -27,11 +28,12 @@ final class BankPages
 {
     /**
      * Bank's tabs, in the order of the mockups' answer 10: Accounts, Deposits, Imports, Rules. One is added with its page:
-     * 'bank.deposits' => 'Deposits' after the first line, 'bank.rules' => 'Rules' after the last.
+     * 'bank.deposits' => 'Deposits' after the first line.
      */
     public const TABS = [
         'bank' => 'Accounts',
         'bank.imports' => 'Imports',
+        'bank.rules' => 'Rules',
     ];
 
     /** The upload limits a statement file meets, said in the form. */
@@ -74,6 +76,29 @@ final class BankPages
     public static function words(BankLine $line): string
     {
         return self::shown($line->description, $line->memo);
+    }
+
+    /**
+     * Bank lines as the bank's side of a match draws them (bank.partials.side).
+     *
+     * @param  iterable<BankLine>  $lines
+     * @return list<array{0: string, 1: string, 2: int, 3: null, 4: string|null}>
+     */
+    public static function side(iterable $lines): array
+    {
+        $side = [];
+
+        foreach ($lines as $line) {
+            $side[] = [self::words($line), Dates::plain($line->line_date), $line->amount_minor, null, $line->check_number];
+        }
+
+        return $side;
+    }
+
+    /** ", the bank's line of August 2, 2027, −850.00": which line a button is for, said to who can't see it beside it. */
+    public static function which(BankLine ...$lines): string
+    {
+        return ', the bank\'s '.(count($lines) === 1 ? 'line' : 'lines').' of '.implode(' and ', array_map(static fn (BankLine $line): string => Dates::words(Dates::plain($line->line_date)).', '.Settling::plain($line->amount_minor), $lines));
     }
 
     public static function shown(string $description, ?string $memo = null): string

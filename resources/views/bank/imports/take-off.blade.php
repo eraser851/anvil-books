@@ -4,7 +4,7 @@
     Taking an import off whole (ImportsController; mockups/books-0.9, import-take-off and import-take-off-refused).
       import, account   what it is about
       reason            as typed
-      stays             whether something stands in the way; then matched lists the lines that do, and matchedCount counts them
+      stays             whether something stands in the way; then matched lists the lines that do, each with its match's id, and matchedCount counts them
       dates             the first and last day of its lines
       names             people's names by id
       problems          App\Http\Books\Problems
@@ -44,11 +44,10 @@
                 @if ($matched !== [])
                     <table class="amount-table rtable money-lines">
                         <caption class="visually-hidden">The matched lines of {{ $file }}</caption>
-                        <thead><tr><th scope="col">Matched line</th><th scope="col">Date</th><th scope="col" class="num">Amount</th></tr></thead>
+                        <thead><tr><th scope="col">Matched line</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col"><span class="visually-hidden">Its match</span></th></tr></thead>
                         <tbody>
-                            {{-- Part B of the screens: each line gets "Open", to its match. --}}
-                            @foreach ($matched as $line)
-                                <tr><td class="lead">{{ BankPages::words($line) }}</td><td data-label="Date"><time datetime="{{ Dates::plain($line->line_date) }}">{{ Figures::short(Dates::plain($line->line_date)) }}</time></td><td class="num" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td></tr>
+                            @foreach ($matched as ['line' => $line, 'match' => $match])
+                                <tr><td class="lead">{{ BankPages::words($line) }}</td><td data-label="Date"><time datetime="{{ Dates::plain($line->line_date) }}">{{ Figures::short(Dates::plain($line->line_date)) }}</time></td><td class="num" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td><td class="act"><a href="{{ route('bank.matches.show', $match) }}">Open<span class="visually-hidden"> its match{{ BankPages::which($line) }}</span></a></td></tr>
                             @endforeach
                         </tbody>
                     </table>

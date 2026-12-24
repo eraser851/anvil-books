@@ -3,6 +3,11 @@
 namespace Tests\Feature\Expenses;
 
 use Anvil\Platform\Files\FileKind;
+use App\Banking\BankImports;
+use App\Banking\BankMatches;
+use App\Banking\BankStarts;
+use App\Banking\ImportTicks;
+use App\Banking\Reconciliations;
 use App\Contacts\Contacts;
 use App\Expenses\ExpenseForms;
 use App\Expenses\ExpenseList;
@@ -10,10 +15,12 @@ use App\Expenses\ExpenseVoids;
 use App\Expenses\PaidToVendors;
 use App\Expenses\Receipts;
 use App\Http\Expenses\PaidToVendorsCsv;
+use App\Models\BankStartItem;
 use App\Models\Contact;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\LedgerEntry;
+use App\Models\LedgerLine;
 use App\Models\ReceiptRemoval;
 use Closure;
 use Illuminate\Testing\TestResponse;
@@ -65,6 +72,17 @@ class ExpensesDocTest extends TestCase
             'void reason' => fn () => $void(20, '2027-07-31', ''),
             'void early' => fn () => $void(20, '2027-07-05', 'Entered twice'),
             'void refunded' => fn () => $void(4, '2027-07-31', 'Entered twice'),
+            'void matched' => function () use ($void): TestResponse {
+                $this->bankHasExpense19OnAugust20();
+
+                return $void(19, '2027-08-31', 'Entered twice');
+            },
+            'void reconciled' => function () use ($void): TestResponse {
+                app(Reconciliations::class)->finish(['account_id' => $this->accountId('1010'), 'end_date' => '2027-08-31', 'closing_minor' => $this->checkingOnJuly31()], md5('August'));
+
+                return $void(19, '2027-08-31', 'Entered twice');
+            },
+            'void before the bank start' => fn () => $void(1, '2027-08-31', 'Entered twice'),
             'receipt kind' => fn () => $receipt('receipt.pdf', 'words'),
             'receipt size' => fn () => $receipt('scan.pdf', $this->receiptPdf('Scan', 12 * 1024 * 1024)),
             'receipt count' => function () use ($receipt): TestResponse {
@@ -75,6 +93,22 @@ class ExpensesDocTest extends TestCase
                 return $receipt('one-more.pdf', $this->receiptPdf('One more'));
             },
         ];
+    }
+
+    private function checkingOnJuly31(): int
+    {
+        return (int) LedgerLine::query()->where('account_id', $this->accountId('1010'))->where('entry_date', '<=', '2027-07-31')->sum('amount_minor');
+    }
+
+    /** A bank start on July 31, 2027 with Expense 19 outstanding, and the bank's line of August 20 matched to it: no document and no entry is written. */
+    private function bankHasExpense19OnAugust20(): void
+    {
+        $this->travelTo('2027-08-31 12:00:00');
+        $checking = $this->accountId('1010');
+        $money = LedgerLine::query()->where('entry_id', Expense::query()->findOrFail(19)->entry_id)->where('account_id', $checking)->sole();
+        app(BankStarts::class)->give(['account_id' => $checking, 'start_date' => '2027-07-31', 'bank_minor' => $this->checkingOnJuly31() - $money->amount_minor, 'outstanding' => [$money->id], 'old_items' => []], md5('start'));
+        $line = app(BankImports::class)->type($checking, [['date' => '2027-08-20', 'description' => 'PAYROLL', 'check_number' => null, 'amount_minor' => $money->amount_minor]], new ImportTicks, md5('line'))->import?->lines()->sole();
+        app(BankMatches::class)->make(['account_id' => $checking, 'bank_lines' => [['id' => $line?->id, 'attempt' => 0]], 'ledger_lines' => [], 'start_items' => [BankStartItem::query()->sole()->id]], md5('match'));
     }
 
     public function test_every_refusal_in_the_table_is_what_the_pages_say(): void

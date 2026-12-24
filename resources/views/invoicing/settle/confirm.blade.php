@@ -17,6 +17,7 @@
       button       the button that records it ("Void INV-1048")
       back         the words of the button that goes back to the form, with what was typed
       receipts     whether receipts may be chosen with the answer (an expense; optional)
+      notice       what to look at before answering: title, words, text and href of its link; or null (optional)
       problems     App\Http\Books\Problems: why the files chosen were not kept (optional)
 --}}
 
@@ -30,6 +31,9 @@
     <div class="stack-lg">
         @if (($problems ?? null) !== null)
             @include('books.partials.problems', ['title' => 'The expense wasn\'t recorded.'])
+        @endif
+        @if (($notice ?? null) !== null)
+            <div class="notice warning" role="status"><strong>{{ $notice['title'] }}</strong><p>{{ $notice['words'] }} <a href="{{ $notice['href'] }}">{{ $notice['text'] }}</a></p></div>
         @endif
         <section class="panel" aria-labelledby="cf-what">
             <h2 id="cf-what" class="visually-hidden">What it does</h2>

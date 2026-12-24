@@ -6,6 +6,11 @@ use App\Http\Controllers\Banking\BankStartsController;
 use App\Http\Controllers\Banking\FileNumberController;
 use App\Http\Controllers\Banking\ImportFileController;
 use App\Http\Controllers\Banking\ImportsController;
+use App\Http\Controllers\Banking\MatchesController;
+use App\Http\Controllers\Banking\RecordingsController;
+use App\Http\Controllers\Banking\ReturnsController;
+use App\Http\Controllers\Banking\RuledLinesController;
+use App\Http\Controllers\Banking\RulesController;
 use App\Http\Controllers\Banking\TypedLinesController;
 use App\Http\Controllers\Books\AccountsController;
 use App\Http\Controllers\Books\ChartImportController;
@@ -270,13 +275,15 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // Bank (the bank import plan; the approved 0.9 mockups): the accounts, a bank start, a statement file from choosing it to
-    // what came in, the imports, a typed line, and an account's lines. Reading asks view-books; every form and change asks reconcile-bank.
+    // what came in, the imports, a typed line, and an account's lines: matching them, recording what they are, and the rules that suggest it. Reading asks view-books; every form and change asks reconcile-bank.
     Route::middleware('can:view-books')->group(function (): void {
         Route::get('/bank', [BankController::class, 'index'])->name('bank');
         Route::get('/bank/accounts/{account}', [AccountLinesController::class, 'toMatch'])->name('bank.account')->whereNumber('account');
         Route::get('/bank/accounts/{account}/matched', [AccountLinesController::class, 'matched'])->name('bank.account.matched')->whereNumber('account');
         Route::get('/bank/accounts/{account}/lines', [AccountLinesController::class, 'all'])->name('bank.account.lines')->whereNumber('account');
         Route::get('/bank/starts/{start}', [BankStartsController::class, 'show'])->name('bank.starts.show')->whereNumber('start');
+        Route::get('/bank/matches/{match}', [MatchesController::class, 'show'])->name('bank.matches.show')->whereNumber('match');
+        Route::get('/bank/rules', [RulesController::class, 'index'])->name('bank.rules');
         Route::get('/bank/imports', [ImportsController::class, 'index'])->name('bank.imports');
         Route::get('/bank/imports/{import}', [ImportsController::class, 'show'])->name('bank.imports.show')->whereNumber('import');
     });
@@ -296,6 +303,23 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/bank/imports/{import}/take-off', [ImportsController::class, 'takeOff'])->name('bank.imports.take-off.store')->whereNumber('import');
         Route::get('/bank/lines/new', [TypedLinesController::class, 'create'])->name('bank.lines.create');
         Route::post('/bank/lines/new', [TypedLinesController::class, 'store'])->name('bank.lines.store');
+        Route::get('/bank/accounts/{account}/match', [MatchesController::class, 'create'])->name('bank.match')->whereNumber('account');
+        Route::post('/bank/accounts/{account}/match', [MatchesController::class, 'store'])->name('bank.match.store')->whereNumber('account');
+        Route::get('/bank/accounts/{account}/confirm', [MatchesController::class, 'question'])->name('bank.confirm')->whereNumber('account');
+        Route::post('/bank/accounts/{account}/confirm', [MatchesController::class, 'confirm'])->name('bank.confirm.store')->whereNumber('account');
+        Route::get('/bank/matches/{match}/take-off', [MatchesController::class, 'takeOffForm'])->name('bank.matches.take-off')->whereNumber('match');
+        Route::post('/bank/matches/{match}/take-off', [MatchesController::class, 'takeOff'])->name('bank.matches.take-off.store')->whereNumber('match');
+        Route::get('/bank/lines/{line}/record/{kind}', [RecordingsController::class, 'create'])->name('bank.record')->whereNumber('line');
+        Route::post('/bank/lines/{line}/record/{kind}', [RecordingsController::class, 'store'])->name('bank.record.store')->whereNumber('line');
+        Route::get('/bank/accounts/{account}/record', [RuledLinesController::class, 'question'])->name('bank.record-each')->whereNumber('account');
+        Route::post('/bank/accounts/{account}/record', [RuledLinesController::class, 'store'])->name('bank.record-each.store')->whereNumber('account');
+        Route::get('/bank/lines/{line}/returned', [ReturnsController::class, 'pick'])->name('bank.returned')->whereNumber('line');
+        Route::post('/bank/lines/{line}/returned', [ReturnsController::class, 'store'])->name('bank.returned.store')->whereNumber('line');
+        Route::get('/bank/rules/new', [RulesController::class, 'create'])->name('bank.rules.create');
+        Route::post('/bank/rules/new', [RulesController::class, 'store'])->name('bank.rules.store');
+        Route::post('/bank/rules/order', [RulesController::class, 'reorder'])->name('bank.rules.reorder');
+        Route::get('/bank/rules/{rule}', [RulesController::class, 'edit'])->name('bank.rules.edit')->whereNumber('rule');
+        Route::post('/bank/rules/{rule}', [RulesController::class, 'update'])->name('bank.rules.update')->whereNumber('rule');
     });
 
     // Settings › About: "Check the ledger now" (the result is kept; see App\Ledger\LedgerCheckRecord).

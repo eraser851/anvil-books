@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Books;
 
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
+use App\Http\Banking\AtTheBank;
 use App\Http\Books\Figures;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
@@ -58,6 +59,7 @@ class EntryController extends Controller
             'copiedFrom' => $copiedFrom,
             'source' => $sources->describe([$entry])[$entry->id] ?? null,
             'lines' => self::lines($entry),
+            'atTheBank' => app(AtTheBank::class)->of($entry->id, $entry->reversedBy === null),
         ]);
     }
 
@@ -138,15 +140,16 @@ class EntryController extends Controller
     {
         $problems = new Problems;
         $through = $this->lock->closedThrough();
+        $atTheBank = app(AtTheBank::class)->leads($refused->refusals(), $entry->id);
 
-        foreach ($refused->refusals() as $refusal) {
+        foreach ($refused->refusals() as $index => $refusal) {
             match ($refusal->reason) {
                 Reasons::DATE_IN_CLOSED_BOOKS => $problems->add(sprintf('The books are closed through %1$s. Date the reversal after %1$s.', Figures::words((string) $through)), 'rev-date'),
                 Reasons::REVERSAL_BEFORE_ORIGINAL => $problems->add(sprintf('A reversal can\'t be dated before the entry it reverses (dated %s).', Figures::words(Dates::plain($entry->entry_date))), 'rev-date'),
                 Reasons::BEFORE_BOOKS_START => $problems->add(sprintf('The books start on %s. Date the reversal on or after it.', Figures::words((string) $this->lock->booksStart())), 'rev-date'),
                 Reasons::ALREADY_REVERSED => $problems->add("{$entry->number} has been reversed already. An entry is reversed once."),
                 Reasons::OPENING_ENTRY_LOCKED => $problems->add(sprintf('%s is in closed books (closed through %s), so the opening entry can\'t be reversed now. Correct an opening balance with an ordinary journal entry, dated in open books.', Figures::words(Dates::plain($entry->entry_date)), Figures::words((string) $through))),
-                default => $problems->add($refusal->sentence),
+                default => $problems->add($refusal->sentence, lead: $atTheBank[$index] ?? null),
             };
         }
 

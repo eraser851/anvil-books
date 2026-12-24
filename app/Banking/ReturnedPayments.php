@@ -12,7 +12,9 @@ use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\Posting;
 use App\Ledger\Reasons;
+use App\Ledger\Refusal;
 use App\Ledger\Refused;
+use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Models\BankLine;
 use App\Models\BankMatch;
@@ -24,6 +26,8 @@ use App\Models\DocumentVoid;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -51,8 +55,9 @@ use LogicException;
  * and it is in a deposit that stands (PaymentsInDeposits). Both ask here
  * whether this very payment is being returned right now, as the ledger asks a
  * document's service whether it is voiding an entry. The answer is yes only
- * while record() is inside its call of the void, and nothing outside this
- * class can set it. No other rule is passed.
+ * while this class is inside its call of the void, or asks DocumentVoids why it
+ * would refuse one, and nothing outside this class can set it. No other rule is
+ * passed.
  *
  * THE LOCKS are the void's own, in its order: the customer, the invoices the
  * payment paid, the payment's row, the ledger. The payment comes before the
@@ -60,6 +65,12 @@ use LogicException;
  * that is read with shared locks, since the void may have read something
  * plainly before it waited; a deposit's own row is never asked for, which its
  * void may hold while it waits for the ledger. Its entry says the same.
+ *
+ * ASKED FIRST. record() asks what its question asks, preview()'s checks, before
+ * the transaction, writing nothing and locking nothing, so that a refusal uses
+ * up no id on MySQL and MariaDB, except in a race. App\Banking\BankRecordings
+ * says when it is left out, and why. The checks under the locks are the
+ * authority.
  *
  * A caller that opens a transaction reads nothing before calling, and passes
  * the bank line and the payment themselves, not their ids.
@@ -116,6 +127,14 @@ final class ReturnedPayments
         $key = BankRecordings::requestKey($line->id, self::KIND, $attempt);
         self::judge($line, $payment);
 
+        if (DB::transactionLevel() === 0 && $this->matches->byRequestKey($key) === null) {
+            $refusals = $this->asked($line, $payment, $attempt)['refusals'];
+
+            if ($refusals !== [] && $this->matches->byRequestKey($key) === null) {
+                throw new Refused($refusals);
+            }
+        }
+
         try {
             return DB::transaction(function () use ($line, $payment, $attempt, $key): BankMatch {
                 $void = $this->void($line, $payment, $key);
@@ -126,10 +145,10 @@ final class ReturnedPayments
                 }
 
                 if (! $void->wasRecentlyCreated) {
-                    throw Refused::because(Reasons::ALREADY_VOID, sprintf('Payment %d was voided already, on %s. If this line of the bank\'s is its return, match the line to that.', $payment->id, Dates::words(Dates::plain((string) $void->void_date))));
+                    throw new Refused([self::returnedAlready($payment, $void)]);
                 }
 
-                $made = $this->cameStraightIn($line, $payment) ? ['void', $void->id, $void->reversal_entry_id] : $this->writeReturn($line, $payment, $key);
+                $made = $this->cameStraightIn($line, $payment, true) ? ['void', $void->id, $void->reversal_entry_id] : $this->writeReturn($line, $payment, $key);
                 $money = LedgerLine::query()->where('entry_id', $made[2])->where('account_id', $line->account_id)->orderBy('line_no')->firstOrFail();
 
                 return $this->matches->ofWhatWasMade($line, $attempt, $money, $key, ['made' => 'returned', 'document_type' => $made[0], 'document_id' => $made[1]]);
@@ -138,6 +157,67 @@ final class ReturnedPayments
             // The line's form was sent before, or at the same moment, perhaps with another payment picked: the first answers.
             return $this->matches->byRequestKey($key) ?? throw $again;
         }
+    }
+
+    /**
+     * What record() would do with this form now, writing nothing and locking
+     * nothing: every refusal, and, when there is none, the lines it would post,
+     * those of the void and those of the return (none when the payment went
+     * straight into the bank). For the question asked before it.
+     *
+     * @return array{refusals: list<Refusal>, void: list<LineInput>, return: list<LineInput>}|null null when this form was recorded already
+     */
+    public function preview(BankLine $line, CustomerPayment $payment, int $attempt): ?array
+    {
+        try {
+            self::judge($line, $payment);
+        } catch (Refused $refused) {
+            return ['refusals' => $refused->refusals(), 'void' => [], 'return' => []];
+        }
+
+        return $this->matches->byRequestKey(BankRecordings::requestKey($line->id, self::KIND, $attempt)) !== null ? null : $this->asked($line, $payment, $attempt);
+    }
+
+    /**
+     * preview(), of a line and a payment that judge() let through and that were not recorded yet.
+     *
+     * @return array{refusals: list<Refusal>, void: list<LineInput>, return: list<LineInput>}
+     */
+    private function asked(BankLine $line, CustomerPayment $payment, int $attempt): array
+    {
+        $date = Dates::plain($line->line_date);
+        $void = DocumentVoid::query()->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->where('document_id', $payment->id)->first();
+        $return = [];
+
+        if ($void !== null) {
+            // record() reads a void of the same date and reason as its own, and then finds that it is not.
+            $refusals = Dates::plain((string) $void->void_date) === $date && $void->reason === self::REASON
+                ? [self::returnedAlready($payment, $void)]
+                : $this->voids->refusals(DocumentVoids::CUSTOMER_PAYMENT, $payment->id, $date);
+        } else {
+            $refusals = self::passing($payment, fn (): array => $this->voids->refusals(DocumentVoids::CUSTOMER_PAYMENT, $payment->id, $date));
+
+            try {
+                if (! $this->cameStraightIn($line, $payment, false)) {
+                    // What it would be called makes no difference to a rule. The void has said already what it refuses for the same reason (its date is the same).
+                    $entry = self::entryOf($line, $payment, 0, '');
+                    $return = $entry->lines;
+                    $said = array_column($refusals, 'reason');
+                    array_push($refusals, ...array_filter($this->posting->refusals($entry), static fn (Refusal $refusal): bool => ! in_array($refusal->reason, $said, true)));
+                }
+            } catch (Refused $refused) {
+                array_push($refusals, ...$refused->refusals());
+            }
+        }
+
+        array_push($refusals, ...$this->matches->refusalsFrom($line, $attempt));
+
+        return $refusals === [] ? ['refusals' => [], 'void' => Reversal::lines((int) $payment->entry_id), 'return' => $return] : ['refusals' => $refusals, 'void' => [], 'return' => []];
+    }
+
+    private static function returnedAlready(CustomerPayment $payment, DocumentVoid $void): Refusal
+    {
+        return Refusal::of(Reasons::ALREADY_VOID, sprintf('Payment %d was voided already, on %s. If this line of the bank\'s is its return, match the line to that.', $payment->id, Dates::words(Dates::plain((string) $void->void_date))));
     }
 
     /**
@@ -158,13 +238,26 @@ final class ReturnedPayments
         }
     }
 
-    /** The payment's void, past the two rules, and past them for no longer than this. */
+    /** The payment's void, past the two rules. */
     private function void(BankLine $line, CustomerPayment $payment, string $key): DocumentVoid
+    {
+        return self::passing($payment, fn (): DocumentVoid => $this->voids->voidPayment($payment, Dates::plain($line->line_date), self::REASON, $key));
+    }
+
+    /**
+     * The void, or the question of it, past the two rules, and past them for no longer than this.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $void
+     * @return T
+     */
+    private static function passing(CustomerPayment $payment, Closure $void): mixed
     {
         self::$returning[$payment->id] = (int) $payment->entry_id;
 
         try {
-            return $this->voids->voidPayment($payment, Dates::plain($line->line_date), self::REASON, $key);
+            return $void();
         } finally {
             unset(self::$returning[$payment->id]);
         }
@@ -174,16 +267,18 @@ final class ReturnedPayments
      * Whether the payment went straight into the bank, on the line's account.
      * If not, it waited, and a deposit that stands took it to that account.
      *
+     * @param  bool  $locked  whether the ledger is held, and what decides is to be read with shared locks
+     *
      * @throws Refused it went into another account, or never to the bank
      */
-    private function cameStraightIn(BankLine $line, CustomerPayment $payment): bool
+    private function cameStraightIn(BankLine $line, CustomerPayment $payment, bool $locked): bool
     {
         if ($payment->account_id === $line->account_id) {
             return true;
         }
 
-        [$deposit] = PaymentsInDeposits::holding($payment->id, true);
-        $first = $deposit === null ? null : $this->bankLineOf($deposit);
+        [$deposit] = PaymentsInDeposits::holding($payment->id, $locked);
+        $first = $deposit === null ? null : self::bankLineOf($deposit, $locked);
 
         if ($first === null && ! in_array(LedgerAccount::query()->whereKey($payment->account_id)->value('subtype'), ExpenseAccounts::MONEY_SUBTYPES, true)) {
             throw Refused::because(Reasons::RETURN_NOT_DEPOSITED, "Payment {$payment->id} is in no deposit that stands, so by the books it never reached the bank. Record its deposit first, or void the payment.");
@@ -207,11 +302,20 @@ final class ReturnedPayments
     }
 
     /** The line of a deposit's entry that put the money in the bank: always its first. */
-    private function bankLineOf(int $deposit): LedgerLine
+    private static function bankLineOf(int $deposit, bool $locked): LedgerLine
     {
-        $entry = LedgerEntry::query()->where('source_type', Deposits::SOURCE_TYPE)->where('source_id', $deposit)->where('source_event', Deposits::EVENT)->sharedLock()->firstOrFail();
+        $lock = static fn (Builder $query): Builder => $locked ? $query->sharedLock() : $query;
+        $entry = $lock(LedgerEntry::query()->where('source_type', Deposits::SOURCE_TYPE)->where('source_id', $deposit)->where('source_event', Deposits::EVENT))->firstOrFail();
 
-        return LedgerLine::query()->where('entry_id', $entry->id)->where('line_no', 1)->sharedLock()->firstOrFail();
+        return $lock(LedgerLine::query()->where('entry_id', $entry->id)->where('line_no', 1))->firstOrFail();
+    }
+
+    /** The return's entry: what writeReturn() posts, and what preview() judges and shows. */
+    private static function entryOf(BankLine $line, CustomerPayment $payment, int $return, string $memo): EntryInput
+    {
+        return new EntryInput(new Source(Deposits::SOURCE_TYPE, $return, self::EVENT), Dates::plain($line->line_date), $memo, Deposits::SOURCE_TYPE, [
+            new LineInput($line->account_id, -$payment->amount_minor), new LineInput($payment->account_id, $payment->amount_minor),
+        ]);
     }
 
     /**
@@ -247,13 +351,7 @@ final class ReturnedPayments
         $last = LedgerEntry::query()->where('source_type', Deposits::SOURCE_TYPE)->orderByDesc('source_id')->sharedLock()->value('source_id');
         $return->id = max((int) $last, (int) Deposit::query()->max('id')) + 1;
 
-        $entry = $this->posting->post(new EntryInput(
-            new Source(Deposits::SOURCE_TYPE, $return->id, self::EVENT),
-            $date,
-            mb_substr("{$return->label()}, {$account->code} {$account->name}, payment {$payment->id} from {$customer}", 0, 500),
-            Deposits::SOURCE_TYPE,
-            [new LineInput($line->account_id, -$payment->amount_minor), new LineInput($payment->account_id, $payment->amount_minor)],
-        ), [], $batch);
+        $entry = $this->posting->post(self::entryOf($line, $payment, $return->id, mb_substr("{$return->label()}, {$account->code} {$account->name}, payment {$payment->id} from {$customer}", 0, 500)), [], $batch);
 
         if (! $entry->wasRecentlyCreated) {
             throw new LogicException("An entry for return {$return->id} was posted already.");

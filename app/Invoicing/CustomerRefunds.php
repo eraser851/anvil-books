@@ -95,35 +95,98 @@ final class CustomerRefunds
                     return $existing;
                 }
 
-                $amount = SettlementForms::integer($fields['amount_minor'] ?? null);
-                $accountId = SettlementForms::integer($fields['account_id'] ?? null);
-                $method = (string) ($fields['method'] ?? '');
-                $reference = SettlementForms::text($fields['reference'] ?? null);
-                $memo = SettlementForms::text($fields['memo'] ?? null);
-
-                $refusals = [...$this->forms->customer($contact), ...$this->forms->dates($date, 'a refund'), ...$this->forms->money($amount, $accountId, $method, $reference, $memo)];
-                $draws = [];
-
-                if ($contact !== null && $amount !== null && $amount > 0) {
-                    [$over, $draws] = $this->overCredit($contact, $date, $amount);
-
-                    if ($over !== null) {
-                        $refusals[] = $over;
-                    }
-                }
+                $values = self::values($fields);
+                [$refusals, $draws] = $this->judge($contact, $date, $values);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
                 }
 
                 /** @var Contact $contact */
-                /** @var int $amount */
-                /** @var int $accountId */
-                return $this->write($contact, $date, $amount, $accountId, $method, $reference, $memo, $draws, $requestKey);
+                /** @var array{amount_minor: int, account_id: int, method: string, reference: string|null, memo: string|null} $values */
+                return $this->write($contact, $date, $values['amount_minor'], $values['account_id'], $values['method'], $values['reference'], $values['memo'], $draws, $requestKey);
             });
         } catch (UniqueConstraintViolationException $collision) {
             return $this->byRequestKey($requestKey) ?? throw $collision;
         }
+    }
+
+    /**
+     * What pay() would do with this form now, writing nothing and locking nothing: every refusal, and, when there is
+     * none, the lines its entry would post. pay() checks again. A date that is not one is a refusal like the others
+     * here (App\Expenses\Expenses::preview() is the same question of an expense).
+     *
+     * @param  array<string, mixed>  $fields  as pay() takes them
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     */
+    public function preview(Contact|int $contact, array $fields): array
+    {
+        try {
+            $date = SettlementForms::date($fields['refund_date'] ?? null, Clock::date());
+            $refusals = [];
+        } catch (Refused $refused) {
+            $date = null;
+            $refusals = $refused->refusals();
+        }
+
+        $contact = Contact::query()->find($contact instanceof Contact ? $contact->id : $contact);
+        $values = self::values($fields);
+        array_push($refusals, ...$this->judge($contact, $date, $values)[0]);
+
+        return ['refusals' => $refusals, 'lines' => $refusals === [] ? self::lines((int) $contact?->id, (int) $values['account_id'], (int) $values['amount_minor']) : []];
+    }
+
+    /**
+     * The form's money fields, read.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{amount_minor: int|null, account_id: int|null, method: string, reference: string|null, memo: string|null}
+     */
+    private static function values(array $fields): array
+    {
+        return [
+            'amount_minor' => SettlementForms::integer($fields['amount_minor'] ?? null),
+            'account_id' => SettlementForms::integer($fields['account_id'] ?? null),
+            'method' => (string) ($fields['method'] ?? ''),
+            'reference' => SettlementForms::text($fields['reference'] ?? null),
+            'memo' => SettlementForms::text($fields['memo'] ?? null),
+        ];
+    }
+
+    /**
+     * Every refusal, in the order of the class's step 2, and the credits the refund would draw from.
+     *
+     * @param  string|null  $date  null when what was given is not a date (preview() has said so)
+     * @param  array{amount_minor: int|null, account_id: int|null, method: string, reference: string|null, memo: string|null}  $values
+     * @return array{0: list<Refusal>, 1: list<array{for: int|string, type: string, id: int, amount: int}>}
+     */
+    private function judge(?Contact $contact, ?string $date, array $values): array
+    {
+        $amount = $values['amount_minor'];
+        $refusals = [
+            ...$this->forms->customer($contact),
+            ...($date === null ? [] : $this->forms->dates($date, 'a refund')),
+            ...$this->forms->money($amount, $values['account_id'], $values['method'], $values['reference'], $values['memo']),
+        ];
+        $draws = [];
+
+        if ($contact !== null && $date !== null && $amount !== null && $amount > 0) {
+            [$over, $draws] = $this->overCredit($contact, $date, $amount);
+
+            if ($over !== null) {
+                $refusals[] = $over;
+            }
+        }
+
+        return [$refusals, $draws];
+    }
+
+    /** @return list<LineInput> the entry's lines (see the class, step 4): what write() posts, and what preview() shows */
+    private static function lines(int $contactId, int $accountId, int $amount): array
+    {
+        $receivables = (int) LedgerAccount::query()->where('role', 'receivables')->value('id');
+
+        return [new LineInput($receivables, $amount, $contactId), new LineInput($accountId, -$amount)];
     }
 
     /**
@@ -182,13 +245,12 @@ final class CustomerRefunds
         $refund->id = DocumentIds::next(CustomerRefund::class);
 
         $batch = History::batch();
-        $receivables = (int) LedgerAccount::query()->where('role', 'receivables')->value('id');
         $entry = $this->posting->post(new EntryInput(
             new Source(self::SOURCE_TYPE, $refund->id, self::EVENT),
             $date,
             mb_substr('Refund to '.$contact->name.SettlementForms::methodAndReference($method, $reference), 0, 500),
             self::KIND,
-            [new LineInput($receivables, $amount, $contact->id), new LineInput($accountId, -$amount)],
+            self::lines($contact->id, $accountId, $amount),
         ), [], $batch);
 
         if (! $entry->wasRecentlyCreated) {

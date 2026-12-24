@@ -72,7 +72,7 @@ Open the document and choose **Void**. Give the date of the void and the reason 
 - **The date** is on or after the document's own date, and after the date the books are closed through. A document in a closed month can be voided: the closed month keeps its figures, and the void lowers the month it is dated.
 - **A void is final.** It can't be undone. If you void the wrong one, record it again.
 - **An expense with a linked refund can't be voided** while the refund stands. Void the refund first.
-- **What the bank has can't be voided** while it is matched to the bank's line: take the match off first. On a reconciled statement, or from before the account's bank start, it stays; a journal entry puts right what was wrong about it. See [why](accounting.md#why-a-void-is-refused-once-the-bank-has-it). Matching has no page yet, so no void is refused for this today.
+- **What the bank has can't be voided** while it is matched to the bank's line: take the match off first. On a reconciled statement, or from before the account's bank start, it stays; a journal entry puts right what was wrong about it. See [why](accounting.md#why-a-void-is-refused-once-the-bank-has-it).
 
 A document's journal entry can't be reversed on its own from the journal: the void does it, so the two never disagree.
 
@@ -222,6 +222,9 @@ Every reason is said at once, next to its field, and what you typed is kept (a b
 | A void with no reason | "Give the reason for the void." | |
 | A void before the document | "Expense 20 is dated July 12, 2027. Date the void on or after it." | |
 | A void of a refunded expense | "Refund 7 (May 24, 2027, $69.60) refunds Expense 4. Void the refund first, then void the expense." | |
+| A void of what is matched to the bank's line | "This is matched to the bank's line of August 20, 2027. Take the match off first." | The first words lead to the match. |
+| A void of what is on a reconciled statement | "This is on the statement reconciled through August 31, 2027. It cannot be voided." | See [why](accounting.md#why-a-void-is-refused-once-the-bank-has-it). |
+| A void of what was at the bank before the bank start | "This was already at the bank when the bank start of July 31, 2027 was given. It cannot be voided while that start stands." | |
 | A receipt that is another kind of file | "receipt.pdf is named as a PDF, but its contents are plain text. A receipt is a PDF, JPEG, PNG or WebP file." | |
 | A receipt that is too large | "scan.pdf is 12.0 MB. A receipt is at most 10 MB." | Scan it again at a lower quality. |
 | One receipt too many | "Expense 20 has 10 receipts, the most a document keeps. Remove one first." | |

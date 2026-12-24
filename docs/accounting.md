@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Bank statements are built in part. The [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines) and reading them have pages, under [Bank](#bank). [Matching](#matching), [recording from a bank line](#recording-from-a-bank-line) (a payment the bank returned included), [bank rules](#bank-rules), [reconciling a statement](#reconciling-a-statement) and [deposits](#undeposited-funds-and-deposits) are built and tested as code, and none has a page yet. Bills and tax returns are not built.
+Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Bank statements are built in part. The [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines) [matching](#matching), [recording from a bank line](#recording-from-a-bank-line) (a payment the bank returned included) and [bank rules](#bank-rules) have pages, under [Bank](#bank). [Reconciling a statement](#reconciling-a-statement) and [deposits](#undeposited-funds-and-deposits) are built and tested as code, and neither has a page of its own yet. Bills and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -72,7 +72,15 @@ Expenses is under Sales in the rail. Its tabs are Expenses, Vendors, Transfers a
 - **Import a file** reads one file for one account, asks only what the file leaves open, and shows every line in its group before anything comes in. See [bringing in the bank's lines](#bringing-in-the-banks-lines).
 - **Type a line** is for a statement on paper. If a line like it is already here, it asks whether this is a second one.
 - **Imports** lists every file and typed line. An import's page shows what came in and what was left out, and takes the whole import off, with a reason, while none of its lines is matched.
-- **An account's bank lines** are in three lists: To match, Matched (with what each is matched to in the books, and how), and All lines, with the bank's running balance and a CSV file. These lists are for reading. **Nothing can be matched, recorded or reconciled from a page yet.**
+- **An account's bank lines** are in three lists: To match, Matched (with what each is matched to in the books, and how), and All lines, with the bank's running balance and a CSV file. **Nothing can be reconciled from a page yet.**
+- **To match** puts what is suggested beside each of the bank's lines: something in your books, with why, and Confirm; two possible answers, each with its own Confirm; or what a [bank rule](#bank-rules) suggests, with Record it and Change it first. A line with nothing beside it offers Choose by hand and Record as. **Confirm these** and **Record these** take up to 100 at once, after one question, with every line ticked to begin with.
+- **Choose by hand** lists the bank's lines on one side and your books' on the other. Tick what goes together. Update the sums adds up both sides, and Match these does it when they are equal. A button shows earlier and later lines.
+- **A match's page** shows both sides, how it was made and by whom, and takes it off after a question.
+- **Record as** opens the form for what the line is, with the amount and the account fixed. One question shows the entry it will post, and says so when something already in your books agrees with the line. When a line was recorded by hand, the page after it offers to remember it as a rule.
+- **The bank returned this payment** (on a line of money out) lists the payments of that amount to choose from, and asks one question that shows both entries.
+- **Rules** lists the bank rules in the order they are read, with Up and Down, and makes, changes and removes them.
+
+An expense, a refund, a transfer, a sales tax payment, a customer's payment and a journal entry each say on their own page which of the bank's lines they are matched to, with a link, once their account has a bank start.
 
 A run of 12 to 19 digits in the bank's words, such as a card's number, is shown with its last four digits only, on every page and in the CSV file.
 
@@ -176,8 +184,6 @@ A statement file from your bank (CSV, OFX or QFX) is read for one bank or card a
 
 ## Matching
 
-**There is no page for this yet.** It is services in the code (`App\Banking\BankMatches` and `App\Banking\BankSuggestions`), tested, for the pages to come.
-
 A match is your word that a line of the bank's is something in your books. It posts nothing and changes no balance. Anvil Books suggests matches and never makes one by itself: you confirm each, or a list of them at once.
 
 **What a match is.** On one side are the bank's lines; on the other, lines of the same account in your books, or items that were outstanding at its [bank start](#the-bank-start). The two sides must be equal to the cent. So one line of the bank's can be one entry, or a deposit of several payments, and two lines of the bank's can be one payroll. The bank's lines may also stand alone when they add up to $0.00, such as a mistake of the bank's and its correction.
@@ -211,8 +217,6 @@ A match is your word that a line of the bank's is something in your books. It po
 The same form sent twice makes one match. While a match stands, the import and the bank start it rests on can't be taken off. `php artisan anvil:ledger:check` reads every match again.
 
 ## Recording from a bank line
-
-**There is no page for this yet either.** It is services in the code (`App\Banking\BankRecordings` and `App\Banking\ReturnedPayments`), tested, for the pages to come.
 
 Often the bank shows something that is not in your books yet: a fee, a parking charge, a customer who paid by transfer. You record it from the bank's line, and the line is matched to it in the same step.
 
@@ -250,8 +254,6 @@ It is refused for a payment that is void already, one that is in no deposit that
 
 ## Bank rules
 
-**There is no page for this yet either.** It is services in the code (`App\Banking\BankRules` and `App\Banking\BankRuleSuggestions`), tested, for the pages to come.
-
 The bank writes the same words for the same things every month. A rule says what a line with certain words should be recorded as: "When the description contains NORTHGATE PARKING and money goes out, suggest an expense on 6030 Van fuel and upkeep, memo Parking." **A rule only suggests; you record.** Nothing goes into your books until you say so, line by line or for a list you have looked at.
 
 **What a rule says.**
@@ -273,7 +275,7 @@ The bank writes the same words for the same things every month. A rule says what
 
 ## Reconciling a statement
 
-**There is no page for this yet either.** It is services in the code (`App\Banking\Reconciliations` and `App\Banking\StatementReading`), tested, for the pages to come.
+**There is no page for this yet.** It is services in the code (`App\Banking\Reconciliations` and `App\Banking\StatementReading`), tested, for the pages to come.
 
 Reconciling is checking, once a month, that your books and the bank tell the same story. It finds what a month hides: a check nobody cashed, a fee nobody recorded, something entered twice. It posts nothing and changes no balance, so it works in closed books too.
 
@@ -310,7 +312,7 @@ It is refused with no reason, and while a later statement of the account is fini
 
 ## Undeposited funds and deposits
 
-**There is no page for this yet either.** It is services in the code (`App\Banking\Deposits` and `App\Banking\UndepositedFunds`), tested, for the pages to come. The form for a payment still offers your bank accounts only.
+**There is no page for this yet either,** except that one deposit can be [recorded from the bank's line](#recording-from-a-bank-line). It is services in the code (`App\Banking\Deposits` and `App\Banking\UndepositedFunds`), tested, for the pages to come. The form for a payment still offers your bank accounts only.
 
 Checks and cash often wait in a drawer and go to the bank together, and the bank then shows one amount. **Undeposited funds** is the account for money received and not yet in the bank. A customer's payment can be received into it, when it is named instead of a bank account; nothing else can use it as a place money goes or comes from: not a refund, an expense, a transfer, a bank start or a statement.
 
@@ -353,8 +355,9 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | Reversing the opening entry once its date is closed | The page says the opening entry can't be reversed now, and to correct an opening balance with an ordinary journal entry dated in open books. |
 | An account code already used | "Code 6050 is already 6050 Office supplies. Each code is used once." |
 | Retiring an account with a balance | "Savings wasn't retired. It has a balance of $6,085.13 on January 31, 2027. Move the balance to another account with a journal entry, then retire it." |
-| Voiding a payment that is in a deposit | "Payment 15 is in deposit 1, which stands. Void the deposit first, then void the payment." (No page makes a deposit yet.) |
-| Voiding or reversing what is matched to the bank's line | "This is matched to the bank's line of August 20, 2027. Take the match off first." (No page matches anything yet; see [why](#why-a-void-is-refused-once-the-bank-has-it).) |
+| Voiding a payment that is in a deposit | "Payment 15 is in deposit 1, which stands. Void the deposit first, then void the payment." |
+| Voiding or reversing what is matched to the bank's line | "This is matched to the bank's line of August 20, 2027. Take the match off first." The first words lead to the match. See [why](#why-a-void-is-refused-once-the-bank-has-it). |
+| Voiding or reversing what is on a reconciled statement | "This is on the statement reconciled through August 31, 2027. It cannot be voided." with a link to the match. |
 | Voiding or reversing what was at the bank before the bank start | "This was already at the bank when the bank start of July 31, 2027 was given. It cannot be voided while that start stands." |
 | Retiring an account that has a bank start | "1020 Savings has a bank start, dated April 30, 2027. Take the bank start off first, then retire it." |
 | Making an account that has a bank start something other than a bank or card account | "1020 Savings has a bank start, dated April 30, 2027, so it stays a bank or card account. Take the bank start off first." |
@@ -395,7 +398,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds, and no page for reconciling or matching (the [bank start](#the-bank-start) and [bringing in the bank's lines](#bringing-in-the-banks-lines) have theirs; [matching](#matching), [recording from a bank line](#recording-from-a-bank-line), [reconciling a statement](#reconciling-a-statement) and [deposits](#undeposited-funds-and-deposits) are built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds, and no page for reconciling or for deposits ([reconciling a statement](#reconciling-a-statement) and [deposits](#undeposited-funds-and-deposits) are built, without one), tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.

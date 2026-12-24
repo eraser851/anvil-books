@@ -193,7 +193,7 @@ if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || pr
     exit(0);
 }
 
-$stage = $command === 'replay-bank' && in_array($argv[2] ?? '', ['none', 'imported', 'reconciled', 'typed'], true) ? $argv[2] : null;
+$stage = $command === 'replay-bank' && in_array($argv[2] ?? '', ['none', 'imported', 'reconciled', 'typed', 'ruled'], true) ? $argv[2] : null;
 
 if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage !== null) {
     if (! isTheTestsDataFolder()) {
@@ -208,7 +208,7 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage 
         exit(2);
     }
 
-    if (! in_array($stage, ['imported', 'reconciled', 'typed'], true) && (DB::table('users')->exists() || DB::table('ledger_entries')->exists() || DB::table('invoices')->exists())) {
+    if (! in_array($stage, ['imported', 'reconciled', 'typed', 'ruled'], true) && (DB::table('users')->exists() || DB::table('ledger_entries')->exists() || DB::table('invoices')->exists())) {
         fwrite(STDERR, "The database is not empty; {$command} starts on a new one.\n");
         exit(2);
     }
@@ -273,7 +273,11 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage 
         'refunds' => $ids('customer_refunds'),
         'writeOffs' => $ids('write_offs'),
         'accounts' => DB::table('ledger_accounts')->orderBy('id')->pluck('id', 'code')->map(fn ($id): int => (int) $id)->all(),
-    ], JSON_THROW_ON_ERROR)."\n";
+    ] + ($stage === null ? [] : [
+        // The newest line of each wording, and the matches that stand, with what each recorded.
+        'bankLines' => DB::table('bank_lines')->orderBy('id')->pluck('id', 'description')->map(fn ($id): int => (int) $id)->all(),
+        'matches' => DB::table('bank_matches')->whereNotIn('id', DB::table('bank_match_removals')->select('bank_match_id'))->orderBy('id')->get(['id', 'made', 'document_type', 'document_id'])->all(),
+    ]), JSON_THROW_ON_ERROR)."\n";
     exit(0);
 }
 

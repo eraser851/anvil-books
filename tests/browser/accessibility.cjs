@@ -853,10 +853,12 @@ async function expensesWorker(w, ids) {
 /**
  * Bank on the bank fixture (tests/Support/LarkspurBank): a fourth throwaway app, its servers
  * holding the clock on September 1, 2027, the day the fixture's August statements were agreed.
- * tests/browser/helper.php replay-bank takes it through four stages, the workers waiting for
+ * tests/browser/helper.php replay-bank takes it through five stages, the workers waiting for
  * each other between them: no account started; August's files in, with lines still to match;
- * every account reconciled; and one line typed after that, so that a file can hold all five
- * groups of the check page. Nothing is imported here, but two things are kept as a person goes:
+ * every account reconciled; one line typed after that, so that a file can hold all five
+ * groups of the check page; and lines for each thing that can be suggested beside one, with rules.
+ * Nothing is imported here, but three things are kept as a person goes: what each worker records
+ * from a line of its own, taken off again before the next look (the last state);
  * the card's and the checking account's number once its question is answered (so that question is
  * looked at first), and a file that waits, which goes with the data folder.
  */
@@ -897,6 +899,7 @@ async function bankWorker(w, bankApp, sync) {
   await each(w, name('import, no account started'), cells, at('/bank/import'));
   await each(w, name('type a line, no account started'), cells, at('/bank/lines/new'));
   await each(w, name('imports, none yet'), cells, at('/bank/imports'));
+  await each(w, name('rules, none yet'), cells, at('/bank/rules'));
   const start = async (pg, code, button, fields = {}) => { await go(pg, `/bank/accounts/${account(code)}/start`); return submit(pg, button, { date: '2027-07-31', ...fields }); };
   // Check 1205 of July, not at the bank yet: of the lines listed on July 31.
   const outstanding = async (pg, button, bank) => {
@@ -914,6 +917,14 @@ async function bankWorker(w, bankApp, sync) {
   await stage('imported');
   await each(w, name('the accounts, lines to match'), cells, at('/bank'));
   await each(w, name('an account, to match'), cells, at(`/bank/accounts/${account('1010')}`));
+  const matchOf = (type) => ids.matches.find((m) => m.document_type === type) || ids.matches.find((m) => m.made === type);
+  const expense = () => matchOf('expense').document_id;
+  await each(w, name('an expense, its bank line'), cells, at(`/expenses/${expense()}`));
+  await each(w, name('void an expense, matched at the bank'), cells, async (pg) => { await go(pg, `/expenses/${expense()}/void`); return submit(pg, 'Void Expense', { reason: 'Entered twice' }); });
+  await each(w, name('a match, recorded from its line'), cells, at(`/bank/matches/${matchOf('expense').id}`));
+  await each(w, name('take a match off, made with what it recorded'), cells, at(`/bank/matches/${matchOf('expense').id}/take-off`));
+  await each(w, name('take a match off, no reason'), cells, async (pg) => { await go(pg, `/bank/matches/${matchOf('expense').id}/take-off`); return submit(pg, 'Take the match off'); });
+  await each(w, name('take a match off'), cells, at(`/bank/matches/${matchOf('matched').id}/take-off`));
   await each(w, name('an account, matched'), cells, at(`/bank/accounts/${account('1010')}/matched`));
   await each(w, name('an account, all lines'), cells, at(`/bank/accounts/${account('1010')}/lines`));
   await each(w, name('an account, all lines, a date that cannot be read'), cells, at(`/bank/accounts/${account('1010')}/lines?from=soon`));
@@ -940,9 +951,9 @@ async function bankWorker(w, bankApp, sync) {
   await each(w, name('a file, its dates not answered'), cells, async (pg) => { await choose(pg, '1020', 'checking-sep.csv'); return submit(pg, 'Read the dates that way'); });
   await each(w, name('a file, which account'), cells, async (pg) => choose(pg, '1010', 'checking-aug.qfx'));
   await each(w, name('forget the number, none kept'), cells, at(`/bank/accounts/${account('1010')}/file-number`));
-  // Both numbers are answered for by one worker: two at the same moment are two writers, which SQLite refuses one of.
+  // Every worker answers for both numbers at the same moment: two writers, of which SQLite has the second wait.
   await sync();
-  if (w.index === 0 && ['a file, every line looks alike', 'a file, a number used twice', 'forget the number', 'a file, its signs', 'a file, its signs not answered', 'a file, its signs turned'].some((n) => wanted(name(n)))) {
+  if (['a file, every line looks alike', 'a file, a number used twice', 'forget the number', 'a file, its signs', 'a file, its signs not answered', 'a file, its signs turned'].some((n) => wanted(name(n)))) {
     await checkPage(w.page, '1010', 'checking-aug.qfx');
     await checkPage(w.page, '2010', 'card-reversed.ofx');
   }
@@ -964,6 +975,58 @@ async function bankWorker(w, bankApp, sync) {
 
   await stage('typed');
   await each(w, name('a file, the five groups'), cells, async (pg) => checkPage(pg, '1010', csv('checking-late.csv', ['07/30/2027,DEPOSIT,,40.00,', '08/12/2027,NORTHGATE PARKING,,-7.50,', '08/20/2027,CARD 9900110022332216 SOMETHING ELSE,,-3.00,', '09/01/2027,PARKING NORTHGATE LOT 2,,-7.50,', '09/01/2027,MONTHLY ACCOUNT FEE,,-12.00,', '09/01/2027,DEPOSIT,,165.00,'])));
+
+  await stage('ruled');
+  const line = (words) => ids.bankLines[words];
+  const checking = `/bank/accounts/${account('1010')}`;
+  const record = (words, kind) => `/bank/lines/${line(words)}/record/${kind}`;
+  const fee = 'CARD 9900110022332216 SOMETHING ELSE';
+  const deposit = 'BRANCH DEPOSIT';
+  await each(w, name('an account, each kind of suggestion'), cells, at(checking));
+  await each(w, name('confirm several'), cells, at(`${checking}/confirm`));
+  await each(w, name('confirm several, none ticked'), cells, async (pg) => { await go(pg, `${checking}/confirm`); for (const box of await pg.locator('main input[type="checkbox"]').all()) await box.uncheck(); return submit(pg, 'Confirm the ticked'); });
+  await each(w, name('match by hand'), cells, at(`${checking}/match?line=${line(fee)}`));
+  const byHand = async (pg, button) => { await go(pg, `${checking}/match?line=${line('CHECK 1208')}`); await pg.locator('main input[name="books[]"]').first().check(); return submit(pg, button); };
+  await each(w, name('match by hand, the sums'), cells, async (pg) => byHand(pg, 'Update the sums'));
+  await each(w, name('match by hand, the sides differ'), cells, async (pg) => byHand(pg, 'Match these'));
+  for (const kind of ['expense', 'transfer', 'sales_tax_payment', 'customer_refund']) await each(w, name(`record ${kind.replace(/_/g, ' ')}`), cells, at(record(fee, kind)));
+  for (const kind of ['vendor_refund', 'customer_payment', 'deposit']) await each(w, name(`record ${kind.replace(/_/g, ' ')}`), cells, at(record(deposit, kind)));
+  await each(w, name('record an expense, refused'), cells, async (pg) => { await go(pg, record(fee, 'expense')); return submit(pg, 'Record and match', { date: '2027-09-02' }); });
+  await each(w, name('record an expense, the question'), cells, async (pg) => { await go(pg, record(fee, 'expense')); return submit(pg, 'Record and match', { 'lines[1][account]': account('6050') }); });
+  await each(w, name('record an expense, in the books already'), cells, async (pg) => { await go(pg, record('CHECK 1208', 'expense')); return submit(pg, 'Record and match', { 'lines[1][account]': account('6050') }); });
+  await each(w, name('record a payment, refused'), cells, async (pg) => { await go(pg, record(deposit, 'customer_payment')); return submit(pg, 'Record and match'); });
+  await each(w, name('record a payment, a customer who owes nothing'), cells, async (pg) => { await go(pg, record(deposit, 'customer_payment')); return submit(pg, 'Record and match', { customer: String(ids.contacts['Westbrook Community Choir']) }); });
+  await each(w, name('record a deposit, the question'), cells, async (pg) => { await go(pg, record(deposit, 'deposit')); await pg.locator('main input[name="payments[]"]').first().check(); return submit(pg, 'Record and match'); });
+  await each(w, name('record what the rules suggest'), cells, at(`${checking}/record`));
+  await each(w, name('record what the rules suggest, fewer than offered'), cells, at(`${checking}/record?seen=6`));
+  await each(w, name('returned, pick the payment'), cells, at(`/bank/lines/${line('RETURNED CHECK 2274')}/returned`));
+  await each(w, name('returned, none picked'), cells, async (pg) => { await go(pg, `/bank/lines/${line('RETURNED CHECK 2274')}/returned`); return submit(pg, 'Continue'); });
+  await each(w, name('returned, the question'), cells, async (pg) => { await go(pg, `/bank/lines/${line('RETURNED CHECK 2274')}/returned`); await pg.locator('main input[name="payment"]').first().check(); return submit(pg, 'Continue'); });
+  await each(w, name('returned, no payment fits'), cells, at(`/bank/lines/${line(fee)}/returned`));
+  // Pinecrest's of August 10, the last payment of the fixture's August.
+  const back = ids.matches.find((m) => m.made === 'returned');
+  await each(w, name('returned, the payment'), cells, at(`/sales/payments/${ids.payments[17]}`));
+  await each(w, name('returned, its match'), cells, at(`/bank/matches/${back.id}`));
+  await each(w, name('void an expense, on a reconciled statement'), cells, async (pg) => { await go(pg, `/expenses/${expense()}/void`); return submit(pg, 'Void Expense', { reason: 'Entered twice' }); });
+  await each(w, name('take a match off, refused'), cells, at(`/bank/matches/${matchOf('expense').id}/take-off`));
+  await each(w, name('rules'), cells, at('/bank/rules'));
+  await each(w, name('new rule'), cells, at('/bank/rules/new'));
+  await each(w, name('new rule, refused'), cells, async (pg) => { await go(pg, '/bank/rules/new'); return submit(pg, 'Save the rule'); });
+  await each(w, name('edit a rule'), cells, at('/bank/rules/1'));
+  await each(w, name('remove a rule, the question'), cells, async (pg) => { await go(pg, '/bank/rules/1'); return submit(pg, 'Remove this rule'); });
+  await each(w, name('remember a rule'), cells, at(`/bank/rules/new?match=${ids.matches.filter((m) => m.document_type === 'expense').pop().id}`));
+  // What was recorded, and "Remember this?": from this worker's own line on savings, taken off again first.
+  await each(w, name('recorded, remember this'), cells, async (pg) => {
+    const mine = `/bank/lines/${line(`SAVINGS FEE ${w.index % 8}`)}/record/expense`;
+    await go(pg, mine);
+    if (/\/matches\/\d+$/.test(pg.url())) {
+      await go(pg, `${new URL(pg.url()).pathname}/take-off`);
+      await submit(pg, 'Take the match off', { reason: 'To look at it again' });
+      await go(pg, mine);
+    }
+    await submit(pg, 'Record and match', { 'lines[1][account]': account('6050') });
+    return submit(pg, 'Record');
+  });
 }
 
 /** A browser context and page for one worker, on one server. */

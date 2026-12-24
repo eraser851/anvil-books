@@ -9,13 +9,17 @@ use App\Banking\BankLineReading;
 use App\Banking\BankStartReading;
 use App\Expenses\ExpenseAccounts;
 use App\Http\Banking\BankPages;
+use App\Http\Banking\ToMatch;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Books\JournalController;
 use App\Http\Controllers\Controller;
+use App\Http\Expenses\ExpenseChoices;
 use App\Http\Sales\ReadingDates;
 use App\Ledger\Dates;
 use App\Models\BankMatch;
+use App\Models\BankRule;
 use App\Models\BankStart;
+use App\Models\Contact;
 use App\Models\LedgerAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,10 +28,9 @@ use Illuminate\Http\Response;
 /**
  * An account's lines from the bank (mockups/books-0.9, "Matching": match,
  * bank-matched, bank-all), as reading pages: those to match, the matches, and
- * every line with the bank's balance. The lists are App\Banking\AccountLines'.
- *
- * Part B of the screens gives toMatch() its suggestions, one for each row
- * (the view's "books" and "act" slots), and the matches their "Open".
+ * every line with the bank's balance. The lists are App\Banking\AccountLines'
+ * and, with the suggestions, App\Http\Banking\ToMatch's; nothing is changed
+ * here (MatchesController, RecordingsController and ReturnsController do that).
  */
 class AccountLinesController extends Controller
 {
@@ -38,12 +41,16 @@ class AccountLinesController extends Controller
         private readonly BankStartReading $starts,
     ) {}
 
-    public function toMatch(Request $request, LedgerAccount $account): Response|RedirectResponse
+    public function toMatch(Request $request, LedgerAccount $account, ToMatch $toMatch): Response|RedirectResponse
     {
         $start = $this->startOf($account);
 
         return $start instanceof BankStart
-            ? $this->page('to-match', $account, $start, ['list' => $this->lines->toMatch($start, self::pageOf($request))])
+            ? $this->page('to-match', $account, $start, [
+                'list' => $toMatch->read($account, self::pageOf($request)),
+                'chart' => ExpenseChoices::chart(),
+                'contacts' => Contact::query()->whereIn('id', BankRule::query()->whereNotNull('contact_id')->select('contact_id'))->get()->keyBy('id'),
+            ])
             : $start;
     }
 

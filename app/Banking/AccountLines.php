@@ -133,7 +133,7 @@ final class AccountLines
      * @param  list<int>  $matches
      * @return array<int, list<MoneyItem>>
      */
-    private function booksOf(array $matches): array
+    public function booksOf(array $matches): array
     {
         $books = [];
 

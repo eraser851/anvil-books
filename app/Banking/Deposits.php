@@ -125,7 +125,7 @@ final class Deposits
     {
         RequestKeys::require($requestKey);
         $date = SettlementForms::date($fields['deposit_date'] ?? null, Clock::date());
-        $given = array_map(SettlementForms::integer(...), is_array($fields['payments'] ?? null) ? array_values($fields['payments']) : []);
+        $given = self::given($fields);
 
         if (count($given) > self::PAYMENTS_LIMIT) {
             throw Refused::because(Reasons::TOO_MANY_DEPOSIT_PAYMENTS);
@@ -133,7 +133,7 @@ final class Deposits
 
         try {
             return DB::transaction(function () use ($fields, $requestKey, $date, $given): Deposit {
-                $payments = self::lockPayments($given);
+                $payments = self::paymentsOf($given, true);
                 $this->numbering->holdLedger();
                 $existing = $this->byRequestKey($requestKey);
 
@@ -141,18 +141,8 @@ final class Deposits
                     return $existing;
                 }
 
-                $accountId = SettlementForms::integer($fields['account_id'] ?? null);
-                $account = $accountId === null ? null : LedgerAccount::query()->find($accountId);
-                $memo = SettlementForms::text($fields['memo'] ?? null);
-                $rows = ExpenseForms::rows($fields['lines'] ?? null);
-                $refusals = [
-                    ...$this->forms->dates($date, 'a deposit'),
-                    ...(ExpenseAccounts::isMoney($account) ? [] : [Refusal::of(Reasons::ACCOUNT_NOT_MONEY, 'Choose the bank or card account the money went into, one that is in the chart and not retired.')]),
-                    ...self::payments($given, $payments, $date),
-                    ...$this->otherLines($rows),
-                    ...self::total($given, $payments, $rows),
-                    ...$this->forms->referenceAndMemo(null, $memo),
-                ];
+                [$account, $rows, $memo] = self::values($fields);
+                $refusals = $this->refusals($date, $account, $given, $payments, $rows, $memo);
 
                 if ($refusals !== []) {
                     throw new Refused($refusals);
@@ -166,6 +156,83 @@ final class Deposits
             // The same form at the same moment: the other request's deposit is the answer. Nothing of this one was written.
             return $this->byRequestKey($requestKey) ?? throw $collision;
         }
+    }
+
+    /**
+     * What record() would do with this form now, writing nothing and locking nothing: every refusal, and, when there
+     * is none, the lines its entry would post. record() checks again. A date that is not one is a refusal like the
+     * others here (App\Expenses\Expenses::preview() is the same question of an expense).
+     *
+     * @param  array<string, mixed>  $fields  as record() takes them
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     */
+    public function preview(array $fields): array
+    {
+        $given = self::given($fields);
+
+        if (count($given) > self::PAYMENTS_LIMIT) {
+            return ['refusals' => [Refusal::of(Reasons::TOO_MANY_DEPOSIT_PAYMENTS)], 'lines' => []];
+        }
+
+        try {
+            $date = SettlementForms::date($fields['deposit_date'] ?? null, Clock::date());
+            $refusals = [];
+        } catch (Refused $refused) {
+            $date = null;
+            $refusals = $refused->refusals();
+        }
+
+        $payments = self::paymentsOf($given, false);
+        [$account, $rows, $memo] = self::values($fields);
+        array_push($refusals, ...$this->refusals($date, $account, $given, $payments, $rows, $memo));
+
+        if ($refusals !== []) {
+            return ['refusals' => $refusals, 'lines' => []];
+        }
+
+        /** @var LedgerAccount $account */
+        /** @var list<array{account_id: int, amount_minor: int, memo: string|null}> $rows */
+        return ['refusals' => [], 'lines' => self::entryLines($account->id, $payments, $rows)];
+    }
+
+    /** @param array<string, mixed> $fields @return list<int|null> the payments the form names, in its order */
+    private static function given(array $fields): array
+    {
+        return array_map(SettlementForms::integer(...), is_array($fields['payments'] ?? null) ? array_values($fields['payments']) : []);
+    }
+
+    /**
+     * The form's other fields, read.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{0: LedgerAccount|null, 1: list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>, 2: string|null} the account, the other lines, the memo
+     */
+    private static function values(array $fields): array
+    {
+        $accountId = SettlementForms::integer($fields['account_id'] ?? null);
+
+        return [$accountId === null ? null : LedgerAccount::query()->find($accountId), ExpenseForms::rows($fields['lines'] ?? null), SettlementForms::text($fields['memo'] ?? null)];
+    }
+
+    /**
+     * Every refusal, in the order of the class's step 2.
+     *
+     * @param  string|null  $date  null when what was given is not a date (preview() has said so)
+     * @param  list<int|null>  $given
+     * @param  array<int, CustomerPayment>  $payments
+     * @param  list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>  $rows
+     * @return list<Refusal>
+     */
+    private function refusals(?string $date, ?LedgerAccount $account, array $given, array $payments, array $rows, ?string $memo): array
+    {
+        return [
+            ...($date === null ? [] : $this->forms->dates($date, 'a deposit')),
+            ...(ExpenseAccounts::isMoney($account) ? [] : [Refusal::of(Reasons::ACCOUNT_NOT_MONEY, 'Choose the bank or card account the money went into, one that is in the chart and not retired.')]),
+            ...($date === null ? [] : self::payments($given, $payments, $date)),
+            ...$this->otherLines($rows),
+            ...self::total($given, $payments, $rows),
+            ...$this->forms->referenceAndMemo(null, $memo),
+        ];
     }
 
     /** The deposit a form already made, if any (a plain read: see the class, step 1). A return is never a form's answer. */
@@ -235,21 +302,22 @@ final class Deposits
     }
 
     /**
-     * The payments a form names, each one's row locked, in id order. Nothing
-     * else is read here: a plain read before the ledger's lock would show this
-     * transaction, on MySQL, the rows as they were before it waited.
+     * The payments a form names, in id order: read plainly for a question, or
+     * each one's row locked for record(). Nothing else is read here: a plain
+     * read before the ledger's lock would show that transaction, on MySQL, the
+     * rows as they were before it waited.
      *
      * @param  list<int|null>  $given
      * @return array<int, CustomerPayment> by id, in id order; one that is not there is left out
      */
-    private static function lockPayments(array $given): array
+    private static function paymentsOf(array $given, bool $locked): array
     {
         $ids = array_unique(array_filter($given, static fn (?int $id): bool => $id !== null));
         sort($ids);
         $payments = [];
 
         foreach ($ids as $id) {
-            $payment = CustomerPayment::query()->whereKey($id)->lockForUpdate()->first();
+            $payment = CustomerPayment::query()->whereKey($id)->when($locked, static fn ($query) => $query->lockForUpdate())->first();
 
             if ($payment !== null) {
                 $payments[$payment->id] = $payment;
@@ -386,6 +454,22 @@ final class Deposits
     }
 
     /**
+     * The entry's lines (see the class, step 3): what write() posts, and what preview() shows.
+     *
+     * @param  array<int, CustomerPayment>  $payments  in id order
+     * @param  list<array{account_id: int, amount_minor: int, memo: string|null}>  $rows
+     * @return list<LineInput>
+     */
+    private static function entryLines(int $accountId, array $payments, array $rows): array
+    {
+        return [
+            new LineInput($accountId, self::sum($payments, $rows)),
+            ...array_map(static fn (CustomerPayment $payment): LineInput => new LineInput($payment->account_id, -$payment->amount_minor), array_values($payments)),
+            ...array_map(static fn (array $row): LineInput => new LineInput($row['account_id'], -$row['amount_minor'], null, $row['memo']), $rows),
+        ];
+    }
+
+    /**
      * The entry, the row, its lines and one history line.
      *
      * @param  array<int, CustomerPayment>  $payments  in id order
@@ -420,10 +504,7 @@ final class Deposits
             $date,
             mb_substr("{$deposit->label()}, {$account->code} {$account->name}", 0, 500),
             self::SOURCE_TYPE,
-            [
-                new LineInput($account->id, $total),
-                ...array_map(static fn (array $line): LineInput => new LineInput($line['account_id'], -$line['amount_minor'], null, $line['memo']), $lines),
-            ],
+            self::entryLines($account->id, $payments, $rows),
         ), [], $batch);
 
         if (! $entry->wasRecentlyCreated) {

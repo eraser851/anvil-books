@@ -43,7 +43,7 @@ class BankStartPagesTest extends TestCase
         $this->assertStringEndsWith(' owed', $rows[count($rows) - 1][2], 'a card\'s balance is what is owed');
         // Only the tabs whose pages are built.
         preg_match('~<nav class="subnav bank-tabs".*?</nav>~s', $page, $tabs);
-        $this->assertSame('Accounts Imports', trim((string) preg_replace('/\s+/', ' ', strip_tags($tabs[0]))));
+        $this->assertSame('Accounts Imports Rules', trim((string) preg_replace('/\s+/', ' ', strip_tags($tabs[0]))));
 
         $this->giveStart($this->startForm());
         $this->bankLines([['2027-05-03', -85000, 'CHECK 1205', '1205'], ['2027-05-04', -750, 'PARKING']]);
@@ -51,7 +51,7 @@ class BankStartPagesTest extends TestCase
         $this->assertSame('2 to match', $rows[0][1]);
         $this->assertSame('Not yetStarted Apr 30, 2027, the bank start of 1010 Checking', $rows[0][3]);
         $this->assertSame('Not started', $rows[1][1]);
-        $this->assertSame('Open, 1010 Checking', $rows[0][4]);
+        $this->assertSame('Match, 1010 Checking', $rows[0][4]);
     }
 
     public function test_when_every_account_is_matched_and_reconciled_to_one_day_the_page_says_so(): void

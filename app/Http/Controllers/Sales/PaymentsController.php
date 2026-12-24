@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sales;
 
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
+use App\Http\Banking\AtTheBank;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Http\Sales\SalesChoices;
@@ -18,6 +19,7 @@ use App\Invoicing\Settlements;
 use App\Ledger\Dates;
 use App\Ledger\Lock;
 use App\Ledger\Reasons;
+use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Models\Contact;
 use App\Models\CustomerPayment;
@@ -143,7 +145,7 @@ class PaymentsController extends Controller
                 $refusals = [...$forms->customer($contact), ...$refusals, ...$forms->money($amount ?? 0, ctype_digit($form['account']) ? (int) $form['account'] : null, $form['method'], SettlementForms::text($form['reference']), SettlementForms::text($form['memo']))];
             }
 
-            $this->refused(new Refused($refusals), $rows, $form, $problems);
+            self::refused($this->payments, $refusals, $rows, $form, $problems);
 
             return $this->page($form, $problems, 422);
         }
@@ -189,6 +191,7 @@ class PaymentsController extends Controller
 
         usort($rows, static fn (array $a, array $b): int => $a['date'] <=> $b['date']);
         $source = ['type' => InvoiceApplication::FROM_PAYMENT, 'id' => $payment->id, 'date' => $paymentDate, 'amount' => $payment->amount_minor, 'void' => $void === null ? null : Dates::plain((string) $void->void_date)];
+        $bank = app(AtTheBank::class);
         $entries = LedgerEntry::query()->whereIn('id', array_filter([$payment->entry_id, $void?->reversal_entry_id]))->orderBy('id')->get(['id', 'number'])->keyBy('id');
 
         return response()->view('invoicing.payments.show', [
@@ -205,6 +208,8 @@ class PaymentsController extends Controller
             'left' => $this->settlements->leftOn($source, $on),
             'voidRefusals' => $void === null ? app(DocumentVoids::class)->refusals(DocumentVoids::CUSTOMER_PAYMENT, $payment->id, $on) : [],
             'news' => session('news'),
+            'atTheBank' => $bank->of($payment->entry_id, $void === null),
+            ...$bank->ofPayment($payment, $void),
         ]);
     }
 
@@ -263,12 +268,14 @@ class PaymentsController extends Controller
     }
 
     /**
-     * The service's refusals on the form's fields: a row's on its Apply box.
+     * The service's refusals on the form's fields: a row's on its Apply box. A payment recorded from a bank line says
+     * them the same (App\Http\Banking\PaymentRecord).
      *
+     * @param  list<Refusal>  $refusals
      * @param  list<array{invoice_id: int, amount_minor: int}>  $rows  as sent to the service, in order
-     * @param  array<string, mixed>  $form
+     * @param  array{customer: string, date: string}  $form
      */
-    private function refused(Refused $refused, array $rows, array $form, Problems $problems): void
+    public static function refused(CustomerPayments $payments, array $refusals, array $rows, array $form, Problems $problems): void
     {
         $fields = [
             Reasons::CUSTOMER_REQUIRED => 'p-customer', Reasons::NOT_A_CUSTOMER => 'p-customer',
@@ -280,12 +287,12 @@ class PaymentsController extends Controller
         $open = [];
 
         if (ctype_digit($form['customer']) && Dates::isDate($form['date'])) {
-            foreach ($this->payments->openInvoices((int) $form['customer'], $form['date']) as ['invoice' => $invoice, 'open' => $balance]) {
+            foreach ($payments->openInvoices((int) $form['customer'], $form['date']) as ['invoice' => $invoice, 'open' => $balance]) {
                 $open[$invoice->id] = $balance;
             }
         }
 
-        foreach ($refused->refusals() as $refusal) {
+        foreach ($refusals as $refusal) {
             if ($refusal->line !== null && isset($rows[$refusal->line - 1])) {
                 $row = $rows[$refusal->line - 1];
                 $fieldText = $refusal->reason === Reasons::APPLICATION_OVER_OPEN_BALANCE && isset($open[$row['invoice_id']])

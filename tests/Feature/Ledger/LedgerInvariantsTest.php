@@ -124,6 +124,7 @@ class LedgerInvariantsTest extends TestCase
         $call(Posting::class, 'post', static fn () => app(Posting::class)->post(new EntryInput(new Source('test', 1, 'posted'), '2027-01-25', 'A new entry', 'journal', [new LineInput($rent, 100, $cedar), new LineInput($cash, -100)])));
         $call(Posting::class, 'post', static fn () => app(Posting::class)->post(new EntryInput(new Source('test', 2, 'posted'), '2026-06-30', 'Into closed books', 'journal', [new LineInput($rent, 100), new LineInput($cash, -100)])));
         $call(Posting::class, 'hold', static fn () => DB::transaction(static fn () => app(Posting::class)->hold([$cedar, null])));
+        $call(Posting::class, 'refusals', static fn () => app(Posting::class)->refusals(new EntryInput(new Source('test', 3, 'posted'), '2027-01-25', 'Asked about, not posted', 'journal', [new LineInput($rent, 100), new LineInput($cash, -100)])));
         $call(Reversal::class, 'reverse', static fn () => app(Reversal::class)->reverse(50, '2027-01-26', 'An entry in closed books, reversed in open books'));
         $call(Reversal::class, 'reverse', static fn () => app(Reversal::class)->reverse(23, '2027-01-26'));
         $call(Reversal::class, 'reverse', static fn () => app(Reversal::class)->reverse(1, '2027-01-26'));

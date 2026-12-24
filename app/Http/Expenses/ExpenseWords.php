@@ -7,6 +7,7 @@ use App\Expenses\ExpenseAccounts;
 use App\Expenses\ExpenseForms;
 use App\Expenses\SalesTaxPayments;
 use App\Expenses\VendorRefunds;
+use App\Http\Banking\AtTheBank;
 use App\Http\Books\Problems;
 use App\Http\Sales\Settling;
 use App\Ledger\Chart;
@@ -196,7 +197,9 @@ final class ExpenseWords
      */
     public static function voidRefused(array $refusals, Expense|Transfer $document, string $date, Problems $problems, ?string $closedThrough): void
     {
-        foreach ($refusals as $refusal) {
+        $atTheBank = app(AtTheBank::class)->leads($refusals, $document->entry_id);
+
+        foreach ($refusals as $index => $refusal) {
             [$words, $short] = match ($refusal->reason) {
                 Reasons::DATE_INVALID => ['Enter the date as a whole date, such as 2027-06-04.', null],
                 Reasons::DATE_IN_CLOSED_BOOKS => [
@@ -205,7 +208,7 @@ final class ExpenseWords
                 ],
                 default => [$refusal->sentence, null],
             };
-            $problems->add($words, self::VOID[$refusal->reason] ?? null, $short, lead: self::refundInTheWay($refusal, $document));
+            $problems->add($words, self::VOID[$refusal->reason] ?? null, $short, lead: self::refundInTheWay($refusal, $document) ?? $atTheBank[$index] ?? null);
         }
     }
 

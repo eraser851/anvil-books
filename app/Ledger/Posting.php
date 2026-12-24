@@ -114,6 +114,18 @@ class Posting
     }
 
     /**
+     * Why post() would refuse an entry now, writing nothing and holding
+     * nothing: the same rules, for a question asked before several things are
+     * written together. post() asks them again.
+     *
+     * @return list<Refusal>
+     */
+    public function refusals(EntryInput $entry): array
+    {
+        return $this->checks->run($this->context($entry));
+    }
+
+    /**
      * The entry this source event posted, if any. A locking read, so it sees
      * the newest committed row even inside an older transaction on MySQL and
      * MariaDB.

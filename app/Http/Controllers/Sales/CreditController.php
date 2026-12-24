@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sales;
 
 use Anvil\Core\Clock;
+use App\Http\Banking\AtTheBank;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Http\Sales\SalesChoices;
@@ -171,7 +172,7 @@ class CreditController extends Controller
             try {
                 $refund = $this->refunds->pay($contact?->id ?? 0, $fields, $form['key']);
             } catch (Refused $refused) {
-                $this->refundRefused($refused->refusals(), $problems);
+                self::refundRefused($refused->refusals(), $problems);
 
                 return $this->refundPage($form, $problems, 422);
             }
@@ -203,7 +204,7 @@ class CreditController extends Controller
         }
 
         if ($refusals !== []) {
-            $this->refundRefused($refusals, $problems);
+            self::refundRefused($refusals, $problems);
 
             return $this->refundPage($form, $problems, 422);
         }
@@ -264,6 +265,7 @@ class CreditController extends Controller
             'reversal' => $void === null ? null : $entries->get($void->reversal_entry_id),
             'drawn' => $drawn,
             'voidRefusals' => $void === null ? app(DocumentVoids::class)->refusals(DocumentVoids::CUSTOMER_REFUND, $refund->id, $on) : [],
+            'atTheBank' => app(AtTheBank::class)->of($refund->entry_id, $void === null),
             'on' => $on,
             'news' => session('news'),
         ]);
@@ -289,8 +291,12 @@ class CreditController extends Controller
         return $rows;
     }
 
-    /** @param list<Refusal> $refusals */
-    private function refundRefused(array $refusals, Problems $problems): void
+    /**
+     * The refund's refusals on the form's fields. One recorded from a bank line says them the same (App\Http\Banking\RefundRecord).
+     *
+     * @param  list<Refusal>  $refusals
+     */
+    public static function refundRefused(array $refusals, Problems $problems): void
     {
         $fields = [
             Reasons::CUSTOMER_REQUIRED => 'r-customer', Reasons::NOT_A_CUSTOMER => 'r-customer',

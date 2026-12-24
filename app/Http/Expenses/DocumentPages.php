@@ -8,6 +8,7 @@ use App\Expenses\CardAccounts;
 use App\Expenses\DocumentReading;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\StoredReceipts;
+use App\Http\Banking\AtTheBank;
 use App\Http\Books\Problems;
 use App\Http\Sales\Settling;
 use App\Invoicing\RequestKeys;
@@ -99,6 +100,7 @@ final class DocumentPages
             ],
             'recordedBy' => $names[$document->recorded_by] ?? null,
             'voidRefusals' => $read['void'] === null ? $this->voids->refusalsOn($document, Settling::startDate(Clock::date(), ExpenseWords::dated($document))) : [],
+            'atTheBank' => app(AtTheBank::class)->of($document->entry_id, $read['void'] === null),
             'problems' => $problems ?? new Problems,
             'news' => session('news'),
         ] + $read, $problems === null ? 200 : 422);

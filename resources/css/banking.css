@@ -8,6 +8,11 @@
  *                     label. .two-col has no third column; .one-col is the bank's side alone
  *   .m-lines          the lines on one side: date and words at the left, the amount and its direction at the right
  *   .m-why            why it is said, in words
+ *   .record-as        "Record as": a plain <details> with one link for each form
+ *   .pick-cols        choosing by hand: the bank's lines beside the books', each a labelled checkbox (.pick-list)
+ *   .sum-dock         the sums of both sides and the difference, kept in sight at the foot of the page
+ *   .line-fixed       the bank's line a form records, above the form: what cannot be changed there
+ *   .rule-order       a rule's place in the order, with its two buttons
  *   .tick-table       a table whose first cell is a checkbox (the import check page, a bank start's lines)
  *   .money-lines      a table whose rows are one line of money: on a phone the date and the amount share a row
  *   .count-list       the counts, in words, above the groups of the check page
@@ -163,9 +168,23 @@
   }
 
   @media (max-width: 900px) {
-    .app-shell .match-list > li > .m-act > .button {
+    .app-shell .match-list > li > .m-act > .button,
+    .app-shell .match-list > li > .m-act > form {
       flex: 1 1 8rem;
     }
+  }
+
+  .app-shell .match-list .m-wide {
+    grid-column: 1 / -1;
+  }
+
+  /* Confirm and Record it are forms of one button: as wide as the link beside them. */
+  .app-shell .match-list > li > .m-act > form > .button {
+    width: 100%;
+  }
+
+  .app-shell .match-list > li > .m-act.m-wide {
+    padding-top: 0;
   }
 
   .app-shell .match-list .m-tick {
@@ -177,6 +196,186 @@
     .app-shell .match-list .m-tick {
       align-items: center;
       min-height: 44px;
+    }
+  }
+
+  /* ===== Record as: a list of the forms ===== */
+  .app-shell .record-as {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .app-shell .record-as > summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 5px 12px;
+    border: 1px solid var(--look-field-line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (max-width: 760px) {
+    .app-shell .record-as > summary {
+      min-height: 44px;
+    }
+  }
+
+  .app-shell .record-as > summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin: -3px 0 0 9px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+  }
+
+  .app-shell .record-as[open] > summary::after {
+    margin-top: 4px;
+    transform: rotate(225deg);
+  }
+
+  .app-shell .record-as ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0 24px;
+    margin: 8px 0 0;
+    padding: 4px 12px;
+    border: 1px solid var(--look-card-line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    list-style: none;
+  }
+
+  .app-shell .record-as li {
+    padding: 8px 0;
+    font-size: 0.8125rem;
+  }
+
+  .app-shell .record-as li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .app-shell .record-as li span {
+    display: block;
+    color: var(--look-muted-strong);
+  }
+
+  /* ===== Choosing by hand ===== */
+  .app-shell .pick-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+
+  .app-shell .pick-cols > * {
+    min-width: 0;
+  }
+
+  .app-shell .pick-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .app-shell .pick-list > li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app-shell .pick-list > li:last-child {
+    border-bottom: 0;
+  }
+
+  .app-shell .pick-list .choice {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) max-content;
+    gap: 0 10px;
+    padding: 10px 6px;
+  }
+
+  .app-shell .pick-list .choice:has(input:checked) {
+    background: var(--accent-soft);
+  }
+
+  .app-shell .pick-list .choice:has(input:checked) .m-sub,
+  .app-shell .pick-list .choice:has(input:checked) .m-dir {
+    color: var(--ink);
+  }
+
+  .app-shell .sum-dock {
+    display: grid;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--look-field-line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+  }
+
+  .app-shell .sum-dock .balance-bar {
+    margin: 0;
+  }
+
+  .app-shell .sum-dock .form-actions {
+    margin: 0;
+  }
+
+  /* Kept in sight while the lines above are chosen, where the window is tall enough to spare the room. */
+  @media (min-height: 640px) {
+    .app-shell .sum-dock {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+    }
+
+    /* A control reached with Tab never stops under it. */
+    html:has(.sum-dock) {
+      scroll-padding-bottom: 210px;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .app-shell .sum-dock {
+      gap: 8px;
+      margin-inline: -4px;
+      padding: 8px;
+    }
+
+    .app-shell .sum-dock .balance-bar {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px 8px;
+      padding: 8px 10px;
+    }
+
+    .app-shell .sum-dock .balance-bar dd {
+      font-size: 0.875rem;
+    }
+
+    .app-shell .sum-dock .balance-bar .state {
+      font-size: 0.8125rem;
+    }
+
+    .app-shell .sum-dock .sum-part {
+      display: block;
+    }
+
+    .app-shell .sum-dock .form-actions {
+      gap: 8px;
+    }
+
+    .app-shell .sum-dock .form-actions .button {
+      flex: 1 1 auto;
+      padding-inline: 10px;
     }
   }
 
@@ -262,6 +461,18 @@
     text-align: right;
   }
 
+  /* ===== The bank's line a form records ===== */
+  .app-shell .line-fixed {
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    border: 1px dashed var(--look-field-line);
+    border-radius: var(--radius-md);
+  }
+
+  .app-shell .line-fixed .m-why {
+    margin-top: 6px;
+  }
+
   .app-shell .bank .readonly-value.num {
     justify-content: flex-end;
   }
@@ -290,6 +501,24 @@
 
     .app-shell .amount-table.rtable.money-lines.top tr {
       align-items: start;
+    }
+
+    /* The total's label is its own first cell, on the same row. */
+    .app-shell .amount-table.rtable.money-lines tfoot td[data-label]::before {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .app-shell .amount-table.rtable.money-lines tfoot .full {
+      grid-column: auto;
+    }
+
+    .app-shell .amount-table.rtable.money-lines tfoot td.full {
+      border: 0;
+      text-decoration: none;
     }
 
     .app-shell .rtable.tick-table .c-tick {
@@ -331,6 +560,24 @@
   .app-shell .bank .empty-state > .cluster {
     justify-content: center;
     margin-top: 16px;
+  }
+
+  /* ===== A rule's place in the order ===== */
+  .app-shell .rule-order {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .app-shell .rule-order .button {
+    min-width: 40px;
+    padding-inline: 8px;
+  }
+
+  @media (max-width: 760px) {
+    .app-shell .rule-order .button {
+      min-width: 44px;
+    }
   }
 
   /* ===== The space between the parts of a panel ===== */

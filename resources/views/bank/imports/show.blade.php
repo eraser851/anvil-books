@@ -72,8 +72,7 @@
                 </dl>
             @endunless
             <div class="cluster form-actions">
-                {{-- Part B of the screens: "See them" becomes "Match them". --}}
-                @if ($off === null)<a class="button primary" href="{{ route('bank.account', $account) }}">See them under {{ BankPages::account($account) }}</a>@endif
+                @if ($off === null)<a class="button primary" href="{{ route('bank.account', $account) }}">@can('reconcile-bank'){{ 'Match them' }}@else{{ 'See them' }}@endcan under {{ BankPages::account($account) }}</a>@endif
                 @can('reconcile-bank')<a class="button secondary" href="{{ route('bank.import', ['account' => $account->id]) }}">Import another file</a>@endcan
                 <a class="button secondary" href="{{ route('bank.imports') }}">All imports</a>
             </div>

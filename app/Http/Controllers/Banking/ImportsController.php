@@ -100,7 +100,7 @@ class ImportsController extends Controller
             'import' => $import, 'account' => $import->account, 'reason' => $reason, 'problems' => $problems, 'stays' => $stays !== [],
             'names' => BankPages::names([$import->imported_by]),
             'dates' => [Dates::plain((string) $dated->min('line_date')), Dates::plain((string) $dated->max('line_date'))],
-            'matched' => $stays === [] ? [] : array_values($matched()->with('bankLine')->orderBy('id')->limit(self::MATCHED_SHOWN)->get()->map(static fn (BankMatchLine $line): ?BankLine => $line->bankLine)->filter()->all()),
+            'matched' => $stays === [] ? [] : array_values($matched()->with('bankLine')->orderBy('id')->limit(self::MATCHED_SHOWN)->get()->map(static fn (BankMatchLine $line): array => ['line' => $line->bankLine, 'match' => $line->bank_match_id])->all()),
             'matchedCount' => $stays === [] ? 0 : $matched()->count(),
         ], $code);
     }
