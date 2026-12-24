@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Short ways to make a statement file, to take it through the steps of an
- * import (App\Banking\BankImports), and to write the matches and statements
- * the import asks about, whose own services come with later steps.
+ * import (App\Banking\BankImports), and to write rows of the matches and
+ * statements the import asks about. Real matches: MatchesBankLines.
  */
 trait ImportsBankFiles
 {
@@ -119,7 +119,7 @@ trait ImportsBankFiles
         return array_map(static fn (SortedLine $line): string => $line->group->value, $preview->lines);
     }
 
-    /** A match that holds one bank line, as step 8's service will write it, or taken off again. */
+    /** Rows of a match that holds one bank line and nothing else, or of one taken off again: all that an import asks about. */
     protected function matchRow(BankLine $line, bool $takenOff = false): int
     {
         $match = DB::table('bank_matches')->insertGetId([
@@ -135,11 +135,11 @@ trait ImportsBankFiles
     }
 
     /** A finished statement, as step 12's service will write it, or undone again. */
-    protected function statementRow(string $code, string $end, bool $undone = false): int
+    protected function statementRow(string $code, string $end, bool $undone = false, int $lastMatch = 0): int
     {
         $statement = DB::table('reconciliations')->insertGetId([
             'account_id' => $this->accountId($code), 'end_date' => $end, 'closing_minor' => 0, 'book_minor' => 0, 'outstanding_minor' => 0, 'straddling_minor' => 0,
-            'bank_line_count' => 0, 'outstanding_count' => 0, 'straddling_count' => 0, 'last_entry_id' => (int) DB::table('ledger_entries')->max('id'), 'last_match_id' => 0,
+            'bank_line_count' => 0, 'outstanding_count' => 0, 'straddling_count' => 0, 'last_entry_id' => (int) DB::table('ledger_entries')->max('id'), 'last_match_id' => $lastMatch,
             'request_key' => bin2hex(random_bytes(16)), 'finished_at' => now(), 'finished_by' => 1,
         ]);
 
@@ -150,12 +150,12 @@ trait ImportsBankFiles
         return $statement;
     }
 
-    /** One digest of every row an import may write, and of the ledger, which it may not. */
+    /** One digest of every row an import or a match may write, and of the ledger, which neither may. */
     protected function digestOfTheBank(): string
     {
         $rows = [$this->digestOfTheBooks()];
 
-        foreach (['bank_accounts', 'bank_imports', 'bank_import_removals', 'bank_lines'] as $table) {
+        foreach (['bank_accounts', 'bank_imports', 'bank_import_removals', 'bank_lines', 'bank_matches', 'bank_match_lines', 'bank_match_removals'] as $table) {
             $rows[$table] = DB::table($table)->orderBy('id')->get()->all();
         }
 

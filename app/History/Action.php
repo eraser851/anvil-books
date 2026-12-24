@@ -248,4 +248,14 @@ final class Action
 
     /** The number kept for an account was forgotten, so its next file is asked about again. The old value is its last four. */
     public const BANK_ACCOUNT_NUMBER_FORGOTTEN = 'bank_account.number_forgotten';
+
+    // Matching (the bank import plan's order step 8).
+
+    public const SUBJECT_BANK_MATCH = 'bank_match';
+
+    /** Bank lines were matched. The values hold the account, how the match was made, the bank side's amount, the reason of lines in the books alone, and the ids of the bank lines, the money lines and the bank start's items. Nothing posts. */
+    public const BANK_MATCHED = 'bank_match.made';
+
+    /** A match was taken off. The values hold the account, how it had been made and the reason. */
+    public const BANK_MATCH_TAKEN_OFF = 'bank_match.taken_off';
 }

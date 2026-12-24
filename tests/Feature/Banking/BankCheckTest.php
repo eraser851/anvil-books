@@ -4,26 +4,28 @@ namespace Tests\Feature\Banking;
 
 use App\Banking\BankCheck;
 use App\Banking\BankImports;
+use App\Banking\BankMatches;
 use App\Banking\BankStarts;
 use App\Banking\IncomingLine;
 use App\Ledger\LedgerFault;
 use App\Models\BankImport;
+use App\Models\BankLine;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
-use Tests\Support\ImportsBankFiles;
+use Tests\Support\MatchesBankLines;
 use Tests\TestCase;
 
 /**
- * The bank's part of anvil:ledger:check (BankCheck): starts and imports the
- * services wrote pass, and keep passing as the books go on; one written wrong
+ * The bank's part of anvil:ledger:check (BankCheck): starts, imports and
+ * matches the services wrote pass, and keep passing as the books go on; one written wrong
  * straight into its tables is found and each fault named. The wrong rows are
  * added, never changed: these tables are insert-only in the tests too.
  */
 class BankCheckTest extends TestCase
 {
-    use ImportsBankFiles;
+    use MatchesBankLines;
     use RunsOnEngines;
 
     protected function setUp(): void
@@ -221,5 +223,169 @@ class BankCheckTest extends TestCase
             "Bank import {$import?->id}: its counts add up to 6, but the file had 2 lines.",
             'Bank lines 1 and 2 are one line of the bank, kept twice.',
         ], array_column(app(BankCheck::class)->run(), 'sentence'));
+    }
+
+    public function test_matches_that_hold_pass_and_the_command_counts_them(): void
+    {
+        $check = $this->moneyLine('2027-04-28', -85000);
+        $start = $this->giveStart($this->startForm(['outstanding' => [$check->id]]));
+        [$cashed, $wrong, $right, $fee] = $this->bankLines([['2027-05-03', -85000], ['2027-05-04', -2500], ['2027-05-05', 2500], ['2027-05-05', -100]]);
+        $this->makeMatch($this->matchForm([$cashed], $start->items->all()));
+        $this->makeMatch($this->matchForm([$wrong, $right]));
+        // Taken off, the lines are matched again, and only the one that stands is counted.
+        app(BankMatches::class)->takeOff($this->makeMatch($this->matchForm([$fee], [$money = $this->moneyLine('2027-05-05', -100)])));
+
+        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+        $this->assertSame(0, $exit, $output);
+        $this->assertStringContainsString('PASS: 2 bank matches checked; the two sides of each are equal to the cent, on one account, and no line is in two.', $output);
+
+        $this->makeMatch($this->matchForm([$fee], [$money]));
+        // The books' error and its correction, with a reason, hold and are counted too.
+        $this->makeMatch(['reason' => 'Entered twice'] + $this->matchForm([], [$this->moneyLine('2027-05-05', -300), $this->moneyLine('2027-05-06', 300)]));
+        $this->assertSame([], app(BankCheck::class)->run());
+        $this->assertSame(4, app(BankCheck::class)->matchCount());
+    }
+
+    /**
+     * @return array<string, array{Closure(self): void, list<string>, string}> what is written past the service, the faults' codes, one sentence
+     */
+    public static function wrongMatches(): array
+    {
+        return [
+            'a cent between the sides' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->moneyLine('2027-05-05', -2499)->id, 'amount_minor' => -2499]]),
+                [BankCheck::MATCH_UNEQUAL], "Bank match 1: the bank's lines add up to \u{2212}\$25.00 and the books' to \u{2212}\$24.99."],
+            'bank lines alone that are not nothing' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')]]), [BankCheck::MATCH_UNEQUAL], "and the books' to \$0.00."],
+            'money lines alone that are nothing' => [static fn (self $test) => $test->writeMatch([['ledger_line_id' => $test->line('money')], ['ledger_line_id' => $test->moneyLine('2027-05-05', 2500)->id, 'amount_minor' => 2500]]),
+                [BankCheck::MATCH_ONE_SIDED], 'Bank match 1 has no bank line, and no reason for matching lines in the books to each other.'],
+            'money lines alone that leave something' => [static fn (self $test) => $test->writeMatch([['ledger_line_id' => $test->line('money')], ['ledger_line_id' => $test->moneyLine('2027-05-05', 2499)->id, 'amount_minor' => 2499]], ['reason' => 'Entered twice']),
+                [BankCheck::MATCH_ONE_SIDED], "has no bank line, and lines in the books that add up to \u{2212}\$0.01, not \$0.00."],
+            'one line in the books alone' => [static fn (self $test) => $test->writeMatch([['ledger_line_id' => $test->line('money')]], ['reason' => 'Why not']), [BankCheck::MATCH_ONE_SIDED], 'has no bank line, and fewer than two lines in the books.'],
+            'money lines alone with a line of another account' => [static fn (self $test) => $test->writeMatch([['ledger_line_id' => $test->line('money')], ['ledger_line_id' => $test->moneyLine('2027-05-05', 2500, '1020')->id, 'amount_minor' => 2500]], ['reason' => 'Entered twice']),
+                [BankCheck::MATCH_LINE], 'is on another account.'],
+            'money lines alone made with a document' => [static fn (self $test) => $test->writeMatch([['ledger_line_id' => $test->line('money')], ['ledger_line_id' => $test->moneyLine('2027-05-05', 2500)->id, 'amount_minor' => 2500]], ['made' => 'recorded', 'document_type' => 'expense', 'document_id' => 1, 'reason' => 'Entered twice']),
+                [BankCheck::MATCH_ONE_SIDED], 'it was not made by matching lines in the books to each other.'],
+            'no line at all' => [static fn (self $test) => $test->writeMatch([]), [BankCheck::MATCH_ONE_SIDED], 'Bank match 1 has no bank line, and fewer than two'],
+            'a money line of another account' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->moneyLine('2027-05-05', -2500, '2010')->id]]),
+                [BankCheck::MATCH_LINE], 'is on another account.'],
+            'a bank line of another account' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->moneyLine('2027-05-05', -2500, '1020')->id]], ['account_id' => $test->accountId('1020')]),
+                [BankCheck::MATCH_LINE], 'Bank match 1: bank line 1 is on another account.'],
+            'an amount that is not the line\'s' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank'), 'amount_minor' => -2600], ['ledger_line_id' => $test->moneyLine('2027-05-05', -2600)->id, 'amount_minor' => -2600]]),
+                [BankCheck::MATCH_LINE], "it says \u{2212}\$26.00 for bank line 1, which is \u{2212}\$25.00."],
+            'a row of two lines' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank'), 'ledger_line_id' => $test->line('money')], ['ledger_line_id' => $test->moneyLine('2027-05-05', -2500)->id]]),
+                [BankCheck::MATCH_LINE], 'its row 1 names more than one line.'],
+            'a money line settled at the start' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('settled')]]),
+                [BankCheck::MATCH_LINE], 'was settled at the bank start.'],
+            'an outstanding item by its ledger line' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('ticked')]]),
+                [BankCheck::MATCH_LINE], 'is an item of the bank start, and is matched as that item only.'],
+            'a bank line in two' => [static function (self $test): void {
+                $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('money')]]);
+                $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->moneyLine('2027-05-05', -2500)->id]]);
+            }, [BankCheck::MATCH_TWICE], 'Bank matches 1 and 2 both hold bank line 1. A line is in one match at most.'],
+            'a money line in two' => [static function (self $test): void {
+                $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('money')]]);
+                $test->writeMatch([['bank_line_id' => $test->line('other')], ['ledger_line_id' => $test->line('money')]]);
+            }, [BankCheck::MATCH_TWICE], 'Bank matches 1 and 2 both hold money line'],
+            'one check under its two names' => [static function (self $test): void {
+                $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('ticked')]]);
+                $test->writeMatch([['bank_line_id' => $test->line('other')], ['start_item_id' => $test->line('item')]]);
+            }, [BankCheck::MATCH_LINE, BankCheck::MATCH_TWICE], 'Bank matches 1 and 2 both hold money line'],
+            'no word on how it was made' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('money')]], ['made' => 'guessed']),
+                [BankCheck::MATCH_MADE], 'Bank match 1 does not say how it was made.'],
+            'a plain match with a document' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('money')]], ['document_type' => 'expense', 'document_id' => 1]),
+                [BankCheck::MATCH_MADE], 'names a document it was made with.'],
+            'a recorded one with none' => [static fn (self $test) => $test->writeMatch([['bank_line_id' => $test->line('bank')], ['ledger_line_id' => $test->line('money')]], ['made' => 'recorded']),
+                [BankCheck::MATCH_MADE], 'was made with a document, but does not name it.'],
+        ];
+    }
+
+    /**
+     * @param  Closure(self): void  $write
+     * @param  list<string>  $codes
+     */
+    #[DataProvider('wrongMatches')]
+    public function test_a_match_written_past_the_service_is_found_and_named(Closure $write, array $codes, string $named): void
+    {
+        $this->linesToMatch();
+        $write($this);
+
+        $faults = app(BankCheck::class)->run();
+        $this->assertSame($codes, array_values(array_unique(array_column($faults, 'code'))), implode("\n", array_column($faults, 'sentence')));
+        $this->assertStringContainsString($named, implode("\n", array_column($faults, 'sentence')));
+
+        [$exit, $output] = $this->artisanRun('anvil:ledger:check');
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString("FAULT ({$codes[0]}): ", $output);
+
+        if ($codes === [BankCheck::MATCH_MADE]) {
+            return;
+        }
+
+        // Taken off, it counts for nothing.
+        foreach (DB::table('bank_matches')->pluck('id') as $id) {
+            app(BankMatches::class)->takeOff((int) $id, 'Wrong');
+        }
+
+        $this->assertSame([], app(BankCheck::class)->run());
+    }
+
+    public function test_a_match_whose_ground_went_from_under_it_is_found(): void
+    {
+        $this->linesToMatch();
+        $this->makeMatch(['ledger_lines' => [], 'start_items' => [$this->line('item')]] + $this->matchForm([BankLine::query()->findOrFail($this->line('bank'))]));
+        $sentences = static fn (): array => array_column(app(BankCheck::class)->run(), 'sentence');
+        $this->assertSame([], $sentences());
+
+        // The services refuse both while the match stands, so the removals are rows.
+        DB::beginTransaction();
+        DB::table('bank_import_removals')->insert(['bank_import_id' => 1, 'reason' => 'Wrong', 'removed_at' => '2027-05-10 12:00:00', 'removed_by' => 1]);
+        $this->assertSame(['Bank match 1: bank line 1 was taken off with its import.'], $sentences());
+        DB::rollBack();
+
+        DB::beginTransaction();
+        DB::table('bank_start_removals')->insert(['bank_start_id' => DB::table('bank_starts')->max('id'), 'removed_at' => '2027-05-10 12:00:00', 'removed_by' => 1]);
+        $this->assertStringContainsString('Bank match 1: it stands on an account with no bank start, so bank line 1 has nothing to be matched under.', implode("\n", $sentences()));
+        $this->writeStart();
+        $this->assertSame(["Bank match 1: bank start item {$this->line('item')} is from a bank start that does not stand."], $sentences());
+        DB::rollBack();
+
+        // A match made with a document, and taken off with no reason.
+        $this->writeMatch([], ['made' => 'recorded', 'document_type' => 'expense', 'document_id' => 1]);
+        DB::table('bank_match_removals')->insert(['bank_match_id' => 2, 'removed_at' => '2027-05-10 12:00:00', 'removed_by' => 1]);
+        $this->assertSame(['Bank match 2 was made with a document and taken off with no reason.'], $sentences());
+    }
+
+    /** @var array<string, int> */
+    private array $toMatch = [];
+
+    /** What the matches written wrong are made of: a line settled at the start and one ticked, two bank lines and a money line, each of -25.00. */
+    private function linesToMatch(): void
+    {
+        $settled = $this->moneyLine('2027-04-20', -2500);
+        $ticked = $this->moneyLine('2027-04-28', -2500);
+        $start = $this->giveStart($this->startForm(['outstanding' => [$ticked->id]]));
+        [$bank, $other] = $this->bankLines([['2027-05-03', -2500], ['2027-05-04', -2500]]);
+        $this->toMatch = ['settled' => $settled->id, 'ticked' => $ticked->id, 'item' => $start->items->sole()->id, 'bank' => $bank->id, 'other' => $other->id, 'money' => $this->moneyLine('2027-05-03', -2500)->id];
+    }
+
+    public function line(string $name): int
+    {
+        return $this->toMatch[$name];
+    }
+
+    /**
+     * A match of checking written straight into its tables; each line is for -25.00 unless it says otherwise.
+     *
+     * @param  list<array<string, int>>  $lines
+     * @param  array<string, mixed>  $match
+     */
+    public function writeMatch(array $lines, array $match = []): void
+    {
+        $id = DB::table('bank_matches')->insertGetId($match + [
+            'account_id' => $this->accountId('1010'), 'made' => 'matched', 'request_key' => bin2hex(random_bytes(16)), 'matched_at' => '2027-05-10 12:00:00', 'matched_by' => 1,
+        ]);
+
+        foreach ($lines as $line) {
+            DB::table('bank_match_lines')->insert($line + ['bank_match_id' => $id, 'amount_minor' => -2500]);
+        }
     }
 }

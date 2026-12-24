@@ -3,10 +3,7 @@
 namespace Tests\Feature\Banking;
 
 use Anvil\Platform\Statements\Csv\CsvAnswers;
-use Anvil\Platform\Statements\Csv\DateFormat;
-use App\Banking\BankBalance;
 use App\Banking\BankImports;
-use App\Banking\BankStarts;
 use App\Banking\ImportChoices;
 use App\Banking\ImportCounts;
 use App\Banking\ImportPreview;
@@ -17,33 +14,26 @@ use App\Ledger\Refused;
 use App\Models\BankAccount;
 use App\Models\BankImport;
 use App\Models\BankLine;
-use App\Models\Expense;
 use App\Models\LedgerEntry;
-use App\Models\LedgerLine;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ImportsBankFiles;
-use Tests\Support\ReplaysLarkspurExpenses;
+use Tests\Support\ReplaysLarkspurBank;
 use Tests\TestCase;
 
 /**
  * The bank fixture's imports (tests/Support/LarkspurBank) through the service,
  * on the three earlier fixtures replayed: every file, typed line and removal
  * of its story in order, each side reading and each attempt about an import at
- * its place in it, all as expected.json says. Its matches and statements come
- * with later steps, so the ones an import asks about are written as rows.
+ * its place in it, all as expected.json says. Its matches and statements are
+ * written as rows, only as far as an import asks about them; the matches are
+ * made in BankMatchesFixtureTest.
  */
 class BankImportsFixtureTest extends TestCase
 {
     use ImportsBankFiles;
-    use ReplaysLarkspurExpenses;
+    use ReplaysLarkspurBank;
     use RunsOnEngines;
-
-    /** @var array<string, mixed> */
-    private array $bank;
-
-    /** @var array<string, mixed> */
-    private array $expected;
 
     /** @var array<string, int> import event key => bank_imports id */
     private array $imports = [];
@@ -56,17 +46,14 @@ class BankImportsFixtureTest extends TestCase
 
     public function test_the_story_with_every_file_and_every_attempt_about_an_import(): void
     {
-        foreach (['bank', 'expected'] as $file) {
-            $this->{$file} = json_decode((string) file_get_contents(base_path("tests/Support/LarkspurBank/{$file}.json")), true, 512, JSON_THROW_ON_ERROR);
-        }
-
+        $this->readTheBankFixture();
         $this->replayLarkspurExpenses();
         $entries = LedgerEntry::query()->count();
 
         foreach ($this->bank['events'] as $event) {
             $this->travelTo("{$event['done_on']} 12:00:00");
             match ($event['type']) {
-                'bank_start' => $this->start($event),
+                'bank_start' => $this->startFromTheFixture($event),
                 'import' => $this->import($event),
                 'typed_lines' => $this->imports[$event['key']] = (int) app(BankImports::class)->type($this->accountId($event['account']), $this->typed($event['lines']), new ImportTicks, md5($event['key']))->import?->id,
                 'import_removal' => $this->takeOff($event),
@@ -97,22 +84,14 @@ class BankImportsFixtureTest extends TestCase
         $this->assertSame([], $this->filesWaiting(), 'no file is left waiting');
         $this->assertCount(9 + 16, $this->tried, implode(', ', $this->tried));
 
+        // The matches here are rows with their bank lines only, which the check would name; BankMatchesFixtureTest has the real ones.
+        foreach (DB::table('bank_matches')->whereNotIn('id', DB::table('bank_match_removals')->select('bank_match_id'))->pluck('id') as $id) {
+            DB::table('bank_match_removals')->insert(['bank_match_id' => $id, 'removed_at' => now(), 'removed_by' => 1]);
+        }
+
         [$exit, $output] = $this->artisanRun('anvil:ledger:check');
         $this->assertSame(0, $exit, $output);
         $this->assertStringContainsString('PASS: 6 bank imports checked, with 21 bank lines; the counts add up to each file\'s lines, and no line is here twice.', $output);
-    }
-
-    /** @param array<string, mixed> $event */
-    private function start(array $event): void
-    {
-        app(BankStarts::class)->give([
-            'account_id' => $this->accountId($event['account']),
-            'start_date' => $event['start_date'],
-            'bank_minor' => BankBalance::stored($event['balance']['amount'], $event['balance']['owed']),
-            'outstanding' => array_map(fn (string $key): int => LedgerLine::query()
-                ->where('entry_id', Expense::query()->findOrFail($this->replayedExpenses[$key])->entry_id)
-                ->where('account_id', $this->accountId($event['account']))->sole()->id, $event['outstanding']),
-        ], md5($event['key']));
     }
 
     /** @param array<string, mixed> $event */
@@ -296,42 +275,6 @@ class BankImportsFixtureTest extends TestCase
             $this->assertNotSame($kept['file_key'] ?? '', $row?->file_key);
             $this->assertEquals($kept['csv_answers'] === null ? null : $this->answersOf($kept['csv_answers'], $row?->csv_answers['headings'] ?? []), $row?->csv_answers === null ? null : CsvAnswers::fromArray($row->csv_answers), $kept['account']);
         }
-    }
-
-    /** @param array<string, mixed> $form */
-    private function choices(array $form): ImportChoices
-    {
-        return new ImportChoices(columns: $this->answers($form), signsTurned: $form['signs_reversed'] ?? null);
-    }
-
-    /** @param array<string, mixed> $form */
-    private function answers(array $form): ?CsvAnswers
-    {
-        if (($form['answers'] ?? null) === null) {
-            return null;
-        }
-
-        $answers = $this->bank['setup']['csv_answers'][$form['answers']];
-
-        return $this->answersOf($answers, array_values(array_filter([$answers['date'], $answers['description'], $answers['check_number'], $answers['amount'], $answers['money_out'], $answers['money_in'], $answers['balance']])));
-    }
-
-    /**
-     * @param  array<string, string|null>  $a
-     * @param  list<string>  $headings
-     */
-    private function answersOf(array $a, array $headings): CsvAnswers
-    {
-        return new CsvAnswers(
-            $headings, true, $a['date'], $a['date_order'] === 'month_first' ? DateFormat::MonthDayYear : DateFormat::DayMonthYear,
-            $a['description'], $a['amount'], $a['money_out'], $a['money_in'], '.', checkNumber: $a['check_number'], balance: $a['balance'],
-        );
-    }
-
-    /** @param list<array<string, mixed>> $lines @return list<array<string, mixed>> */
-    private function typed(array $lines): array
-    {
-        return array_map(static fn (array $line): array => ['amount_minor' => $line['amount']] + $line, $lines);
     }
 
     /** A stored file, or the one over 5 MB, which is made here. */

@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Of bank statements the first two pieces are built, the [bank start](#the-bank-start) and [bringing in the bank's lines](#bringing-in-the-banks-lines), and neither has a page yet. Matching, reconciling, bills and tax returns are not built.
+Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Of bank statements three pieces are built, the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines) and [matching](#matching), and none has a page yet. Reconciling, bills and tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -161,6 +161,42 @@ A statement file from your bank (CSV, OFX or QFX) is read for one bank or card a
 - **If you give a later bank start,** lines already brought in and dated on or before it are kept but no longer count: they are not offered for matching and are in no statement. A file that holds them again still calls them already here.
 - **What is kept.** The file is not. While you answer its questions it waits, encrypted, for at most a day ([configuration](configuration.md#the-data-folder)). Of the account's number only the last four digits are kept, with a fingerprint that recognizes it; a file named by the account's number is kept under a name with the last four only. If you said yes to the wrong account, the number can be forgotten, and the next file is asked about again. That fingerprint works on this install only: after a restore on another computer, each account's next OFX or QFX file asks once more which account it is, and until then a file given for the wrong account of the same kind is not caught.
 
+## Matching
+
+**There is no page for this yet either.** It is services in the code (`App\Banking\BankMatches` and `App\Banking\BankSuggestions`), tested, for the pages to come.
+
+A match is your word that a line of the bank's is something in your books. It posts nothing and changes no balance. Anvil Books suggests matches and never makes one by itself: you confirm each, or a list of them at once.
+
+**What a match is.** On one side are the bank's lines; on the other, lines of the same account in your books, or items that were outstanding at its [bank start](#the-bank-start). The two sides must be equal to the cent. So one line of the bank's can be one entry, or a deposit of several payments, and two lines of the bank's can be one payroll. The bank's lines may also stand alone when they add up to $0.00, such as a mistake of the bank's and its correction.
+
+**Lines in your books alone** can be matched to each other too, two or more of them, when they add up to $0.00: something entered wrongly and the entry that put it right, or a document and its void, neither of which the bank ever saw. You must say why, and the reason is kept with the match. It moves no figure; it says that nothing is still to come from the bank for them.
+
+**What is suggested** for a line of the bank's:
+
+- Something in the books of the **same amount, dated within 7 days** of it, before or after.
+- With the **same check number** on both, up to 180 days. Two check numbers that differ are never suggested for each other, whatever the amount: check 1205 is not check 1206. You may still match them by hand. The number is read from expenses and refunds paid by check, and from the old items of the bank start.
+- When no one entry agrees, a **group**: all the payments you recorded from customers on one day, or two to four entries within 7 days. Only when one group adds up, and no other. The other way too: two to four lines of the bank's for one entry.
+- **Two answers are shown as two,** and none is put first. Two parking charges alike and two expenses alike are also offered as two for two, since either pairing is as true.
+- A document and its void, both still unmatched, are left out: together they are nothing, and the bank never saw them. You may match the two to each other by hand, with a reason. Lines in your books alone are never suggested.
+
+**Confirming several at once.** Only a suggestion whose lines have no other answer may be in the list. Each is checked and made on its own, so if one is refused the others stand, and you are told which.
+
+**Taking a match off.** Its lines can then be matched again. A reason is asked only when the match was made together with what it recorded, which stays in your books. Both the match and its removal stay in the records.
+
+**What is refused,** and nothing is written:
+
+- An account with no bank start, or one that is not a bank or card account in use.
+- Two sides that differ, even by a cent. The difference is said.
+- Lines of two accounts in one match, or more than 500 lines.
+- Lines in your books alone with no reason, that do not add up to $0.00, or fewer than two of them.
+- A line that is matched already, on either side. Take that match off first.
+- A line of the bank's that does not count: its import was taken off, or it is dated on or before the bank start.
+- Something that was already at the bank when the bank start was given. An item that was outstanding then is chosen from the start's items.
+- A form opened before a match of the same line was taken off: "The bank's line of August 2, 2027 for −$850.00 has changed since you opened the form". Look at the line again.
+- Taking off a match that is on a reconciled statement. A match of lines in your books alone is on it when all of them are dated by the statement's end and it was made before the statement was finished.
+
+The same form sent twice makes one match. While a match stands, the import and the bank start it rests on can't be taken off. `php artisan anvil:ledger:check` reads every match again.
+
 ## The rules, and what is refused
 
 Each refusal writes nothing and says what to do. In the words the pages use:
@@ -225,7 +261,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds, statement matching or reconciling (the [bank start](#the-bank-start) and [bringing in the bank's lines](#bringing-in-the-banks-lines) are built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), and no bank feeds or reconciling (the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines) and [matching](#matching) are built, without a page), tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.

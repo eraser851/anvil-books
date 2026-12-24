@@ -6,6 +6,7 @@ use Anvil\Core\Money;
 use App\Expenses\ExpenseAccounts;
 use App\Ledger\Dates;
 use App\Ledger\LedgerFault;
+use App\Models\BankMatch;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +37,23 @@ use Illuminate\Support\Facades\DB;
  *  - no two lines of an account have the same identity and ordinal
  *    (bank_line_twice).
  *
+ * And for every match that stands (one taken off holds nothing):
+ *
+ *  - its two sides add up to the same, to the cent, bank lines alone to $0.00
+ *    (bank_match_unequal);
+ *  - with no bank line it is two or more lines in the books that a person
+ *    matched, add up to $0.00 and have a reason (bank_match_one_sided);
+ *  - each of its rows is one line, with that line's own amount, on the match's
+ *    account; a bank line that counts, a money line that the bank start did
+ *    not settle and that is not one of its items by its own name, or an item
+ *    of the start that stands (bank_match_line);
+ *  - no line is in two of them, on either side, nor under two names
+ *    (bank_match_twice);
+ *  - it says how it was made, and names a document only when it was made with
+ *    one (bank_match_made).
+ *
+ * And of a match taken off: one made with a document says why (bank_match_made).
+ *
  * It only reads.
  */
 final class BankCheck
@@ -54,7 +72,17 @@ final class BankCheck
 
     public const LINE_TWICE = 'bank_line_twice';
 
-    /** @return list<LedgerFault> none when every standing start and every import holds, or there is none */
+    public const MATCH_UNEQUAL = 'bank_match_unequal';
+
+    public const MATCH_ONE_SIDED = 'bank_match_one_sided';
+
+    public const MATCH_LINE = 'bank_match_line';
+
+    public const MATCH_TWICE = 'bank_match_twice';
+
+    public const MATCH_MADE = 'bank_match_made';
+
+    /** @return list<LedgerFault> none when every standing start, every import and every standing match holds, or there is none */
     public function run(): array
     {
         $faults = [];
@@ -80,7 +108,7 @@ final class BankCheck
             array_push($faults, ...$items, ...$this->sums($start, $name, $outstanding));
         }
 
-        return [...$faults, ...$this->imports(), ...$this->lines()];
+        return [...$faults, ...$this->imports(), ...$this->lines(), ...$this->matches(), ...$this->madeWithADocument()];
     }
 
     /** How many bank starts stand, for the command's last line. */
@@ -93,6 +121,12 @@ final class BankCheck
     public function importCounts(): array
     {
         return ['imports' => DB::table('bank_imports')->count(), 'lines' => DB::table('bank_lines')->count()];
+    }
+
+    /** How many matches stand, for the command's last line. */
+    public function matchCount(): int
+    {
+        return $this->standingMatches()->count();
     }
 
     /** @return list<LedgerFault> */
@@ -154,6 +188,151 @@ final class BankCheck
         }
 
         return $faults;
+    }
+
+    /** @return list<LedgerFault> */
+    private function matches(): array
+    {
+        $starts = $this->standing()->orderBy('bank_starts.id')->get(['bank_starts.*'])->keyBy('account_id');
+        $ticked = DB::table('bank_start_items')->whereNotNull('ledger_line_id')->get(['bank_start_id', 'ledger_line_id'])
+            ->mapWithKeys(static fn (object $item): array => ["{$item->bank_start_id}|{$item->ledger_line_id}" => true])->all();
+        $faults = [];
+        $sides = [];
+        $held = [];
+
+        foreach ($this->standingMatches()->orderBy('bank_matches.id')->get(['bank_matches.id', 'bank_matches.made', 'bank_matches.reason']) as $row) {
+            $sides[(int) $row->id] = ['bank' => Money::zero(), 'books' => Money::zero(), 'bank lines' => 0, 'lines' => 0, 'made' => $row->made, 'reason' => trim((string) $row->reason)];
+        }
+
+        $rows = $this->standingMatches()
+            ->join('bank_match_lines', 'bank_match_lines.bank_match_id', '=', 'bank_matches.id')
+            ->leftJoin('bank_lines', 'bank_lines.id', '=', 'bank_match_lines.bank_line_id')
+            ->leftJoin('bank_import_removals', 'bank_import_removals.bank_import_id', '=', 'bank_lines.bank_import_id')
+            ->leftJoin('ledger_lines', 'ledger_lines.id', '=', 'bank_match_lines.ledger_line_id')
+            ->leftJoin('bank_start_items', 'bank_start_items.id', '=', 'bank_match_lines.start_item_id')
+            ->leftJoin('bank_starts', 'bank_starts.id', '=', 'bank_start_items.bank_start_id')
+            ->select([
+                'bank_match_lines.*', 'bank_matches.account_id',
+                'bank_lines.account_id as bank_account', 'bank_lines.line_date', 'bank_lines.amount_minor as bank_minor', 'bank_import_removals.id as import_removal',
+                'ledger_lines.account_id as money_account', 'ledger_lines.entry_id', 'ledger_lines.entry_date', 'ledger_lines.amount_minor as money_minor',
+                'bank_starts.account_id as item_account', 'bank_start_items.bank_start_id', 'bank_start_items.ledger_line_id as item_line', 'bank_start_items.amount_minor as item_minor',
+            ])
+            ->lazyById(1000, 'bank_match_lines.id', 'id');
+
+        foreach ($rows as $row) {
+            $match = (int) $row->bank_match_id;
+            $start = $starts->get($row->account_id);
+            $side = $row->bank_line_id !== null ? 'bank' : 'books';
+            $sides[$match][$side] = $sides[$match][$side]->plus(Money::ofMinor((string) $row->amount_minor));
+            $sides[$match]['bank lines'] += $row->bank_line_id !== null ? 1 : 0;
+            $sides[$match]['lines']++;
+            $why = self::wrongInAMatch($row, $start, isset($ticked["{$start?->id}|{$row->ledger_line_id}"]));
+
+            if ($why !== null) {
+                $faults[] = new LedgerFault(self::MATCH_LINE, "Bank match {$match}: {$why}.");
+            }
+
+            // An item stands for its money line, so the two are one line under two names.
+            $names = array_filter([
+                $row->bank_line_id === null ? null : "bank line {$row->bank_line_id}",
+                $row->ledger_line_id === null ? null : "money line {$row->ledger_line_id}",
+                $row->start_item_id === null ? null : ($row->item_line === null ? "bank start item {$row->start_item_id}" : "money line {$row->item_line}"),
+            ]);
+
+            foreach ($names as $name) {
+                if (isset($held[$name])) {
+                    $faults[] = new LedgerFault(self::MATCH_TWICE, $held[$name] === $match
+                        ? "Bank match {$match} holds {$name} twice."
+                        : "Bank matches {$held[$name]} and {$match} both hold {$name}. A line is in one match at most.");
+                }
+
+                $held[$name] ??= $match;
+            }
+        }
+
+        foreach ($sides as $match => $side) {
+            if ($side['bank lines'] === 0) {
+                $why = match (true) {
+                    $side['lines'] < 2 => 'fewer than two lines in the books',
+                    ! $side['books']->isZero() => 'lines in the books that add up to '.$side['books']->formatSigned().', not $0.00',
+                    $side['made'] !== 'matched' => 'it was not made by matching lines in the books to each other',
+                    $side['reason'] === '' => 'no reason for matching lines in the books to each other',
+                    default => null,
+                };
+
+                if ($why !== null) {
+                    $faults[] = new LedgerFault(self::MATCH_ONE_SIDED, "Bank match {$match} has no bank line, and {$why}.");
+                }
+            } elseif (! $side['bank']->equals($side['books'])) {
+                $faults[] = new LedgerFault(self::MATCH_UNEQUAL, sprintf('Bank match %d: the bank\'s lines add up to %s and the books\' to %s.', $match, $side['bank']->formatSigned(), $side['books']->formatSigned()));
+            }
+        }
+
+        return $faults;
+    }
+
+    /** What is wrong with one row of a standing match, or null. */
+    private static function wrongInAMatch(object $row, ?object $start, bool $ticked): ?string
+    {
+        $named = count(array_filter([$row->bank_line_id, $row->ledger_line_id, $row->start_item_id], static fn (mixed $id): bool => $id !== null));
+        [$name, $account, $amount] = match (true) {
+            $row->bank_line_id !== null => ["bank line {$row->bank_line_id}", $row->bank_account, $row->bank_minor],
+            $row->ledger_line_id !== null => ["money line {$row->ledger_line_id}", $row->money_account, $row->money_minor],
+            default => ["bank start item {$row->start_item_id}", $row->item_account, $row->item_minor],
+        };
+
+        return match (true) {
+            $named !== 1 => "its row {$row->id} names ".($named === 0 ? 'no line' : 'more than one line'),
+            $account === null => "{$name} is not there",
+            (string) $account !== (string) $row->account_id => "{$name} is on another account",
+            (string) $amount !== (string) $row->amount_minor => sprintf('it says %s for %s, which is %s', Money::ofMinor((string) $row->amount_minor)->formatSigned(), $name, Money::ofMinor((string) $amount)->formatSigned()),
+            $start === null => "it stands on an account with no bank start, so {$name} has nothing to be matched under",
+            $row->bank_line_id !== null => match (true) {
+                $row->import_removal !== null => "{$name} was taken off with its import",
+                Dates::plain((string) $row->line_date) <= Dates::plain((string) $start->start_date) => "{$name} is dated on or before the bank start, so it does not count",
+                default => null,
+            },
+            $row->ledger_line_id !== null => match (true) {
+                $ticked => "{$name} is an item of the bank start, and is matched as that item only",
+                Dates::plain((string) $row->entry_date) <= Dates::plain((string) $start->start_date) && (int) $row->entry_id <= (int) $start->last_entry_id => "{$name} was settled at the bank start",
+                default => null,
+            },
+            (string) $row->bank_start_id !== (string) $start->id => "{$name} is from a bank start that does not stand",
+            default => null,
+        };
+    }
+
+    /** @return list<LedgerFault> */
+    private function madeWithADocument(): array
+    {
+        $faults = [];
+        $rows = DB::table('bank_matches')->leftJoin('bank_match_removals', 'bank_match_removals.bank_match_id', '=', 'bank_matches.id')
+            ->select(['bank_matches.*', 'bank_match_removals.id as removal', 'bank_match_removals.reason as removal_reason'])
+            ->lazyById(1000, 'bank_matches.id', 'id');
+
+        foreach ($rows as $match) {
+            $document = $match->document_type !== null && $match->document_id !== null;
+            $why = match (true) {
+                ! in_array($match->made, BankMatch::MADE, true) => 'does not say how it was made',
+                $match->made === 'matched' && ($match->document_type !== null || $match->document_id !== null) => 'only matched what was recorded already, but names a document it was made with',
+                $match->made !== 'matched' && ! $document => 'was made with a document, but does not name it',
+                $match->made !== 'matched' && $match->removal !== null && trim((string) $match->removal_reason) === '' => 'was made with a document and taken off with no reason',
+                default => null,
+            };
+
+            if ($why !== null) {
+                $faults[] = new LedgerFault(self::MATCH_MADE, "Bank match {$match->id} {$why}.");
+            }
+        }
+
+        return $faults;
+    }
+
+    private function standingMatches(): Builder
+    {
+        return DB::table('bank_matches')->whereNotExists(static function ($query): void {
+            $query->from('bank_match_removals')->whereColumn('bank_match_removals.bank_match_id', 'bank_matches.id');
+        });
     }
 
     private function standing(): Builder

@@ -587,6 +587,44 @@ final class Reasons
     /** An import is taken off while a finished statement holds some of its lines. */
     public const IMPORT_RECONCILED = 'import_reconciled';
 
+    // Matching (the bank import plan's order step 8). The bank fixture's names where it has them.
+
+    /** The bank lines and what is chosen in the books do not add up to the same, to the cent. (The fixture's name.) */
+    public const SIDES_NOT_EQUAL = 'sides_not_equal';
+
+    /** A match names a line of another account than its own. (The fixture's name.) */
+    public const ANOTHER_ACCOUNT = 'another_account';
+
+    /** A money line, or an item of the bank start, is in a standing match. (The fixture's name.) */
+    public const MONEY_LINE_MATCHED = 'money_line_matched';
+
+    /** A money line was settled at the bank start (R12). (The fixture's name.) */
+    public const MONEY_LINE_SETTLED = 'money_line_settled';
+
+    /** An outstanding item of the bank start is named by its ledger line (R12). (The fixture's name.) */
+    public const START_ITEM_BY_ITS_LINE = 'start_item_by_its_line';
+
+    /** A bank line is in a standing match. (The fixture's name.) */
+    public const BANK_LINE_MATCHED = 'bank_line_matched';
+
+    /** A match of the bank line was taken off since the form was opened (R11). (The fixture's name.) */
+    public const LINE_CHANGED = 'line_changed';
+
+    /** A match is taken off while a finished statement holds it. (The fixture's name.) */
+    public const MATCH_RECONCILED = 'match_reconciled';
+
+    /** A bank line's import was taken off, or it is dated on or before the bank start (R27). */
+    public const BANK_LINE_NOT_COUNTED = 'bank_line_not_counted';
+
+    /** Lines in the books alone are matched to each other with no reason (R13a). (The fixture's name.) */
+    public const GROUP_WITHOUT_A_REASON = 'group_without_a_reason';
+
+    /** A match with no bank line, and fewer than two lines in the books. */
+    public const MATCH_NEEDS_LINES = 'match_needs_lines';
+
+    /** More lines than a match may have (App\Banking\BankMatches::LINES_LIMIT). */
+    public const TOO_MANY_MATCH_LINES = 'too_many_match_lines';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -773,6 +811,18 @@ final class Reasons
         self::BEFORE_BANK_START => 'The line is dated on or before the bank start, whose balance already holds it.',
         self::BANK_LINE_IN_FUTURE => 'The line is dated after today. Type what the bank has already shown.',
         self::IMPORT_RECONCILED => 'Lines of the import are on a reconciled statement. Undo that statement first.',
+        self::SIDES_NOT_EQUAL => 'The bank\'s side and the books\' side do not add up to the same amount. Choose other lines, or record what the difference is.',
+        self::ANOTHER_ACCOUNT => 'A line is on another account. Both sides of a match are on one account.',
+        self::MONEY_LINE_MATCHED => 'A line in the books is matched already. Take that match off first, or choose another line.',
+        self::MONEY_LINE_SETTLED => 'A line in the books was already at the bank when the bank start was given, so it is not matched.',
+        self::START_ITEM_BY_ITS_LINE => 'A line in the books was outstanding at the bank start. Choose it from the start\'s outstanding items.',
+        self::BANK_LINE_MATCHED => 'A bank line is matched already. Take that match off first, or choose another line.',
+        self::LINE_CHANGED => 'A bank line has changed since you opened the form. Look at it again.',
+        self::MATCH_RECONCILED => 'The match is on a reconciled statement. Undo that statement first.',
+        self::BANK_LINE_NOT_COUNTED => 'A bank line no longer counts: its import was taken off, or it is dated on or before the bank start.',
+        self::GROUP_WITHOUT_A_REASON => 'Say why these lines in the books are matched to each other: none of the bank\'s lines is chosen.',
+        self::MATCH_NEEDS_LINES => 'Choose at least one of the bank\'s lines, or two or more lines in the books that add up to $0.00.',
+        self::TOO_MANY_MATCH_LINES => 'A match has at most 500 lines. Match them in smaller groups.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

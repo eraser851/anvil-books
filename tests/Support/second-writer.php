@@ -26,6 +26,7 @@
 */
 
 use App\Banking\BankImports;
+use App\Banking\BankMatches;
 use App\Banking\BankStarts;
 use App\Banking\ImportChoices;
 use App\Banking\ImportResult;
@@ -46,6 +47,8 @@ use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Models\BankImportRemoval;
+use App\Models\BankMatch;
+use App\Models\BankMatchRemoval;
 use App\Models\BankStart;
 use App\Models\BankStartRemoval;
 use App\Models\CreditNote;
@@ -128,7 +131,7 @@ $receipt = static fn (Receipt $receipt): array => [
     'created' => $receipt->wasRecentlyCreated,
 ];
 
-$bank = static fn (BankStart|BankStartRemoval|BankImportRemoval $row): array => [
+$bank = static fn (BankStart|BankStartRemoval|BankImportRemoval|BankMatch|BankMatchRemoval $row): array => [
     'id' => $row->id,
     'created' => $row->wasRecentlyCreated,
 ];
@@ -180,6 +183,8 @@ try {
         'take_off_bank_start' => $bank(app(BankStarts::class)->takeOff((int) $order['start'], $order['reason'] ?? null)),
         'import_file' => $imported(app(BankImports::class)->import($waiting, new ImportChoices, new ImportTicks, (string) $order['key'])),
         'take_off_import' => $bank(app(BankImports::class)->takeOff((int) $order['import'], $order['reason'] ?? null)),
+        'match_bank_lines' => $bank(app(BankMatches::class)->make($order['fields'], (string) $order['key'])),
+        'take_off_match' => $bank(app(BankMatches::class)->takeOff((int) $order['match'], $order['reason'] ?? null)),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),
     };
 

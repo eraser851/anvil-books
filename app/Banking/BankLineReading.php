@@ -67,6 +67,19 @@ final class BankLineReading
     }
 
     /**
+     * The end date of the latest finished statement that a match of lines in the books alone is locked with, or null
+     * (R13a): one that stands, ends on or after the last of the match's lines, and was finished when the match was made
+     * already, by the last match id it keeps.
+     */
+    public function reconciledOver(int $accountId, string $lastLine, int $matchId): ?string
+    {
+        $end = Reconciliation::query()->where('account_id', $accountId)->whereDoesntHave('undo')
+            ->where('end_date', '>=', $lastLine)->where('last_match_id', '>=', $matchId)->max('end_date');
+
+        return $end === null ? null : substr((string) $end, 0, 10);
+    }
+
+    /**
      * The lines of an import that are in a match that stands.
      *
      * @return Builder<BankMatchLine>

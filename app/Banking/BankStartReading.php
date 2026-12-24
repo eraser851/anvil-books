@@ -89,12 +89,9 @@ final class BankStartReading
             $open[] = MoneyItem::ofStartItem($item);
         }
 
-        $lines = LedgerLine::query()
-            ->where('account_id', $start->account_id)
+        $lines = $this->openLines($start)
             ->where('entry_date', '<=', $through)
             ->when($lastEntryId !== null, static fn (Builder $query): Builder => $query->where('entry_id', '<=', $lastEntryId))
-            ->where(static fn (Builder $query): Builder => $query->where('entry_date', '>', $start->start_date)->orWhere('entry_id', '>', $start->last_entry_id))
-            ->whereNotIn('id', self::tickedLines($start))
             ->orderBy('id')
             ->get();
 
@@ -108,6 +105,20 @@ final class BankStartReading
         usort($open, static fn (MoneyItem $a, MoneyItem $b): int => strcmp($a->date, $b->date));
 
         return $open;
+    }
+
+    /**
+     * The money lines a start leaves open under their own name: every one it does not settle, but the lines ticked, whose
+     * items stand for them (R12). The columns are named with their table, so the query can be joined.
+     *
+     * @return Builder<LedgerLine>
+     */
+    public function openLines(BankStart $start): Builder
+    {
+        return LedgerLine::query()
+            ->where('ledger_lines.account_id', $start->account_id)
+            ->where(static fn (Builder $query): Builder => $query->where('ledger_lines.entry_date', '>', $start->start_date)->orWhere('ledger_lines.entry_id', '>', $start->last_entry_id))
+            ->whereNotIn('ledger_lines.id', self::tickedLines($start));
     }
 
     /**
