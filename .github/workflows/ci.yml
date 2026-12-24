@@ -290,9 +290,12 @@ jobs:
     # no test failing (PHP 8.4, every test taking about twice as long as on the other leg).
     # MySQL's data folder is also kept in memory now (the service's --tmpfs below): the time goes
     # to MySQL 8.0 writing every table change to disk, and nothing in a throwaway test database
-    # needs to survive. 30 more (120 and 90) for the nightly's PHP 8.4 database legs, which also run the
-    # longer generated books (the last two steps below).
-    timeout-minutes: ${{ matrix.database == 'sqlite' && 20 || (matrix.database == 'mysql' && ((github.event_name == 'schedule' && matrix.php == '8.4') && 120 || 90) || ((github.event_name == 'schedule' && matrix.php == '8.4') && 90 || 60)) }}
+    # needs to survive. 150 on the MySQL legs since December 23, 2026: with the bank's tables
+    # and the bank start in the suite, the run by hand of that day took 85 and 88 minutes there
+    # (59 and 49 the run before; MariaDB took 25 and 41), and the import and matching tests were
+    # not in it yet. 30 more (180 on MySQL, 90 on MariaDB) for the nightly's PHP 8.4 database
+    # legs, which also run the longer generated books (the last two steps below).
+    timeout-minutes: ${{ matrix.database == 'sqlite' && 20 || (matrix.database == 'mysql' && ((github.event_name == 'schedule' && matrix.php == '8.4') && 180 || 150) || ((github.event_name == 'schedule' && matrix.php == '8.4') && 90 || 60)) }}
 
     strategy:
       fail-fast: false
