@@ -293,9 +293,13 @@ jobs:
     # needs to survive. 150 on the MySQL legs since December 23, 2026: with the bank's tables
     # and the bank start in the suite, the run by hand of that day took 85 and 88 minutes there
     # (59 and 49 the run before; MariaDB took 25 and 41), and the import and matching tests were
-    # not in it yet. 30 more (180 on MySQL, 90 on MariaDB) for the nightly's PHP 8.4 database
-    # legs, which also run the longer generated books (the last two steps below).
-    timeout-minutes: ${{ matrix.database == 'sqlite' && 20 || (matrix.database == 'mysql' && ((github.event_name == 'schedule' && matrix.php == '8.4') && 180 || 150) || ((github.event_name == 'schedule' && matrix.php == '8.4') && 90 || 60)) }}
+    # not in it yet. 210 on the MySQL legs and 120 on the MariaDB legs since December 24, 2026:
+    # with the bank's services in the suite, that day's run by hand took 68 and 110 minutes on
+    # MySQL and 56 on MariaDB, and the other MariaDB leg was stopped at 60; the bank's pages and
+    # the random bank books have come into the suite since. 30 more (240 on MySQL, 150 on
+    # MariaDB) for the nightly's PHP 8.4 database legs, which also run the longer generated
+    # books (the last two steps below).
+    timeout-minutes: ${{ matrix.database == 'sqlite' && 20 || (matrix.database == 'mysql' && ((github.event_name == 'schedule' && matrix.php == '8.4') && 240 || 210) || ((github.event_name == 'schedule' && matrix.php == '8.4') && 150 || 120)) }}
 
     strategy:
       fail-fast: false
