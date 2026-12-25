@@ -412,9 +412,9 @@ SQLite, where most of this is tested, lets one writer in at a time and gives bac
 - **Two people at once:** an import beside an import, a match beside a void, a statement beside a recording, a deposit beside a deposit. The `*TwoProcessTest` classes skip these on SQLite, or run them one after the other.
 - **A refusal uses up no id,** except when two people race. On SQLite the tests listen for rows put in and rolled back; only a server shows the ids themselves. One case is known, in invoicing and not in the bank's side: the first credit note of a set of books, when it is refused, uses up one id of the `sequences` table, which nothing shows or refers to.
 - **The guard pack's triggers and CHECK constraints** on the bank tables.
-- **A statement file of 20,000 lines comes in within 60 seconds.** The test measures it on whichever engine runs it, prints the time and fails over the limit. On SQLite it took 1.4 seconds on a developer machine; no time is on record for a server.
+- **A statement file of 20,000 lines comes in within 60 seconds.** The test measures it on whichever engine runs it, prints the time and fails over the limit. On SQLite it took 1.4 seconds on a developer machine; in CI's run by hand of December 25, 2026 it took 1.3 and 1.7 seconds on MySQL 8.0 and 1.1 and 1.2 on MariaDB 11.8.
 
-The run of December 24, 2026 had the bank's services and not its pages. That the pages work on MySQL and MariaDB, that the refused recording is corrected there, and that the random bank books hold there, the next run in CI has to show. That a statement file can be chosen and brought in from the installed desktop apps, the desktop trial and a hands-on check have to show: neither has been done with the bank's pages.
+The run of December 24, 2026 had the bank's services and not its pages. The run by hand of December 25, 2026 (51733325696) had all of it, and every job passed: the pages work on MySQL and MariaDB, the refused recording is corrected there, and the random bank books hold there. That a statement file can be chosen and brought in from the installed desktop apps, the desktop trial and a hands-on check have to show: neither has been done with the bank's pages.
 
 ## What posts
 
