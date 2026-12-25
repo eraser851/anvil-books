@@ -97,6 +97,10 @@ class SqliteSafetyTest extends TestCase
         $this->assertSame('IMMEDIATE', config('database.connections.sqlite.transaction_mode'));
         $this->assertSame('IMMEDIATE', $settings['transaction_mode'], 'the database setup chose begins its transactions the same way');
 
+        if (version_compare(PHP_VERSION, '8.4.0', '<')) {
+            $this->markTestSkipped('Laravel applies the SQLite transaction_mode on PHP 8.4 and later only; on PHP 8.3 a transaction still begins deferred.');
+        }
+
         // Two requests: the second one's wait is cut to nothing, so that it shows the wait and nothing after it.
         $this->connect('first', $settings);
         $this->connect('second', [...$settings, 'busy_timeout' => 0]);

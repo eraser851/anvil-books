@@ -46,6 +46,8 @@ return [
             // A transaction takes SQLite's write lock when it begins. Every writer reads before it writes (the
             // ledger's lock is a read here), and with "DEFERRED" the second of two that had both read failed at
             // once with "database is locked": the busy timeout does not wait for that. Now the second waits its turn.
+            // Laravel applies this on PHP 8.4 and later only (SQLiteConnection); on PHP 8.3 a transaction still
+            // begins deferred and the fault stays.
             'transaction_mode' => 'IMMEDIATE',
         ],
 
