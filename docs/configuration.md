@@ -135,7 +135,7 @@ Either way, finishing setup gets the database ready by itself: it creates the SQ
 
 Before setup has finished, the app keeps its sessions and its rate-limit counts in files, because the database may have no tables yet.
 
-**SQLite's safety settings.** Every SQLite connection waits up to five seconds for another writer instead of failing at once, a save takes the write lock when it begins so that the wait can happen (on PHP 8.4 and later; see [databases](databases.md)), and on this computer's own disk it uses write-ahead logging (see [SQLite's two extra files](databases.md#sqlites-two-extra-files)). One setting decides the second by hand:
+**SQLite's safety settings.** Every SQLite connection waits up to five seconds for another writer instead of failing at once, a save takes the write lock when it begins so that the wait can happen (Laravel does this on PHP 8.4 and later, and the app's own SQLite connection on PHP 8.3, which has yet to be shown on a real PHP 8.3; see [databases](databases.md#sqlites-two-extra-files)), and on this computer's own disk it uses write-ahead logging (see [SQLite's two extra files](databases.md#sqlites-two-extra-files)). One setting decides the second by hand:
 
 | Setting | What it does | Default |
 |---|---|---|

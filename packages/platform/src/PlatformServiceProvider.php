@@ -33,6 +33,7 @@ use Anvil\Platform\Support\LiveConfiguration;
 use Anvil\Platform\Support\Owner;
 use Anvil\Platform\Support\ProductIcons;
 use Anvil\Platform\Support\TrustedProxies;
+use Anvil\Platform\Support\WriteLockSqliteConnection;
 use Anvil\Platform\Update\UpdateTarget;
 use Anvil\Ui\InstallAccent;
 use Anvil\Ui\InstallAppearance;
@@ -41,6 +42,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View as ViewContract;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Http\Request;
@@ -62,6 +64,8 @@ use Throwable;
  *    backups, updates, payments, the logo and the setup steps);
  *  - the settings that come from the data folder (see LiveConfiguration), and the
  *    install's time zone for the shared clock (Anvil\Core\Clock);
+ *  - the SQLite connection, which takes the write lock when a transaction begins
+ *    (see WriteLockSqliteConnection);
  *  - the views, as anvil-platform::...;
  *  - the pages in routes/web.php of this package, with their rate limits;
  *  - the commands, and the daily backup and its catch-up in Laravel's scheduler;
@@ -91,6 +95,10 @@ class PlatformServiceProvider extends ServiceProvider
         // The setup wizard tests a database connection through this interface,
         // so tests can swap in a fake.
         $this->app->bind(ConnectionTester::class, fn (): ConnectionTester => new PdoConnectionTester);
+
+        // Every SQLite connection is the platform's own, whose transactions take the write lock
+        // when they begin on PHP 8.3 too: registered before anything connects.
+        Connection::resolverFor('sqlite', static fn (...$arguments): WriteLockSqliteConnection => new WriteLockSqliteConnection(...$arguments));
 
         // The application key, the database setup chose, and where rate limits
         // are counted before setup: read from the data folder, before anything
