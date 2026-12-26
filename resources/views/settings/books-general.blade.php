@@ -29,10 +29,8 @@
     <section class="panel" aria-labelledby="books-set">
         <div class="panel-heading">
             <div>
-                <p class="eyebrow">The books</p>
                 <h2 id="books-set">Currency and fiscal year</h2>
             </div>
-            <span class="chip">Owner only</span>
         </div>
 
         @if ($monthMayChange)

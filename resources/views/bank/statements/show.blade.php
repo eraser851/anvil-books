@@ -78,7 +78,7 @@
                                 <td class="lead">{{ BankPages::shown($line->description) }}</td>
                                 <td class="full" data-label="Date"><time datetime="{{ $line->date }}">{{ Figures::short($line->date) }}</time></td>
                                 <td class="full" data-label="In the books">@forelse ($inTheBooks['lines'][$loop->index] as $item)@if ($item['url'] !== null)<a class="entry-no" href="{{ $item['url'] }}">{{ $item['name'] }}</a>@else{{ $item['name'] }}@endif{{ $loop->remaining > 1 ? ', ' : ($loop->remaining === 1 ? ' and ' : '') }}@empty Other lines of the bank's: together they come to 0.00 @endforelse</td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($line->amountMinor) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($line->amountMinor) }}</td>
                                 <td class="num" data-label="Balance">{{ BankPages::balance($account, $line->balance) }}</td>
                             </tr>
                         @endforeach
@@ -104,7 +104,7 @@
                                     <td class="full" data-label="Dated"><time datetime="{{ $item['date'] }}">{{ Figures::short($item['date']) }}</time></td>
                                     <td class="full" data-label="Posted"><time datetime="{{ $posted }}">{{ Figures::short($posted) }}</time></td>
                                     <td class="full" data-label="What">{{ $item['name'] === $entry->number ? $item['words'] : "{$item['name']}, {$item['words']}" }}</td>
-                                    <td class="num" data-label="Amount">{{ Settling::plain($item['amount']) }}</td>
+                                    <td class="num main-amount" data-label="Amount">{{ Settling::plain($item['amount']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

@@ -51,7 +51,6 @@
         <section class="panel" aria-labelledby="version-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Version</p>
                     <h2 id="version-title">This is version {{ $version ?? '(unknown)' }}</h2>
                 </div>
             </div>
@@ -81,8 +80,7 @@
             <section class="panel" aria-labelledby="latest-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">Latest update</p>
-                        <h2 id="latest-title">Version {{ $record['from'] }} to {{ $record['to'] }}</h2>
+                        <h2 id="latest-title">Latest update: version {{ $record['from'] }} to {{ $record['to'] }}</h2>
                     </div>
                 </div>
 
@@ -111,8 +109,7 @@
             <section class="panel" aria-labelledby="ready-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">Ready</p>
-                        <h2 id="ready-title">Install version {{ $ready['to'] }}</h2>
+                        <h2 id="ready-title">Install version {{ $ready['to'] }}, checked and ready</h2>
                     </div>
                 </div>
 
@@ -160,7 +157,6 @@
             <section class="panel" aria-labelledby="install-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">Install</p>
                         <h2 id="install-title">Install an update from a file</h2>
                     </div>
                 </div>
@@ -201,22 +197,16 @@
         @endif
 
         {{-- From the command line --}}
-        <section class="panel" aria-labelledby="command-title">
-            <div class="panel-heading">
-                <div>
-                    <p class="eyebrow">Command line</p>
-                    <h2 id="command-title">Installing an update without this page</h2>
-                </div>
-            </div>
-
-            <div class="stack">
-                <p>The launcher does the same from a command line, and says how it went:</p>
+        <details class="disclosure server-help">
+            <summary>From a command line</summary>
+            <div class="stack-sm">
+                <p>The launcher installs an update without this page, and says how it went:</p>
                 <ul>
                     <li>Windows: <code>launcher.ps1 -Update path\to\package.zip</code> (in the program folder)</li>
                     <li>Linux: <code>{{ Product::id() }}-run --update path/to/package.zip</code></li>
                 </ul>
-                <p class="muted">To check a package without installing it: <code>-Artisan anvil:update FILE --check</code> on Windows, <code>--artisan anvil:update FILE --check</code> on Linux. The documentation's page on updates describes every step, and what to do if an update cannot be undone.</p>
+                <p>To check a package without installing it: <code>-Artisan anvil:update FILE --check</code> on Windows, <code>--artisan anvil:update FILE --check</code> on Linux. The documentation's page on updates describes every step, and what to do if an update cannot be undone.</p>
             </div>
-        </section>
+        </details>
     </div>
 @endsection

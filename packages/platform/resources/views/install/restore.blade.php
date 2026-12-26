@@ -23,10 +23,7 @@
     <form method="post" action="{{ route('install.restore.store') }}" enctype="multipart/form-data" class="stack-lg" novalidate>
         @csrf
 
-        <div class="stack-sm">
-            <p class="eyebrow">Setup</p>
-            <h1>Restore from a backup</h1>
-        </div>
+        <h1>Restore from a backup</h1>
 
         <p class="muted">Use this instead of creating a new account when you are bringing your {{ Product::word('data') }} back from an encrypted backup (a file that ends in <code>.anvilbak</code>), for example after losing a computer. Both installs must be the same version of {{ config('anvil.name') }}.</p>
 
@@ -59,7 +56,7 @@
         @unless ($uploadsOn)
             <div class="notice warning" role="status">
                 <strong>Uploads are switched off</strong>
-                PHP on this server does not accept file uploads (the <code>file_uploads</code> setting), so a backup cannot be sent through this page. If you can run commands, use <code>php artisan anvil:backup:restore</code> instead.
+                PHP on this server does not accept file uploads (the <code>file_uploads</code> setting), so a backup cannot be sent through this page. If you can run commands, see "On a server" below.
             </div>
         @endunless
 
@@ -72,7 +69,7 @@
                    aria-describedby="field-backup-help @error('backup') field-backup-error @enderror"
                    @error('backup') aria-invalid="true" @enderror
                    @disabled(! $usable)>
-            <p class="help" id="field-backup-help">A file such as <code>{{ Product::id() }}-backup-20261022-023000.anvilbak</code>, made by Settings &gt; Backups or <code>php artisan anvil:backup</code>. @if ($uploadLimit !== null)This server accepts files up to {{ $uploadLimit }}.@else This server sets no limit on the size of an upload.@endif A bigger backup can be restored with <code>php artisan anvil:backup:restore</code>.</p>
+            <p class="help" id="field-backup-help">A file such as <code>{{ Product::id() }}-backup-20261022-023000.anvilbak</code>, made by Settings &gt; Backups. @if ($uploadLimit !== null)This server accepts files up to {{ $uploadLimit }}.@else This server sets no limit on the size of an upload.@endif For a bigger backup, see "On a server" below.</p>
             @error('backup')
                 <p class="error" id="field-backup-error">{{ $message }}</p>
             @enderror
@@ -89,7 +86,7 @@
                        aria-describedby="field-key-file-help @error('key_file') field-key-file-error @enderror"
                        @error('key_file') aria-invalid="true" @enderror
                        @disabled(! $usable)>
-                <p class="help" id="field-key-file-help">The small text file that Settings &gt; Backups or <code>php artisan anvil:backup:key</code> made, usually called <code>backup.key</code>, or the copy you saved.</p>
+                <p class="help" id="field-key-file-help">The small text file that Settings &gt; Backups made, usually called <code>backup.key</code>, or the copy you saved.</p>
                 @error('key_file')
                     <p class="error" id="field-key-file-error">{{ $message }}</p>
                 @enderror
@@ -106,6 +103,14 @@
                 <p class="muted">{{ $keepRefusal }}</p>
             @endif
         </div>
+
+        <details class="disclosure server-help">
+            <summary>On a server</summary>
+            <div class="stack-sm">
+                <p><code>php artisan anvil:backup:restore</code> restores a backup without this page, also one that is too big for an upload.</p>
+                <p>A backup made by <code>php artisan anvil:backup</code> and a key file made by <code>php artisan anvil:backup:key</code> work here too.</p>
+            </div>
+        </details>
 
         <div class="cluster">
             <a class="button secondary" href="{{ route('install.owner') }}">Back</a>

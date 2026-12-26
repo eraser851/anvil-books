@@ -15,7 +15,7 @@
 
     The code field comes first, in plain words. Where the code is kept, the
     folder's setting and the command are for whoever runs a server, so they are
-    folded under "Installing on a server?" (a <details>: it opens without any
+    folded under "On a server" (a <details>: it opens without any
     script). The desktop app opens setup by itself and shows none of it.
 --}}
 
@@ -26,7 +26,6 @@
 
 @section('content')
     <div class="stack">
-        <p class="eyebrow">Setup</p>
         <h1>Welcome to {{ config('anvil.name') }}</h1>
         <p>Setup takes a few minutes. You will {{ $summary }}.</p>
 
@@ -57,7 +56,9 @@
                 <h2>Enter the setup code</h2>
                 <p>The setup code shows that you look after this site. It keeps anyone else who finds the site from setting it up first.</p>
 
-                @if ($codeFile === null)
+                @if ($codeFile !== null)
+                    <p>The code is in a file. "On a server", below, says where.</p>
+                @else
                     <p class="muted">The code could not be saved in the data folder, so there is none to enter yet. Make the data folder writable, then reload this page.</p>
                 @endif
 
@@ -65,8 +66,8 @@
                          help="Sixteen letters and numbers, like ABCD-EFGH-JKMN-PQRS. Dashes and spaces do not matter." />
 
                 @if ($codeFile !== null)
-                    <details class="disclosure">
-                        <summary>Installing on a server?</summary>
+                    <details class="disclosure server-help">
+                        <summary>On a server</summary>
                         @if ($codeFilePath !== null)
                             <p>The code is in the file <code>{{ $codeFile }}</code> in this site's data folder: <code>{{ $codeFilePath }}</code>.</p>
                         @elseif ($codeFileIsRelative)

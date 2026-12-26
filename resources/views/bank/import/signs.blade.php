@@ -47,7 +47,7 @@
                 <thead><tr><th scope="col">Description</th><th scope="col">Date</th><th scope="col" class="num">In the file</th></tr></thead>
                 <tbody>
                     @foreach ($lines as $line)
-                        <tr><td class="lead">{{ BankPages::shown($line->description, $line->memo) }}</td><td data-label="Date"><time datetime="{{ $line->date }}">{{ Figures::short($line->date) }}</time></td><td class="num" data-label="In the file">{{ Settling::plain($line->amountMinor) }}</td></tr>
+                        <tr><td class="lead">{{ BankPages::shown($line->description, $line->memo) }}</td><td data-label="Date"><time datetime="{{ $line->date }}">{{ Figures::short($line->date) }}</time></td><td class="num main-amount" data-label="In the file">{{ Settling::plain($line->amountMinor) }}</td></tr>
                     @endforeach
                 </tbody>
             </table>

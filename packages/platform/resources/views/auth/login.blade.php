@@ -6,10 +6,7 @@
     <form method="post" action="{{ route('login.store') }}" class="stack" novalidate>
         @csrf
 
-        <div class="stack-sm">
-            <p class="eyebrow">Sign in</p>
-            <h1>Sign in to {{ config('anvil.name') }}</h1>
-        </div>
+        <h1>Sign in to {{ config('anvil.name') }}</h1>
 
         @if (session('status'))
             <div class="notice success" role="status">

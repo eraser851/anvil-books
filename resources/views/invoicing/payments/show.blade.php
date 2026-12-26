@@ -77,7 +77,7 @@
                     <thead><tr><th scope="col">Date</th><th scope="col">Invoice or refund</th><th scope="col">What</th><th scope="col" class="num">Amount</th></tr></thead>
                     <tbody>
                         @foreach ($rows as $row)
-                            <tr><td data-label="Date"><time datetime="{{ $row['date'] }}">{{ Figures::short($row['date']) }}</time></td><td class="lead"><a class="entry-no" href="{{ $row['url'] }}">{{ $row['name'] }}</a></td><td data-label="What">{{ $row['what'] }}</td><td class="num" data-label="Amount">{{ $row['amount_minor'] < 0 ? '('.Settling::plain(-$row['amount_minor']).')' : Settling::plain($row['amount_minor']) }}</td></tr>
+                            <tr><td data-label="Date"><time datetime="{{ $row['date'] }}">{{ Figures::short($row['date']) }}</time></td><td class="lead"><a class="entry-no" href="{{ $row['url'] }}">{{ $row['name'] }}</a></td><td data-label="What">{{ $row['what'] }}</td><td class="num main-amount" data-label="Amount">{{ $row['amount_minor'] < 0 ? '('.Settling::plain(-$row['amount_minor']).')' : Settling::plain($row['amount_minor']) }}</td></tr>
                         @endforeach
                     </tbody>
                 </table>

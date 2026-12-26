@@ -104,7 +104,7 @@
                                     <td class="lead"><time datetime="{{ $application['date'] }}">{{ Figures::short($application['date']) }}</time></td>
                                     <td data-label="Invoice">{{ $application['invoice'] }}</td>
                                     <td data-label="From">{{ $application['from'] }}@if ($application['reason'] !== null && $application['reason'] !== '') ({{ $application['reason'] }})@endif</td>
-                                    <td class="num" data-label="Amount">{{ $application['amount_minor'] < 0 ? Money::MINUS : '' }}{{ Money::ofMinor(abs($application['amount_minor']))->plain() }}</td>
+                                    <td class="num main-amount" data-label="Amount">{{ $application['amount_minor'] < 0 ? Money::MINUS : '' }}{{ Money::ofMinor(abs($application['amount_minor']))->plain() }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -125,7 +125,7 @@
                                     <td class="lead"><a class="entry-no" href="{{ route('sales.invoice', $invoice['invoice_id']) }}">{{ $invoice['number'] }}</a>@if ($invoice['carried_in']) <span class="chip">Carried in</span>@endif</td>
                                     <td data-label="Due"><time datetime="{{ $invoice['due_date'] }}">{{ Figures::short($invoice['due_date']) }}</time></td>
                                     <td class="num" data-label="Days past due">{{ $invoice['days_past_due'] }}</td>
-                                    <td class="num" data-label="Open">{{ $balance($invoice['open_minor']) }}</td>
+                                    <td class="num main-amount" data-label="Open">{{ $balance($invoice['open_minor']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

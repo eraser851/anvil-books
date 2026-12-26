@@ -18,10 +18,7 @@
     <form method="post" action="{{ route('install.import.store') }}" enctype="multipart/form-data" class="stack-lg" novalidate>
         @csrf
 
-        <div class="stack-sm">
-            <p class="eyebrow">Setup</p>
-            <h1>Import an export</h1>
-        </div>
+        <h1>Import an export</h1>
 
         <p class="muted">Use this instead of creating a new account when you are moving from another install of {{ config('anvil.name') }}, for example from the desktop app to a web host. Both installs must be the same version.</p>
 
@@ -48,11 +45,16 @@
                    aria-describedby="field-export-help @error('export') field-export-error @enderror"
                    @error('export') aria-invalid="true" @enderror
                    @disabled(! $available)>
-            <p class="help" id="field-export-help">The ZIP file made by Settings &gt; Export, or by <code>php artisan anvil:export</code>, in the install you are moving from. This server accepts files up to {{ $uploadLimit }}.</p>
+            <p class="help" id="field-export-help">The ZIP file made by Settings &gt; Export in the install you are moving from. This server accepts files up to {{ $uploadLimit }}.</p>
             @error('export')
                 <p class="error" id="field-export-error">{{ $message }}</p>
             @enderror
         </div>
+
+        <details class="disclosure server-help">
+            <summary>On a server</summary>
+            <p><code>php artisan anvil:export</code>, run in the install you are moving from, makes the same file.</p>
+        </details>
 
         <div class="cluster">
             <a class="button secondary" href="{{ route('install.owner') }}">Back</a>

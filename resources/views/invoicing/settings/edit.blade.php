@@ -65,7 +65,7 @@
         </form>
 
         <section class="panel" aria-labelledby="s-movein">
-            <div class="panel-heading"><div><p class="eyebrow">Moving in</p><h2 id="s-movein">Open invoices from before</h2></div></div>
+            <div class="panel-heading"><div><h2 id="s-movein">Open invoices from before</h2></div></div>
             @if ($startDate !== null)
                 <p>Invoices and credits from before <time datetime="{{ $startDate }}">{{ Figures::words($startDate) }}</time>, entered so they can be paid and aged. They post nothing.</p>
                 <div class="cluster"><a class="button secondary" href="{{ route('invoicing-settings.carry-in') }}">Carried-in items</a></div>

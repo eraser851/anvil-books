@@ -137,7 +137,7 @@
                                 <td data-label="Taxable">{{ $line->taxable ? 'Taxable' : 'Not taxable' }}</td>
                                 <td class="num" data-label="Quantity"><span class="qty">{{ InvoiceArithmetic::quantityText((string) $line->quantity) }}</span></td>
                                 <td class="num" data-label="Unit price">{{ $money((int) $line->unit_price_minor) }}</td>
-                                <td class="num" data-label="Amount">{{ $money((int) $line->amount_minor) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ $money((int) $line->amount_minor) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -172,8 +172,8 @@
                         @foreach ($applications as $application)
                             <tr>
                                 <td data-label="Date"><time datetime="{{ $application['date'] }}">{{ Figures::short($application['date']) }}</time></td>
-                                <td class="full" data-label="What">@if ($application['link'] !== null && $application['link']['name'] !== '' && str_contains($application['what'], $application['link']['name'])){{ Str::before($application['what'], $application['link']['name']) }}<a href="{{ $application['link']['url'] }}">{{ $application['link']['name'] }}</a>{{ Str::after($application['what'], $application['link']['name']) }}@else{{ $application['what'] }}@endif</td>
-                                <td class="num" data-label="Amount">{{ $application['amount_minor'] < 0 ? '('.Money::ofMinor(-$application['amount_minor'])->plain().')' : Money::ofMinor($application['amount_minor'])->plain() }}</td>
+                                <td class="lead">@if ($application['link'] !== null && $application['link']['name'] !== '' && str_contains($application['what'], $application['link']['name'])){{ Str::before($application['what'], $application['link']['name']) }}<a href="{{ $application['link']['url'] }}">{{ $application['link']['name'] }}</a>{{ Str::after($application['what'], $application['link']['name']) }}@else{{ $application['what'] }}@endif</td>
+                                <td class="num main-amount" data-label="Amount">{{ $application['amount_minor'] < 0 ? '('.Money::ofMinor(-$application['amount_minor'])->plain().')' : Money::ofMinor($application['amount_minor'])->plain() }}</td>
                             </tr>
                         @endforeach
                     </tbody>

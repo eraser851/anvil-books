@@ -31,7 +31,6 @@
         <section class="panel" aria-labelledby="about-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">This install</p>
                     <h2 id="about-title">{{ config('anvil.name') }}</h2>
                 </div>
             </div>
@@ -87,7 +86,6 @@
         <section class="panel" aria-labelledby="notices-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Other people's work</p>
                     <h2 id="notices-title">Third-party notices</h2>
                 </div>
             </div>

@@ -81,11 +81,11 @@
                                         <td class="num" data-label="{{ $bucket['label'] }}">{{ $cell($row['buckets'][$bucket['key']]) }}</td>
                                     @endforeach
                                     <td class="num" data-label="Credit">{{ $row['credit_minor'] === 0 ? '' : $total($row['credit_minor']) }}</td>
-                                    <td class="num" data-label="Total">{{ $total($row['total_minor']) }}</td>
+                                    <td class="num main-amount" data-label="Total">{{ $total($row['total_minor']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
-                        <tfoot><tr class="total-row"><td class="full">Totals</td>@foreach ($report->buckets as $bucket)<td class="num" data-label="{{ $bucket['label'] }}">{{ Money::ofMinor($report->totals['buckets'][$bucket['key']])->plain() }}</td>@endforeach<td class="num" data-label="Credit">{{ $total($report->totals['credit_minor']) }}</td><td class="num" data-label="Total">{{ $total($report->totals['total_minor']) }}</td></tr></tfoot>
+                        <tfoot><tr class="total-row"><td class="full">Totals</td>@foreach ($report->buckets as $bucket)<td class="num" data-label="{{ $bucket['label'] }}">{{ Money::ofMinor($report->totals['buckets'][$bucket['key']])->plain() }}</td>@endforeach<td class="num" data-label="Credit">{{ $total($report->totals['credit_minor']) }}</td><td class="num main-amount" data-label="Total">{{ $total($report->totals['total_minor']) }}</td></tr></tfoot>
                     </table>
                 </div>
                 @if ($report->matchesTheLedger())
@@ -112,7 +112,7 @@
                                     <td data-label="Customer"><a href="{{ route('sales.customer', $invoice['contact_id']) }}">{{ $names[$invoice['contact_id']] ?? '' }}</a></td>
                                     <td data-label="Due"><time datetime="{{ $invoice['due_date'] }}">{{ Figures::short($invoice['due_date']) }}</time></td>
                                     <td class="num" data-label="Days past due">{{ $invoice['days_past_due'] }}</td>
-                                    <td class="num" data-label="Open">{{ $total($invoice['open_minor']) }}</td>
+                                    <td class="num main-amount" data-label="Open">{{ $total($invoice['open_minor']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

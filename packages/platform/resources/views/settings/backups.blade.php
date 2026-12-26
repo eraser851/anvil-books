@@ -27,6 +27,9 @@
 @section('heading', 'Backups')
 
 @section('content')
+    {{-- A key or passphrase that a setting names: which setting is for whoever runs the server, in the fold at the end. --}}
+    @php($keyFromEnvironment = $key['set'] && str_contains((string) $key['label'], 'ANVIL_'))
+
     <div class="stack-lg">
         @if (session('status'))
             <div class="notice success" role="status">
@@ -52,7 +55,6 @@
         <section class="panel" aria-labelledby="status-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Status</p>
                     <h2 id="status-title">Your last backup</h2>
                 </div>
             </div>
@@ -77,15 +79,15 @@
                 @endif
 
                 @if ($schedule['enabled'])
-                    <p>A backup is scheduled every day at {{ $schedule['time'] }} ({{ $schedule['timezone'] }}). It happens only if something runs the scheduler at that time: a cron line that runs <code>php artisan schedule:run</code> every minute, or the desktop app while it is open.</p>
+                    <p>A backup is scheduled every day at {{ $schedule['time'] }} ({{ $schedule['timezone'] }}). It happens only if something runs the scheduler at that time: the desktop app while it is open, or a server's own scheduler (see "On a server" below).</p>
 
                     @if ($schedule['catchUp'])
                         <p>If the computer was switched off at that time, a catch-up check makes the missed backup later: every hour while the scheduler runs, and each time the desktop app starts. It makes one only when today's time has passed and there is no backup from the last {{ $schedule['catchUpHours'] }} {{ $schedule['catchUpHours'] === 1 ? 'hour' : 'hours' }}, and it tries once a day at most. A catch-up shows in the history below as "Catch-up".</p>
                     @else
-                        <p class="muted">The catch-up check is switched off (<code>ANVIL_BACKUP_CATCH_UP</code>), so a computer that is switched off at that time makes no backup that day.</p>
+                        <p class="muted">The catch-up check is switched off, so a computer that is switched off at that time makes no backup that day.</p>
                     @endif
                 @else
-                    <p>The daily backup is switched off (<code>ANVIL_BACKUP_SCHEDULE</code>). Backups are made only when you ask.</p>
+                    <p>The daily backup is switched off. Backups are made only when you ask.</p>
                 @endif
 
                 <p class="muted">After each scheduled or catch-up backup, old ones are cleaned up: the newest backup of each of the last {{ $retention->daily }} days, {{ $retention->weekly }} weeks and {{ $retention->monthly }} months is kept. The newest backup is always kept. So is the backup made just before the last update, which is the way back to the version before it. "Back up now" never deletes anything itself, but the next scheduled backup applies these rules to what it made, so copy a backup you want to keep for good somewhere else.</p>
@@ -96,7 +98,6 @@
         <section class="panel" aria-labelledby="key-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Key</p>
                     <h2 id="key-title">The key that seals your backups</h2>
                 </div>
             </div>
@@ -108,7 +109,7 @@
                         Backups do not run until there is one, and the daily backup is recorded as failed.
                     </div>
 
-                    <p>A backup is encrypted, and the key is the only way to open it. The simplest key is a key file: a short text file that this app makes for you in its data folder. You can also use a passphrase instead, set in the environment (see below).</p>
+                    <p>A backup is encrypted, and the key is the only way to open it. The simplest key is a key file: a short text file that this app makes for you in its data folder. You can also use a passphrase instead, set in the environment (see "On a server" below).</p>
 
                     @if ($key['canCreate'])
                         <form method="post" action="{{ route('backups.key.create') }}" class="stack" novalidate>
@@ -122,7 +123,7 @@
                         <p class="muted">A file is already at {{ $key['defaultPath'] }} but it is not being used. Check that it is the right file.</p>
                     @endif
                 @else
-                    <p>Backups are sealed with <strong>{{ $key['kind'] === 'passphrase' ? 'a passphrase' : 'a key file' }}</strong>. {{ $key['label'] }}.@if ($key['path'] !== null) The file is <code>{{ $key['path'] }}</code>.@endif</p>
+                    <p>Backups are sealed with <strong>{{ $key['kind'] === 'passphrase' ? 'a passphrase' : 'a key file' }}</strong>. {{ $keyFromEnvironment ? 'It is set in the environment (see "On a server" below)' : $key['label'] }}.@if ($key['path'] !== null) The file is <code>{{ $key['path'] }}</code>.@endif</p>
 
                     @if ($key['problem'] !== null)
                         <div class="notice danger" role="alert">
@@ -130,10 +131,6 @@
                             {{ $key['problem'] }}
                         </div>
                     @endif
-
-                    @foreach ($key['ignored'] as $other)
-                        <p class="muted">Not used, because another source comes first: {{ lcfirst($other) }}.</p>
-                    @endforeach
                 @endif
 
                 <div class="notice warning" role="note">
@@ -194,7 +191,6 @@
         <section class="panel" aria-labelledby="now-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Now</p>
                     <h2 id="now-title">Back up now</h2>
                 </div>
             </div>
@@ -210,7 +206,7 @@
                     </div>
                 </form>
 
-                <p class="help">Making a backup can take a moment on a big install; leave the page open. If this site is on shared hosting that cuts long requests short, make backups with <code>php artisan anvil:backup</code> or the scheduler instead.</p>
+                <p class="help">Making a backup can take a moment on a big install; leave the page open. If this site is on shared hosting that cuts long requests short, see "On a server" below.</p>
             </div>
         </section>
 
@@ -218,7 +214,6 @@
         <section class="panel" aria-labelledby="list-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Files</p>
                     <h2 id="list-title">Your backups</h2>
                 </div>
             </div>
@@ -269,7 +264,6 @@
         <section class="panel" aria-labelledby="restore-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Restoring</p>
                     <h2 id="restore-title">How to restore a backup</h2>
                 </div>
             </div>
@@ -278,10 +272,9 @@
                 <p>A restore goes into an install that has no data yet, so it can never merge into or overwrite someone's {{ Product::word('data') }}. That is why it is done on a new install, not on this page. On a new install, the setup pages have a "restore" link on the account step that takes the backup file and the key file or passphrase in the browser, so a computer with no command line can restore too.</p>
 
                 <ol>
-                    <li>Install the <strong>same version</strong> of {{ config('anvil.name') }} where you want the {{ Product::word('data') }}, and run its setup as far as choosing the database. (If you can run commands there, <code>php artisan migrate</code> makes the tables.)</li>
+                    <li>Install the <strong>same version</strong> of {{ config('anvil.name') }} where you want the {{ Product::word('data') }}, and run its setup as far as choosing the database.</li>
                     <li>Put the backup file and your key file (or know your passphrase) on that computer.</li>
-                    <li>Check the backup first, if you like: <code>php artisan anvil:backup:verify path/to/backup.anvilbak --key-file=path/to/backup.key</code></li>
-                    <li>Restore it: <code>php artisan anvil:backup:restore path/to/backup.anvilbak --key-file=path/to/backup.key</code>. For a passphrase, use <code>--passphrase-file=path/to/file</code>, or leave the option out and type it when asked.</li>
+                    <li>On the account step, choose "restore", and give it the backup file and the key file or passphrase.</li>
                     <li>Sign in with an account from the install the backup came from.</li>
                 </ol>
 
@@ -293,7 +286,6 @@
         <section class="panel" aria-labelledby="runs-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">History</p>
                     <h2 id="runs-title">Recent backups and failures</h2>
                 </div>
             </div>
@@ -334,5 +326,28 @@
                 @endif
             </div>
         </section>
+
+        {{-- What only the person who runs a server needs: commands, and settings in the environment. --}}
+        <details class="disclosure server-help">
+            <summary>On a server</summary>
+            <div class="stack-sm">
+                @if ($keyFromEnvironment)
+                    <p>The key in use: {{ lcfirst($key['label']) }}.</p>
+                @endif
+                @foreach ($key['ignored'] as $other)
+                    <p>Not used, because another source comes first: {{ lcfirst($other) }}.</p>
+                @endforeach
+
+                <p><strong>The daily backup.</strong> A cron line that runs <code>php artisan schedule:run</code> every minute makes it on time. <code>ANVIL_BACKUP_SCHEDULE</code> switches the daily backup on or off, and <code>ANVIL_BACKUP_CATCH_UP</code> the catch-up check.</p>
+                <p><strong>A passphrase instead of a key file.</strong> Set <code>ANVIL_BACKUP_PASSPHRASE</code>, or name a file that holds it with <code>ANVIL_BACKUP_PASSPHRASE_FILE</code>.</p>
+                <p><strong>A backup now.</strong> <code>php artisan anvil:backup</code> makes one where shared hosting cuts long requests short.</p>
+                <p><strong>Restoring by command,</strong> on the new install, in place of its setup pages:</p>
+                <ul>
+                    <li><code>php artisan migrate</code> makes the tables.</li>
+                    <li>Check the backup first, if you like: <code>php artisan anvil:backup:verify path/to/backup.anvilbak --key-file=path/to/backup.key</code></li>
+                    <li>Restore it: <code>php artisan anvil:backup:restore path/to/backup.anvilbak --key-file=path/to/backup.key</code>. For a passphrase, use <code>--passphrase-file=path/to/file</code>, or leave the option out and type it when asked.</li>
+                </ul>
+            </div>
+        </details>
     </div>
 @endsection

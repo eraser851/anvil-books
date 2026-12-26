@@ -82,13 +82,13 @@
                                 <td data-label="Customer">@if ($name === null)<span class="muted-cell">No customer yet</span>@else<a href="{{ route('sales.customer', $row['contact_id']) }}">{{ $name }}</a>@endif</td>
                                 <td data-label="Issued">@if ($row['issue_date'] !== null)<time datetime="{{ $row['issue_date'] }}">{{ Figures::short($row['issue_date']) }}</time>@else<span class="muted-cell">No date yet</span>@endif</td>
                                 <td data-label="Due">@if ($row['due_date'] !== null)<time datetime="{{ $row['due_date'] }}">{{ Figures::short($row['due_date']) }}</time>@endif</td>
-                                <td class="num" data-label="Total">@if ($row['total_minor'] !== null){{ $money($row['total_minor']) }}@else<span class="muted-cell">Not worked out</span>@endif</td>
+                                <td class="num main-amount" data-label="Total">@if ($row['total_minor'] !== null){{ $money($row['total_minor']) }}@else<span class="muted-cell">Not worked out</span>@endif</td>
                                 <td class="num" data-label="Open">@if ($row['draft'])<span class="muted-cell">Not issued</span>@else{{ $money($row['open_minor']) }}@endif</td>
                                 <td data-label="Status"><span class="{{ $chips[$row['status']] ?? 'chip' }}">{{ $row['status_label'] }}</span></td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr class="total-row"><td class="full">Open on <time datetime="{{ $today }}">{{ Figures::short($today) }}</time></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num" data-label="Open">{{ $money($openTotal) }}</td><td class="hide-phone"></td></tr></tfoot>
+                    <tfoot><tr class="total-row"><td class="full">Open on <time datetime="{{ $today }}">{{ Figures::short($today) }}</time></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num main-amount" data-label="Open">{{ $money($openTotal) }}</td><td class="hide-phone"></td></tr></tfoot>
                 </table>
             @endif
             <p class="sign-rule">One status each, the first that applies: void, written off, paid, overdue, part paid, open. A draft has no number until it is issued. Carried-in invoices keep the number they had in the old books.@if ($filters['void']) A void invoice keeps its number; its figures are struck through and count nothing.@endif</p>

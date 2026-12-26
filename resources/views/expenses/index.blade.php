@@ -98,7 +98,7 @@
                                 @include('expenses.partials.document-row', ['row' => $row, 'names' => true])
                             @endforeach
                         </tbody>
-                        <tfoot><tr class="total-row"><td class="full">@if ($voids > 0){{ $voids === 1 ? 'Total, the void one left out' : 'Total, the void ones left out' }}@elseif ($onAccount !== null)Total of the documents listed @else Total of what is listed @endif</td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num" data-label="Amount">{{ Settling::plain($report->total->minor()) }}</td></tr></tfoot>
+                        <tfoot><tr class="total-row"><td class="full">@if ($voids > 0){{ $voids === 1 ? 'Total, the void one left out' : 'Total, the void ones left out' }}@elseif ($onAccount !== null)Total of the documents listed @else Total of what is listed @endif</td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num main-amount" data-label="Amount">{{ Settling::plain($report->total->minor()) }}</td></tr></tfoot>
                     </table>
                     @if ($report->lastPage > 1)
                         @php($first = ($report->page - 1) * App\Expenses\ExpenseList::PER_PAGE + 1)

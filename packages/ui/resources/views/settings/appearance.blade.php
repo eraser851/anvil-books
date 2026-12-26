@@ -154,7 +154,6 @@
             <section class="panel" aria-labelledby="mode-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">Mode</p>
                         <h2 id="mode-title">Light or dark</h2>
                     </div>
                 </div>
@@ -181,8 +180,7 @@
             <section class="panel" aria-labelledby="theme-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">Theme</p>
-                        <h2 id="theme-title">Colors and corners</h2>
+                        <h2 id="theme-title">Theme</h2>
                     </div>
                 </div>
                 <fieldset @error('palette') aria-describedby="palette-error" @enderror>
@@ -232,8 +230,7 @@
             <section class="panel" aria-labelledby="custom-title" id="custom" data-custom-fields>
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">Custom theme</p>
-                        <h2 id="custom-title">Your own colors</h2>
+                        <h2 id="custom-title">Your own colors, for the Custom theme</h2>
                     </div>
                 </div>
 
@@ -340,7 +337,6 @@
             <section class="panel" aria-labelledby="preview-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">Preview</p>
                         <h2 id="preview-title" data-preview-title>How {{ Palettes::label($previewKey) }} looks</h2>
                     </div>
                 </div>
@@ -387,7 +383,6 @@
                 <section class="panel" aria-labelledby="omarchy-title" data-omarchy-panel @if ($chosen !== Palettes::OMARCHY) hidden @endif>
                     <div class="panel-heading">
                         <div>
-                            <p class="eyebrow">Follow Omarchy</p>
                             <h2 id="omarchy-title">{{ $omarchy !== null ? 'From your Omarchy theme, "'.$omarchy->name.'"' : 'Your Omarchy theme' }}</h2>
                         </div>
                     </div>
@@ -422,8 +417,7 @@
             <section class="panel" aria-labelledby="fonts-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">Fonts</p>
-                        <h2 id="fonts-title">Headings and body text</h2>
+                        <h2 id="fonts-title">Fonts</h2>
                     </div>
                 </div>
                 <div class="form-grid">
@@ -472,7 +466,6 @@
                 <section class="panel" aria-labelledby="everyone-title">
                     <div class="panel-heading">
                         <div>
-                            <p class="eyebrow">For everyone</p>
                             <h2 id="everyone-title">The look for everyone</h2>
                         </div>
                         <span class="pill">Owner only</span>
@@ -546,11 +539,14 @@
                             </div>
                         </div>
 
-                        <p class="muted small">Kept in <code>appearance.json</code> in the data folder, beside <code>branding.json</code>. It wins over <code>ANVIL_PALETTE</code> and <code>ANVIL_THEME</code>, which win over the product's own default.</p>
-
                         <div class="cluster">
                             <button type="submit" class="button secondary">Save for everyone</button>
                         </div>
+
+                        <details class="disclosure server-help">
+                            <summary>On a server</summary>
+                            <p>Kept in <code>appearance.json</code> in the data folder, beside <code>branding.json</code>. It wins over <code>ANVIL_PALETTE</code> and <code>ANVIL_THEME</code>, which win over the product's own default.</p>
+                        </details>
                     </div>
                 </section>
             </form>
@@ -558,7 +554,6 @@
             <section class="panel" aria-labelledby="everyone-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">For everyone</p>
                         <h2 id="everyone-title">The look for everyone</h2>
                     </div>
                 </div>

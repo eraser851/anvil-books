@@ -56,11 +56,11 @@
                                 <td class="lead">Payment {{ $payment->id }}<span class="m-sub">{{ $row['customer'] }}</span></td>
                                 <td class="full" data-label="Received"><time datetime="{{ $received }}">{{ Figures::short($received) }}</time></td>
                                 <td data-label="Method">{{ ucfirst(Settling::method((string) $payment->method, $payment->reference)) }}</td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($payment->amount_minor) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($payment->amount_minor) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr class="total-row"><td class="full" colspan="4">Ticked</td><td class="num" data-label="Amount">{{ Settling::plain($totals['payments']) }}</td></tr></tfoot>
+                    <tfoot><tr class="total-row"><td class="full" colspan="4">Ticked</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($totals['payments']) }}</td></tr></tfoot>
                 </table>
             @endif
             <h2 class="field-label">Anything else in it</h2>

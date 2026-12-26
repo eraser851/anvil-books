@@ -34,7 +34,7 @@
                     $field = 'a-'.$invoice->id;
                     $due = Dates::plain((string) $invoice->due_date);
                 @endphp
-                <tr @class(['bad' => $problems->field($field) !== null])><td class="lead"><a class="entry-no" href="{{ route('sales.invoice', $invoice) }}">{{ $invoice->number }}</a></td><td data-label="Due"><time datetime="{{ $due }}">{{ Figures::short($due) }}</time></td><td class="num" data-label="Open">{{ Settling::plain($owed) }}</td><td class="c-apply"><label for="{{ $field }}">Apply to {{ $invoice->number }}</label><input class="amount-in" id="{{ $field }}" name="apply[{{ $invoice->id }}]" inputmode="decimal" autocomplete="off" value="{{ $form['rows'][$invoice->id] ?? '' }}" {!! $problems->attributes($field) !!}>@include('books.partials.field-error', ['id' => $field, 'class' => 'cell-error'])</td></tr>
+                <tr @class(['bad' => $problems->field($field) !== null])><td class="lead"><a class="entry-no" href="{{ route('sales.invoice', $invoice) }}">{{ $invoice->number }}</a></td><td data-label="Due"><time datetime="{{ $due }}">{{ Figures::short($due) }}</time></td><td class="num main-amount" data-label="Open">{{ Settling::plain($owed) }}</td><td class="c-apply"><label for="{{ $field }}">Apply to {{ $invoice->number }}</label><input class="amount-in" id="{{ $field }}" name="apply[{{ $invoice->id }}]" inputmode="decimal" autocomplete="off" value="{{ $form['rows'][$invoice->id] ?? '' }}" {!! $problems->attributes($field) !!}>@include('books.partials.field-error', ['id' => $field, 'class' => 'cell-error'])</td></tr>
             @endforeach
         </tbody>
     </table>

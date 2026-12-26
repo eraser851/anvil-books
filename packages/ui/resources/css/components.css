@@ -203,6 +203,12 @@ legend {
   font-weight: 600;
 }
 
+/* Choices stacked under their question: a little room between the two. A row of choices
+   (.choice-row) and .choice-stack bring their own. */
+legend:not(.visually-hidden):has(+ :is(label, .choice, .stack, .stack-sm)) {
+  margin-bottom: 6px;
+}
+
 /* A checkbox or radio with its label: the label is the target, at least 24 px tall. */
 .choice {
   display: flex;
@@ -413,11 +419,11 @@ tfoot td {
   color: var(--danger);
 }
 
-/* Notices */
+/* Notices: a plain border all round. The words at the top say which kind it is
+   ("The export could not be made"); the border's color only repeats it. */
 .notice {
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-left-width: 4px;
   border-radius: var(--radius-md);
   background: var(--paper);
   color: var(--ink);
@@ -1185,6 +1191,38 @@ details.disclosure > :not(summary) {
     content: attr(data-label) ": ";
     color: var(--muted);
     font-weight: 600;
+  }
+
+  /* A row that names its main amount (td.main-amount; docs/shared-platform.md, "Tables on a phone"):
+     the amount at the top right, beside the row's first cell, with its column's name under it. */
+  .table-stack tr:has(> .main-amount) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+
+  .table-stack tr:has(> .main-amount) > * {
+    grid-column: 1 / -1;
+  }
+
+  .table-stack tr:has(> .main-amount) > :first-child {
+    grid-area: 1 / 1;
+  }
+
+  .table-stack tr:has(> .main-amount) > td.main-amount:not(:empty) {
+    display: grid;
+    grid-area: 1 / 2;
+    align-content: start;
+    justify-items: end;
+    font-weight: 700;
+    text-align: right;
+    overflow-wrap: normal;
+  }
+
+  .table-stack td.main-amount[data-label]::before {
+    content: attr(data-label);
+    order: 1;
+    font-size: 0.8125rem;
   }
 }
 

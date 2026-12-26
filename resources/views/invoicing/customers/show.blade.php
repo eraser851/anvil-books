@@ -143,12 +143,12 @@
                                 <td data-label="Due"><time datetime="{{ $invoice['due_date'] }}">{{ Figures::short($invoice['due_date']) }}</time></td>
                                 <td class="num" data-label="Days past due">{{ $invoice['days_past_due'] }}</td>
                                 <td class="num" data-label="Total">{{ $plain($invoice['total_minor']) }}</td>
-                                <td class="num" data-label="Open">{{ $plain($invoice['open_minor']) }}</td>
+                                <td class="num main-amount" data-label="Open">{{ $plain($invoice['open_minor']) }}</td>
                                 <td data-label="Status"><span class="{{ $chips[$invoice['status']] ?? 'chip' }}">{{ $invoice['status_label'] }}</span></td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr class="total-row"><td class="full">Open on {{ Figures::short($today) }}</td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num" data-label="Open">{{ $plain($page['owed_minor']) }}</td><td class="hide-phone"></td></tr></tfoot>
+                    <tfoot><tr class="total-row"><td class="full">Open on {{ Figures::short($today) }}</td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num main-amount" data-label="Open">{{ $plain($page['owed_minor']) }}</td><td class="hide-phone"></td></tr></tfoot>
                 </table>
                 @if ($openPages > 1)
                     @php($first = ($openPage - 1) * $perPage + 1)
@@ -182,7 +182,7 @@
                                 <td class="lead"><a class="entry-no" href="{{ route('sales.invoice', $invoice['invoice_id']) }}">{{ $invoice['number'] }}</a>@if ($invoice['carried_in']) <span class="chip">Carried in</span>@endif</td>
                                 <td data-label="Issued"><time datetime="{{ $invoice['issue_date'] }}">{{ Figures::short($invoice['issue_date']) }}</time></td>
                                 <td data-label="Due"><time datetime="{{ $invoice['due_date'] }}">{{ Figures::short($invoice['due_date']) }}</time></td>
-                                <td class="num" data-label="Total">{{ $plain($invoice['total_minor']) }}</td>
+                                <td class="num main-amount" data-label="Total">{{ $plain($invoice['total_minor']) }}</td>
                                 <td class="num" data-label="Open">{{ $plain($invoice['open_minor']) }}</td>
                                 <td data-label="Status"><span class="{{ $chips[$invoice['status']] ?? 'chip' }}">{{ $invoice['status_label'] }}</span></td>
                             </tr>
@@ -209,7 +209,7 @@
                                 <td class="lead"><a href="{{ route('sales.payment', $payment['payment_id']) }}">{{ $payment['label'] }}</a>@if ($payment['void_date'] !== null) <span class="chip off">Void</span>@elseif ($payment['kept_as_credit']) <span class="chip accent">Kept as credit</span>@endif</td>
                                 <td data-label="Date"><time datetime="{{ $payment['date'] }}">{{ Figures::short($payment['date']) }}</time></td>
                                 <td data-label="Method">{{ $payment['method_and_reference'] }}</td>
-                                <td class="num" data-label="Amount">{{ $plain($payment['amount_minor']) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ $plain($payment['amount_minor']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -234,7 +234,7 @@
                                 <td class="lead"><a class="entry-no" href="{{ route('sales.credit-note', $note['credit_note_id']) }}">{{ $note['number'] }}</a>@if ($note['carried_in']) <span class="chip">Carried in</span>@endif @if ($note['void_date'] !== null)<span class="chip off">Void</span>@endif</td>
                                 <td data-label="Date"><time datetime="{{ $note['date'] }}">{{ Figures::short($note['date']) }}</time></td>
                                 <td data-label="Invoice">{{ $note['invoice'] ?? 'None' }}</td>
-                                <td class="num" data-label="Amount">{{ $plain($note['total_minor']) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ $plain($note['total_minor']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -259,7 +259,7 @@
                                 <td class="lead"><a href="{{ route('sales.refund', $refund['refund_id']) }}">{{ $refund['label'] }}</a>@if ($refund['void_date'] !== null) <span class="chip off">Void</span>@endif</td>
                                 <td data-label="Date"><time datetime="{{ $refund['date'] }}">{{ Figures::short($refund['date']) }}</time></td>
                                 <td data-label="Method">{{ $refund['method_and_reference'] }}</td>
-                                <td class="num" data-label="Amount">{{ $plain($refund['amount_minor']) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ $plain($refund['amount_minor']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

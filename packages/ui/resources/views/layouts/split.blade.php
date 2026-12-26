@@ -9,7 +9,7 @@
 
     Sections a page can fill:
       title    the browser tab title
-      status   the panel's status line, for example "Setup · step 2 of 5"
+      status   the panel's status line, for example "Setup"
                (default: the version, when this copy knows it)
       content  the card's contents
 
@@ -24,7 +24,7 @@
 
     $statusParts = array_values(array_filter([
         $status !== '' ? $status : (is_string($version) && $version !== '' ? 'Version '.$version : null),
-        is_string($installDir) && $installDir !== '' ? 'Runs on this computer' : null,
+        is_string($installDir) && $installDir !== '' ? 'runs on this computer' : null,
     ]));
 @endphp
 
@@ -45,7 +45,7 @@
                 <p class="split-line">{{ $promise }}</p>
             @endif
             @if ($statusParts !== [])
-                <p class="split-status">{{ implode(' · ', $statusParts) }}</p>
+                <p class="split-status">{{ ucfirst(implode(', ', $statusParts)) }}</p>
             @endif
         </header>
 

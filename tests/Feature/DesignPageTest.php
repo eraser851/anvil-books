@@ -65,7 +65,7 @@ class DesignPageTest extends TestCase
             // a stat card with a word, and figure rows with a total
             '<strong class="word">', 'class="stat-note"', 'class="figure-rows"', 'class="total-fig"',
             // phone tables, and the dense kind
-            'class="rtable"', 'class="rtable dense"', 'class="hide-phone"', 'class="lead"', 'data-label="Amount"',
+            'class="rtable"', 'class="rtable dense"', 'class="hide-phone"', 'class="lead"', 'class="num main-amount" data-label="Amount"', 'class="numeric main-amount" data-label="Amount"',
             // a CSV file's lines, and its rows with a refused one
             'class="csv-sample"', 'class="csv-preview rtable"', 'class="bad-row"',
         ];

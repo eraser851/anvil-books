@@ -37,10 +37,8 @@
         <section class="panel" aria-labelledby="time-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">This install</p>
                     <h2 id="time-title">Date and time</h2>
                 </div>
-                <span class="chip">Owner only</span>
             </div>
 
             <div class="stack">

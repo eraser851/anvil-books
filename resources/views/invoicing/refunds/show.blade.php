@@ -63,7 +63,7 @@
                 <thead><tr><th scope="col">Drawn from</th><th scope="col" class="num">Amount</th></tr></thead>
                 <tbody>
                     @foreach ($drawn as $row)
-                        <tr><td class="lead"><a href="{{ $row['url'] }}">{{ $row['name'] }}</a></td><td class="num" data-label="Amount">{{ Settling::plain($row['amount_minor']) }}</td></tr>
+                        <tr><td class="lead"><a href="{{ $row['url'] }}">{{ $row['name'] }}</a></td><td class="num main-amount" data-label="Amount">{{ Settling::plain($row['amount_minor']) }}</td></tr>
                     @endforeach
                 </tbody>
             </table>

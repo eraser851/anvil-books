@@ -45,10 +45,10 @@
                         <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">By bank</th><th scope="col" class="num">By card</th><th scope="col" class="num">Total</th></tr></thead>
                         <tbody>
                             @foreach ($totals['rows'] as $row)
-                                <tr><td class="lead">@if ($row['contact_id'] === null){{ PaidToVendors::NO_VENDOR }}@else<a href="{{ route('expenses.vendors.show', ['contact' => $row['contact_id'], 'from' => $totals['from'], 'to' => $totals['to']]) }}">{{ $row['vendor'] }}</a>@endif</td><td class="num" data-label="By bank">{{ Settling::plain($row['by_bank']->minor()) }}</td><td class="num" data-label="By card">{{ Settling::plain($row['by_card']->minor()) }}</td><td class="num" data-label="Total">{{ Settling::plain($row['total']->minor()) }}</td></tr>
+                                <tr><td class="lead">@if ($row['contact_id'] === null){{ PaidToVendors::NO_VENDOR }}@else<a href="{{ route('expenses.vendors.show', ['contact' => $row['contact_id'], 'from' => $totals['from'], 'to' => $totals['to']]) }}">{{ $row['vendor'] }}</a>@endif</td><td class="num" data-label="By bank">{{ Settling::plain($row['by_bank']->minor()) }}</td><td class="num" data-label="By card">{{ Settling::plain($row['by_card']->minor()) }}</td><td class="num main-amount" data-label="Total">{{ Settling::plain($row['total']->minor()) }}</td></tr>
                             @endforeach
                         </tbody>
-                        <tfoot><tr class="total-row"><td class="full">Total</td><td class="num" data-label="By bank">{{ Settling::plain($totals['by_bank']->minor()) }}</td><td class="num" data-label="By card">{{ Settling::plain($totals['by_card']->minor()) }}</td><td class="num" data-label="Total">{{ Settling::plain($totals['total']->minor()) }}</td></tr></tfoot>
+                        <tfoot><tr class="total-row"><td class="full">Total</td><td class="num" data-label="By bank">{{ Settling::plain($totals['by_bank']->minor()) }}</td><td class="num" data-label="By card">{{ Settling::plain($totals['by_card']->minor()) }}</td><td class="num main-amount" data-label="Total">{{ Settling::plain($totals['total']->minor()) }}</td></tr></tfoot>
                     </table>
                 @endif
                 <p class="after-text">{{ PaidToVendors::SENTENCE }}</p>

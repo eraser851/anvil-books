@@ -47,7 +47,7 @@
                         <thead><tr><th scope="col">Matched line</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col"><span class="visually-hidden">Its match</span></th></tr></thead>
                         <tbody>
                             @foreach ($matched as ['line' => $line, 'match' => $match])
-                                <tr><td class="lead">{{ BankPages::words($line) }}</td><td data-label="Date"><time datetime="{{ Dates::plain($line->line_date) }}">{{ Figures::short(Dates::plain($line->line_date)) }}</time></td><td class="num" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td><td class="act"><a href="{{ route('bank.matches.show', $match) }}">Open<span class="visually-hidden"> its match{{ BankPages::which($line) }}</span></a></td></tr>
+                                <tr><td class="lead">{{ BankPages::words($line) }}</td><td data-label="Date"><time datetime="{{ Dates::plain($line->line_date) }}">{{ Figures::short(Dates::plain($line->line_date)) }}</time></td><td class="num main-amount" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td><td class="act"><a href="{{ route('bank.matches.show', $match) }}">Open<span class="visually-hidden"> its match{{ BankPages::which($line) }}</span></a></td></tr>
                             @endforeach
                         </tbody>
                     </table>

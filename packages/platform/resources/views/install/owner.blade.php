@@ -25,7 +25,7 @@
             @php
                 $passwordHelp = $passwordChosen
                     ? 'A password is already chosen. Leave both boxes empty to keep it.'
-                    : 'Use at least 12 characters. A few ordinary words in a row works well. It is stored only as a hash.';
+                    : 'Use at least 12 characters. A few ordinary words in a row works well. '.config('anvil.name')." can't read your password.";
             @endphp
             <x-anvil-ui::field name="password" label="Password" type="password" :secret="true" autocomplete="new-password" :required="! $passwordChosen" :help="$passwordHelp" />
             <x-anvil-ui::field name="password_confirmation" label="Type the password again" type="password" :secret="true" autocomplete="new-password" :required="! $passwordChosen" />

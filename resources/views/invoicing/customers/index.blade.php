@@ -40,14 +40,14 @@
                         @php($row = $figures[$customer->id])
                         <tr>
                             <td class="lead"><a href="{{ route('sales.customer', $customer) }}">{{ $customer->name }}</a>@if ($customer->tax_exempt) <span class="chip accent">Tax-exempt</span>@endif @if ($customer->retired_at !== null)<span class="chip warn">Retired</span>@endif</td>
-                            <td class="num" data-label="Owed">{{ $plain($row['owed']) }}</td>
+                            <td class="num main-amount" data-label="Owed">{{ $plain($row['owed']) }}</td>
                             <td class="num" data-label="Overdue">{{ $plain($row['overdue']) }}</td>
                             <td class="num" data-label="Credit">{{ $plain($row['credit']) }}</td>
                             <td data-label="Oldest due">@if ($row['oldest'] !== null)<time datetime="{{ $row['oldest'] }}">{{ Figures::short($row['oldest']) }}</time>@else<span class="muted-cell">Nothing open</span>@endif</td>
                         </tr>
                     @endforeach
                 </tbody>
-                <tfoot><tr class="total-row"><td class="full">Totals</td><td class="num" data-label="Owed">{{ $plain($totals['owed']) }}</td><td class="num" data-label="Overdue">{{ $plain($totals['overdue']) }}</td><td class="num" data-label="Credit">{{ $plain($totals['credit']) }}</td><td class="hide-phone"></td></tr></tfoot>
+                <tfoot><tr class="total-row"><td class="full">Totals</td><td class="num main-amount" data-label="Owed">{{ $plain($totals['owed']) }}</td><td class="num" data-label="Overdue">{{ $plain($totals['overdue']) }}</td><td class="num" data-label="Credit">{{ $plain($totals['credit']) }}</td><td class="hide-phone"></td></tr></tfoot>
             </table>
             <p class="sign-rule">"Owed" is what is open on a customer's invoices; "Credit" is what they paid in and have not used.@if ($receivables !== null) Each customer's owed less credit is their line of {{ $receivables->code }} {{ $receivables->name }}.@endif</p>
         </section>

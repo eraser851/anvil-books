@@ -122,6 +122,12 @@
     color: #111111;
   }
 
+  /* What is folded for whoever runs a server is part of the page on paper too. */
+  details.server-help::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+
   a {
     color: inherit;
     text-decoration: none;

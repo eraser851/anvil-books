@@ -90,10 +90,10 @@
                 <tbody>
                     @foreach ($document->lines as $line)
                         @php($kind = ExpenseWords::documentLineKind($document->kind, $line->account))
-                        <tr><td class="lead"><span class="code">{{ $line->account->code }}</span> {{ $line->account->name }}@if ($kind !== null)@include('expenses.partials.line-kind', ['words' => $kind])@endif</td><td class="full" data-label="Line memo">{{ $line->memo }}</td><td class="num" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td></tr>
+                        <tr><td class="lead"><span class="code">{{ $line->account->code }}</span> {{ $line->account->name }}@if ($kind !== null)@include('expenses.partials.line-kind', ['words' => $kind])@endif</td><td class="full" data-label="Line memo">{{ $line->memo }}</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td></tr>
                     @endforeach
                 </tbody>
-                <tfoot><tr class="total-row"><td class="full">{{ $isRefund ? 'Refunded' : 'Paid' }}</td><td class="hide-phone"></td><td class="num" data-label="Amount">{{ Settling::plain($document->amount_minor) }}</td></tr></tfoot>
+                <tfoot><tr class="total-row"><td class="full">{{ $isRefund ? 'Refunded' : 'Paid' }}</td><td class="hide-phone"></td><td class="num main-amount" data-label="Amount">{{ Settling::plain($document->amount_minor) }}</td></tr></tfoot>
             </table>
             <p class="final-line">{{ Icon::svg('lock') }}<span>Recorded documents are final: nothing changes them. A mistake is corrected by a void{{ $isExpense ? ', or by "Void and copy"' : '' }}.</span></p>
         </section>
@@ -106,7 +106,7 @@
                     <thead><tr><th scope="col">Date</th><th scope="col">Refund</th><th scope="col" class="num">Amount</th></tr></thead>
                     <tbody>
                         @foreach ($refunds as $refund)
-                            <tr @if ($refund['void_date'] !== null) class="is-void" @endif><td data-label="Date"><time datetime="{{ $refund['date'] }}">{{ Figures::short($refund['date']) }}</time></td><td class="full" data-label="Refund"><a class="entry-no" href="{{ route('expenses.show', $refund['document']) }}">{{ $refund['document']->label() }}</a>@if ($refund['document']->memo !== null), {{ $refund['document']->memo }}@endif @if ($refund['void_date'] !== null)<div class="chips"><span class="chip off">Void {{ Figures::short($refund['void_date']) }}</span></div>@endif</td><td class="num" data-label="Amount">{{ Settling::plain($refund['document']->amount_minor) }}</td></tr>
+                            <tr @if ($refund['void_date'] !== null) class="is-void" @endif><td data-label="Date"><time datetime="{{ $refund['date'] }}">{{ Figures::short($refund['date']) }}</time></td><td class="lead"><a class="entry-no" href="{{ route('expenses.show', $refund['document']) }}">{{ $refund['document']->label() }}</a>@if ($refund['document']->memo !== null), {{ $refund['document']->memo }}@endif @if ($refund['void_date'] !== null)<div class="chips"><span class="chip off">Void {{ Figures::short($refund['void_date']) }}</span></div>@endif</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($refund['document']->amount_minor) }}</td></tr>
                         @endforeach
                     </tbody>
                 </table>

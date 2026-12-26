@@ -305,11 +305,12 @@ A run that is killed (a web request cut short by the host) records nothing; its 
 Settings > Backups is for **the owner only**: the first account, which is the one setup makes. Everyone else is told they may not use it (403). When roles arrive, this is the one place that changes. It shows:
 
 - the last backup and how it went, the schedule and what is kept;
-- **where the key comes from and whether it can be used** (a key file at this path, a passphrase in this setting), never the key itself, with a button to make a key file when there is none;
+- **where the key comes from and whether it can be used** (a key file at this path, or "set in the environment"), never the key itself, with a button to make a key file when there is none;
 - "Back up now";
 - **a copy of the key file** (see [saving a copy of the key](#saving-a-copy-of-the-key)): a download that asks for your password, or is free once right after the key file is made, with "I have saved a copy" to end the reminder;
 - the backups in the folder, with their size and date, and **Download** for each. A download is a form post, is limited to six a minute for each signed-in person, sends the file as it is (it is encrypted already), and serves only a name that the folder lists. A name that climbs out of the folder, or names any other file, is refused;
-- how to restore (on a new install: the command, or the setup pages' restore), and the latest runs and failures.
+- how to restore (on a new install, from its setup pages), and the latest runs and failures;
+- folded at the end under "On a server": which setting holds the passphrase or names the key, the settings that switch the daily backup and the catch-up check, and the commands that back up and restore.
 
 ### Copying backups away from this computer
 

@@ -217,12 +217,18 @@ class DesignSystemCssTest extends TestCase
     {
         $css = $this->css('figures.css');
 
-        foreach (['.amount-table', '.group-row', '.worked-out', '.statement', '.st-total', '.equation', '.entry-lines', '.cell-label', '.balance-bar', '.chip', '.chip.ok', '.chip.off', '.chip.warn', '.chip.accent', '.lock-line', '.checklist', '.error-summary', '.field-error', '.report-controls', '.rtable', '.hide-phone', '.rtable.dense', '.steps-list', '.figure-rows', '.entry-facts', '.choice-cards', 'strong.word', '.stat-note', '.csv-sample', '.csv-preview', '.bad-row', '.readonly-value'] as $class) {
+        foreach (['.amount-table', '.group-row', '.worked-out', '.statement', '.st-total', '.equation', '.entry-lines', '.cell-label', '.balance-bar', '.chip', '.chip.ok', '.chip.off', '.chip.warn', '.chip.accent', '.lock-line', '.checklist', '.error-summary', '.field-error', '.report-controls', '.rtable', '.hide-phone', '.rtable.dense', '.main-amount', '.steps-list', '.figure-rows', '.entry-facts', '.choice-cards', 'strong.word', '.stat-note', '.csv-sample', '.csv-preview', '.bad-row', '.readonly-value'] as $class) {
             $this->assertMatchesRegularExpression('/\.app-shell [^{]*'.preg_quote($class, '/').'(?![-\w])/', $css, "figures.css has no rule for {$class}");
         }
 
         // The total row's figures sit under a double rule.
         $this->assertMatchesRegularExpression('/\.amount-table tfoot td\.num\s*\{[^}]*text-decoration:\s*underline double;/', $css);
+        // Only a state that needs a look starts with a dot.
+        $this->assertStringContainsString('.app-shell .chip:is(.off, .warn)::before', $css);
+        $this->assertDoesNotMatchRegularExpression('/\.chip::before/', $css);
+        // A row's main amount stands beside its name, and a table that names none is left alone.
+        $this->assertStringContainsString('.app-shell .rtable tr:has(> .main-amount) > td.main-amount', $css);
+        $this->assertStringContainsString('.table-stack tr:has(> .main-amount) > td.main-amount', $this->css('components.css'));
         // On a phone an amount stays at the right of its block.
         $this->assertMatchesRegularExpression('/\.rtable \.num\s*\{\s*text-align:\s*right;/', $css);
     }

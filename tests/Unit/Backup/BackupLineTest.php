@@ -127,7 +127,7 @@ class BackupLineTest extends TestCase
         }
 
         $this->actingAs(User::query()->findOrFail(1));
-        $this->get('/')->assertOk()->assertSee('<p class="sidebar-status">No backups yet · <a href="/settings/backups#key-title" >Set up</a></p>', false);
+        $this->get('/')->assertOk()->assertSee('<p class="sidebar-status">No backups yet<br><a href="/settings/backups#key-title" >Set up</a></p>', false);
 
         $this->actingAs(User::query()->findOrFail(2));
         $this->get('/')->assertOk()->assertDontSee('sidebar-status', false);

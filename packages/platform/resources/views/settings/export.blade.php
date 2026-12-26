@@ -26,7 +26,6 @@
         <section class="panel" aria-labelledby="download-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Download</p>
                     <h2 id="download-title">Download an export</h2>
                 </div>
             </div>
@@ -56,14 +55,13 @@
                     </div>
                 </form>
 
-                <p class="help">Making the file can take a moment on a big install. If you can run commands on the server, <code>php artisan anvil:export</code> makes the same file in the exports folder of the data folder.</p>
+                <p class="help">Making the file can take a moment on a big install.</p>
             </div>
         </section>
 
         <section class="panel" aria-labelledby="move-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Moving</p>
                     <h2 id="move-title">Move to another install</h2>
                 </div>
             </div>
@@ -71,12 +69,20 @@
             <div class="stack">
                 <ol>
                     <li>Install the same version of {{ config('anvil.name') }} where you want to move, and start its setup.</li>
-                    <li>On its setup pages, after you have chosen the database, choose to import an export instead of creating an account. If you can run commands on that server, <code>php artisan anvil:import</code> with the file does the same.</li>
+                    <li>On its setup pages, after you have chosen the database, choose to import an export instead of creating an account.</li>
                     <li>Sign in there with an account from this install.</li>
                 </ol>
 
                 <p class="muted">An import only goes into an install that has no data yet, so it can never merge into or overwrite someone's {{ Product::word('data') }}. It refuses a file from a different version, and a file that was damaged or changed after it was made. If an import fails, nothing is imported.</p>
             </div>
         </section>
+
+        <details class="disclosure server-help">
+            <summary>On a server</summary>
+            <div class="stack-sm">
+                <p><code>php artisan anvil:export</code> makes the same file, in the exports folder of the data folder.</p>
+                <p>Where you are moving to, <code>php artisan anvil:import</code> with the file does what its setup pages do.</p>
+            </div>
+        </details>
     </div>
 @endsection

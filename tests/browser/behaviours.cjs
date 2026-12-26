@@ -789,10 +789,15 @@ function printedPage() {
         const num = tr.querySelector('td.num');
         const amount = document.createRange();
         amount.selectNodeContents(num);
-        return { lefts, label: getComputedStyle(num, '::before').display, under: Math.round(amount.getBoundingClientRect().top - num.getBoundingClientRect().top), struck: getComputedStyle(num).textDecorationLine };
+        // The label is positioned, so the line is not drawn through it, and it has its own room under the amount.
+        const figure = amount.getBoundingClientRect();
+        const cell = num.getBoundingClientRect();
+        const name = tr.querySelector('td.lead').getBoundingClientRect();
+        return { lefts, label: getComputedStyle(num, '::before').position, under: Math.round(cell.bottom - figure.bottom), struck: getComputedStyle(num).textDecorationLine, beside: Math.round(Math.abs(cell.top - name.top)), clear: name.right <= cell.left, right: Math.round(tr.getBoundingClientRect().right - figure.right) };
       });
       check('expenses: on a phone a void row\'s first value starts where the others do', stacked.lefts.length >= 3 && stacked.lefts[0] === Math.min(...stacked.lefts) && stacked.lefts[0] === stacked.lefts[1], JSON.stringify(stacked.lefts));
-      check('expenses: on a phone the line through a void\'s amount is not through its label', stacked.struck === 'line-through' && stacked.label === 'inline-block' && stacked.under >= 12, JSON.stringify(stacked));
+      check('expenses: on a phone the line through a void\'s amount is not through its label', stacked.struck === 'line-through' && stacked.label === 'absolute' && stacked.under >= 12, JSON.stringify(stacked));
+      check('expenses: on a phone the amount stands at the top right, beside the row\'s name', stacked.beside <= 2 && stacked.clear && stacked.right <= 14, JSON.stringify(stacked));
       await plain.setViewportSize({ width: 1280, height: 900 });
 
       // The year picker asks for a year by keyboard.

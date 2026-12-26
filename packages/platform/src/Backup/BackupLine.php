@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
  *    the newest successful backup is more than a day past the daily backup that
  *    should have followed it;
  *  - "Backup failed Oct 26", in the danger color, linking there: the newest run failed;
- *  - "No backups yet · Set up": no backup key, so nothing is being made;
+ *  - "No backups yet", with the link "Set up" under it: no backup key, so nothing is being made;
  *  - "First backup tonight at 2:30 AM": a key, and the daily backup still to come.
  *
  * It reads the run log (backup-runs.json: at most 60 runs, under 256 KB) and

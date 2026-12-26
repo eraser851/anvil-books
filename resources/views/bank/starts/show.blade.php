@@ -66,7 +66,7 @@
                             <tr>
                                 <td class="lead">@if ($item['url'] !== null)<a class="entry-no" href="{{ $item['url'] }}">{{ $item['name'] }}</a>@else{{ $item['name'] }}@endif<span class="m-sub">{{ $item['words'] }}</span></td>
                                 <td data-label="Date"><time datetime="{{ $item['date'] }}">{{ Figures::short($item['date']) }}</time></td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($item['amount']) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($item['amount']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

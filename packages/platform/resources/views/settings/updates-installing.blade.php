@@ -26,7 +26,6 @@
         <section class="panel" aria-labelledby="next-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Next</p>
                     <h2 id="next-title">When it is done</h2>
                 </div>
             </div>

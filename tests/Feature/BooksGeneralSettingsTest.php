@@ -70,7 +70,7 @@ class BooksGeneralSettingsTest extends TestCase
     {
         $html = $this->get('/settings/general')
             ->assertOk()
-            ->assertSeeInOrder(['The books', 'Currency and fiscal year', 'Owner only'])
+            ->assertSee('<h2 id="books-set">Currency and fiscal year</h2>', false)
             ->assertSeeInOrder(['Currency', 'Canadian dollar (CAD, $)'])
             ->assertSee('The fiscal year starts on the first day of')
             ->assertSee('It can be changed until the first entry is posted.')

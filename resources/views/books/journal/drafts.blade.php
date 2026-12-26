@@ -42,9 +42,9 @@
                         @foreach ($rows as $row)
                             <tr>
                                 <td data-label="Date">@if ($row['draft']->entry_date !== null)<time datetime="{{ $row['draft']->entry_date }}">{{ Figures::short($row['draft']->entry_date) }}</time>@else No date yet @endif</td>
-                                <td class="full" data-label="Memo"><a href="{{ route('journal.edit', $row['draft']) }}">{{ $row['draft']->memo ?: 'Draft with no memo' }}</a></td>
+                                <td class="lead"><a href="{{ route('journal.edit', $row['draft']) }}">{{ $row['draft']->memo ?: 'Draft with no memo' }}</a></td>
                                 <td data-label="Lines">{{ $row['lines'] }}</td>
-                                <td class="num" data-label="Debits">{{ $row['debits']->plain() }}</td>
+                                <td class="num main-amount" data-label="Debits">{{ $row['debits']->plain() }}</td>
                                 <td data-label="State">@if ($row['balanced'])<span class="chip ok">Balanced</span>@else<span class="chip off">Not balanced yet</span>@endif</td>
                             </tr>
                         @endforeach

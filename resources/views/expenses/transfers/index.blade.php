@@ -60,7 +60,7 @@
                                     <td data-label="From">{{ ExpenseWords::account($row['from']) }}</td>
                                     <td data-label="To">{{ ExpenseWords::account($row['to']) }}</td>
                                     <td class="full" data-label="Memo">{{ $row['memo'] }}</td>
-                                    <td class="num" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td>
+                                    <td class="num main-amount" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

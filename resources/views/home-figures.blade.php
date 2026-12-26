@@ -130,7 +130,7 @@
                                     <td data-label="Customer"><a href="{{ route('sales.customer', $invoice['contact_id']) }}">{{ $invoice['customer'] }}</a></td>
                                     <td data-label="Due"><time datetime="{{ $invoice['due_date'] }}">{{ Figures::short($invoice['due_date']) }}</time></td>
                                     <td class="num" data-label="Days past due">{{ $invoice['days_past_due'] }}</td>
-                                    <td class="num" data-label="Open">{{ Money::ofMinor($invoice['open_minor'])->plain() }}</td>
+                                    <td class="num main-amount" data-label="Open">{{ Money::ofMinor($invoice['open_minor'])->plain() }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -165,7 +165,7 @@
                 <tbody>
                     @foreach ($latest as $entry)
                         @php($date = Dates::plain($entry->entry_date))
-                        <tr><td class="lead"><a class="entry-no" href="{{ route('journal.entry', $entry) }}">{{ $entry->number }}</a></td><td data-label="Date"><time datetime="{{ $date }}">{{ Figures::short($date) }}</time></td><td data-label="Memo" class="full">{{ $entry->memo }}</td><td class="num" data-label="Amount">{{ $totals[$entry->id]->plain() }}</td></tr>
+                        <tr><td class="lead"><a class="entry-no" href="{{ route('journal.entry', $entry) }}">{{ $entry->number }}</a></td><td data-label="Date"><time datetime="{{ $date }}">{{ Figures::short($date) }}</time></td><td data-label="Memo" class="full">{{ $entry->memo }}</td><td class="num main-amount" data-label="Amount">{{ $totals[$entry->id]->plain() }}</td></tr>
                     @endforeach
                 </tbody>
             </table>

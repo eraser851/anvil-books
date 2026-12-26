@@ -177,6 +177,23 @@ Books makes no PDF yet.
    - its error pages (`resources/views/errors/`, extending `anvil-ui::layouts.plain`), because Laravel looks for those in the application;
    - the user model that `auth.providers.users.model` names, with `name`, `email` and `password` (`email` is what a person signs in with: an email address, or a plain sign-in name in lower case, up to 190 characters).
 
+## Tables on a phone
+
+A table with the class `rtable` (`figures.css`, up to 900 pixels wide) or `table-stack` (`components.css`, up to 700) stacks each row into a block, every cell under its column's name (`data-label`). Where one amount is plainly what the row is about, name its cell:
+
+```html
+<td class="num main-amount" data-label="Amount">25.00</td>
+```
+
+That cell then stands at the top right of the block, beside the row's first line, with its column's name in small under it. The first line is the cell marked `lead` in an `rtable` (in a total row, the one marked `full`), and the first cell in a `table-stack`.
+
+- **Opt in.** A table that names none is laid out as before. Mark one cell a row, and the same column in the whole list. A row with two amounts of equal weight (a debit and a credit, charged and paid) names none.
+- **Nothing moves for a screen reader or the keyboard.** Only the place on the screen changes: the cell is read where it stands in the row, its column's name first.
+- **Something above the name,** such as a tick box on a line of its own: set `--main-row: 2` on the row.
+- An empty cell is left out, as before.
+
+The design page shows both kinds (Settings › Design system).
+
 ## The app lock
 
 The platform has the app lock (Settings > Security; see [the security model](security-model.md#the-app-lock)): `Anvil\Platform\Lock\AppLock`, the `LockWhenIdle` middleware (added to the web group by `Wiring`), the lock page and its routes (`lock.show`, `lock.unlock`, `lock.now`, `lock.status`), Settings > Security (`security.edit`, behind the `manage-security` gate), "Lock now" (the lock button in the shared layout's top line), and the page script `packages/platform/resources/js/lock.js`. An application does two things of its own: imports the script in its `resources/js/app.js`, and links Settings > Security in its navigation for those who may use it (`@can('manage-security')`).

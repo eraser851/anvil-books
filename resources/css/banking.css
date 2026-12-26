@@ -529,6 +529,15 @@
       grid-column: 1 / -1;
       width: auto;
     }
+
+    /* The tick box is the row's first line; the name and the amount share the second. */
+    .app-shell .rtable.tick-table tbody tr {
+      --main-row: 2;
+    }
+
+    .app-shell .amount-table.rtable.money-lines tfoot td.main-amount {
+      padding-bottom: 0;
+    }
   }
 
   /* An account's three tabs: a count stays beside its word, also when it is the page's own. */

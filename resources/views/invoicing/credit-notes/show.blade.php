@@ -81,7 +81,7 @@
                     <tbody>
                         @foreach ($lines as $line)
                             @php($account = $accounts->get($line->account_id))
-                            <tr><td class="lead">{{ $line->description }}</td><td data-label="Account">@if ($account !== null)<span class="code">{{ $account->code }}</span> {{ $account->name }}@endif</td><td data-label="Taxable">{{ $line->taxable ? 'Taxable' : 'Not taxable' }}</td><td class="num" data-label="Quantity"><span class="qty">{{ InvoiceArithmetic::quantityText((string) $line->quantity) }}</span></td><td class="num" data-label="Unit price">{{ Settling::plain((int) $line->unit_price_minor) }}</td><td class="num" data-label="Amount">{{ Settling::plain((int) $line->amount_minor) }}</td></tr>
+                            <tr><td class="lead">{{ $line->description }}</td><td data-label="Account">@if ($account !== null)<span class="code">{{ $account->code }}</span> {{ $account->name }}@endif</td><td data-label="Taxable">{{ $line->taxable ? 'Taxable' : 'Not taxable' }}</td><td class="num" data-label="Quantity"><span class="qty">{{ InvoiceArithmetic::quantityText((string) $line->quantity) }}</span></td><td class="num" data-label="Unit price">{{ Settling::plain((int) $line->unit_price_minor) }}</td><td class="num main-amount" data-label="Amount">{{ Settling::plain((int) $line->amount_minor) }}</td></tr>
                         @endforeach
                     </tbody>
                 </table>
@@ -108,7 +108,7 @@
                     <thead><tr><th scope="col">Date</th><th scope="col">Invoice</th><th scope="col">What</th><th scope="col" class="num">Amount</th></tr></thead>
                     <tbody>
                         @foreach ($rows as $row)
-                            <tr><td data-label="Date"><time datetime="{{ $row['date'] }}">{{ Figures::short($row['date']) }}</time></td><td class="lead"><a class="entry-no" href="{{ $row['url'] }}">{{ $row['name'] }}</a></td><td data-label="What">{{ $row['what'] }}</td><td class="num" data-label="Amount">{{ $row['amount_minor'] < 0 ? '('.Settling::plain(-$row['amount_minor']).')' : Settling::plain($row['amount_minor']) }}</td></tr>
+                            <tr><td data-label="Date"><time datetime="{{ $row['date'] }}">{{ Figures::short($row['date']) }}</time></td><td class="lead"><a class="entry-no" href="{{ $row['url'] }}">{{ $row['name'] }}</a></td><td data-label="What">{{ $row['what'] }}</td><td class="num main-amount" data-label="Amount">{{ $row['amount_minor'] < 0 ? '('.Settling::plain(-$row['amount_minor']).')' : Settling::plain($row['amount_minor']) }}</td></tr>
                         @endforeach
                     </tbody>
                 </table>

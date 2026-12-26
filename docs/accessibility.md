@@ -8,7 +8,7 @@ Status: built for the pages that exist today (setup, sign-in, the home page, the
 - **"Skip to the page"** is the first stop on every page, and every page has its landmarks: a header, the navigation where there is a rail, and one main region.
 - **Errors are tied to their fields.** Each field with a problem says so under it, and is announced as invalid with the message. The summary at the top of the form lists the problems, and each one is a link to its field.
 - **Text contrast** of at least 4.5:1 (body text at least 7:1) in every theme, both modes, checked by `php artisan anvil:contrast`. A Custom theme, and a theme worked out from Omarchy, cannot fail it.
-- **Tags in the words as written.** Every tag (a status such as "Paid" or "Due soon", and a pill such as "Owner only") is one style: sentence case at 0.8rem (12.8 px), weight 600, with no capitals and no letter-spacing added by the stylesheet, so what is read aloud and what is seen are the same words. Their colors are the ones `php artisan anvil:contrast` checks, at 4.5:1 or more.
+- **Tags in the words as written.** Every tag (a status such as "Paid" or "Due soon", and a pill such as "Default") is one style: sentence case at 0.8rem (12.8 px), weight 600, with no capitals and no letter-spacing added by the stylesheet, so what is read aloud and what is seen are the same words. Their colors are the ones `php artisan anvil:contrast` checks, at 4.5:1 or more.
 - **Targets of at least 24 px.** Checkboxes and radio buttons are clicked through their labels.
 - **Windows contrast themes** (forced colors): borders, the focus outline, the chosen theme and the current page stay visible.
 - **Phones and zoom:** every page works at 320 px wide (what a 1280 px window shows at 400% zoom) without scrolling sideways. Tables become short labelled lists on narrow screens, and a region that still scrolls sideways can be reached and scrolled with the keyboard. Up to 760 px the rail folds into a menu at the top of the page (the product's name, then the page links and who is signed in), a disclosure that works without JavaScript; the theme, the mode, Lock now and Sign out stay in sight as buttons of at least 44 px. Amounts stay at the right of their row when a table becomes a list, and the entry form's lines and an invoice draft's lines become one card each up to 1100 px, so no column is squeezed.
@@ -30,11 +30,11 @@ Status: built for the pages that exist today (setup, sign-in, the home page, the
 
 Done on a fresh install at 1280 px, with nothing but the keyboard: setup was completed from the setup code to "Finish setup", then signing in, then every Settings page. Every stop showed its focus outline. A group of radio buttons is one stop (the arrow keys move within it, Space chooses).
 
-**Changed since the walk, and not walked again by hand** (the browser test tabs through each of these pages and checks every stop's outline): the welcome page's "Installing on a server?", the time zone on the business step, the currency and fiscal-year steps, General and About and their pages, the 0.6 look (the rail, the top line's buttons, the settings list, Home) and the phone menu. The tables below list the stops of the setup and Settings pages as they are now, from the markup; a walk by hand is still owed, and so is one of the ledger's, the Sales and the Expenses pages, which are in no table here.
+**Changed since the walk, and not walked again by hand** (the browser test tabs through each of these pages and checks every stop's outline): the welcome page's "On a server" and the same fold at the end of some Settings pages, the time zone on the business step, the currency and fiscal-year steps, General and About and their pages, the 0.6 look (the rail, the top line's buttons, the settings list, Home) and the phone menu. The tables below list the stops of the setup and Settings pages as they are now, from the markup; a walk by hand is still owed, and so is one of the ledger's, the Sales and the Expenses pages, which are in no table here.
 
 | Page | The stops, in order |
 |---|---|
-| Setup: welcome | Skip to the page · Anvil Books · Setup code · Installing on a server? · Continue |
+| Setup: welcome | Skip to the page · Anvil Books · Setup code · On a server · Continue |
 | Setup: database | Skip to the page · Anvil Books · Back · Continue |
 | Setup: owner | Skip to the page · Anvil Books · "import it" · "restore it" · Your name · Email address · Password · Type the password again · Back · Continue |
 | Setup: business | Skip to the page · Anvil Books · Business name · Address · Time zone · Back · Continue |
@@ -50,12 +50,12 @@ Every page with the rail starts the same way: Skip to the page · Anvil Books ·
 |---|---|
 | Home | the links and buttons of its panels, which depend on what is in the books |
 | Settings: General | The fiscal year starts on the first day of · Save the fiscal year (until the first entry is posted) · Time zone · Save |
-| Settings: About | Settings › Updates · Read the license · The source code of this version |
-| Settings: Appearance | Just for you · Preview · Fonts · For everyone · Use the look for everyone (a button) · Light or dark (one group) · Theme (one group) · Headings · Body text · Save appearance · Cancel · then, for the owner: Theme · Light or dark (one group) · Headings · Body text · Save for everyone |
+| Settings: About | Check the ledger now · On a server · Settings › Updates · Read the license · The source code of this version |
+| Settings: Appearance | Just for you · Preview · Fonts · For everyone · Use the look for everyone (a button) · Light or dark (one group) · Theme (one group) · Headings · Body text · Save appearance · Cancel · then, for the owner: Theme · Light or dark (one group) · Headings · Body text · Save for everyone · On a server |
 | Settings: Branding | Business name · Address · Save business details · Choose a picture · Upload logo · Pick the accent color · Accent color · Save accent color |
-| Settings: Export | Download an export |
-| Settings: Backups (no key yet) | Create a key file |
-| Settings: Updates | Settings > Backups |
+| Settings: Export | Download an export · On a server |
+| Settings: Backups (no key yet) | Create a key file · On a server |
+| Settings: Updates | Settings > Backups · From a command line |
 
 ## Reporting a problem
 

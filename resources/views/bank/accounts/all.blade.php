@@ -54,7 +54,7 @@
                                     <td class="lead">{{ BankPages::words($row['line']) }}@if (($check = BankPages::checkBeside($row['line']->check_number, BankPages::words($row['line']))) !== null)<span class="m-sub">{{ $check }}</span>@endif</td>
                                     <td class="full" data-label="Date"><time datetime="{{ Dates::plain($row['line']->line_date) }}">{{ Figures::short(Dates::plain($row['line']->line_date)) }}</time></td>
                                     <td class="full" data-label="State">@if ($row['match'] === null)<span class="chip warn">To match</span>@else<span class="chip ok">Matched</span> @include('bank.accounts.books', ['items' => $inTheBooks[$index]])@endif</td>
-                                    <td class="num" data-label="Amount">{{ Settling::plain($row['line']->amount_minor) }}</td>
+                                    <td class="num main-amount" data-label="Amount">{{ Settling::plain($row['line']->amount_minor) }}</td>
                                     <td class="num" data-label="Balance">{{ BankPages::balance($account, $row['balance']) }}</td>
                                 </tr>
                             @endforeach

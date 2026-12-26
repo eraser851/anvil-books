@@ -84,7 +84,7 @@
                 <thead><tr><th scope="col">The bank's words</th><th scope="col">Date</th><th scope="col" class="num">Amount</th></tr></thead>
                 <tbody>
                     @foreach ($lines as $line)
-                        <tr><td class="lead">{{ BankPages::words($line) }}@if (($check = BankPages::checkBeside($line->check_number, BankPages::words($line))) !== null)<span class="m-sub">{{ $check }}</span>@endif</td><td data-label="Date"><time datetime="{{ Dates::plain($line->line_date) }}">{{ Figures::short(Dates::plain($line->line_date)) }}</time></td><td class="num" data-label="Amount">{{ Settling::plain($line->amount_minor) }}<span class="m-dir">{{ BankPages::direction($account, $line->amount_minor) }}</span></td></tr>
+                        <tr><td class="lead">{{ BankPages::words($line) }}@if (($check = BankPages::checkBeside($line->check_number, BankPages::words($line))) !== null)<span class="m-sub">{{ $check }}</span>@endif</td><td data-label="Date"><time datetime="{{ Dates::plain($line->line_date) }}">{{ Figures::short(Dates::plain($line->line_date)) }}</time></td><td class="num main-amount" data-label="Amount">{{ Settling::plain($line->amount_minor) }}<span class="m-dir">{{ BankPages::direction($account, $line->amount_minor) }}</span></td></tr>
                     @endforeach
                 </tbody>
             </table>

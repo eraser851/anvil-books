@@ -66,7 +66,7 @@
                                 <tr>
                                     <td class="lead">{{ BankPages::account($row['account']) }}</td>
                                     <td class="full" data-label="State"><span class="chip">Not started</span></td>
-                                    <td class="num" data-label="Books">{{ BankPages::balance($row['account'], ($books[$row['account']->id] ?? null)?->minor() ?? 0) }}</td>
+                                    <td class="num main-amount" data-label="Books">{{ BankPages::balance($row['account'], ($books[$row['account']->id] ?? null)?->minor() ?? 0) }}</td>
                                     @can('reconcile-bank')<td><a href="{{ route('bank.starts.create', $row['account']) }}">Start<span class="visually-hidden"> {{ BankPages::account($row['account']) }}</span></a></td>@endcan
                                 </tr>
                             @endforeach
@@ -87,7 +87,7 @@
                                     @else
                                         <td class="lead"><a href="{{ route('bank.account', $row['account']) }}">{{ $name }}</a>@if ($row['last_four'] !== null)<span class="m-sub">Ending {{ $row['last_four'] }}</span>@endif</td>
                                         <td class="full" data-label="To match">@if ($row['to_match'] > 0)<span class="chip warn">{{ number_format($row['to_match']) }} to match</span>@else<span class="chip ok">None</span>@endif</td>
-                                        <td data-label="Bank's last balance"><strong>{{ BankPages::balance($row['account'], $row['balance']['minor']) }}</strong><span class="m-sub"><time datetime="{{ $row['balance']['date'] }}">{{ Figures::short($row['balance']['date']) }}</time></span></td>
+                                        <td class="main-amount" data-label="Bank's last balance"><strong>{{ BankPages::balance($row['account'], $row['balance']['minor']) }}</strong><span class="m-sub"><time datetime="{{ $row['balance']['date'] }}">{{ Figures::short($row['balance']['date']) }}</time></span></td>
                                         <td data-label="Reconciled through">@if ($row['reconciled_through'] !== null)<time datetime="{{ $row['reconciled_through'] }}">{{ Figures::short($row['reconciled_through']) }}</time>@else{{ 'Not yet' }}<span class="m-sub">Started <a href="{{ route('bank.starts.show', $row['start']) }}"><time datetime="{{ Dates::plain($row['start']->start_date) }}">{{ Figures::short(Dates::plain($row['start']->start_date)) }}</time><span class="visually-hidden">, the bank start of {{ $name }}</span></a></span>@endif</td>
                                         @can('reconcile-bank')<td class="full">@if ($row['to_match'] > 0)<a class="button secondary small" href="{{ route('bank.account', $row['account']) }}">Match<span class="visually-hidden">, {{ $name }}</span></a>@else<a class="button secondary small" href="{{ route('bank.import', ['account' => $row['account']->id]) }}">Import a file<span class="visually-hidden">, {{ $name }}</span></a>@endif</td>@endcan
                                     @endif

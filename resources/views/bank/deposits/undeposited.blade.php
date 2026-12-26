@@ -51,11 +51,11 @@
                                 <td class="lead"><a class="entry-no" href="{{ route('sales.payment', $payment) }}">Payment {{ $payment->id }}</a><span class="m-sub">{{ $row['customer'] }}</span></td>
                                 <td class="full" data-label="Received"><time datetime="{{ $received }}">{{ Figures::short($received) }}</time>@if ($row['days'] > UndepositedFunds::WAITING_LONG_DAYS), {{ $row['days'] }} days ago @endif</td>
                                 <td data-label="Method">{{ ucfirst(Settling::method((string) $payment->method, $payment->reference)) }}</td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($payment->amount_minor) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($payment->amount_minor) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr class="total-row"><td class="full" colspan="3">{{ $alone ? BankPages::account($account) : 'Waiting' }}</td><td class="num" data-label="Amount">{{ Settling::plain($sum) }}</td></tr></tfoot>
+                    <tfoot><tr class="total-row"><td class="full" colspan="3">{{ $alone ? BankPages::account($account) : 'Waiting' }}</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($sum) }}</td></tr></tfoot>
                 </table>
             @endif
         </section>

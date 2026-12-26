@@ -44,7 +44,7 @@
                                 <td class="lead">@forelse ($row['bank'] as $line){{ BankPages::words($line) }}<span class="m-sub"><time datetime="{{ Dates::plain($line->line_date) }}">{{ Figures::short(Dates::plain($line->line_date)) }}</time>@if (count($row['bank']) > 1), {{ Settling::plain($line->amount_minor) }}@endif</span>@empty{{ 'No bank line' }}<span class="m-sub">These cancel each other in the books, so the bank never shows them.</span>@endforelse</td>
                                 <td class="full" data-label="In the books">@include('bank.accounts.books', ['items' => $inTheBooks[$index]])</td>
                                 <td class="full" data-label="How">{{ BankPages::how($row['match']) }}<span class="m-sub"><time datetime="{{ $on }}">{{ Figures::short($on) }}</time>@if (isset($names[$row['match']->matched_by])), {{ $names[$row['match']->matched_by] }}@endif</span></td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($row['amount']) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($row['amount']) }}</td>
                                 <td class="act"><a href="{{ route('bank.matches.show', $row['match']) }}">Open<span class="visually-hidden"> the match{{ $row['bank'] === [] ? ' of '.implode(' and ', array_column($inTheBooks[$index], 'name')) : BankPages::which(...$row['bank']) }}</span></a></td>
                             </tr>
                         @endforeach

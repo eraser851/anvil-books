@@ -75,11 +75,11 @@
                                 <td class="lead"><a class="entry-no" href="{{ route('sales.payment', $held) }}">Payment {{ $held->id }}</a>@if ($back !== null) <span class="chip warn">Returned by the bank with <a class="entry-no" href="{{ route('bank.deposits.show', $back) }}">{{ $back->label() }}</a></span>@endif</td>
                                 <td class="full" data-label="Customer">{{ $row['customer'] }}</td>
                                 <td data-label="Method">{{ ucfirst(Settling::method((string) $held->method, $held->reference)) }}</td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($row['line']->amount_minor) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($row['line']->amount_minor) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
-                    @if ($lines === [])<tfoot><tr class="total-row"><td class="full" colspan="3">Paid in</td><td class="num" data-label="Amount">{{ Settling::plain($deposit->amount_minor) }}</td></tr></tfoot>@endif
+                    @if ($lines === [])<tfoot><tr class="total-row"><td class="full" colspan="3">Paid in</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($deposit->amount_minor) }}</td></tr></tfoot>@endif
                 </table>
             @endif
             @if ($lines !== [])
@@ -91,11 +91,11 @@
                             <tr>
                                 <td class="lead">{{ BankPages::account($line->account) }}</td>
                                 <td class="full" data-label="Memo">{{ $line->memo }}</td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($line->amount_minor) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr class="total-row"><td class="full" colspan="2">Paid in{{ $payments === [] ? '' : ', the payments and these' }}</td><td class="num" data-label="Amount">{{ Settling::plain($deposit->amount_minor) }}</td></tr></tfoot>
+                    <tfoot><tr class="total-row"><td class="full" colspan="2">Paid in{{ $payments === [] ? '' : ', the payments and these' }}</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($deposit->amount_minor) }}</td></tr></tfoot>
                 </table>
             @endif
             <p class="final-line">{{ Icon::svg('lock') }}<span>Recorded documents are final: nothing changes them.@if (! $isReturn) A mistake is corrected by a void.@endif</span></p>

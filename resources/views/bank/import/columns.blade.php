@@ -82,7 +82,7 @@
                                 <td class="lead">{{ BankPages::shown($line->description, $line->memo) }}</td>
                                 <td class="full" data-label="Date"><time datetime="{{ $line->date }}">{{ Figures::words($line->date) }}</time></td>
                                 <td class="full" data-label="Check">{{ $line->checkNumber }}</td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($line->amountMinor) }}@if ($signsKnown && $line->amountMinor !== 0)<span class="m-dir">{{ BankPages::direction($account, $line->amountMinor) }}</span>@endif</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($line->amountMinor) }}@if ($signsKnown && $line->amountMinor !== 0)<span class="m-dir">{{ BankPages::direction($account, $line->amountMinor) }}</span>@endif</td>
                                 <td class="num" data-label="Balance">{{ $line->balanceMinor === null ? '' : Settling::plain($line->balanceMinor) }}</td>
                             </tr>
                         @endforeach

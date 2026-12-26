@@ -33,7 +33,6 @@
         <section class="panel" aria-labelledby="business-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">{{ Product::capitalized('organization') }}</p>
                     <h2 id="business-title">{{ Product::capitalized('organization') }} details</h2>
                 </div>
             </div>
@@ -42,7 +41,7 @@
                 @csrf
 
                 <x-anvil-ui::field name="name" :label="Product::capitalized('organization').' name'" :value="$values['name']" autocomplete="organization" maxlength="150" required
-                         :help="'Shown as the heading of your home page'.(Product::word('organization_help') === '' ? '.' : ', and '.lcfirst(Product::word('organization_help')))" />
+                         :help="trim('Shown at the top of each page on a wide screen, and at the top of a printed page. '.Product::word('organization_help'))" />
 
                 <div class="field">
                     <label for="field-address">Address <span class="muted">(optional)</span></label>
@@ -68,7 +67,6 @@
         <section class="panel" aria-labelledby="logo-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Logo</p>
                     <h2 id="logo-title">Your logo</h2>
                 </div>
             </div>
@@ -83,7 +81,7 @@
                     <div class="logo-preview">
                         <img src="{{ $configuredLogo }}" alt="The logo set for this installation">
                     </div>
-                    <p class="help">This logo comes from the installation's own settings (<code>ANVIL_LOGO</code>). Uploading a logo here replaces it; removing the upload brings it back.</p>
+                    <p class="help">This logo comes from the installation's own settings. Uploading a logo here replaces it; removing the upload brings it back.</p>
                 @else
                     <div class="empty-state">
                         @include('anvil-ui::partials.illustration', ['name' => 'branding'])
@@ -127,6 +125,11 @@
                         @method('delete')
                         <button type="submit" class="button secondary">Remove logo</button>
                     </form>
+                @elseif ($configuredLogo !== null)
+                    <details class="disclosure server-help">
+                        <summary>On a server</summary>
+                        <p>The logo shown now is the one named by <code>ANVIL_LOGO</code> in the environment.</p>
+                    </details>
                 @endif
             </div>
         </section>
@@ -135,7 +138,6 @@
         <section class="panel" aria-labelledby="accent-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Color</p>
                     <h2 id="accent-title">Accent color</h2>
                 </div>
             </div>

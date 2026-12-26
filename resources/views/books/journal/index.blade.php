@@ -46,11 +46,11 @@
                         @foreach ($report->entries as $entry)
                             <tr>
                                 <td data-label="Date"><time datetime="{{ $entry['date'] }}">{{ Figures::short($entry['date']) }}</time></td>
-                                <td class="lead-cell" data-label="Number"><a class="entry-no" href="{{ route('journal.entry', $entry['id']) }}">{{ $entry['number'] }}</a></td>
+                                <td class="lead"><a class="entry-no" href="{{ route('journal.entry', $entry['id']) }}">{{ $entry['number'] }}</a></td>
                                 <td class="full" data-label="Memo">{{ $entry['memo'] }}@if ($entry['reverses'] !== null || $entry['reversed_by'] !== null)<div class="chips">@if ($entry['reverses'] !== null)<span class="chip accent">Reverses <a class="entry-no" href="{{ route('journal.entry', $entry['entry']->reverses_entry_id) }}">{{ $entry['reverses'] }}</a></span>@endif @if ($entry['reversed_by'] !== null)<span class="chip warn">Reversed by {{ $entry['reversed_by'] }}</span>@endif</div>@endif</td>
                                 @php($source = $sources[$entry['id']] ?? null)
                                 <td data-label="Source">@if ($source !== null){{ $source['before'] }} @if ($source['url'] !== null)<a class="entry-no" href="{{ $source['url'] }}">{{ $source['name'] }}</a>@else{{ $source['name'] }}@endif @else{{ match (true) { $entry['kind'] === 'opening' => 'Opening balances', $entry['reverses'] !== null => 'Reversal of '.$entry['reverses'], default => 'Journal entry' } }}@endif</td>
-                                <td class="num" data-label="Amount">{{ $entry['total']->plain() }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ $entry['total']->plain() }}</td>
                             </tr>
                         @endforeach
                     </tbody>

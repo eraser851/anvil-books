@@ -10,9 +10,13 @@
 
 @section('content')
     <div class="stack">
-        <p class="eyebrow">Setup</p>
         <h1>Setup cannot start yet</h1>
         <p>This site needs an application key, which it uses to protect its cookies and sessions. None is set, and the site could not make one in its data folder, so the data folder cannot be written to.</p>
-        <p class="muted">Allow this site to write to its data folder, then reload this page. If you manage the environment file yourself, you can set <code>APP_KEY</code> there instead. The shared hosting page in the documentation explains both.</p>
+        <p class="muted">Allow this site to write to its data folder, then reload this page. The shared hosting page in the documentation explains how.</p>
+
+        <details class="disclosure server-help">
+            <summary>On a server</summary>
+            <p>If you manage the environment file yourself, you can set <code>APP_KEY</code> there instead. The same page in the documentation explains it.</p>
+        </details>
     </div>
 @endsection

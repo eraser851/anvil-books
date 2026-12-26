@@ -17,7 +17,7 @@
                 <td class="full" data-label="Bank's date">@foreach ($match->bankLines as $line)@php($date = Dates::plain($line->line_date))<span class="m-one"><time datetime="{{ $date }}">{{ Figures::short($date) }}</time></span>@endforeach</td>
                 <td class="full" data-label="In the books">@foreach ($books[$loop->index] as $item)<span class="m-one">@if ($item['url'] !== null)<a class="entry-no" href="{{ $item['url'] }}">{{ $item['name'] }}</a>@else{{ $item['name'] }}@endif</span>@endforeach</td>
                 <td class="full" data-label="Books' date">@foreach ($books[$loop->index] as $item)<span class="m-one"><time datetime="{{ $item['date'] }}">{{ Figures::short($item['date']) }}</time></span>@endforeach</td>
-                <td class="num" data-label="Amount">{{ Settling::plain($match->amountMinor) }}</td>
+                <td class="num main-amount" data-label="Amount">{{ Settling::plain($match->amountMinor) }}</td>
             </tr>
         @endforeach
     </tbody>

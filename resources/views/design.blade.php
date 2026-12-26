@@ -142,37 +142,37 @@
                             <td data-label="Invoice">INV-0042</td>
                             <td data-label="Client">Sample client</td>
                             <td data-label="Status"><span class="status success">Paid</span></td>
-                            <td class="numeric" data-label="Amount">$1,240.00</td>
+                            <td class="numeric main-amount" data-label="Amount">$1,240.00</td>
                         </tr>
                         <tr>
                             <td data-label="Invoice">INV-0043</td>
                             <td data-label="Client">Another client</td>
                             <td data-label="Status"><span class="status warning">Due soon</span></td>
-                            <td class="numeric" data-label="Amount">$860.50</td>
+                            <td class="numeric main-amount" data-label="Amount">$860.50</td>
                         </tr>
                         <tr aria-selected="true">
                             <td data-label="Invoice">INV-0044</td>
                             <td data-label="Client">Third client</td>
                             <td data-label="Status"><span class="status">Sent</span></td>
-                            <td class="numeric" data-label="Amount">$2,975.00</td>
+                            <td class="numeric main-amount" data-label="Amount">$2,975.00</td>
                         </tr>
                         <tr>
                             <td data-label="Invoice">INV-0041</td>
                             <td data-label="Client">Fourth client</td>
                             <td data-label="Status"><span class="status danger">Overdue</span></td>
-                            <td class="numeric" data-label="Amount">$415.25</td>
+                            <td class="numeric main-amount" data-label="Amount">$415.25</td>
                         </tr>
                         <tr>
                             <td data-label="Invoice">INV-0045</td>
                             <td data-label="Client">Fifth client</td>
                             <td data-label="Status"><span class="status neutral">Draft</span></td>
-                            <td class="numeric" data-label="Amount">$120.00</td>
+                            <td class="numeric main-amount" data-label="Amount">$120.00</td>
                         </tr>
                     </tbody>
                     <tfoot>
                         <tr>
                             <td colspan="3">Total</td>
-                            <td class="numeric" data-label="Amount">$5,610.75</td>
+                            <td class="numeric main-amount" data-label="Amount">$5,610.75</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -285,7 +285,7 @@
             <div class="panel-heading">
                 <div>
                     <p class="eyebrow">The ledger</p>
-                    <h2 id="d-chips">Dot chips</h2>
+                    <h2 id="d-chips">Chips</h2>
                 </div>
             </div>
             <div class="stack">
@@ -297,7 +297,7 @@
                     <span class="chip">Retired</span>
                     <span class="chip">Reversed by <a href="#d-chips">J-0054</a></span>
                 </div>
-                <p class="help">A dot and a word: the word says the state, the color repeats it.</p>
+                <p class="help">The word says the state and the color repeats it. Only a state that needs a look, such as Draft or Out of balance, starts with a dot.</p>
             </div>
         </section>
 
@@ -619,7 +619,7 @@
                 </div>
             </div>
             <div class="stack">
-                <p class="help">Up to 700 px each row becomes a small labelled block, and amounts stay at the right. The second table is the dense kind, for long lists such as the general ledger.</p>
+                <p class="help">Up to 900 px each row becomes a small labelled block. The first table names its main amount (<code>main-amount</code> on the cell), which then stands at the top right beside the row's name. The second is the dense kind, for long lists such as the general ledger.</p>
                 <div class="table-wrap">
                     <table class="rtable">
                         <caption class="visually-hidden">Sample journal</caption>
@@ -627,8 +627,8 @@
                             <tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col" class="hide-phone">Posted by</th><th scope="col" class="num">Amount</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td class="lead"><a class="entry-no" href="#d-rtable">J-0042</a></td><td data-label="Date">Nov 15, 2026</td><td data-label="Memo">Office supplies for November</td><td class="hide-phone" data-label="Posted by">Sample owner</td><td class="num" data-label="Amount">25.00</td></tr>
-                            <tr><td class="lead"><a class="entry-no" href="#d-rtable">J-0043</a></td><td data-label="Date">Nov 18, 2026</td><td data-label="Memo">Payment from a customer</td><td class="hide-phone" data-label="Posted by">Sample owner</td><td class="num" data-label="Amount">1,250.00</td></tr>
+                            <tr><td class="lead"><a class="entry-no" href="#d-rtable">J-0042</a></td><td data-label="Date">Nov 15, 2026</td><td data-label="Memo">Office supplies for November</td><td class="hide-phone" data-label="Posted by">Sample owner</td><td class="num main-amount" data-label="Amount">25.00</td></tr>
+                            <tr><td class="lead"><a class="entry-no" href="#d-rtable">J-0043</a></td><td data-label="Date">Nov 18, 2026</td><td data-label="Memo">Payment from a customer</td><td class="hide-phone" data-label="Posted by">Sample owner</td><td class="num main-amount" data-label="Amount">1,250.00</td></tr>
                         </tbody>
                     </table>
                 </div>

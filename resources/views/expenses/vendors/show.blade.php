@@ -58,10 +58,10 @@
                         <tbody>
                             @foreach ($page['by_account'] as $row)
                                 @php($kind = ExpenseWords::documentLineKind(Expense::KIND_SALES_TAX_PAYMENT, $row['account']))
-                                <tr><td class="lead"><span class="code">{{ $row['account']->code }}</span> {{ $row['account']->name }}@if ($kind !== null)@include('expenses.partials.line-kind', ['words' => $kind])@endif</td><td class="num" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td></tr>
+                                <tr><td class="lead"><span class="code">{{ $row['account']->code }}</span> {{ $row['account']->name }}@if ($kind !== null)@include('expenses.partials.line-kind', ['words' => $kind])@endif</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td></tr>
                             @endforeach
                         </tbody>
-                        <tfoot><tr class="total-row"><td class="full">Total</td><td class="num" data-label="Amount">{{ Settling::plain($page['total']->minor()) }}</td></tr></tfoot>
+                        <tfoot><tr class="total-row"><td class="full">Total</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($page['total']->minor()) }}</td></tr></tfoot>
                     </table>
                     <p class="sign-rule">From the documents' lines, a refund's lines as a minus, voids left out. An account that comes to zero is left out.</p>
                 @endif

@@ -66,7 +66,7 @@
                                 <td class="c-tick"><label class="choice"><input type="checkbox" name="out[]" value="{{ $id }}" @checked(in_array($id, $form->ticked, true))><span class="hide-wide">Outstanding<span class="visually-hidden">: {{ $item['name'] }}, {{ Figures::words($item['date']) }}, {{ Settling::plain($item['amount']) }}</span></span></label></td>
                                 <td class="lead">{{ $item['name'] }}<span class="m-sub">{{ $item['words'] }}</span></td>
                                 <td data-label="Date"><time datetime="{{ $item['date'] }}">{{ Figures::short($item['date']) }}</time></td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($item['amount']) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($item['amount']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -46,7 +46,7 @@
                                 <td class="full" data-label="Account">{{ BankPages::account($deposit->account) }}</td>
                                 <td class="full" data-label="Holds">{{ $holds[$deposit->id] }}</td>
                                 <td class="full" data-label="Bank">@if ($row['matched'])<span class="chip ok">Matched</span>@elseif ($row['counts'] && ! isset($void[$deposit->id])){{ 'Not matched yet' }}@else<span aria-hidden="true">—</span><span class="visually-hidden">Nothing to match</span>@endif</td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($deposit->kind === Deposit::KIND_RETURN ? -$deposit->amount_minor : $deposit->amount_minor) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($deposit->kind === Deposit::KIND_RETURN ? -$deposit->amount_minor : $deposit->amount_minor) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

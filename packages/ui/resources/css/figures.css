@@ -3,7 +3,8 @@
  * pages (.app-shell) on top of look.css. Every one is on the design page (/design)
  * with its states. Screen only: print.css prints them as plain tables and text.
  *
- *   .chip              a dot and a word (Posted, Retired, Customer ...); .ok .off .warn .accent
+ *   .chip              a word in a pill (Posted, Customer ...); .ok .off .warn .accent. The two that
+ *                      need a look, .off and .warn, start with a dot
  *   .num               a figure in a table cell: tabular numerals, right-aligned
  *   .amount-table      money in Debit and Credit columns; group rows; a total row with a
  *                      double rule; a line marked .worked-out ("(worked out)")
@@ -27,6 +28,8 @@
  *   .rtable            any wide table: up to 900 px each row is a small labelled block
  *                      (data-label; .lead is the row's title, .full spans the row,
  *                      .hide-phone is left out); .rtable.dense packs the rows tighter
+ *   .main-amount       on the one cell that holds the row's main amount: in a stacked row (.rtable,
+ *                      .table-stack) it stands at the top right, beside the row's .lead
  *   .csv-sample        a CSV file's first lines, as they are
  *   .csv-preview       rows of a file before it is brought in; a refused row is
  *                      tr.bad-row with its reason in .field-error
@@ -52,7 +55,7 @@
     font-weight: 600;
   }
 
-  /* ===== Chips: a dot and the word, never the color alone ===== */
+  /* ===== Chips: the words say the state, never the color or the dot alone ===== */
   .app-shell .chip {
     --tone: var(--muted);
     display: inline-flex;
@@ -69,7 +72,8 @@
     white-space: nowrap;
   }
 
-  .app-shell .chip::before {
+  /* Only a state that needs a look has a dot, so it stands out among the ordinary ones. */
+  .app-shell .chip:is(.off, .warn)::before {
     content: "";
     flex: none;
     width: 6px;
@@ -1159,6 +1163,55 @@
 
     .app-shell .rtable tbody tr:hover > * {
       background-color: transparent;
+    }
+
+    /* The row's main amount: at the top right beside its .lead (a total row's words are its .full), in
+       every list the same, with its column's name under it. The cell comes later in the row, and is
+       read in its own place, with its label first. A table that names none keeps the layout above.
+       A row with something over its .lead (a tick box) sets --main-row to 2. */
+    .app-shell .rtable tr:has(> .main-amount) > .lead,
+    .app-shell .rtable tr.total-row:has(> .main-amount) > .full {
+      grid-row: var(--main-row, 1);
+      grid-column: 1 / -2;
+      align-self: start;
+    }
+
+    .app-shell .rtable tr:has(> .main-amount) > td.main-amount:not(:empty) {
+      display: grid;
+      grid-row: var(--main-row, 1);
+      grid-column: -2 / -1;
+      align-content: start;
+      align-self: start;
+      justify-items: end;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      text-align: right;
+      white-space: normal;
+      overflow-wrap: normal;
+    }
+
+    .app-shell .rtable td.main-amount[data-label]::before {
+      order: 1;
+    }
+
+    /* With the main amount in its place, the row's other figures read with its facts, from the left. */
+    .app-shell .rtable tr:has(> .main-amount) > .num:not(.main-amount) {
+      text-align: left;
+    }
+
+    /* A line through or under the amount belongs to the figure, not to its label, so the label is
+       taken out of the line's way. */
+    .app-shell .rtable tr:is(.is-void, .total-row) > td.main-amount[data-label] {
+      position: relative;
+      padding-bottom: 1.25rem;
+    }
+
+    .app-shell .rtable tr:is(.is-void, .total-row) > td.main-amount[data-label]::before {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      white-space: nowrap;
     }
 
     .app-shell .rtable .group-row {

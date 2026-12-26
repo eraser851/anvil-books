@@ -91,11 +91,11 @@
                                         <td data-label="Customer">{{ $invoice->bill_to_name }}</td>
                                         <td data-label="Issued"><time datetime="{{ $issued }}">{{ Figures::short($issued) }}</time></td>
                                         <td data-label="Due"><time datetime="{{ $due }}">{{ Figures::short($due) }}</time></td>
-                                        <td class="num" data-label="Still owed">{{ $plain((int) $invoice->total_minor) }}</td>
+                                        <td class="num main-amount" data-label="Still owed">{{ $plain((int) $invoice->total_minor) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
-                            <tfoot><tr class="total-row"><td class="full">Total</td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num" data-label="Still owed">{{ $plain((int) $invoices->sum('total_minor')) }}</td></tr></tfoot>
+                            <tfoot><tr class="total-row"><td class="full">Total</td><td class="hide-phone"></td><td class="hide-phone"></td><td class="hide-phone"></td><td class="num main-amount" data-label="Still owed">{{ $plain((int) $invoices->sum('total_minor')) }}</td></tr></tfoot>
                         </table>
                     @endif
                     @if ($credits->isEmpty())
@@ -114,7 +114,7 @@
                                         <td data-label="Customer">{{ $note->bill_to_name }}</td>
                                         <td data-label="Date"><time datetime="{{ $dated }}">{{ Figures::short($dated) }}</time></td>
                                         <td data-label="Note">{{ $note->reason }}</td>
-                                        <td class="num" data-label="Amount">{{ $plain((int) $note->total_minor) }}</td>
+                                        <td class="num main-amount" data-label="Amount">{{ $plain((int) $note->total_minor) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

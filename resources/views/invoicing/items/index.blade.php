@@ -37,7 +37,7 @@
                         <tr>
                             <td class="lead">@can('manage-sales')<a href="{{ route('sales.items.edit', $item) }}">{{ $item->name }}</a>@else{{ $item->name }}@endcan @if ($item->retired_at !== null)<span class="chip warn">Retired</span>@endif</td>
                             <td class="full" data-label="Description">{{ $item->description }}</td>
-                            <td class="num" data-label="Unit price">@if ((int) $item->unit_price_minor === 0)<span class="muted-cell">Priced each time</span>@else{{ Money::ofMinor((int) $item->unit_price_minor)->plain() }}@endif</td>
+                            <td class="num main-amount" data-label="Unit price">@if ((int) $item->unit_price_minor === 0)<span class="muted-cell">Priced each time</span>@else{{ Money::ofMinor((int) $item->unit_price_minor)->plain() }}@endif</td>
                             <td data-label="Account">@if ($account !== null)<span class="code">{{ $account->code }}</span> {{ $account->name }}@endif</td>
                             <td data-label="Taxable"><span class="{{ $item->taxable ? 'chip accent' : 'chip' }}">{{ $item->taxable ? 'Taxable' : 'Not taxable' }}</span></td>
                         </tr>

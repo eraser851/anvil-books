@@ -11,7 +11,7 @@ use Tests\TestCase;
 /**
  * The wizard's first screen. The code field comes first, in plain words; where
  * the code is kept, the folder's setting and the command are folded under
- * "Installing on a server?". The desktop app, which opens setup by itself, shows
+ * "On a server". The desktop app, which opens setup by itself, shows
  * no code field and none of the server words.
  */
 class WelcomeScreenTest extends TestCase
@@ -39,10 +39,10 @@ class WelcomeScreenTest extends TestCase
 
         $this->assertStringContainsString('Setup takes a few minutes. You will choose a database, create your account, name your business, say which currency your books are in, set when your fiscal year starts and pick how to start your chart of accounts.', preg_replace('/\s+/', ' ', $html));
 
-        $help = $xpath->query('//main//form//details[@class="disclosure"]');
+        $help = $xpath->query('//main//form//details[@class="disclosure server-help"]');
         $this->assertSame(1, $help->length, 'the server help is not in a disclosure');
         $this->assertFalse($help->item(0)->hasAttribute('open'), 'the server help starts closed');
-        $this->assertSame('Installing on a server?', trim($xpath->query('./summary', $help->item(0))->item(0)->textContent));
+        $this->assertSame('On a server', trim($xpath->query('./summary', $help->item(0))->item(0)->textContent));
 
         // Everything a server's administrator needs is inside it, and nowhere else on the page.
         $folded = $help->item(0)->textContent;
@@ -92,7 +92,7 @@ class WelcomeScreenTest extends TestCase
         $this->assertStringContainsString('Everything stays on this computer. Nothing is sent anywhere.', $text);
         $this->assertStringContainsString('>Start setup</a>', $html);
 
-        foreach (['name="code"', 'Enter the setup code', 'ANVIL_DATA_DIR', 'php artisan', 'setup-code.txt', 'Installing on a server?', 'choose a database', 'where your data is kept', '<details'] as $word) {
+        foreach (['name="code"', 'Enter the setup code', 'ANVIL_DATA_DIR', 'php artisan', 'setup-code.txt', 'On a server', 'choose a database', 'where your data is kept', '<details'] as $word) {
             $this->assertStringNotContainsString($word, $html, "the desktop welcome page says \"{$word}\"");
         }
 
@@ -116,7 +116,7 @@ class WelcomeScreenTest extends TestCase
 
         $this->assertSame(1, $xpath->query('//main//input[@name="code"]')->length);
 
-        $folded = $xpath->query('//main//details[@class="disclosure"]')->item(0)->textContent;
+        $folded = $xpath->query('//main//details[@class="disclosure server-help"]')->item(0)->textContent;
         $this->assertStringContainsString($this->dataDirectory().DIRECTORY_SEPARATOR.'setup-code.txt', $folded);
 
         // From another computer, the same install never shows the path.

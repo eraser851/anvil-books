@@ -17,7 +17,7 @@
         $on = $last === null ? null : Clock::local($last['at'])->format('Y-m-d');
     @endphp
     <section class="panel" aria-labelledby="ledger-check">
-        <div class="panel-heading"><div><p class="eyebrow">The books</p><h2 id="ledger-check">Ledger check</h2></div><span class="chip">Owner only</span></div>
+        <div class="panel-heading"><div><h2 id="ledger-check">Ledger check</h2></div><span class="chip">Owner only</span></div>
         @if (session('ledger-check-status'))
             <div class="notice {{ ($last['passed'] ?? false) ? 'success' : 'danger' }}" role="status"><strong>{{ session('ledger-check-status') }}</strong></div>
         @endif
@@ -36,6 +36,10 @@
             @endif
         @endif
         <form method="post" action="{{ route('ledger.check') }}" class="cluster card-foot">@csrf<button type="submit" class="button secondary">Check the ledger now</button></form>
-        <p class="help">On a server, the same check runs with <code>php artisan anvil:ledger:check</code>. Run it after restoring a backup.</p>
+        <p class="help">Run it after restoring a backup.</p>
+        <details class="disclosure server-help">
+            <summary>On a server</summary>
+            <p><code>php artisan anvil:ledger:check</code> runs the same check.</p>
+        </details>
     </section>
 @endcan

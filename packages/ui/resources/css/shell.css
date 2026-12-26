@@ -706,6 +706,8 @@ hr {
 }
 
 .sidebar-status a {
+  display: inline-block;
+  min-height: 24px;
   color: var(--sidebar-ink);
 }
 

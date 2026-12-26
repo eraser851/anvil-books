@@ -25,10 +25,8 @@
         <section class="panel" aria-labelledby="lock-title">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">Security</p>
                     <h2 id="lock-title">Lock {{ config('anvil.name') }} when it isn't used</h2>
                 </div>
-                <span class="pill">Owner only</span>
             </div>
 
             <div class="stack">

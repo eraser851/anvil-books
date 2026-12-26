@@ -68,11 +68,11 @@
                             <tr>
                                 <td class="lead">{{ BankPages::shown($line->description) }}</td>
                                 <td data-label="Date"><time datetime="{{ $line->date }}">{{ Figures::short($line->date) }}</time></td>
-                                <td class="num" data-label="Amount">{{ Settling::plain($line->amountMinor) }}</td>
+                                <td class="num main-amount" data-label="Amount">{{ Settling::plain($line->amountMinor) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr class="total-row"><td class="full" colspan="2">Not matched yet</td><td class="num" data-label="Amount">{{ Settling::plain($statement->unmatchedTotal()) }}</td></tr></tfoot>
+                    <tfoot><tr class="total-row"><td class="full" colspan="2">Not matched yet</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($statement->unmatchedTotal()) }}</td></tr></tfoot>
                 </table>
             </section>
         @endif

@@ -46,6 +46,7 @@ class ErrorSummaryLinksTest extends TestCase
         $this->assertMatchesRegularExpression('~<li><a href="#field-email">[^<]+</a></li>~', $html);
         $this->assertMatchesRegularExpression('~<li><a href="#field-password">[^<]+</a></li>~', $html);
         $this->assertMatchesRegularExpression('~<input id="field-email"[^>]*aria-describedby="field-email-error"[^>]*aria-invalid="true"~', $html);
-        $this->assertStringContainsString('<p class="split-status">Setup · step 2 of', $html);
+        $this->assertStringContainsString('<p class="split-status">Setup</p>', $html);
+        $this->assertSame(1, substr_count(preg_replace('~<title>.*?</title>~s', '', $html), 'tep 2 of'), 'the page counts its step once');
     }
 }

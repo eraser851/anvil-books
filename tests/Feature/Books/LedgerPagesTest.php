@@ -367,7 +367,7 @@ class LedgerPagesTest extends TestCase
 
         $html = (string) $this->get(route('general.edit'))->assertOk()->getContent();
         $this->assertPageSays($html, "Books' start date", 'January 1, 2026, the opening entry (OB-0001)');
-        $this->assertStringNotContainsString('<span class="pill">Owner only</span>', $html, 'the time zone panel uses the dot chip');
+        $this->assertStringNotContainsString('Owner only', $html, 'the whole page is the owner\'s, so no badge says it');
     }
 
     public function test_home_shows_figures_once_entries_are_posted(): void

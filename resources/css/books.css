@@ -15,6 +15,10 @@
     margin-top: 12px;
   }
 
+  .app-shell .panel > p + .disclosure {
+    margin-top: 12px;
+  }
+
   .app-shell .form-actions + .help {
     margin-top: 10px;
   }

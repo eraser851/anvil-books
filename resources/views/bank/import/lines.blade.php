@@ -24,7 +24,7 @@
                 @endif
                 <td class="lead">{{ $words }}@if (($check = BankPages::checkBeside($line->checkNumber, $words)) !== null)<span class="m-sub">{{ $check }}</span>@endif</td>
                 <td data-label="Date"><time datetime="{{ $line->date }}">{{ Figures::short($line->date) }}</time></td>
-                <td class="num" data-label="Amount">{{ Settling::plain($line->amountMinor) }}<span class="m-dir">{{ BankPages::direction($account, $line->amountMinor) }}</span></td>
+                <td class="num main-amount" data-label="Amount">{{ Settling::plain($line->amountMinor) }}<span class="m-dir">{{ BankPages::direction($account, $line->amountMinor) }}</span></td>
             </tr>
         @endforeach
     </tbody>

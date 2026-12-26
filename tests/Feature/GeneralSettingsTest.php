@@ -128,7 +128,7 @@ class GeneralSettingsTest extends TestCase
         $this->assertSame('America/Chicago', $xpath->query('//select[@id="field-timezone"]//option[@selected]')->item(0)->getAttribute('value'));
         $this->assertSame('There it is now 11:00 PM on Tuesday, November 10, 2026.', trim(preg_replace('/\s+/', ' ', $xpath->query('//p[@class="now-line"]')->item(0)->textContent)));
         $this->assertStringContainsString('Entries already saved keep their dates.', $html);
-        $this->assertStringContainsString('Owner only', $html);
+        $this->assertStringNotContainsString('Owner only', $html, 'the whole page is the owner\'s, so no badge says it');
         $this->assertStrictMarkup($html, 'Settings > General');
     }
 

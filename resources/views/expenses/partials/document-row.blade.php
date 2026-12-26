@@ -19,5 +19,5 @@
     <td data-label="{{ $row['kind'] === Expense::KIND_VENDOR_REFUND ? 'Paid into' : 'Paid from' }}">{{ ExpenseWords::account($row['money_account']) }}</td>
     <td data-label="Account">@if ($row['account'] === null){{ $row['account_words'] }}@else<span class="code">{{ $row['account']->code }}</span> {{ $row['account']->name }}@endif</td>
     <td data-label="Receipt">@if ($row['receipts'] === 0)<span class="receipt-mark none">No receipt</span>@else<span class="receipt-mark">{{ BooksIcons::svg('clip') }}<span>{{ Figures::count($row['receipts'], 'receipt', 'receipts') }}</span></span>@endif</td>
-    <td class="num" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td>
+    <td class="num main-amount" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td>
 </tr>

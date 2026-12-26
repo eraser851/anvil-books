@@ -41,7 +41,7 @@
                             <tr>
                                 <td class="lead"><a href="{{ route('expenses.vendors.show', $row['contact']) }}">{{ $row['contact']->name }}</a>@if (! $row['contact']->is_vendor) <span class="chip">Not marked a vendor</span>@endif @if ($row['contact']->retired_at !== null) <span class="chip off">Retired</span>@endif</td>
                                 <td class="full" data-label="Default account">@if ($row['default_account'] === null)<span class="muted-cell">None</span>@else<span class="code">{{ $row['default_account']->code }}</span> {{ $row['default_account']->name }}@if ($row['default_account']->isRetired()) (retired)@endif @endif</td>
-                                <td class="num" data-label="Paid in {{ $year }}">{{ Settling::plain($row['paid_this_year']->minor()) }}</td>
+                                <td class="num main-amount" data-label="Paid in {{ $year }}">{{ Settling::plain($row['paid_this_year']->minor()) }}</td>
                                 <td class="num" data-label="Paid in {{ $year - 1 }}">{{ Settling::plain($row['paid_last_year']->minor()) }}</td>
                                 <td class="num" data-label="Payables owed">{{ Settling::plain($row['payables']->minor()) }}</td>
                             </tr>
