@@ -96,14 +96,15 @@ final class StatementWords
      *
      * A file taken during a day gives the balance of that moment: it is then our balance after an earlier line of the
      * day, and the day is "partway". That may be all there is to it, or a line may be here twice, so such a day is the
-     * first apart only when no other is, and it is never the last that agreed.
+     * first apart only when no other is, and it is never the last that agreed. When it is the first apart, the last
+     * that agreed is the last before it: a day that agrees later is not where to start looking.
      *
      * @return array{days: list<array{date: string, balance: int, bank: int, apart: int, partway: bool}>, agreed: string|null, parted: string|null}
      */
     public static function days(BankStatement $statement): array
     {
         $days = [];
-        $agreed = $parted = $partway = null;
+        $agreed = $parted = $partway = $beforePartway = null;
 
         foreach ($statement->days() as $day) {
             if ($day['bank'] === null || $day['apart'] === null) {
@@ -113,6 +114,10 @@ final class StatementWords
             $earlier = $day['apart'] !== 0 && array_filter($statement->lines, static fn (StatementLine $line): bool => $line->date === $day['date'] && $line->balance === $day['bank']) !== [];
             $days[] = ['date' => $day['date'], 'balance' => $day['balance'], 'bank' => $day['bank'], 'apart' => $day['apart'], 'partway' => $earlier];
 
+            if ($earlier && $partway === null) {
+                $beforePartway = $agreed;
+            }
+
             match (true) {
                 $earlier => $partway ??= $day['date'],
                 $day['apart'] !== 0 => $parted ??= $day['date'],
@@ -121,7 +126,7 @@ final class StatementWords
             };
         }
 
-        return ['days' => $days, 'agreed' => $agreed, 'parted' => $parted ?? $partway];
+        return ['days' => $days, 'agreed' => $parted === null && $partway !== null ? $beforePartway : $agreed, 'parted' => $parted ?? $partway];
     }
 
     /**

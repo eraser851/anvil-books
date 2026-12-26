@@ -129,6 +129,22 @@ class ReconcilePagesTest extends TestCase
         $this->assertMatchesRegularExpression('~<tr\s+class="first-off"\s*>\s*<td class="lead"><time datetime="2027-05-06">~', $html);
     }
 
+    public function test_a_balance_taken_during_a_day_never_turns_the_days_to_look_at_around(): void
+    {
+        $start = $this->bankOn('1010', '2027-04-30');
+        $file = static fn (array $rows): string => "Date,Description,Amount,Balance\n".implode('', array_map(static fn (array $row): string => sprintf("%s,%s,%s,%s\n", $row[0], $row[2], self::typedCents($row[1]), self::typedCents($row[3])), $rows));
+        // The first file was taken on the 3rd before that day's second line; the second agrees on the 6th.
+        $this->importThroughThePages('1010', $file([['2027-05-03', -1000, 'ONE', $start - 1000]]), 'first.csv');
+        $this->importThroughThePages('1010', $file([['2027-05-03', -500, 'ONE B', $start - 1500], ['2027-05-06', -2000, 'TWO', $start - 3500]]), 'second.csv');
+
+        $html = (string) $this->get($this->address(['end' => '2027-05-07', 'closing' => self::typedCents($start - 4000)]))->assertOk()->getContent();
+        $this->assertStrictMarkup($html, 'partway');
+        // The 3rd is the first day apart, and the 6th, which agrees, is after it: so no day agreed before it.
+        $this->assertPageSays($html, 'A difference of $5.00: what to look for', 'They are apart on May 3, 2027.', 'See the lines of May 1, 2027 to May 3, 2027');
+        $this->assertStringNotContainsString('They agree on', $html);
+        $this->assertMatchesRegularExpression('~<tr\s+class="first-off"\s*>\s*<td class="lead"><time datetime="2027-05-03">~', $html);
+    }
+
     public function test_a_statement_is_finished_once_after_its_question(): void
     {
         [$one, $two] = $this->bankLines([['2027-05-03', -4200, 'CHECK 1201'], ['2027-05-05', 1500, 'BRANCH DEPOSIT']]);
