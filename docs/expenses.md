@@ -158,7 +158,7 @@ Three things are in one and not in the other:
 
 May 2027 at Larkspur shows the last. The list's total is $4,366.10, without the $48.00 of fuel that was voided on July 2. The income statement for May still has the $48.00, in the $110.40 on 6030; July's shows 6030 at $48.00 below zero. The list says this under its total, and names the document. For the profit of a month, use the income statement.
 
-Home shows the list's total for this month and last month as money out.
+Home shows the list's total for this month and last month as money out. A card with something owed on it is under Home's To do, with Pay this card.
 
 ## Year totals
 

@@ -612,6 +612,7 @@ async function worker(w, sync, app) {
   // Sales on the replayed ledger: its customers, with no invoice, item or rate yet.
   await each(w, 'sales: customers', cells, at('/sales/customers'));
   await each(w, 'sales: customers, new customer with errors', cells, async (pg) => { await go(pg, '/sales/customers/new'); return submit(pg, 'Save', { name: '', terms_days: 'soon' }); });
+  await each(w, 'sales: a customer with nothing recorded', cells, async (pg) => go(pg, await firstHref(pg, '/sales/customers', 'main td.lead a')));
   await each(w, 'sales: items, none yet', cells, at('/sales/items'));
   await each(w, 'sales: items, new item', cells, at('/sales/items/new'));
   await each(w, 'sales: items, new item with errors', cells, async (pg) => { await go(pg, '/sales/items/new'); return submit(pg, 'Save', { name: '', unit_price: '1.2.3' }); });

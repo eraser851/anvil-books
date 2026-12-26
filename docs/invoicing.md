@@ -190,7 +190,7 @@ CN-0001 in the example: a part ($23.80, taxable) returned on INV-1047, tax at th
 - **Aging** (Sales › Receivables, on any date): each customer's open balances by days past due (current, 1 to 30, 31 to 60, 61 to 90, over 90), their credit as its own column, and the total, which equals accounts receivable on that date; the page says so, or names the difference. Download CSV gives it as a file.
 - **A customer's page** shows what they owe, how much of it is overdue, their credit and their oldest due date, with what can be done next.
 - **A statement** (from the customer's page): one customer and two dates, with the balance before, every invoice, payment, credit note, refund, write-off and void between them with the balance after each, and the balance at the end; a balance in brackets is credit the customer holds. It is made as a PDF when you ask, not stored, and says the day it was made.
-- **Home** says "Owed to you · Overdue · Credits" once invoicing is in use, and lists the five invoices most overdue.
+- **Home**, once invoicing is in use, says what is owed to you, how much of it is overdue and any credits taken off, puts the invoices overdue under To do, and lists the five most overdue.
 
 ## The stored PDF
 

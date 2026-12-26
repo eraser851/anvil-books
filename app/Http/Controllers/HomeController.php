@@ -8,6 +8,7 @@ use Anvil\Platform\Backup\KeyCopy;
 use App\Banking\AccountsAtTheBank;
 use App\Banking\UndepositedFunds;
 use App\Expenses\MoneyOut;
+use App\Http\Books\ToDo;
 use App\Invoicing\InvoicingSettings;
 use App\Invoicing\SalesHome;
 use App\Ledger\Balances;
@@ -33,15 +34,16 @@ use Illuminate\Support\Facades\Gate;
  * date the books are closed through), then the three first steps, each with
  * the button of its page when this person may use it.
  *
- * Once entries are posted, to someone who may see the books (home): the lock
- * date, the entries dated this month, the first bank account's balance, the
- * ledger check's last result, who owes the business and whom it owes, and
- * the latest entries. Every figure is read from the ledger's own services.
- * Once invoicing is in use, its sales panel too (mockups/books-0.7, home and
- * home-first): owed, overdue and credits, and the most overdue invoices.
- * With expenses (mockups/books-0.8, home): the money out this month and last,
- * and what the card is owed in place of the ledger check. With a bank start
- * (mockups/books-0.9, home): the bank's lines to match.
+ * Once entries are posted, to someone who may see the books: first what waits
+ * to be done (App\Http\Books\ToDo), then the figures in one row, then the
+ * lists. The owner approved that order on December 26, 2026, in place of the
+ * mockups' (books-0.6 to 0.9, home); what each part says is still theirs. The
+ * figures: the first bank account's balance, what is owed to the business and
+ * by it, and, with expenses, the money out this month and last. Under them,
+ * the lock date and the ledger check's last result. Then how far each bank
+ * account is reconciled, once one has a bank start, the most overdue invoices,
+ * once invoicing is in use, and the latest entries. Every figure is read from
+ * the services that work it out.
  *
  * The owner (and no one else) is reminded here about backups until they are
  * set up: no backup key yet, or a key file whose copy has not been confirmed
@@ -97,16 +99,14 @@ class HomeController extends Controller
     }
 
     /**
-     * What Home shows once entries are posted (mockups/books-0.6, home).
+     * What Home shows once entries are posted.
      *
      * @return array<string, mixed>
      */
     private function figures(?string $closedThrough): array
     {
         $today = Clock::date();
-        $monthStart = substr($today, 0, 8).'01';
         $lastChange = LockChange::query()->orderByDesc('id')->first();
-        $thisMonth = LedgerEntry::query()->whereBetween('entry_date', [$monthStart, $today])->orderBy('entry_date')->orderBy('id')->get(['id', 'number']);
         $bank = LedgerAccount::query()->where('subtype', 'bank')->whereNull('retired_at')->orderBy('code')->first();
         $balances = app(Balances::class)->asOf($today);
         $latest = LedgerEntry::query()->orderByDesc('id')->limit(3)->get();
@@ -116,12 +116,11 @@ class HomeController extends Controller
             $totals[$entry->id] = Money::ofMinor((int) $entry->lines()->where('amount_minor', '>', 0)->sum('amount_minor'));
         }
 
-        return [
+        $figures = [
             'today' => $today,
             'closedThrough' => $closedThrough,
             'lastChange' => $lastChange,
             'yearClosed' => $closedThrough !== null && $lastChange?->kind === LockChange::YEAR_CLOSE && app(FiscalYear::class)->isYearEnd($closedThrough) ? $lastChange->fiscal_year : null,
-            'thisMonth' => $thisMonth,
             'bank' => $bank,
             'bankBalance' => $bank === null ? null : ($balances[$bank->id] ?? Money::zero()),
             'check' => app(LedgerCheckRecord::class)->last(),
@@ -129,12 +128,14 @@ class HomeController extends Controller
             'latest' => $latest,
             'totals' => $totals,
         ] + $this->sales($today) + $this->moneyOut($today) + $this->bank();
+
+        return $figures + ['toDo' => ToDo::lines($figures)];
     }
 
     /**
-     * Home's sales panel (mockups/books-0.7: home, home-first), once invoicing
+     * Home's sales figures (mockups/books-0.7: home, home-first), once invoicing
      * is in use (a start date set, or an invoice carried in): owed to you,
-     * overdue and credits on one line, and the five most overdue invoices
+     * overdue and credits, and the five most overdue invoices
      * (App\Invoicing\SalesHome); before the first issued invoice, "No
      * invoices yet". Only ever drawn for someone who may view the books.
      *
@@ -151,25 +152,24 @@ class HomeController extends Controller
     }
 
     /**
-     * Money out this month and last, once a document is recorded, and the card
-     * for the fourth tile (mockups/books-0.8, BM127; App\Expenses\MoneyOut):
-     * only when there is exactly one, since with more no one of them is the
-     * business's card. The ledger check has the tile otherwise, and keeps one of
-     * its own beside the card while it has found a problem.
+     * Money out this month and last, once a document is recorded, and every
+     * card with what it is owed (App\Expenses\MoneyOut). A check of the ledger
+     * that passed, or was never run, is said only without exactly one card
+     * (mockups/books-0.8, BM127); one that found a problem is always "to do".
      *
-     * @return array{moneyOut: array<string, mixed>|null, card: array{account: LedgerAccount, owed: Money}|null}
+     * @return array{moneyOut: array<string, mixed>|null, cards: list<array{account: LedgerAccount, owed: Money}>, showCheck: bool}
      */
     private function moneyOut(string $today): array
     {
         $out = app(MoneyOut::class)->on($today);
 
-        return ['moneyOut' => Expense::query()->exists() ? $out : null, 'card' => count($out['cards']) === 1 ? $out['cards'][0] : null];
+        return ['moneyOut' => Expense::query()->exists() ? $out : null, 'cards' => $out['cards'], 'showCheck' => count($out['cards']) !== 1];
     }
 
     /**
-     * The bank's panel, once an account has a bank start (mockups/books-0.9: home, home-undeposited): the lines to match
-     * and how far each account is reconciled; and the payments that have waited too long to be paid in, whether or not
-     * the bank's lines are kept here.
+     * What Home says of the bank, once an account has a bank start (mockups/books-0.9: home, home-undeposited): the lines
+     * to match and how far each account is reconciled; and the payments that have waited too long to be paid in, whether
+     * or not the bank's lines are kept here.
      *
      * @return array{bankPanel: array{to_match: int, accounts: list<array<string, mixed>>}|null, waitingLong: list<array<string, mixed>>}
      */

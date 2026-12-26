@@ -3,7 +3,7 @@
 {{--
     A customer's own page (CustomersController@show; mockups/books-0.7: customer,
     customer-credit). Its figures today, what can be done for it, and its documents, each
-    row linking to its page.
+    row linking to its page. A list with nothing in it is not shown.
       contact      the customer (App\Models\Contact)
       page         App\Invoicing\CustomerPage::on() today, without the rows' actions
       open         this page's share of the open invoices, the oldest due first
@@ -28,6 +28,12 @@
     $why = static fn (array $refusals): string => implode(' ', array_map(static fn ($refusal): string => $refusal->sentence, $refusals));
     $canSell = auth()->user()?->can('manage-sales') ?? false;
     $credit = $page['credit_minor'];
+    $refused = array_values(array_filter([
+        $actions['new_invoice']['allowed'] ? null : 'New invoice is not available: '.$why($actions['new_invoice']['refusals']),
+        $actions['record_payment']['allowed'] ? null : 'Record a payment is not available: '.$why($actions['record_payment']['refusals']),
+    ]));
+    // Nothing recorded at all: one line says so, with why one of the page's buttons is missing, if one is.
+    $new = $page['invoices'] === [] && $page['payments'] === [] && $page['credit_notes'] === [] && $page['refunds'] === [] && $credit === 0;
 @endphp
 
 @section('title', $name)
@@ -74,7 +80,11 @@
             <p class="lock-line">{{ Icon::svg('info') }}<span><strong>Tax-exempt.</strong>@if (trim((string) $page['customer']['tax_exempt_note']) !== '') {{ rtrim(trim((string) $page['customer']['tax_exempt_note']), '.') }}.@endif No sales tax is charged, and this note is printed on every invoice.</span></p>
         @endif
 
-        @if ($canSell)
+        @if ($new)
+            <p class="lock-line">{{ Icon::svg('info') }}<span>No invoice, payment, credit note or refund is recorded for {{ $name }} up to <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.@if ($canSell) {{ implode(' ', $refused) }}@endif</span></p>
+        @endif
+
+        @if ($canSell && ! $new)
             @php
                 $groups = [[
                     'buttons' => array_values(array_filter([
@@ -93,11 +103,6 @@
                         ? $name.' holds '.Figures::money(Money::ofMinor($credit)).' of credit: money paid in and not yet used. It pays an open invoice when you apply it, or goes back by a refund.'
                         : 'Credit is money a customer paid in and has not used. It pays an open invoice when you apply it, or goes back by a refund.',
                 ]];
-                $refused = array_values(array_filter([
-                    $actions['new_invoice']['allowed'] ? null : 'New invoice is not available: '.$why($actions['new_invoice']['refusals']),
-                    $actions['record_payment']['allowed'] ? null : 'Record a payment is not available: '.$why($actions['record_payment']['refusals']),
-                ]));
-
                 if ($refused !== []) {
                     $groups[] = ['buttons' => [], 'off' => $refused, 'text' => 'Invoicing and payments for '.$name.'.'];
                 }
@@ -127,11 +132,9 @@
             </section>
         @endif
 
-        <section class="panel" aria-labelledby="cu-open">
-            <div class="panel-heading"><div><h2 id="cu-open">Open invoices</h2></div></div>
-            @if ($openCount === 0)
-                <p>Nothing is open on {{ $name }}'s invoices on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
-            @else
+        @if ($openCount > 0)
+            <section class="panel" aria-labelledby="cu-open">
+                <div class="panel-heading"><div><h2 id="cu-open">Open invoices</h2></div></div>
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">{{ $name }}'s open invoices, the oldest due first</caption>
                     <thead><tr><th scope="col">Number</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col" class="num">Days past due</th><th scope="col" class="num">Total</th><th scope="col" class="num">Open</th><th scope="col">Status</th></tr></thead>
@@ -165,14 +168,12 @@
                     </nav>
                 @endif
                 <p class="sign-rule">An invoice is overdue from the day after its due date; days past due are 0 until then. "Owed" above is what is open on these invoices, before any credit.</p>
-            @endif
-        </section>
+            </section>
+        @endif
 
-        <section class="panel" aria-labelledby="cu-inv">
-            <div class="panel-heading"><div><h2 id="cu-inv">Recent invoices</h2></div>@if ($invoiceCount > 0)<a class="button secondary small" href="{{ route('sales', ['customer' => $contact->id]) }}">All {{ Figures::count($invoiceCount, 'invoice', 'invoices') }}</a>@endif</div>
-            @if ($page['invoices'] === [])
-                <p>No invoices yet.</p>
-            @else
+        @if ($page['invoices'] !== [])
+            <section class="panel" aria-labelledby="cu-inv">
+                <div class="panel-heading"><div><h2 id="cu-inv">Recent invoices</h2></div><a class="button secondary small" href="{{ route('sales', ['customer' => $contact->id]) }}">All {{ Figures::count($invoiceCount, 'invoice', 'invoices') }}</a></div>
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">{{ $name }}'s invoices, the newest first</caption>
                     <thead><tr><th scope="col">Number</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col" class="num">Total</th><th scope="col" class="num">Open</th><th scope="col">Status</th></tr></thead>
@@ -192,14 +193,12 @@
                 @if ($invoiceCount > count($page['invoices']))
                     <p class="card-foot muted small">The latest {{ $listLimit }} of {{ $invoiceCount }}, the newest first. <a href="{{ route('sales', ['customer' => $contact->id]) }}">Every invoice of {{ $name }}</a></p>
                 @endif
-            @endif
-        </section>
+            </section>
+        @endif
 
-        <section class="panel" aria-labelledby="cu-pay">
-            <div class="panel-heading"><div><h2 id="cu-pay">Payments received</h2></div></div>
-            @if ($page['payments'] === [])
-                <p>No payments.</p>
-            @else
+        @if ($page['payments'] !== [])
+            <section class="panel" aria-labelledby="cu-pay">
+                <div class="panel-heading"><div><h2 id="cu-pay">Payments received</h2></div></div>
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">{{ $name }}'s payments, the newest first</caption>
                     <thead><tr><th scope="col">Payment</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col" class="num">Amount</th></tr></thead>
@@ -217,14 +216,12 @@
                 @if (count($page['payments']) === $listLimit)
                     <p class="card-foot muted small">The latest {{ $listLimit }}, the newest first. The statement lists every one between two dates.</p>
                 @endif
-            @endif
-        </section>
+            </section>
+        @endif
 
-        <section class="panel" aria-labelledby="cu-cn">
-            <div class="panel-heading"><div><h2 id="cu-cn">Credit notes</h2></div></div>
-            @if ($page['credit_notes'] === [])
-                <p>No credit notes.</p>
-            @else
+        @if ($page['credit_notes'] !== [])
+            <section class="panel" aria-labelledby="cu-cn">
+                <div class="panel-heading"><div><h2 id="cu-cn">Credit notes</h2></div></div>
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">{{ $name }}'s credit notes, the newest first</caption>
                     <thead><tr><th scope="col">Number</th><th scope="col">Date</th><th scope="col">Invoice</th><th scope="col" class="num">Amount</th></tr></thead>
@@ -242,14 +239,12 @@
                 @if (count($page['credit_notes']) === $listLimit)
                     <p class="card-foot muted small">The latest {{ $listLimit }}, the newest first. The statement lists every one between two dates.</p>
                 @endif
-            @endif
-        </section>
+            </section>
+        @endif
 
-        <section class="panel" aria-labelledby="cu-rf">
-            <div class="panel-heading"><div><h2 id="cu-rf">Refunds</h2></div></div>
-            @if ($page['refunds'] === [])
-                <p>No refunds.</p>
-            @else
+        @if ($page['refunds'] !== [])
+            <section class="panel" aria-labelledby="cu-rf">
+                <div class="panel-heading"><div><h2 id="cu-rf">Refunds</h2></div></div>
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">{{ $name }}'s refunds, the newest first</caption>
                     <thead><tr><th scope="col">Refund</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col" class="num">Amount</th></tr></thead>
@@ -267,8 +262,8 @@
                 @if (count($page['refunds']) === $listLimit)
                     <p class="card-foot muted small">The latest {{ $listLimit }}, the newest first. The statement lists every one between two dates.</p>
                 @endif
-            @endif
-        </section>
+            </section>
+        @endif
 
         @php($canEdit = $canSell && (auth()->user()?->can('manage-contacts') ?? false))
         <p class="card-foot muted small">{{ $name }}'s address, email and phone are on <a href="{{ route('contacts.show', $contact) }}">the contact's page</a>@if ($canEdit); its terms and tax exemption on <a href="{{ route('sales.customers.edit', $contact) }}">its customer form</a>@endif.</p>

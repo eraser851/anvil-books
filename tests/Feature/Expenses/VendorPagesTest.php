@@ -131,10 +131,10 @@ class VendorPagesTest extends TestCase
 
         // BM127, home.
         $html = $this->read(route('home'));
-        $this->assertPageSays($html, 'Money out this month $'.self::plainCents($expected['money_out']['2027-07']).' Last month $'.self::plainCents($expected['money_out']['2027-06']).' 2010 Credit card owed $125.00', 'Credit card $125.00Owed on 2010 Credit card. Pay this card', 'Owed to you $1,113.36', '1010 Checking', 'Transfers and journal entries are not money out.');
+        $this->assertPageSays($html, 'Money out this month $'.self::plainCents($expected['money_out']['2027-07']).'Last month $'.self::plainCents($expected['money_out']['2027-06']), '2010 Credit card owed $125.00 Pay this card, 2010 Credit card', 'Owed to you $1,113.36', 'Account 1010', 'Transfers and journal entries are not money out.');
         $this->assertSame(12500, $expected['card_balance_by_day']['2010']['2027-07-31']);
         $this->assertStringNotContainsString('Ledger check', $html);
-        $this->assertStringContainsString('href="'.route('expenses.transfers.create', ['card' => $this->accountId('2010')]).'">Pay this card</a>', $html);
+        $this->assertStringContainsString('href="'.route('expenses.transfers.create', ['card' => $this->accountId('2010')]).'">Pay this card<', $html);
 
         // The list's CSV: byte for byte what the fixture expects, and the address the page gives.
         $file = new CsvWriter(ExpenseList::CSV_HEADER);
@@ -374,39 +374,40 @@ class VendorPagesTest extends TestCase
         $this->assertSame($this->accountId('5010'), $this->vendor('Birch Lane Felts')->default_account_id);
     }
 
-    public function test_homes_fourth_tile_is_the_card_only_when_there_is_exactly_one(): void
+    public function test_home_says_what_each_card_is_owed_and_the_ledger_check_as_the_cards_leave_it_room(): void
     {
         $this->startExpenseBooks();
         $card = LedgerAccount::query()->findOrFail($this->accountId('2010'));
         $owed = $this->read(route('home'));
-        $this->assertPageSays($owed, 'Owed on 2010 Credit card.');
+        $this->assertPageSays($owed, '2010 Credit card owed $', 'Pay this card, 2010 Credit card');
         $this->assertStringNotContainsString('Ledger check', $owed);
         $this->assertStringNotContainsString('Money out this month', $owed);
         $this->recordExpense($this->expenseForm(['amount_minor' => 5000]), 'something');
-        $this->assertPageSays($this->read(route('home')), 'Money out this month $50.00 Last month $0.00 2010 Credit card owed');
+        $this->assertPageSays($this->read(route('home')), 'Money out this month $50.00Last month $0.00', '2010 Credit card owed $');
 
         // Paid over what was owed, there is nothing to pay.
         $this->recordTransfer($this->transferForm(['amount_minor' => 90000000]), 'too much');
         $over = $this->read(route('home'));
-        $this->assertPageSays($over, 'The card owes you, on 2010 Credit card.');
+        $this->assertPageSays($over, ' owed to you on 2010 Credit card');
+        $this->assertStringContainsString('href="'.route('accounts.card', $card).'"', $over);
         $this->assertStringNotContainsString('Pay this card', $over);
 
         // A check that found a problem is never hidden by the card.
         $checked = static fn (bool $passed) => History::record(Action::LEDGER_CHECKED, Action::SUBJECT_LEDGER, null, null, ['passed' => $passed, 'entries' => 3, 'lines' => 6, 'debits' => 1, 'credits' => 1, 'faults' => []]);
         $checked(false);
-        $this->assertPageSays($this->read(route('home')), 'Ledger check Found a problem', 'on 2010 Credit card.');
+        $this->assertPageSays($this->read(route('home')), 'The ledger check found a problem', 'when 3 entries were checked.', 'See the check of the ledger', 'on 2010 Credit card');
         $checked(true);
-        $this->assertStringNotContainsString('Ledger check', $this->read(route('home')));
+        $this->assertStringNotContainsString('edger check', $this->read(route('home')));
 
-        // Two cards: neither is "the card", so the tile is the ledger check's, and the line names both.
+        // Two cards: neither is "the card", so the ledger check is said, and each card is named.
         $second = app(ChartOfAccounts::class)->create(['code' => '2020', 'name' => 'Store card', 'type' => 'liability', 'subtype' => 'credit_card']);
         $two = $this->read(route('home'));
-        $this->assertPageSays($two, 'Ledger check Passed', '2010 Credit card owed', '2020 Store card owed $0.00');
-        $this->assertStringNotContainsString('on <a href="'.route('accounts.card', $card), $two);
+        $this->assertPageSays($two, 'Ledger check passed', ' owed to you on 2010 Credit card', 'Nothing owed on 2020 Store card');
+        $this->assertTrue(mb_check_encoding($two, 'UTF-8'));
         app(ChartOfAccounts::class)->retire($second);
         $this->assertStringNotContainsString('Ledger check', $this->read(route('home')));
         // None.
         DB::table('ledger_accounts')->where('subtype', 'credit_card')->update(['subtype' => 'other_current_liability']);
-        $this->assertPageSays($this->read(route('home')), 'Ledger check Passed');
+        $this->assertPageSays($this->read(route('home')), 'Ledger check passed');
     }
 }

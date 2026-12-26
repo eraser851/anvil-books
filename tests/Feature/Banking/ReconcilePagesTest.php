@@ -257,7 +257,9 @@ class ReconcilePagesTest extends TestCase
         $checking = $this->accountId('1010');
         [$waiting] = $this->bankLines([['2027-05-03', -4200, 'CHECK 1201']]);
         $home = (string) $this->get('/')->assertOk()->getContent();
-        $this->assertPageSays($home, '1 bank line to match', '1010 Checking Not reconciled yet');
+        $this->assertPageSays($home, 'To do 1 bank line to match 1010 Checking Match the bank lines', 'Bank accounts reconciled through', '1010 Checking Not reconciled yet');
+        $this->assertStringContainsString('href="'.route('bank.account', $checking).'">Match<', $home);
+        $this->assertStringNotContainsString('Every bank line is matched', $home);
         $this->assertStringNotContainsString('has not been paid in', $home);
         $close = fn (): array => $this->tableRows((string) $this->get(route('close'))->assertOk()->getContent(), 'Bank and card accounts, and how far each is reconciled');
         $this->travelTo('2027-06-02 12:00:00');
@@ -266,7 +268,9 @@ class ReconcilePagesTest extends TestCase
         $this->explained($waiting);
         $statement = $this->finishStatement('1010', '2027-05-31');
         $this->assertSame([['1010 Checking', 'May 31, 2027', 'Reconciled']], $close());
-        $this->assertPageSays((string) $this->get('/')->getContent(), 'Every bank line is matched', '1010 Checking Reconciled through May 31, 2027');
+        $home = (string) $this->get('/')->getContent();
+        $this->assertPageSays($home, 'Bank accounts reconciled through', '1010 Checking May 31, 2027 Every bank line is matched.');
+        $this->assertStringNotContainsString('to match', $home);
         $this->moneyLine('2027-06-01', -9900);
 
         foreach ([route('reports.ledger', ['account' => $checking]), route('accounts.edit', $checking)] as $url) {
@@ -295,11 +299,12 @@ class ReconcilePagesTest extends TestCase
         $this->payment(33000, '2027-05-03');
         $this->payment(21856, '2027-05-04');
 
-        foreach ([['2027-05-17', null], ['2027-05-18', '$330.00 has not been paid in. 1 payment is in Undeposited funds for 15 days, since May 3, 2027. See it'], ['2027-05-20', '$548.56 has not been paid in. 2 payments are in Undeposited funds, the oldest for 17 days, since May 3, 2027. See them']] as [$today, $says]) {
+        foreach ([['2027-05-17', null], ['2027-05-18', '$330.00 has not been paid in 1 payment is in Undeposited funds for 15 days, since May 3, 2027. See it, not paid in yet'], ['2027-05-20', '$548.56 has not been paid in 2 payments are in Undeposited funds, the oldest for 17 days, since May 3, 2027. See them, not paid in yet']] as [$today, $says]) {
             $this->travelTo("{$today} 12:00:00");
             $home = (string) $this->get('/')->assertOk()->getContent();
             $this->assertStrictMarkup($home, $today);
             $says === null ? $this->assertStringNotContainsString('has not been paid in', $home) : $this->assertPageSays($home, $says);
+            $this->assertSame($says !== null, str_contains($home, 'href="'.route('bank.undeposited').'"'));
         }
 
         $this->deposit($this->depositForm([1, 2]));

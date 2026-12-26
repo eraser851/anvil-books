@@ -376,8 +376,17 @@ class LedgerPagesTest extends TestCase
         $this->on('2027-01-31');
         $html = (string) $this->get(route('home'))->assertOk()->getContent();
         $this->assertStrictMarkup($html, 'home');
-        $this->assertPageSays($html, 'Where the books stand on January 31, 2027.', 'December 31, 2026', 'Entries dated January 2027', '$4,702.43', 'Owed to you', 'Total, 1200 Accounts receivable', '$2,119.80', 'You owe', '$522.70', 'Latest entries', 'J-0111');
+        $this->assertPageSays($html, 'Where the books stand on January 31, 2027.', 'Closed through December 31, 2026', 'Checking $4,702.43Account 1010', 'Owed to you $2,119.80', 'You owe $522.70', 'Latest entries', 'J-0111');
         $this->assertStringNotContainsString('Start your books', $html);
+        $this->assertStringNotContainsString('Entries dated', $html, 'a count of entries gives nothing to act on');
+
+        // Each figure leads to who: two places, not one report for both.
+        $owes = route('reports.by-contact').'#bc-rec';
+        $this->assertStringContainsString('href="'.$owes.'">Who owes you</a>', $html);
+        $this->assertStringContainsString('href="'.route('expenses.vendors').'">What each vendor is owed</a>', $html);
+        $this->assertPageSays((string) $this->get($owes)->assertOk()->assertSee('id="bc-rec"', false)->getContent(), 'Total, 1200 Accounts receivable 2,119.80');
+        $owed = array_map(static fn (array $row): int => (int) str_replace([',', '.'], '', $row[4]), $this->tableRows((string) $this->get(route('expenses.vendors'))->assertOk()->getContent(), 'and payables owed'));
+        $this->assertSame(52270, array_sum($owed), 'what each vendor is owed adds up to the figure');
     }
 
     public function test_a_reversal_through_the_service_shows_on_the_journal_list(): void

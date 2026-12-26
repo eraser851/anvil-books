@@ -117,7 +117,7 @@ class SalesReadingPagesTest extends TestCase
         $this->assertSame(array_column($service['invoices'], 'number'), array_map(static fn (array $row): string => explode(' ', $row[0])[0], $this->tableRows($html, 'invoices, the newest first')));
         $this->assertSame(array_map(static fn (array $payment): string => $payment['label'], $service['payments']), array_map(static fn (array $row): string => preg_replace('/ (Kept as credit|Void)$/', '', $row[0]), $this->tableRows($html, 'payments, the newest first')));
         if ($service['credit_notes'] === []) {
-            $this->assertPageSays($html, 'No credit notes.');
+            $this->assertStringNotContainsString('id="cu-cn"', $html);
         } else {
             $this->assertSame(array_column($service['credit_notes'], 'number'), array_map(static fn (array $row): string => explode(' ', $row[0])[0], $this->tableRows($html, 'credit notes, the newest first')));
         }
@@ -141,7 +141,17 @@ class SalesReadingPagesTest extends TestCase
         $html = (string) $this->get(route('sales.customer', $westbrook))->assertOk()->getContent();
         $this->assertPageSays($html, 'Owed $0.00', 'Nothing open', 'Apply credit and Refund credit are not available: Westbrook Community Choir holds no credit on April 30, 2027.', 'Not available now');
         $this->assertStringNotContainsString('$0.01 is', $html, 'no sentence about an amount nobody asked for');
-        $this->assertPageSays($html, 'Nothing is open on Westbrook Community Choir\'s invoices on April 30, 2027.', 'Refund 1 Mar 24, 2027 check 1302');
+        $this->assertPageSays($html, 'Refund 1 Mar 24, 2027 check 1302');
+
+        // A list with nothing in it is not shown, heading and all; the page's buttons still start one.
+        $this->assertSame([[], []], [$page['open_invoices'], $page['credit_notes']]);
+        $this->assertSame(['cu-next', 'cu-inv', 'cu-pay', 'cu-rf'], self::panels($html));
+        $this->assertStringNotContainsString('Open invoices', $html);
+        $this->assertStringNotContainsString('Credit notes', $html);
+
+        foreach ([route('sales.drafts.create', ['customer' => $westbrook]), route('sales.payments.create', ['customer' => $westbrook]), route('sales.statement', ['customer' => $westbrook])] as $href) {
+            $this->assertStringContainsString('href="'.e($href).'"', $html);
+        }
 
         // The paging of the open invoices reads only a number, and a page past the last is the last.
         $this->get(route('sales.customer', ['contact' => $hollis, 'open' => 'x']))->assertOk();
@@ -158,6 +168,45 @@ class SalesReadingPagesTest extends TestCase
         $this->assertStringNotContainsString('id="cu-next"', $html);
         $this->assertStringNotContainsString(e(route('sales.drafts.create', ['customer' => $hollis])), $html);
         $this->assertStringContainsString(e(route('sales.statement', ['customer' => $hollis])), $html);
+    }
+
+    /** @return list<string> the ids of the customer page's panels, in order */
+    private static function panels(string $html): array
+    {
+        preg_match_all('~<section class="panel" aria-labelledby="([^"]+)"~', $html, $matches);
+
+        return $matches[1];
+    }
+
+    public function test_a_customer_with_nothing_recorded_gets_one_line_and_the_actions(): void
+    {
+        $this->setUpLarkspurInvoicing();
+        $this->travelTo(CarbonImmutable::parse('2027-04-30 12:00:00', 'UTC'));
+        $new = app(Contacts::class)->create(['name' => 'Alder Street School', 'is_customer' => true]);
+        $line = 'No invoice, payment, credit note or refund is recorded for Alder Street School up to April 30, 2027.';
+        $html = (string) $this->get(route('sales.customer', $new))->assertOk()->getContent();
+        $this->assertStrictMarkup($html, 'a new customer');
+        $this->assertPageSays($html, $line, 'Owed $0.00', 'Nothing open');
+        $this->assertSame([], self::panels($html));
+
+        foreach ([route('sales.drafts.create', ['customer' => $new->id]), route('sales.payments.create', ['customer' => $new->id]), route('sales.statement', ['customer' => $new->id]), route('sales.customers.edit', $new)] as $href) {
+            $this->assertStringContainsString('href="'.e($href).'"', $html);
+        }
+
+        $this->assertLinksResolve($html, 'a new customer');
+
+        // With an invoice alone: its two lists and what can be done with credit, nothing else, and the line is gone.
+        app(CarriedIn::class)->invoice(['contact_id' => $new->id, 'old_number' => 'OLD-1', 'issue_date' => '2026-12-31', 'due_date' => '2027-01-30', 'amount_minor' => 1000]);
+        $html = (string) $this->get(route('sales.customer', $new))->assertOk()->getContent();
+        $this->assertSame(['cu-next', 'cu-open', 'cu-inv'], self::panels($html));
+        $this->assertStringNotContainsString('No invoice, payment, credit note or refund', $html);
+
+        // Retired with nothing recorded: why nothing can be started is still said.
+        $retired = app(Contacts::class)->create(['name' => 'Elm Row Theater', 'is_customer' => true]);
+        app(Contacts::class)->retire($retired->id);
+        $html = (string) $this->get(route('sales.customer', $retired))->assertOk()->getContent();
+        $this->assertPageSays($html, 'Retired.', 'is recorded for Elm Row Theater up to April 30, 2027. New invoice is not available: ');
+        $this->assertSame([], self::panels($html));
     }
 
     public function test_a_customer_with_many_invoices_costs_no_query_per_invoice_and_its_open_ones_are_paged(): void
@@ -397,7 +446,15 @@ class SalesReadingPagesTest extends TestCase
         $home = app(SalesHome::class)->on('2027-04-30');
         $html = (string) $this->get(route('home'))->assertOk()->getContent();
         $this->assertStrictMarkup($html, 'home');
-        $this->assertPageSays($html, 'Owed to you '.self::money($home['owed_minor']).' Overdue '.self::money($home['overdue_minor']).' Credits '.self::money($home['credits_minor']));
+        $this->assertPageSays($html, 'Owed to you '.self::money($home['owed_minor']), self::money($home['overdue_minor']).' overdue', 'After '.self::money($home['credits_minor']).' of credits', "To do {$home['overdue_count']} invoices overdue, ".self::money($home['overdue_minor']).' See them, overdue');
+        $this->assertStringContainsString('href="'.route('sales.receivables').'">Who owes you</a>', $html);
+        $this->assertStringContainsString('href="'.route('expenses.vendors').'">What each vendor is owed</a>', $html);
+
+        // The line leads to those invoices: as many, and as much.
+        $list = (string) $this->get(route('sales', ['status' => 'overdue']))->assertOk()->getContent();
+        $rows = $this->tableRows($list, 'Invoices, newest first');
+        $this->assertCount($home['overdue_count'], $rows);
+        $this->assertSame($home['overdue_minor'], array_sum(array_map(static fn (array $row): int => (int) str_replace([',', '.'], '', $row[5]), $rows)));
         $this->assertSame(self::invoicingExpected()['aging']['2027-04-30']['totals']['total'], $home['owed_minor']);
 
         $rows = $this->tableRows($html, 'most overdue on April 30, 2027');

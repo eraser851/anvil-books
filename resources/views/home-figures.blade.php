@@ -1,22 +1,22 @@
 @extends('anvil-ui::layouts.app')
 
 {{--
-    Home once entries are posted (HomeController; mockups/books-0.6, home).
+    Home once entries are posted (HomeController): what waits to be done, then the figures, then the lists.
       today          today's date
+      toDo           App\Http\Books\ToDo::lines(): what waits, each line with its one link
       closedThrough  the lock date, or null
       lastChange     the newest App\Models\LockChange, or null
       yearClosed     the year the lock date closed, when its last change was that year's close
-      thisMonth      the entries dated this month (id, number)
       bank           the first bank account, or null; bankBalance its balance today
-      check          LedgerCheckRecord::last(), or null
+      check          LedgerCheckRecord::last(), or null; showCheck whether a passed or missing one is said
       byContact      App\Ledger\Reports\ByContactReport today
       latest         the three entries posted last; totals their debits by id
       backupReminder for the owner, while backups need something
       sales          App\Invoicing\SalesHome::on(today) once invoicing is in use, or null
       issued         whether any invoice has been issued (carried-in ones aside)
-      bankPanel, waitingLong  for bank.partials.home
+      bankPanel      for bank.partials.home
       moneyOut       App\Expenses\MoneyOut::on(today) once an expense is recorded, or null
-      card           the business's one card account and what it is owed, or null when it has none or several
+      cards          every card account and what it is owed (MoneyOut's)
 --}}
 
 @use('Anvil\Core\Clock')
@@ -29,8 +29,7 @@
 
 @php
     $changedOn = $lastChange === null ? null : Clock::local($lastChange->changed_at)->format('Y-m-d');
-    // The card has the fourth tile, in place of the ledger check; a problem the check found is still shown.
-    $showCheck = $card === null || ($check !== null && ! $check['passed']);
+    $owedToYou = $sales === null ? $byContact->receivables['total'] : Money::ofMinor($sales['owed_minor']);
     $checkedOn = $check === null ? null : Clock::local($check['at'])->format('Y-m-d');
 @endphp
 
@@ -63,43 +62,56 @@
         @enderror
         @include('anvil-platform::partials.backup-reminder', ['reminder' => $backupReminder])
 
-        @if ($sales !== null)
-            <p class="lock-line money-line"><span>Owed to you <strong>{{ Figures::money(Money::ofMinor($sales['owed_minor'])) }}</strong></span> <span>Overdue <strong>{{ Figures::money(Money::ofMinor($sales['overdue_minor'])) }}</strong></span> <span>Credits <strong>{{ Figures::money(Money::ofMinor($sales['credits_minor'])) }}</strong></span></p>
+        @if ($toDo === [])
+            <section aria-labelledby="home-todo">
+                <h2 class="visually-hidden" id="home-todo">To do</h2>
+                <p class="lock-line">{{ Icon::svg('check') }}<span>{{ $backupReminder === null ? 'Nothing needs doing now.' : 'Nothing else needs doing now.' }}</span></p>
+            </section>
+        @else
+            <section class="panel" aria-labelledby="home-todo">
+                <div class="panel-heading"><div><h2 id="home-todo">To do</h2></div></div>
+                <ul class="todo-list" role="list">
+                    @foreach ($toDo as $line)
+                        <li><span class="todo-text"><strong>{{ $line['what'] }}</strong>@if ($line['more'] !== null) <span>{{ $line['more'] }}</span>@endif</span> <a class="button secondary small" href="{{ $line['href'] }}">{{ $line['link'] }}<span class="visually-hidden">{{ $line['about'] }}</span></a></li>
+                    @endforeach
+                </ul>
+            </section>
         @endif
 
-        @if ($moneyOut !== null)
-            <p class="lock-line money-line"><span>Money out this month <strong>{{ Figures::money($moneyOut['this_month']['total']) }}</strong></span> <span>Last month <strong>{{ Figures::money($moneyOut['last_month']['total']) }}</strong></span>@foreach ($moneyOut['cards'] as $owedOn) <span>{{ ExpenseWords::account($owedOn['account']) }} owed <strong>{{ Figures::money($owedOn['owed']) }}</strong></span>@endforeach</p>
-        @endif
-
-        <div class="stat-strip" role="list">
-            <div role="listitem"><p>{{ Icon::svg('lock', 'stat-icon') }}Closed through</p>
-                @if ($closedThrough === null)
-                    <strong class="word">Nothing closed yet</strong><span class="stat-note">You close the books at a month end</span>
-                @else
-                    <strong class="word"><time datetime="{{ $closedThrough }}">{{ Figures::words($closedThrough) }}</time></strong><span class="stat-note">@if ($yearClosed !== null)Year {{ $yearClosed }} closed @else Since @endif<time datetime="{{ $changedOn }}">{{ Figures::short((string) $changedOn) }}</time></span>
-                @endif
-            </div>
-            <div role="listitem"><p>{{ Icon::svg('journal', 'stat-icon') }}Entries dated {{ Dates::parse($today)->format('F Y') }}</p><strong>{{ $thisMonth->count() }}</strong><span class="stat-note">
-                @if ($thisMonth->isEmpty()) None yet this month
-                @elseif ($thisMonth->count() <= 3)@foreach ($thisMonth as $entry)<a class="entry-no" href="{{ route('journal.entry', $entry->id) }}">{{ $entry->number }}</a>{{ $loop->remaining > 1 ? ', ' : ($loop->remaining === 1 ? ' and ' : '') }}@endforeach
-                @else<a class="entry-no" href="{{ route('journal.entry', $thisMonth->first()->id) }}">{{ $thisMonth->first()->number }}</a> to <a class="entry-no" href="{{ route('journal.entry', $thisMonth->last()->id) }}">{{ $thisMonth->last()->number }}</a>@endif
-            </span></div>
+        <div class="stat-strip home-figures" role="list">
             @if ($bank !== null)
-                <div role="listitem"><p>{{ Icon::svg('accounts', 'stat-icon') }}{{ $bank->name }}</p><strong>{{ Figures::money($bankBalance) }}</strong><span class="stat-note">Account {{ $bank->code }}</span></div>
+                <div role="listitem"><p>{{ BooksIcons::svg('bank', 'stat-icon') }}{{ $bank->name }}</p><strong>{{ Figures::money($bankBalance) }}</strong><span class="stat-note">Account {{ $bank->code }}</span></div>
             @endif
-            @if ($card !== null)
-                <div role="listitem"><p>{{ BooksIcons::svg('expenses', 'stat-icon') }}{{ $card['account']->name }}</p><strong>{{ Figures::money($card['owed']) }}</strong><span class="stat-note">{{ $card['owed']->isNegative() ? 'The card owes you, on' : 'Owed on' }} <a href="{{ route('accounts.card', $card['account']) }}">{{ ExpenseWords::account($card['account']) }}</a>.@if ($card['owed']->isPositive() && ! $card['account']->isRetired())@can('record-expenses') <a href="{{ route('expenses.transfers.create', ['card' => $card['account']->id]) }}">Pay this card</a>@endcan @endif</span></div>
-            @endif
-            @if ($showCheck)
-            <div role="listitem"><p>{{ Icon::svg('check', 'stat-icon') }}Ledger check</p>
-                @if ($check === null)
-                    <strong class="word">Never run here</strong><span class="stat-note"><a href="{{ route('about.show') }}#ledger-check">Settings › About</a></span>
-                @else
-                    <strong class="word">{{ $check['passed'] ? 'Passed' : 'Found a problem' }}</strong><span class="stat-note"><time datetime="{{ $checkedOn }}">{{ Figures::short((string) $checkedOn) }}</time>, {{ Figures::count($check['entries'], 'entry', 'entries') }}</span>
+            <div role="listitem"><p>{{ BooksIcons::svg('sales', 'stat-icon') }}Owed to you</p><strong>{{ Figures::money($owedToYou) }}</strong>
+                @if ($sales !== null)
+                    <span class="stat-note">{{ $sales['overdue_count'] === 0 ? 'Nothing overdue' : Figures::money(Money::ofMinor($sales['overdue_minor'])).' overdue' }}</span>
+                    @if ($sales['credits_minor'] !== 0)<span class="stat-note">After {{ Figures::money(Money::ofMinor($sales['credits_minor'])) }} of credits</span>@endif
                 @endif
+                <span class="stat-note no-print"><a href="{{ $sales === null ? route('reports.by-contact').'#bc-rec' : route('sales.receivables') }}">Who owes you</a></span>
             </div>
+            <div role="listitem"><p>{{ Icon::svg('contacts', 'stat-icon') }}You owe</p><strong>{{ Figures::money($byContact->payables['total']) }}</strong><span class="stat-note no-print"><a href="{{ route('expenses.vendors') }}">What each vendor is owed</a></span></div>
+            @if ($moneyOut !== null)
+                <div role="listitem"><p>{{ BooksIcons::svg('expenses', 'stat-icon') }}Money out this month</p><strong>{{ Figures::money($moneyOut['this_month']['total']) }}</strong><span class="stat-note">Last month {{ Figures::money($moneyOut['last_month']['total']) }}</span></div>
             @endif
         </div>
+
+        <p class="lock-line">{{ Icon::svg('lock') }}<span class="money-line">
+            @if ($closedThrough === null)
+                <span>Nothing closed yet. You close the books at a month end.</span>
+            @else
+                <span>Closed through <strong><time datetime="{{ $closedThrough }}">{{ Figures::words($closedThrough) }}</time></strong>, @if ($yearClosed !== null)year {{ $yearClosed }} closed on @else since @endif<time datetime="{{ $changedOn }}">{{ Figures::short((string) $changedOn) }}</time></span>
+            @endif
+            @foreach ($cards as $card)
+                @if (! $card['owed']->isPositive())
+                    <span>@if ($card['owed']->isZero())Nothing owed on @else{{ Figures::money($card['owed']->negated()) }} owed to you on @endif<a href="{{ route('accounts.card', $card['account']) }}">{{ ExpenseWords::account($card['account']) }}</a></span>
+                @endif
+            @endforeach
+            @if ($showCheck && $check === null)
+                <span>Ledger check never run here: <a href="{{ route('about.show') }}#ledger-check">Settings › About</a></span>
+            @elseif ($showCheck && $check['passed'])
+                <span>Ledger check passed <time datetime="{{ $checkedOn }}">{{ Figures::short((string) $checkedOn) }}</time>, {{ Figures::count($check['entries'], 'entry', 'entries') }}</span>
+            @endif
+        </span></p>
 
         @include('bank.partials.home')
 
@@ -114,48 +126,27 @@
             </section>
         @endif
 
-        @if ($sales !== null && ($issued || $sales['most_overdue'] !== []))
+        @if ($sales !== null && $sales['most_overdue'] !== [])
             <section class="panel" aria-labelledby="home-overdue">
                 <div class="panel-heading"><div><h2 id="home-overdue">Most overdue invoices</h2></div><a class="button secondary small" href="{{ route('sales') }}">Invoices</a></div>
-                @if ($sales['most_overdue'] === [])
-                    <p>Nothing is overdue on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
-                @else
-                    <table class="amount-table rtable">
-                        <caption class="visually-hidden">The invoices most overdue on {{ Figures::words($today) }}, the longest overdue first</caption>
-                        <thead><tr><th scope="col">Invoice</th><th scope="col">Customer</th><th scope="col">Due</th><th scope="col" class="num">Days past due</th><th scope="col" class="num">Open</th></tr></thead>
-                        <tbody>
-                            @foreach ($sales['most_overdue'] as $invoice)
-                                <tr>
-                                    <td class="lead"><a class="entry-no" href="{{ route('sales.invoice', $invoice['invoice_id']) }}">{{ $invoice['number'] }}</a>@if ($invoice['carried_in']) <span class="chip">Carried in</span>@endif</td>
-                                    <td data-label="Customer"><a href="{{ route('sales.customer', $invoice['contact_id']) }}">{{ $invoice['customer'] }}</a></td>
-                                    <td data-label="Due"><time datetime="{{ $invoice['due_date'] }}">{{ Figures::short($invoice['due_date']) }}</time></td>
-                                    <td class="num" data-label="Days past due">{{ $invoice['days_past_due'] }}</td>
-                                    <td class="num main-amount" data-label="Open">{{ Money::ofMinor($invoice['open_minor'])->plain() }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                @endif
+                <table class="amount-table rtable">
+                    <caption class="visually-hidden">The invoices most overdue on {{ Figures::words($today) }}, the longest overdue first</caption>
+                    <thead><tr><th scope="col">Invoice</th><th scope="col">Customer</th><th scope="col">Due</th><th scope="col" class="num">Days past due</th><th scope="col" class="num">Open</th></tr></thead>
+                    <tbody>
+                        @foreach ($sales['most_overdue'] as $invoice)
+                            <tr>
+                                <td class="lead"><a class="entry-no" href="{{ route('sales.invoice', $invoice['invoice_id']) }}">{{ $invoice['number'] }}</a>@if ($invoice['carried_in']) <span class="chip">Carried in</span>@endif</td>
+                                <td data-label="Customer"><a href="{{ route('sales.customer', $invoice['contact_id']) }}">{{ $invoice['customer'] }}</a></td>
+                                <td data-label="Due"><time datetime="{{ $invoice['due_date'] }}">{{ Figures::short($invoice['due_date']) }}</time></td>
+                                <td class="num" data-label="Days past due">{{ $invoice['days_past_due'] }}</td>
+                                <td class="num main-amount" data-label="Open">{{ Money::ofMinor($invoice['open_minor'])->plain() }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
                 <p class="card-foot muted small">Up to five, the longest overdue first. An invoice is <span class="term">overdue</span> from the day after its due date.@if (! $issued) A <span class="term">carried-in</span> invoice is one from before you started invoicing here, entered so it can be paid and aged. It posts nothing: your opening balances already hold it.@endif <a href="{{ route('sales.receivables') }}">Receivables and aging</a></p>
             </section>
         @endif
-
-        <div class="grid-2">
-            @foreach (['owed-to-you' => ['Owed to you', $byContact->receivables, 'No one owes the business anything today.'], 'you-owe' => ['You owe', $byContact->payables, 'The business owes no one today.']] as $id => [$heading, $part, $none])
-                <section class="panel" aria-labelledby="{{ $id }}">
-                    <div class="panel-heading"><div><h2 id="{{ $id }}">{{ $heading }}</h2></div></div>
-                    @if ($part['rows'] === [])
-                        <p>{{ $none }}</p>
-                    @else
-                        <dl class="figure-rows">
-                            @foreach ($part['rows'] as $row)<div><dt>{{ $row['contact'] }}</dt><dd>{{ Figures::money($row['amount']) }}</dd></div>@endforeach
-                            <div class="total-fig"><dt>{{ $part['account'] === null ? 'Total' : 'Total, '.$part['account']->code.' '.$part['account']->name }}</dt><dd>{{ Figures::money($part['total']) }}</dd></div>
-                        </dl>
-                    @endif
-                    <p class="card-foot"><a href="{{ route('reports.by-contact') }}">Receivables and payables by contact</a></p>
-                </section>
-            @endforeach
-        </div>
 
         <section class="panel" aria-labelledby="latest">
             <div class="panel-heading"><div><h2 id="latest">Latest entries</h2></div><a class="button secondary small" href="{{ route('journal') }}">The journal</a></div>

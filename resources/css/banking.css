@@ -624,10 +624,6 @@
   }
 
   /* ===== The space between the parts of a panel ===== */
-  .app-shell .figure-rows + .facts-note {
-    margin-top: 14px;
-  }
-
   .app-shell .bank .facts-note {
     margin: 10px 0 0;
   }
