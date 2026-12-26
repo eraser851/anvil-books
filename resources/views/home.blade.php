@@ -73,7 +73,6 @@
         <section class="panel" aria-labelledby="start">
             <div class="panel-heading">
                 <div>
-                    <p class="eyebrow">First steps</p>
                     <h2 id="start">Start your books</h2>
                 </div>
             </div>

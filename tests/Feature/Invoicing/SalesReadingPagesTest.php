@@ -155,7 +155,7 @@ class SalesReadingPagesTest extends TestCase
         Gate::define('manage-sales', static fn (): bool => false);
         $html = (string) $this->get(route('sales.customer', $hollis))->assertOk()->getContent();
         $this->assertPageSays($html, 'Owed '.self::money($owed));
-        $this->assertStringNotContainsString('What can happen next', $html);
+        $this->assertStringNotContainsString('id="cu-next"', $html);
         $this->assertStringNotContainsString(e(route('sales.drafts.create', ['customer' => $hollis])), $html);
         $this->assertStringContainsString(e(route('sales.statement', ['customer' => $hollis])), $html);
     }
@@ -234,7 +234,7 @@ class SalesReadingPagesTest extends TestCase
             $invoiceRows = $this->tableRows($html, 'Each open invoice and its age');
             $this->assertSame(array_map(static fn (array $invoice): array => [$invoice['kind'] === 'carried_in' ? "{$invoice['number']} Carried in" : $invoice['number'], $invoice['customer'], (string) $invoice['days_past_due'], self::bracketedCents($invoice['open'])], $open), array_map(static fn (array $row): array => [$row[0], $row[1], $row[3], $row[4]], $invoiceRows), "the open invoices on {$date}");
 
-            $this->assertPageSays($html, 'owed to you '.self::money($aging->owedMinor).' · overdue '.self::money($aging->overdueMinor).' · credits '.self::money($aging->creditsMinor));
+            $this->assertPageSays($html, 'owed to you '.self::money($aging->owedMinor).' Overdue '.self::money($aging->overdueMinor).' Credits '.self::money($aging->creditsMinor));
             $this->assertPageSays($html, 'The total, '.self::money($totals['total']).', equals 1200 Accounts receivable on ');
             $this->assertSame($want['totals']['total'], $aging->owedMinor);
         }
@@ -397,7 +397,7 @@ class SalesReadingPagesTest extends TestCase
         $home = app(SalesHome::class)->on('2027-04-30');
         $html = (string) $this->get(route('home'))->assertOk()->getContent();
         $this->assertStrictMarkup($html, 'home');
-        $this->assertPageSays($html, 'Owed to you '.self::money($home['owed_minor']).' · Overdue '.self::money($home['overdue_minor']).' · Credits '.self::money($home['credits_minor']));
+        $this->assertPageSays($html, 'Owed to you '.self::money($home['owed_minor']).' Overdue '.self::money($home['overdue_minor']).' Credits '.self::money($home['credits_minor']));
         $this->assertSame(self::invoicingExpected()['aging']['2027-04-30']['totals']['total'], $home['owed_minor']);
 
         $rows = $this->tableRows($html, 'most overdue on April 30, 2027');

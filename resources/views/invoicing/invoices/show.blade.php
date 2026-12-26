@@ -123,7 +123,7 @@
                     <div class="total-fig"><dt>Amount carried in</dt><dd>{{ $money((int) $invoice->total_minor) }}</dd></div>
                     <div class="total-fig"><dt>Open balance on <time datetime="{{ $on }}">{{ Figures::words($on) }}</time></dt><dd>{{ $money((int) ($row['open_minor'] ?? 0)) }}</dd></div>
                 </dl>
-                <p class="final-line">{{ Icon::svg('lock') }}<span>A carried-in invoice is from the old books: it posted nothing here, has no lines and no PDF in Anvil, and is never changed.</span></p>
+                <p class="final-line">{{ Icon::svg('lock') }}<span>A carried-in invoice is from the old books: it posted nothing here, has no lines and no PDF in Anvil Books, and is never changed.</span></p>
             @else
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">The lines of {{ $number }}</caption>
@@ -161,7 +161,7 @@
         </section>
 
         <section class="panel" aria-labelledby="paid-{{ $key }}">
-            <div class="panel-heading"><div><p class="eyebrow">Applied to it</p><h2 id="paid-{{ $key }}">Paid, credited and written off</h2></div></div>
+            <div class="panel-heading"><div><h2 id="paid-{{ $key }}">Paid, credited and written off</h2></div></div>
             @if ($applications === [])
                 <p>Nothing paid, credited or written off yet.</p>
             @else
@@ -188,7 +188,7 @@
 
         @if (! $carriedIn)
             <section class="panel" aria-labelledby="pdf-{{ $key }}">
-                <div class="panel-heading"><div><p class="eyebrow">The PDF</p><h2 id="pdf-{{ $key }}">Download, print or copy a message</h2></div></div>
+                <div class="panel-heading"><div><h2 id="pdf-{{ $key }}">The PDF and a message</h2></div></div>
                 @if ($pdfFault !== null)
                     <p class="disabled-note">Download and Print are off until the stored file is put back.</p>
                 @else

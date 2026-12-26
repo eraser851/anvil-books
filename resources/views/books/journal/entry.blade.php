@@ -28,7 +28,6 @@
 @section('heading', $entry->number)
 @section('actions')
     <div class="chips">
-        <span class="chip ok">Posted</span>
         @if ($entry->reversedBy !== null)
             <span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $entry->reversedBy) }}">{{ $entry->reversedBy->number }}</a></span>
         @endif
@@ -84,7 +83,7 @@
 
         @if ($entry->reverses === null)
             <section class="panel" aria-labelledby="rev-actions">
-                <div class="panel-heading"><div>@if ($entry->reversedBy === null)<p class="eyebrow">Correcting it</p>@endif<h2 id="rev-actions">Reverse</h2></div></div>
+                <div class="panel-heading"><div><h2 id="rev-actions">{{ $entry->reversedBy === null && $source === null && $entry->kind !== 'opening' ? 'Reverse this entry' : 'Correcting this entry' }}</h2></div></div>
                 @if ($entry->reversedBy !== null)
                     <p class="disabled-note">{{ $entry->number }} has been reversed already. An entry is reversed once.</p>
                 @elseif ($source !== null)

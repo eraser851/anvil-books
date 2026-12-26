@@ -37,7 +37,6 @@
         @if ($void !== null)
             <span class="chip off">Void</span><span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $reversal) }}">{{ $reversal->number }}</a></span>
         @else
-            <span class="chip ok">Recorded</span>
             @include('bank.partials.chip')
         @endif
     </div>
@@ -104,7 +103,7 @@
         @if ($void === null)
             @can('reconcile-bank')
                 <section class="panel" aria-labelledby="da-h">
-                    <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="da-h">Correcting</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="da-h">Correcting</h2></div></div>
                     @if ($refusals === [])
                         <p>A deposit recorded by mistake is voided and recorded again. Its payments then wait in undeposited funds as before.</p>
                         <div class="cluster form-actions"><a class="button secondary" href="{{ route('bank.deposits.void', $deposit) }}">Void {{ $name }}</a></div>

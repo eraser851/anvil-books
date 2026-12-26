@@ -86,7 +86,7 @@
                 ]);
             @endphp
             <section class="panel" aria-labelledby="x-list">
-                <div class="panel-heading"><div><p class="eyebrow"><time datetime="{{ $filter->from }}">{{ Figures::words($filter->from) }}</time> to <time datetime="{{ $filter->to }}">{{ Figures::words($filter->to) }}</time> · {{ implode(' · ', $asked) }}</p><h2 id="x-list">{{ Figures::count($report->count, 'document', 'documents') }}@if ($voids > 0), {{ Figures::count($voids, 'void', 'void') }}@endif</h2></div></div>
+                <div class="panel-heading"><div><p class="eyebrow"><time datetime="{{ $filter->from }}">{{ Figures::words($filter->from) }}</time> to <time datetime="{{ $filter->to }}">{{ Figures::words($filter->to) }}</time>, {{ implode(', ', $asked) }}</p><h2 id="x-list">{{ Figures::count($report->count, 'document', 'documents') }}@if ($voids > 0), {{ Figures::count($voids, 'void', 'void') }}@endif</h2></div></div>
                 @if ($report->rows === [])
                     <p>Nothing is recorded that matches. Choose other dates, or another vendor, account or kind.</p>
                 @else

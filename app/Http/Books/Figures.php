@@ -49,6 +49,16 @@ final class Figures
         return Dates::words($date);
     }
 
+    /** "333 bytes", "47 KB", "1.5 MB": a file's size, in round figures. */
+    public static function fileSize(int $bytes): string
+    {
+        return match (true) {
+            $bytes < 1024 => self::count($bytes, 'byte', 'bytes'),
+            $bytes < 1048576 => number_format(intdiv($bytes, 1024)).' KB',
+            default => rtrim(rtrim(number_format($bytes / 1048576, 1), '0'), '.').' MB',
+        };
+    }
+
     /** "1 entry", "3 entries": a count with its noun. */
     public static function count(int $count, string $one, string $many): string
     {

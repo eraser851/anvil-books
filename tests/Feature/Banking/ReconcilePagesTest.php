@@ -97,7 +97,7 @@ class ReconcilePagesTest extends TestCase
         });
         $this->assertSame([], $writes, 'the working page writes nothing and locks nothing');
         $this->assertStrictMarkup($html, 'the working page');
-        $this->assertPageSays($html, '1 is left to match', '1 bank line is left', '$3.00: what to look for', 'Money out of 3.00 that is on the statement and was not brought in.', 'Money in of 3.00 that is on the statement once.', 'It cannot be finished yet.', 'The bank\'s lines not matched yet');
+        $this->assertPageSays($html, '1 is left to match', '1 bank line is left', 'A difference of $3.00: what to look for', 'Money out of 3.00 that is on the statement and was not brought in.', 'Money in of 3.00 that is on the statement once.', 'It cannot be finished yet.', 'The bank\'s lines not matched yet');
         $this->assertSame([['QUARRY PARKING', 'May 5, 2027', '−7.50']], $this->tableRows($html, 'Bank lines to match, up to May 7, 2027'));
         $this->assertSame([['Outstanding', '−99.00']], $this->tableRows($html, 'In the books, not on the bank', 'tfoot'));
         $this->assertStringNotContainsString('Finish this statement', $html);
@@ -125,7 +125,7 @@ class ReconcilePagesTest extends TestCase
         $this->assertPageSays($form, 'The file\'s own balance, to compare:', 'It is not filled in for you.', 'From statement.csv.');
         $html = (string) $this->get($this->address(['end' => '2027-05-07', 'closing' => self::typedCents($start - 3500)]))->assertOk()->getContent();
         $this->assertStrictMarkup($html, 'apart');
-        $this->assertPageSays($html, '$5.00: what to look for', 'The first day apart');
+        $this->assertPageSays($html, 'A difference of $5.00: what to look for', 'The first day apart');
         $this->assertMatchesRegularExpression('~<tr\s+class="first-off"\s*>\s*<td class="lead"><time datetime="2027-05-06">~', $html);
     }
 

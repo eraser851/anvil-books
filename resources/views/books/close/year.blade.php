@@ -40,7 +40,7 @@
         @endif
         @include('books.partials.lock-line', ['through' => $closedThrough])
         <section class="panel" aria-labelledby="yc-check">
-            <div class="panel-heading"><div><p class="eyebrow">Before closing</p><h2 id="yc-check">The checklist</h2></div></div>
+            <div class="panel-heading"><div><h2 id="yc-check">Before closing</h2></div></div>
             <ul class="checklist">
                 @foreach ($checklist as $key => $result)
                     <li class="{{ $result->passes ? 'pass' : 'fail' }}"><span class="mark">{{ Icon::svg($result->passes ? 'check' : 'cross') }}<span class="visually-hidden">{{ $result->passes ? 'Passes:' : 'Fails:' }}</span></span>
@@ -66,17 +66,17 @@
         </section>
         @if ($alreadyClosed)
             <section class="panel" aria-labelledby="yc-done">
-                <div class="panel-heading"><div><p class="eyebrow">Closed</p><h2 id="yc-done">The year {{ $year }} is closed</h2></div></div>
+                <div class="panel-heading"><div><h2 id="yc-done">The year {{ $year }} is closed</h2></div></div>
                 <p>The books are closed through its last day. To change something in it, <a href="{{ route('close.reopen') }}">reopen the books</a>, with a reason.</p>
             </section>
         @elseif (! $ended)
             <section class="panel" aria-labelledby="yc-wait">
-                <div class="panel-heading"><div><p class="eyebrow">Not yet</p><h2 id="yc-wait">Close the year</h2></div></div>
+                <div class="panel-heading"><div><h2 id="yc-wait">Close the year</h2></div></div>
                 <p class="disabled-note">{{ $year }} can be closed after <time datetime="{{ $end }}">{{ Figures::words($end) }}</time> has passed.</p>
             </section>
         @elseif ($passes)
             <section class="panel" aria-labelledby="yc-do">
-                <div class="panel-heading"><div><p class="eyebrow">Closing</p><h2 id="yc-do">Close the year</h2></div></div>
+                <div class="panel-heading"><div><h2 id="yc-do">Close the year</h2></div></div>
                 <dl class="figure-rows"><div><dt>Net income of {{ $year }}</dt><dd>{{ Figures::bracketed($netIncome) }}</dd></div><div><dt>Retained earnings from {{ Figures::words($nextStart) }}</dt><dd>{{ Figures::bracketed($netIncome) }}, worked out</dd></div></dl>
                 <p class="card-foot">Reopening later is possible, with a reason; it changes nothing in the ledger.</p>
                 @can('close-books')
@@ -85,7 +85,7 @@
             </section>
         @else
             <section class="panel danger-edge" aria-labelledby="yc-blocked">
-                <div class="panel-heading"><div><p class="eyebrow">Not yet</p><h2 id="yc-blocked">Close the year</h2></div></div>
+                <div class="panel-heading"><div><h2 id="yc-blocked">Close the year</h2></div></div>
                 <p class="disabled-note">{{ $year }} can be closed when every check passes. {{ count($failing) === 1 ? 'One doesn\'t: ' : count($failing).' don\'t: ' }}{{ implode('; ', array_map(fn ($key) => $why[$key] ?? $key, $failing)) }}.</p>
                 @if (in_array('drafts_dated_in_year', $failing, true) && $drafts->isNotEmpty())
                     <div class="cluster"><a class="button primary" href="{{ $drafts->count() === 1 ? route('journal.edit', $drafts->first()) : route('journal.drafts') }}">{{ $drafts->count() === 1 ? 'Open the draft' : 'Open the drafts' }}</a></div>

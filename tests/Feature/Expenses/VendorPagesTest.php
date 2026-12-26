@@ -131,7 +131,7 @@ class VendorPagesTest extends TestCase
 
         // BM127, home.
         $html = $this->read(route('home'));
-        $this->assertPageSays($html, 'Money out this month $'.self::plainCents($expected['money_out']['2027-07']).' · last month $'.self::plainCents($expected['money_out']['2027-06']).' · 2010 Credit card owed $125.00', 'Credit card $125.00Owed on 2010 Credit card. Pay this card', 'Owed to you $1,113.36', '1010 Checking', 'Transfers and journal entries are not money out.');
+        $this->assertPageSays($html, 'Money out this month $'.self::plainCents($expected['money_out']['2027-07']).' Last month $'.self::plainCents($expected['money_out']['2027-06']).' 2010 Credit card owed $125.00', 'Credit card $125.00Owed on 2010 Credit card. Pay this card', 'Owed to you $1,113.36', '1010 Checking', 'Transfers and journal entries are not money out.');
         $this->assertSame(12500, $expected['card_balance_by_day']['2010']['2027-07-31']);
         $this->assertStringNotContainsString('Ledger check', $html);
         $this->assertStringContainsString('href="'.route('expenses.transfers.create', ['card' => $this->accountId('2010')]).'">Pay this card</a>', $html);
@@ -383,7 +383,7 @@ class VendorPagesTest extends TestCase
         $this->assertStringNotContainsString('Ledger check', $owed);
         $this->assertStringNotContainsString('Money out this month', $owed);
         $this->recordExpense($this->expenseForm(['amount_minor' => 5000]), 'something');
-        $this->assertPageSays($this->read(route('home')), 'Money out this month $50.00 · last month $0.00 · 2010 Credit card owed');
+        $this->assertPageSays($this->read(route('home')), 'Money out this month $50.00 Last month $0.00 2010 Credit card owed');
 
         // Paid over what was owed, there is nothing to pay.
         $this->recordTransfer($this->transferForm(['amount_minor' => 90000000]), 'too much');

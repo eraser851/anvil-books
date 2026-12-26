@@ -55,7 +55,7 @@
                     <div @if ($total) class="total-fig" @endif><dt>{{ $term }}</dt><dd>{{ Settling::plain($minor) }}</dd></div>
                 @endforeach
             </dl>
-            <p class="server-note">On <time datetime="{{ $figuresOn }}">{{ Figures::words($figuresOn) }}</time>, worked out by Anvil Books.</p>
+            <p class="server-note">On <time datetime="{{ $figuresOn }}">{{ Figures::words($figuresOn) }}</time>.</p>
             @if ($subject->copies)
                 <p>"Void and copy to a new draft" does both in one step: the void, then a draft with the same customer and lines, ready to correct. The draft takes a new number when it is issued.</p>
             @endif

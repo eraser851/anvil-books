@@ -32,7 +32,7 @@
         </form>
         @if ($rates !== [])
             <section class="panel" aria-labelledby="tr-now">
-                <div class="panel-heading"><div><p class="eyebrow">Rates now</p><h2 id="tr-now">Sales tax rates</h2></div></div>
+                <div class="panel-heading"><div><h2 id="tr-now">Sales tax rates</h2></div></div>
                 @include('invoicing.tax.partials.rates', ['rates' => $rates, 'removing' => false])
             </section>
         @endif

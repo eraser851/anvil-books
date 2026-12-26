@@ -2,13 +2,13 @@
 
 Status: built, unreleased. Sales tax on invoices is built with invoicing, for version 0.6, which is unreleased. It has been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where its tests first passed on December 21, 2026. Recording the tax paid over came later, with [expenses](expenses.md), and passed on all three on December 22, 2026.
 
-This page says exactly what Anvil Books does about sales tax, and as plainly what it does not do. In one sentence: **Anvil works out sales tax at the rate you enter, on the lines you mark taxable, for customers you have not marked exempt. Whether that is right for your sales is for your state's rules or your accountant.** Nothing here is tax advice.
+This page says exactly what Anvil Books does about sales tax, and as plainly what it does not do. In one sentence: **Anvil Books works out sales tax at the rate you enter, on the lines you mark taxable, for customers you have not marked exempt. Whether that is right for your sales is for your state's rules or your accountant.** Nothing here is tax advice.
 
 The examples are from the invented business the tests use, Larkspur Piano Service, which charges 8% from January 1, 2026 and 8.25% from April 1, 2027.
 
 ## What Anvil Books does not do
 
-Anvil Books does not know which of your sales are taxable and does not look up rates. It handles one rate at a time: not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts. Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
+Anvil Books does not know which of your sales are taxable and does not look up rates. It handles one rate at a time: not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts. Paying the tax over is recorded with Record a payment; Anvil Books does not prepare, file or check a return.
 
 The rate, which lines are taxable and which customers are exempt are yours to decide. Anvil Books does the arithmetic on what you tell it, keeps it with each invoice, and shows you the totals.
 

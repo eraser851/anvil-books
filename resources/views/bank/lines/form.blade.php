@@ -23,7 +23,7 @@
         @include('books.partials.problems', ['title' => 'The line wasn\'t added.'])
         @if ($accounts === [])
             <section class="panel" aria-labelledby="y-none">
-                <div class="panel-heading"><div><p class="eyebrow">First</p><h2 id="y-none">No account is started yet</h2></div></div>
+                <div class="panel-heading"><div><h2 id="y-none">No account is started yet</h2></div></div>
                 <p>An account's bank lines are kept from its bank start on, so a line can be typed once the account has one.</p>
                 <div class="cluster form-actions"><a class="button primary" href="{{ route('bank') }}">Start an account</a></div>
             </section>

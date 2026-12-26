@@ -103,7 +103,7 @@
                 }
             @endphp
             <section class="panel" aria-labelledby="cu-next">
-                <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="cu-next">Use the credit</h2></div></div>
+                <div class="panel-heading"><div><h2 id="cu-next">Use the credit</h2></div></div>
                 <div class="doc-actions">
                     @foreach ($groups as $group)
                         <div>
@@ -128,7 +128,7 @@
         @endif
 
         <section class="panel" aria-labelledby="cu-open">
-            <div class="panel-heading"><div><p class="eyebrow">Invoices</p><h2 id="cu-open">Open invoices</h2></div></div>
+            <div class="panel-heading"><div><h2 id="cu-open">Open invoices</h2></div></div>
             @if ($openCount === 0)
                 <p>Nothing is open on {{ $name }}'s invoices on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
             @else
@@ -169,7 +169,7 @@
         </section>
 
         <section class="panel" aria-labelledby="cu-inv">
-            <div class="panel-heading"><div><p class="eyebrow">Invoices</p><h2 id="cu-inv">Recent invoices</h2></div>@if ($invoiceCount > 0)<a class="button secondary small" href="{{ route('sales', ['customer' => $contact->id]) }}">All {{ Figures::count($invoiceCount, 'invoice', 'invoices') }}</a>@endif</div>
+            <div class="panel-heading"><div><h2 id="cu-inv">Recent invoices</h2></div>@if ($invoiceCount > 0)<a class="button secondary small" href="{{ route('sales', ['customer' => $contact->id]) }}">All {{ Figures::count($invoiceCount, 'invoice', 'invoices') }}</a>@endif</div>
             @if ($page['invoices'] === [])
                 <p>No invoices yet.</p>
             @else
@@ -196,7 +196,7 @@
         </section>
 
         <section class="panel" aria-labelledby="cu-pay">
-            <div class="panel-heading"><div><p class="eyebrow">Payments</p><h2 id="cu-pay">Payments received</h2></div></div>
+            <div class="panel-heading"><div><h2 id="cu-pay">Payments received</h2></div></div>
             @if ($page['payments'] === [])
                 <p>No payments.</p>
             @else
@@ -221,7 +221,7 @@
         </section>
 
         <section class="panel" aria-labelledby="cu-cn">
-            <div class="panel-heading"><div><p class="eyebrow">Credit notes</p><h2 id="cu-cn">Credit notes</h2></div></div>
+            <div class="panel-heading"><div><h2 id="cu-cn">Credit notes</h2></div></div>
             @if ($page['credit_notes'] === [])
                 <p>No credit notes.</p>
             @else
@@ -246,7 +246,7 @@
         </section>
 
         <section class="panel" aria-labelledby="cu-rf">
-            <div class="panel-heading"><div><p class="eyebrow">Refunds</p><h2 id="cu-rf">Refunds</h2></div></div>
+            <div class="panel-heading"><div><h2 id="cu-rf">Refunds</h2></div></div>
             @if ($page['refunds'] === [])
                 <p>No refunds.</p>
             @else

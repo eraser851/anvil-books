@@ -39,7 +39,7 @@
         @include('books.partials.problems', ['problems' => $problems, 'title' => 'The receivables can\'t be shown for that date.'])
 
         @if ($report !== null)
-            <p class="lock-line"><span>On <time datetime="{{ $date }}">{{ Figures::words($date) }}</time>: owed to you <strong>{{ $dollars($report->owedMinor) }}</strong> · overdue <strong>{{ $dollars($report->overdueMinor) }}</strong> · credits <strong>{{ $dollars($report->creditsMinor) }}</strong></span></p>
+            <p class="lock-line money-line"><span>On <time datetime="{{ $date }}">{{ Figures::words($date) }}</time>: owed to you <strong>{{ $dollars($report->owedMinor) }}</strong></span> <span>Overdue <strong>{{ $dollars($report->overdueMinor) }}</strong></span> <span>Credits <strong>{{ $dollars($report->creditsMinor) }}</strong></span></p>
         @endif
 
         <form class="report-controls panel-inset" method="get" action="{{ route('sales.receivables') }}" aria-label="Which date" novalidate>

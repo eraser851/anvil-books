@@ -86,7 +86,7 @@
                 <div><dt>Other lines</dt><dd>{{ Settling::plain($totals['other']) }}</dd></div>
                 <div class="total-fig"><dt>Payment{{ $money === null ? '' : ' out of '.ExpenseWords::account($money) }}</dt><dd>{{ Settling::plain($totals['total']) }}</dd></div>
             </dl>
-            <p class="server-note">Worked out by Anvil Books when you choose Update totals or Record the payment, never by the browser.</p>
+            <p class="server-note">Worked out when you choose Update totals or Record the payment.</p>
 
             <div class="cluster form-actions">
                 <button type="submit" class="button primary" name="action" value="record">Record the payment</button>
@@ -96,7 +96,7 @@
         </form>
 
         <section class="panel" aria-labelledby="x-not">
-            <div class="panel-heading"><div><p class="eyebrow">What Anvil Books does not do</p><h2 id="x-not">About sales tax</h2></div></div>
+            <div class="panel-heading"><div><h2 id="x-not">About sales tax: what Anvil Books does not do</h2></div></div>
             <div class="stack-sm">
                 <p>{{ SalesTaxSummary::WHAT_ANVIL_DOES }}</p>
                 <p>{{ SalesTaxSummary::WHAT_ANVIL_DOES_NOT_DO }}</p>

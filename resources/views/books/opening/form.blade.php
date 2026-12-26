@@ -53,7 +53,7 @@
         </form>
 
         <section class="panel" aria-labelledby="ob-help">
-            <div class="panel-heading"><div><p class="eyebrow">How to fill it</p><h2 id="ob-help">From your last balance sheet</h2></div></div>
+            <div class="panel-heading"><div><h2 id="ob-help">Fill it from your last balance sheet</h2></div></div>
             <ul class="defs">
                 <li>Enter each account's balance on the day before your start date, on its side: assets as debits; liabilities and equity as credits; accumulated depreciation as a credit.</li>
                 <li>Split receivables and payables by contact, one line each, so who owes what is right from the first day.</li>

@@ -14,7 +14,7 @@
 @use('App\Support\BooksIcons')
 @php($faults = array_values(array_filter($receipts['kept'], static fn (array $row): bool => $row['fault'])))
 <section class="panel" id="receipts" aria-labelledby="rc-{{ $document->id }}">
-    <div class="panel-heading"><div><p class="eyebrow">Receipts</p><h2 id="rc-{{ $document->id }}">Kept with it</h2></div></div>
+    <div class="panel-heading"><div><h2 id="rc-{{ $document->id }}">Receipts</h2></div></div>
     @foreach ($faults as $row)
         <div class="notice danger" role="alert"><strong>The stored file of {{ $row['receipt']->name }} is missing or has changed.</strong> It no longer matches the fingerprint kept when it was added, for example after a restore from an incomplete backup or a change made outside Anvil Books. Anvil Books does not replace it: put the file back from a backup, then check every stored file with <code>php artisan anvil:documents:check</code>.</div>
     @endforeach
@@ -24,7 +24,7 @@
         <ul class="receipt-list">
             @foreach ($receipts['kept'] as $row)
                 <li>
-                    <span class="receipt-name">{{ BooksIcons::svg('clip') }}<span><strong>{{ $row['receipt']->name }}</strong><span class="receipt-meta">{{ $row['kind'] }}, {{ number_format($row['receipt']->size_bytes) }} bytes · added <time datetime="{{ $row['added'] }}">{{ Figures::words($row['added']) }}</time>@if ($row['by'] !== null) by {{ $row['by'] }}@endif @if ($row['fault']) · <strong>missing or changed</strong>@endif</span></span></span>
+                    <span class="receipt-name">{{ BooksIcons::svg('clip') }}<span><strong>{{ $row['receipt']->name }}</strong><span class="receipt-meta">{{ $row['kind'] }}, {{ Figures::fileSize($row['receipt']->size_bytes) }}, added <time datetime="{{ $row['added'] }}">{{ Figures::words($row['added']) }}</time>@if ($row['by'] !== null) by {{ $row['by'] }}@endif @if ($row['fault']), <strong>missing or changed</strong>@endif</span></span></span>
                     <span class="cluster">
                         @if ($row['fault'])
                             <span class="action-off">View and Download are off</span>

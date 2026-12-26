@@ -45,7 +45,7 @@
                 $voids = $typed['void'] ? $list['voids'] : 0;
             @endphp
             <section class="panel" aria-labelledby="t-list">
-                <div class="panel-heading"><div><p class="eyebrow">@if ($from !== '' && $to !== '')<time datetime="{{ $from }}">{{ Figures::words($from) }}</time> to <time datetime="{{ $to }}">{{ Figures::words($to) }}</time>@elseif ($from !== '')From <time datetime="{{ $from }}">{{ Figures::words($from) }}</time>@elseif ($to !== '')Through <time datetime="{{ $to }}">{{ Figures::words($to) }}</time>@else{{ 'Every date' }}@endif · {{ $typed['void'] ? 'voids shown' : 'voids hidden' }}</p><h2 id="t-list">{{ Figures::count($list['count'], 'transfer', 'transfers') }}@if ($voids > 0), {{ Figures::count($voids, 'void', 'void') }}@endif</h2></div></div>
+                <div class="panel-heading"><div><p class="eyebrow">@if ($from !== '' && $to !== '')<time datetime="{{ $from }}">{{ Figures::words($from) }}</time> to <time datetime="{{ $to }}">{{ Figures::words($to) }}</time>@elseif ($from !== '')From <time datetime="{{ $from }}">{{ Figures::words($from) }}</time>@elseif ($to !== '')Through <time datetime="{{ $to }}">{{ Figures::words($to) }}</time>@else{{ 'Every date' }}@endif, {{ $typed['void'] ? 'voids shown' : 'voids hidden' }}</p><h2 id="t-list">{{ Figures::count($list['count'], 'transfer', 'transfers') }}@if ($voids > 0), {{ Figures::count($voids, 'void', 'void') }}@endif</h2></div></div>
                 @if ($list['rows'] === [])
                     <p>No transfer is recorded{{ $from === '' && $to === '' ? '' : ' for those dates' }}.</p>
                 @else

@@ -48,7 +48,6 @@
             <span class="chip off">Void</span>
             <span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $void['entry']) }}">{{ $void['entry']->number }}</a></span>
         @else
-            <span class="chip ok">Recorded</span>
             @include('bank.partials.chip')
             @if ($refundedMinor > 0)<span class="chip accent">{{ $left_to_refund?->isZero() ? 'Refunded in full' : 'Refunded in part' }}</span>@endif
         @endif
@@ -101,7 +100,7 @@
 
         @if ($refunds !== [])
             <section class="panel" aria-labelledby="rf-{{ $key }}">
-                <div class="panel-heading"><div><p class="eyebrow">Refunds</p><h2 id="rf-{{ $key }}">Linked to it</h2></div></div>
+                <div class="panel-heading"><div><h2 id="rf-{{ $key }}">Refunds linked to it</h2></div></div>
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">Refunds linked to {{ $name }}</caption>
                     <thead><tr><th scope="col">Date</th><th scope="col">Refund</th><th scope="col" class="num">Amount</th></tr></thead>
@@ -126,7 +125,7 @@
         @can('record-expenses')
             @if ($void === null)
                 <section class="panel" aria-labelledby="act-{{ $key }}">
-                    <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="act-{{ $key }}">{{ $canRefund ? 'Refunding, correcting' : 'Correcting' }}</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="act-{{ $key }}">{{ $canRefund ? 'Refunding, correcting' : 'Correcting' }}</h2></div></div>
                     <div class="doc-actions">
                         @if ($canRefund)
                             <div>

@@ -64,7 +64,7 @@
             </section>
         @else
             <section class="panel" aria-labelledby="tx-rates">
-                <div class="panel-heading"><div><p class="eyebrow">One rate at a time</p><h2 id="tx-rates">Sales tax rates</h2></div></div>
+                <div class="panel-heading"><div><h2 id="tx-rates">Sales tax rates</h2></div></div>
                 @include('invoicing.tax.partials.rates', ['rates' => $rates, 'removing' => auth()->user()?->can('manage-sales') ?? false])
                 <p class="sign-rule">An invoice uses the rate in force on its issue date and keeps its own copy. A rate an invoice was issued at can't be removed or changed; a new rate from a later date replaces it.</p>
             </section>
@@ -117,7 +117,7 @@
 
             @if (count($months) > 1)
                 <section class="panel" aria-labelledby="tx-months">
-                    <div class="panel-heading"><div><p class="eyebrow">The same dates</p><h2 id="tx-months">By month</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="tx-months">By month</h2></div></div>
                     <div class="table-wrap">
                         <table class="amount-table rtable">
                             <caption class="visually-hidden">Net sales and tax for each month between the two dates</caption>
@@ -194,7 +194,7 @@
         @endif
 
         <section class="panel" aria-labelledby="tx-not">
-            <div class="panel-heading"><div><p class="eyebrow">What Anvil Books does not do</p><h2 id="tx-not">About sales tax</h2></div></div>
+            <div class="panel-heading"><div><h2 id="tx-not">About sales tax: what Anvil Books does not do</h2></div></div>
             <div class="stack-sm">
                 <p>{{ SalesTaxSummary::WHAT_ANVIL_DOES }}</p>
                 <p>{{ SalesTaxSummary::WHAT_ANVIL_DOES_NOT_DO }}</p>

@@ -150,9 +150,9 @@
                     'open' => null,
                     'live' => true,
                 ])
-                <p class="server-note">Worked out by Anvil when the draft is saved or you choose Update totals: each line rounded to the cent, then the tax once.</p>
+                <p class="server-note">Worked out when the draft is saved or you choose Update totals: each line rounded to the cent, then the tax once.</p>
             @else
-                <p class="server-note">The amounts and totals are worked out by Anvil when the draft is saved or you choose Update totals.</p>
+                <p class="server-note">The amounts and totals are worked out when the draft is saved or you choose Update totals.</p>
             @endif
 
             <div class="doc-foot">
@@ -169,7 +169,7 @@
         </form>
 
         <section class="panel" aria-labelledby="draft-help">
-            <div class="panel-heading"><div><p class="eyebrow">Words</p><h2 id="draft-help">Taxable lines and items</h2></div></div>
+            <div class="panel-heading"><div><h2 id="draft-help">Taxable lines and items</h2></div></div>
             <ul class="defs">
                 <li><strong>Item</strong>: something you sell, saved with its description, price, account and taxable choice. Choosing one fills the line; the line keeps its own copy, so changing the item later changes no invoice.</li>
                 <li><strong>Taxable</strong>: a line sales tax applies to. Tax is worked out once for the invoice, on the taxable lines added up, and rounded to the cent.</li>

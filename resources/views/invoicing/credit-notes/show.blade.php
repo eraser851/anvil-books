@@ -73,7 +73,7 @@
             </dl>
             @if ($carriedIn)
                 <dl class="figure-rows doc-totals"><div class="total-fig"><dt>Credit carried in</dt><dd>{{ Settling::plain((int) $note->total_minor) }}</dd></div></dl>
-                <p class="final-line">{{ Icon::svg('lock') }}<span>A carried-in credit is from the old books: it posted nothing here, has no lines and no PDF in Anvil, and is never changed. It pays invoices as any credit does.</span></p>
+                <p class="final-line">{{ Icon::svg('lock') }}<span>A carried-in credit is from the old books: it posted nothing here, has no lines and no PDF in Anvil Books, and is never changed. It pays invoices as any credit does.</span></p>
             @else
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">The lines of {{ $number }}</caption>
@@ -99,7 +99,7 @@
         </section>
 
         <section class="panel" aria-labelledby="cn-applied">
-            <div class="panel-heading"><div><p class="eyebrow">Applied</p><h2 id="cn-applied">Where the credit went</h2></div></div>
+            <div class="panel-heading"><div><h2 id="cn-applied">Where the credit went</h2></div></div>
             @if ($rows === [])
                 <p>Nothing applied yet: all of it is {{ $note->bill_to_name }}'s credit.</p>
             @else
@@ -123,7 +123,7 @@
 
         @if (! $carriedIn)
             <section class="panel" aria-labelledby="cn-pdf">
-                <div class="panel-heading"><div><p class="eyebrow">The PDF</p><h2 id="cn-pdf">Download or print</h2></div></div>
+                <div class="panel-heading"><div><h2 id="cn-pdf">The PDF</h2></div></div>
                 @if ($pdfFault !== null)
                     <p class="disabled-note">Download and Print are off until the stored file is put back.</p>
                 @else
@@ -136,7 +136,7 @@
         @can('manage-sales')
             @if ($void === null)
                 <section class="panel" aria-labelledby="cn-void">
-                    <div class="panel-heading"><div><p class="eyebrow">Correcting it</p><h2 id="cn-void">Void</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="cn-void">Void this credit note</h2></div></div>
                     @if ($voidRefusals === [])
                         <div class="cluster"><a class="button secondary" href="{{ route('sales.credit-note.void', $note) }}">Void {{ $number }}</a></div>
                     @endif

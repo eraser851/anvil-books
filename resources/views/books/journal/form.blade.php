@@ -75,7 +75,7 @@
         </form>
 
         <section class="panel" aria-labelledby="entry-help">
-            <div class="panel-heading"><div><p class="eyebrow">Two sides</p><h2 id="entry-help">Debit and credit</h2></div></div>
+            <div class="panel-heading"><div><h2 id="entry-help">Debit and credit</h2></div></div>
             <ul class="defs">
                 <li><strong>Debit</strong> grows an asset or an expense, and shrinks a liability, equity or income.</li>
                 <li><strong>Credit</strong> grows a liability, equity or income, and shrinks an asset or an expense.</li>

@@ -6,7 +6,7 @@
  *   .chip              a dot and a word (Posted, Retired, Customer ...); .ok .off .warn .accent
  *   .num               a figure in a table cell: tabular numerals, right-aligned
  *   .amount-table      money in Debit and Credit columns; group rows; a total row with a
- *                      double rule; a line marked .worked-out ("· worked out")
+ *                      double rule; a line marked .worked-out ("(worked out)")
  *   .report-controls   a report's date or range, then Show and CSV (.push to the right)
  *   .statement         a balance sheet or income statement: heading block, sections,
  *                      groups, lines, subtotals, totals; .equation under it
@@ -181,7 +181,7 @@
 
   .app-shell .amount-table .worked-out td:first-child::after,
   .app-shell .amount-table .worked-out th:first-child::after {
-    content: " · worked out";
+    content: " (worked out)";
     color: var(--muted);
     font-size: 0.78125rem;
     font-weight: 400;

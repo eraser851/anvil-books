@@ -36,7 +36,7 @@ class RefundPagesTest extends TestCase
                 $html = (string) $this->get(route('expenses.refunds.create', ['expense' => 4]))->assertOk()->getContent();
                 $this->assertStrictMarkup($html, 'the refund form');
                 $this->assertPageSays($html, 'Record a refund', 'Money a vendor pays back into a bank or card account. Its lines say what it lowers, usually the account the expense went to.', 'The books are closed through April 30, 2027. Refunds dated after it can be recorded.', 'Paid into',
-                    'Expense 4, May 10: 418.60', 'Keyline Parts Supply\'s expenses, not void. A refund linked to one can be at most its amount less refunds already linked.', 'What it lowers', 'Worked out by Anvil Books when you choose Update totals or Record the refund, never by the browser.');
+                    'Expense 4, May 10: 418.60', 'Keyline Parts Supply\'s expenses, not void. A refund linked to one can be at most its amount less refunds already linked.', 'What it lowers', 'Worked out when you choose Update totals or Record the refund.');
                 $opened = $this->formFields($html);
                 $this->assertSame(['2027-05-24', (string) $this->accountId('2010'), 'card', '4', ''], [$opened['date'], $opened['account'], $opened['method'], $opened['refunds'], $opened['amount']]);
                 $form = $this->typedRefund($refund, 'looked at');

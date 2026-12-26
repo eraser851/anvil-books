@@ -28,7 +28,7 @@
 @section('eyebrow', 'Accounts')
 @section('heading', $name)
 @section('actions')
-    <div class="chips"><span class="chip">Liability, credit card</span>@if ($card->isRetired())<span class="chip warn">Retired</span>@endif</div>
+    <div class="chips">@if ($card->isRetired())<span class="chip warn">Retired</span>@endif</div>
 @endsection
 
 @section('content')
@@ -47,7 +47,7 @@
         @can('record-expenses')
             @if (! $card->isRetired())
                 <section class="panel" aria-labelledby="pay-card">
-                    <div class="panel-heading"><div><p class="eyebrow">Paying it</p><h2 id="pay-card">Pay this card</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="pay-card">Pay this card</h2></div></div>
                     <p>Pays the card from a bank account: a transfer, not an expense. The amount starts as the balance owed on the date you pick, such as the statement's closing date.</p>
                     <div class="cluster after-text"><a class="button primary" href="{{ route('expenses.transfers.create', ['card' => $card->id]) }}">Pay this card</a><a class="button secondary" href="{{ route('expenses.create', ['money' => $card->id]) }}">New expense on the card</a></div>
                 </section>

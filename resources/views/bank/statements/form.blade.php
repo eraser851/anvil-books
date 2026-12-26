@@ -39,7 +39,7 @@
             <div class="cluster form-actions"><button type="submit" class="button primary">Continue</button><a class="button secondary" href="{{ route('bank.account', $account) }}">Cancel</a></div>
         </form>
         <section class="panel" aria-labelledby="q-list">
-            <div class="panel-heading"><div><p class="eyebrow">Statements</p><h2 id="q-list">Finished before</h2></div></div>
+            <div class="panel-heading"><div><h2 id="q-list">Statements finished before</h2></div></div>
             @if ($statements === [])
                 <p>None yet. The first statement starts from <time datetime="{{ $startedOn }}">{{ Figures::words($startedOn) }}</time>, {{ BankPages::balance($account, $start->bank_minor) }}.</p>
             @else

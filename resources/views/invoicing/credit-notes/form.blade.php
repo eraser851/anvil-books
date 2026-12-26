@@ -123,7 +123,7 @@
                         @endif
                         <div class="total-fig"><dt>Total credit</dt><dd>{{ Settling::plain((int) $preview['total']) }}</dd></div>
                     </dl>
-                    <p class="server-note">Worked out by Anvil Books when you choose Update totals: each line rounded to the cent, then the tax once, at the invoice's rate.</p>
+                    <p class="server-note">Worked out when you choose Update totals: each line rounded to the cent, then the tax once, at the invoice's rate.</p>
                     <ul class="defs">
                         @if ($preview['takes_all_taxable'])
                             <li><strong>Tax capped.</strong> This takes all of {{ $number }}'s taxable amount not yet credited, so its tax is exactly the tax not yet credited: <strong>{{ Settling::words((int) $preview['tax']) }}</strong>, at the invoice's rate.</li>

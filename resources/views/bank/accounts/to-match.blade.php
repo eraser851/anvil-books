@@ -37,14 +37,14 @@
         @include('bank.accounts.head', ['current' => 'bank.account'])
         @if ($list['count'] === 0)
             <section class="panel" aria-labelledby="m-lines">
-                <div class="panel-heading"><div><p class="eyebrow">To match</p><h2 id="m-lines">Nothing to match</h2></div></div>
+                <div class="panel-heading"><div><h2 id="m-lines">Nothing to match</h2></div></div>
                 <p>Every line the bank has shown for {{ $name }} is matched, or none has been brought in yet.</p>
             </section>
         @endif
 
         @if ($list['possible'] !== [])
             <section class="panel" aria-labelledby="m-two">
-                <div class="panel-heading"><div><p class="eyebrow">To match</p><h2 id="m-two">More than one possible</h2><p class="muted small">More than one answer agrees here, so each is shown and none is put first.</p></div></div>
+                <div class="panel-heading"><div><h2 id="m-two">More than one possible</h2><p class="muted small">More than one answer agrees here, so each is shown and none is put first.</p></div></div>
                 <ul class="match-list">
                     @foreach ($list['possible'] as $row)
                         <li id="line-{{ $row['line']->id }}">
@@ -73,7 +73,7 @@
 
         @if ($list['none'] !== [])
             <section class="panel" aria-labelledby="m-none">
-                <div class="panel-heading"><div><p class="eyebrow">To match</p><h2 id="m-none">No suggestion</h2><p class="muted small">Record what it is, or choose lines by hand.</p></div></div>
+                <div class="panel-heading"><div><h2 id="m-none">No suggestion</h2><p class="muted small">Record what it is, or choose lines by hand.</p></div></div>
                 <ul class="match-list">
                     @foreach ($list['none'] as $row)
                         <li id="line-{{ $row['line']->id }}">
@@ -91,7 +91,7 @@
 
         @if ($list['suggested'] !== [])
             <section class="panel" aria-labelledby="m-sug">
-                <div class="panel-heading"><div><p class="eyebrow">To match</p><h2 id="m-sug">{{ count($list['suggested']) === 1 ? 'Suggested match' : 'Suggested matches' }}</h2><p class="muted small">Lines of the bank beside what is in the books. Nothing is matched until you confirm it.</p></div>@can('reconcile-bank')@if ($list['confirm'] > 1)<a class="button primary" href="{{ route('bank.confirm', $account) }}">Confirm these {{ number_format(min($list['confirm'], ToMatch::TOGETHER)) }}</a>@endif @endcan</div>
+                <div class="panel-heading"><div><h2 id="m-sug">{{ count($list['suggested']) === 1 ? 'Suggested match' : 'Suggested matches' }}</h2><p class="muted small">Lines of the bank beside what is in the books. Nothing is matched until you confirm it.</p></div>@can('reconcile-bank')@if ($list['confirm'] > 1)<a class="button primary" href="{{ route('bank.confirm', $account) }}">Confirm these {{ number_format(min($list['confirm'], ToMatch::TOGETHER)) }}</a>@endif @endcan</div>
                 <ul class="match-list">
                     @foreach ($list['suggested'] as $pair)
                         <li id="line-{{ $pair['bank'][0]->id }}">
@@ -107,7 +107,7 @@
         @if ($list['ruled'] !== [])
             @php($one = count($list['ruled']) === 1)
             <section class="panel" aria-labelledby="m-rule">
-                <div class="panel-heading"><div><p class="eyebrow">To record</p><h2 id="m-rule">{{ $one ? 'A rule suggests '.App\Http\Banking\RecordWords::a($list['ruled'][0]['says']->kind) : 'Rules suggest what '.ToMatch::number(count($list['ruled'])).' lines are' }}</h2><p class="muted small">Nothing in the books agrees with {{ $one ? 'this line. It is' : 'these lines. They are' }} recorded when you say so.</p></div>@can('reconcile-bank')@if ($list['record'] > 1)<a class="button primary" href="{{ route('bank.record-each', [$account, 'seen' => min($list['record'], ToMatch::TOGETHER)]) }}">Record these {{ number_format(min($list['record'], ToMatch::TOGETHER)) }}</a>@endif @endcan</div>
+                <div class="panel-heading"><div><h2 id="m-rule">{{ $one ? 'A rule suggests '.App\Http\Banking\RecordWords::a($list['ruled'][0]['says']->kind) : 'Rules suggest what '.ToMatch::number(count($list['ruled'])).' lines are' }}</h2><p class="muted small">Nothing in the books agrees with {{ $one ? 'this line. It is' : 'these lines. They are' }} recorded when you say so.</p></div>@can('reconcile-bank')@if ($list['record'] > 1)<a class="button primary" href="{{ route('bank.record-each', [$account, 'seen' => min($list['record'], ToMatch::TOGETHER)]) }}">Record these {{ number_format(min($list['record'], ToMatch::TOGETHER)) }}</a>@endif @endcan</div>
                 <ul class="match-list">
                     @foreach ($list['ruled'] as ['line' => $line, 'says' => $says])
                         @php($what = App\Http\Banking\RuleWords::suggestion($says, $chart, $contacts))

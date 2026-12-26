@@ -38,7 +38,7 @@
             <div class="grid-2">
                 @include('books.close.month-form', ['id' => 'close-through'])
                 <section class="panel" aria-labelledby="reopen-box">
-                    <div class="panel-heading"><div><p class="eyebrow">Reopening</p><h2 id="reopen-box">Reopen the books</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="reopen-box">Reopen the books</h2></div></div>
                     @if ($closedThrough !== null)
                         <p>Lowers the lock date, with a reason. Nothing in the ledger changes, and the change is kept below.</p><div class="cluster form-actions"><a class="button secondary" href="{{ route('close.reopen') }}">Reopen</a></div>
                     @else
@@ -49,7 +49,7 @@
         @endcan
         @include('books.close.bank')
         <section class="panel" aria-labelledby="closes">
-            <div class="panel-heading"><div><p class="eyebrow">History</p><h2 id="closes">Every close and reopen</h2></div></div>
+            <div class="panel-heading"><div><h2 id="closes">Every close and reopen</h2></div></div>
             <table class="amount-table rtable">
                 <caption class="visually-hidden">Every close and reopen</caption>
                 <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Closed through</th><th scope="col">Reason</th></tr></thead>

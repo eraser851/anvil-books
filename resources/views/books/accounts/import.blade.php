@@ -48,7 +48,7 @@
 
         @if ($preview !== null)
             <section class="panel" aria-labelledby="ci-prev">
-                <div class="panel-heading"><div><p class="eyebrow">Preview</p><h2 id="ci-prev">{{ Figures::count(count($preview->rows), 'row', 'rows') }} read</h2></div></div>
+                <div class="panel-heading"><div><h2 id="ci-prev">Preview: {{ Figures::count(count($preview->rows), 'row', 'rows') }} read</h2></div></div>
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">The rows of the chart file</caption>
                     <thead><tr><th scope="col">Row</th><th scope="col">Account</th><th scope="col">Type</th><th scope="col">Subtype</th><th scope="col">Result</th></tr></thead>

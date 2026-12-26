@@ -615,7 +615,7 @@ final class DocumentVoids
         $refusals = [];
 
         if ($carriedIn) {
-            $refusals[] = Refusal::of(Reasons::CARRIED_IN_ITEM, "{$number} was carried in: it has no entry in Anvil, so there is nothing to void.");
+            $refusals[] = Refusal::of(Reasons::CARRIED_IN_ITEM, "{$number} was carried in: it has no entry in Anvil Books, so there is nothing to void.");
         }
 
         if ($reason === '') {

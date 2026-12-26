@@ -44,7 +44,7 @@
             <button type="submit" name="action" value="sums" hidden tabindex="-1">Update the sums</button>
             <div class="pick-cols">
                 <section class="panel" aria-labelledby="ph-bank">
-                    <div class="panel-heading"><div><p class="eyebrow">First</p><h2 id="ph-bank">The bank's lines</h2><p class="muted small"><time datetime="{{ $dates[0] }}">{{ Figures::short($dates[0]) }}</time> to <time datetime="{{ $dates[1] }}">{{ Figures::short($dates[1]) }}</time>, not matched</p></div></div>
+                    <div class="panel-heading"><div><h2 id="ph-bank">The bank's lines</h2><p class="muted small"><time datetime="{{ $dates[0] }}">{{ Figures::short($dates[0]) }}</time> to <time datetime="{{ $dates[1] }}">{{ Figures::short($dates[1]) }}</time>, not matched</p></div></div>
                     @if ($bank['rows'] === [])<p>No line of the bank is to match in these days.</p>@endif
                     <ul class="pick-list">
                         @foreach ($bank['rows'] as $line)
@@ -55,7 +55,7 @@
                     @if ($bank['more'])<p class="help">These are the first of them. The rest come as these are matched.</p>@endif
                 </section>
                 <section class="panel" aria-labelledby="ph-book">
-                    <div class="panel-heading"><div><p class="eyebrow">Then</p><h2 id="ph-book">In the books</h2><p class="muted small">On {{ $name }}, not matched, in the same days, and any that were outstanding at the bank start</p></div></div>
+                    <div class="panel-heading"><div><h2 id="ph-book">In the books</h2><p class="muted small">On {{ $name }}, not matched, in the same days, and any that were outstanding at the bank start</p></div></div>
                     @if ($books['rows'] === [])<p>Nothing in the books is unmatched in these days.</p>@endif
                     <ul class="pick-list">
                         @foreach ($books['rows'] as $index => $item)

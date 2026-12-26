@@ -57,7 +57,7 @@
             <h2 id="id-h" class="visually-hidden">About this import</h2>
             <dl class="entry-facts">
                 <div><dt>Account</dt><dd>{{ BankPages::account($account) }}</dd></div>
-                <div><dt>File</dt><dd>{{ $file }}@if ($import->size_bytes !== null), {{ number_format($import->size_bytes) }} bytes @endif</dd></div>
+                <div><dt>File</dt><dd>{{ $file }}@if ($import->size_bytes !== null), {{ Figures::fileSize($import->size_bytes) }}@endif</dd></div>
                 <div><dt>{{ $typed ? 'Lines' : 'Lines in the file' }}</dt><dd>{{ number_format($import->file_lines) }}, <time datetime="{{ $first }}">{{ Figures::words($first) }}</time>@if ($last !== $first) to <time datetime="{{ $last }}">{{ Figures::words($last) }}</time>@endif</dd></div>
                 @if ($import->bank_balance_minor !== null && $import->bank_balance_date !== null)<div><dt>The bank's balance</dt><dd>{{ BankPages::balanceWords($account, $import->bank_balance_minor) }} on <time datetime="{{ Dates::plain($import->bank_balance_date) }}">{{ Figures::words(Dates::plain($import->bank_balance_date)) }}</time></dd></div>@endif
                 <div><dt>{{ $typed ? 'Typed' : 'Imported' }}</dt><dd><time datetime="{{ $on }}">{{ Figures::words($on) }}</time>@if (isset($names[$import->imported_by])) by {{ $names[$import->imported_by] }}@endif</dd></div>
@@ -93,7 +93,7 @@
         @can('reconcile-bank')
             @if ($off === null)
                 <section class="panel" aria-labelledby="id-off">
-                    <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="id-off">Correcting</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="id-off">Correcting</h2></div></div>
                     <p>A wrong import is taken off whole, with a reason, while none of its lines is matched. A line itself is never changed.</p>
                     <div class="cluster form-actions"><a class="button secondary" href="{{ route('bank.imports.take-off', $import) }}">Take it off</a></div>
                 </section>

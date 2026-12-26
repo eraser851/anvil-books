@@ -40,7 +40,7 @@ class TransferPagesTest extends TestCase
                 // BM171, card-account, before it is paid.
                 $html = (string) $this->get(route('accounts.card', $card))->assertOk()->getContent();
                 $this->assertStrictMarkup($html, 'the card');
-                $this->assertPageSays($html, 'Liability, credit card', 'Owed on May 14, 2027 $840.29From every entry dated on or before it', 'Owed at the last month end $239.29On Apr 30, 2027', 'Pays the card from a bank account: a transfer, not an expense.', 'May 1, 2027 to May 14, 2027');
+                $this->assertPageSays($html, 'A card account: a charge on it raises what the card is owed; paying it is a transfer from a bank account.', 'Owed on May 14, 2027 $840.29From every entry dated on or before it', 'Owed at the last month end $239.29On Apr 30, 2027', 'Pays the card from a bank account: a transfer, not an expense.', 'May 1, 2027 to May 14, 2027');
                 $this->assertStringNotContainsString('Last paid', $html);
                 $this->assertSame([
                     ['Owed on April 30, 2027', '239.29'],

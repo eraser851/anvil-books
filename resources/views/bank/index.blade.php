@@ -32,7 +32,7 @@
 @endif
 
 @section('content')
-    <p class="page-lead">{{ $started === [] ? 'The bank\'s side of the story, beside the books\' own: its lines, which recorded items they are, and each statement agreed.' : 'Each account\'s lines from the bank, what is left to match, and how far its statements are agreed.' }}</p>
+    <p class="page-lead">{{ $started === [] ? 'The bank\'s lines, the recorded items they are, and each statement agreed.' : 'Each account\'s lines from the bank, what is left to match, and how far its statements are agreed.' }}</p>
     @include('bank.partials.tabs', ['current' => 'bank'])
     <div class="stack-lg bank">
         @include('bank.partials.news')
@@ -56,7 +56,7 @@
 
         @if ($rows !== [])
             <section class="panel" aria-labelledby="bk-list">
-                <div class="panel-heading"><div><p class="eyebrow">Accounts</p><h2 id="bk-list">Bank and credit card accounts</h2></div></div>
+                <div class="panel-heading"><div><h2 id="bk-list">Bank and credit card accounts</h2></div></div>
                 <table class="amount-table rtable money-lines top">
                     @if ($started === [])
                         <caption class="visually-hidden">Bank and credit card accounts, none started</caption>

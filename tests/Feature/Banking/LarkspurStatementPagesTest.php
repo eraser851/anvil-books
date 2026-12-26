@@ -93,7 +93,7 @@ class LarkspurStatementPagesTest extends TestCase
         // The first file was taken on August 12, before that day's last line: its balance is no sign of where to look.
         // Checking, undone: a line of 7.50 that is on no statement, so the bank's lines come to that much more.
         $off = (string) $this->get(route('bank.reconcile', [$this->accountId('1010'), 'end' => '2027-08-31', 'closing' => '3746.71']))->assertOk()->getContent();
-        $this->assertPageSays($off, 'They come to 3,754.21: $7.50 more than 3,746.71', '$7.50: what to look for', 'Money in of 7.50 that is on the statement once.', 'They are apart on August 31, 2027.', 'The file\'s balance is from before the day\'s last line, or a line is here twice');
+        $this->assertPageSays($off, 'They come to 3,754.21: $7.50 more than 3,746.71', 'A difference of $7.50: what to look for', 'Money in of 7.50 that is on the statement once.', 'They are apart on August 31, 2027.', 'The file\'s balance is from before the day\'s last line, or a line is here twice');
 
         $card = Reconciliation::query()->where('account_id', $this->accountId('2010'))->sole();
         $rows = $this->tableRows((string) $this->get(route('bank.statements.show', $card))->assertOk()->getContent(), 'posted after the report');

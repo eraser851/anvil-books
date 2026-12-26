@@ -17,7 +17,7 @@
 @if (($again = session('bank_remember')) !== null)
     @can('reconcile-bank')
         <section class="panel" aria-labelledby="rm-h">
-            <div class="panel-heading"><div><p class="eyebrow">Next time</p><h2 id="rm-h">Remember this?</h2></div></div>
+            <div class="panel-heading"><div><h2 id="rm-h">Remember this?</h2></div></div>
             <p>A rule can suggest the same {{ $again['what'] }} when the bank writes {{ $again['words'] }} again. It only suggests: you still record each one.</p>
             <div class="cluster facts-note"><a class="button secondary" href="{{ route('bank.rules.create', ['match' => $again['match']]) }}">Remember this</a></div>
         </section>

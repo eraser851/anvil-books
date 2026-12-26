@@ -239,7 +239,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 | Apply credit for a customer with nothing open | "Apply credit needs an open invoice: Westbrook Community Choir has none." | Keep the credit, or refund it. |
 | A credit note larger than the invoice | "Its total, $260.01, is more than INV-1047's total, $220.71. A credit note, with any earlier ones on the invoice, can be at most the invoice's total." | |
 | A credit note dated before its invoice | "INV-1047 is dated February 12, 2027. Date the credit note on or after it." | |
-| A credit note on a carried-in invoice | "1042 is a carried-in invoice: it has no lines or entry in Anvil, so it takes no credit note. Apply credit to it, or write it off." | |
+| A credit note on a carried-in invoice | "1042 is a carried-in invoice: it has no lines or entry in Anvil Books, so it takes no credit note. Apply credit to it, or write it off." | |
 | Anything on a void invoice | "INV-1048 was voided on March 16, 2027, so nothing can be applied to it." | Use the corrected invoice. |
 | A payment, credit, credit note or void on an invoice with a write-off standing | "A write-off of INV-1053 stands (April 28, 2027). Undo the write-off first." | Undo the write-off. |
 | Voiding an invoice a credit note names | "Credit note CN-0001 names INV-1047. Void the credit note first, then void the invoice." | |
@@ -249,7 +249,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 | A void that would leave credit below zero | "Voiding it would leave Westbrook Community Choir's credit at −$600.00: $600.00 of it was refunded on March 24, 2027 (refund 1, J-0131). Void the refund first." | Void what used the credit first: the refund, or the invoice it was applied to. |
 | A void dated before the document, or before something applied to or from it | "INV-1047 is dated February 12, 2027. Date the void on or after it." / "Something applied to or from INV-1047 is dated March 8, 2027. Date the void on or after it." | |
 | Voiding a document twice | "It is void already; a document is voided once." | |
-| Voiding a carried-in item | "1042 was carried in: it has no entry in Anvil, so there is nothing to void." | See [carried-in items](#carried-in-invoices-and-credits). |
+| Voiding a carried-in item | "1042 was carried in: it has no entry in Anvil Books, so there is nothing to void." | See [carried-in items](#carried-in-invoices-and-credits). |
 | No reason for a void, credit note or write-off | "Give the reason for the void." | |
 | Writing off an invoice with nothing open | "INV-1047's open balance is $0.00 on April 30, 2027 or later: there is nothing to write off." | |
 | A write-off dated before the invoice or its last payment | "Something was applied to INV-1046 on April 29, 2027. Date the write-off on or after it." (for a write-off dated April 28) | |

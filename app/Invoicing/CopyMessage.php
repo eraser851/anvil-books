@@ -29,7 +29,7 @@ final class CopyMessage
     public function forInvoice(Invoice $invoice): array
     {
         if ($invoice->kind !== Invoice::KIND_INVOICE) {
-            throw new InvalidArgumentException("{$invoice->number} was carried in: it has no PDF in Anvil, so there is no message to copy.");
+            throw new InvalidArgumentException("{$invoice->number} was carried in: it has no PDF in Anvil Books, so there is no message to copy.");
         }
 
         $subject = "Invoice {$invoice->number} from {$invoice->seller_name}";

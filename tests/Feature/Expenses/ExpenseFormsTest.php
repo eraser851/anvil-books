@@ -92,7 +92,7 @@ class ExpenseFormsTest extends TestCase
         $html = (string) $this->post(route('expenses.store'), $form + ['action' => 'totals'])->assertOk()->getContent();
         $this->assertStrictMarkup($html, 'one line');
         $this->assertSame((string) $this->accountId('6030'), $this->formFields($html)['lines'][1]['account']);
-        $this->assertPageSays($html, 'A payment out of a bank or card account.', 'Payment 62.40', 'Lines 62.40', 'Lines add up to $62.40: nothing left to place.', 'A label only: nothing is charged or processed.', 'Worked out by Anvil Books when you choose Update totals or Record the expense, never by the browser.', 'Next, one question says what will be recorded, before anything is.');
+        $this->assertPageSays($html, 'A payment out of a bank or card account.', 'Payment 62.40', 'Lines 62.40', 'Lines add up to $62.40: nothing left to place.', 'A label only: nothing is charged or processed.', 'Worked out when you choose Update totals or Record the expense.', 'Next, one question says what will be recorded, before anything is.');
     }
 
     /** BM133, expense-split-left, BM134, expense-split, and BM144, expense-confirm-split. */

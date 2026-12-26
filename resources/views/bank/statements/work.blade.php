@@ -39,7 +39,7 @@
         <p class="lock-line">{{ BooksIcons::svg('bank') }}<span>The statement ends on <strong><time datetime="{{ $statement->endDate }}">{{ $end }}</time></strong> with <strong>{{ BankPages::balance($account, $statement->closing) }}</strong>. <a href="{{ route('bank.reconcile', [$account] + $form->named() + ['change' => 1]) }}">Change these</a></span></p>
 
         <section class="panel" aria-labelledby="w-two">
-            <div class="panel-heading"><div><p class="eyebrow">To finish</p><h2 id="w-two">Two things must hold</h2></div></div>
+            <div class="panel-heading"><div><h2 id="w-two">To finish, two things must hold</h2></div></div>
             <ul class="checklist">
                 <li class="{{ $left === 0 ? 'pass' : 'fail' }}"><span class="mark">{{ Icon::svg($left === 0 ? 'check' : 'cross') }}<span class="visually-hidden">{{ $left === 0 ? 'Done:' : 'Not yet:' }}</span></span><span class="what">Every bank line up to {{ $end }} is matched</span><span class="found">{{ match (true) { $all === 0 => 'There is no bank line on this statement', $left === 0 => "{$all} of {$all}", $left === 1 => '1 is left to match', default => "{$left} are left to match" } }}</span></li>
                 <li class="{{ $difference === 0 ? 'pass' : 'fail' }}"><span class="mark">{{ Icon::svg($difference === 0 ? 'check' : 'cross') }}<span class="visually-hidden">{{ $difference === 0 ? 'Done:' : 'Not yet:' }}</span></span><span class="what">The bank's lines add up to the closing balance</span><span class="found">{{ $difference === 0 ? BankPages::balance($account, $statement->opening).' on '.Figures::words($statement->openingDate()).', then the bank\'s lines: '.BankPages::balance($account, $statement->comesTo) : StatementWords::difference($statement) }}</span></li>
@@ -59,7 +59,7 @@
 
         @if ($left > 0)
             <section class="panel" aria-labelledby="w-left">
-                <div class="panel-heading"><div><p class="eyebrow">To match</p><h2 id="w-left">{{ $left === 1 ? '1 bank line is left' : "{$left} bank lines are left" }}</h2></div><a class="button primary" href="{{ route('bank.account', $account) }}">Match {{ $left === 1 ? 'it' : 'them' }}</a></div>
+                <div class="panel-heading"><div><h2 id="w-left">{{ $left === 1 ? '1 bank line is left' : "{$left} bank lines are left" }}</h2></div><a class="button primary" href="{{ route('bank.account', $account) }}">Match {{ $left === 1 ? 'it' : 'them' }}</a></div>
                 <table class="amount-table rtable money-lines">
                     <caption class="visually-hidden">Bank lines to match, up to {{ $end }}</caption>
                     <thead><tr><th scope="col">The bank's line</th><th scope="col">Date</th><th scope="col" class="num">Amount</th></tr></thead>
@@ -84,7 +84,7 @@
                 $to = $compared['parted'] ?? $statement->endDate;
             @endphp
             <section class="panel" aria-labelledby="w-off">
-                <div class="panel-heading"><div><p class="eyebrow">The difference</p><h2 id="w-off">{{ Settling::words(abs($difference)) }}: what to look for</h2></div></div>
+                <div class="panel-heading"><div><h2 id="w-off">A difference of {{ Settling::words(abs($difference)) }}: what to look for</h2></div></div>
                 <ul class="defs">
                     <li><strong>A line missing here.</strong> {{ $look['missing'] }} that is on the statement and was not brought in.</li>
                     <li><strong>A line brought in twice.</strong> {{ $look['twice'] }} that is on the statement once.</li>
@@ -115,7 +115,7 @@
         @endif
 
         <section class="panel" aria-labelledby="w-eq">
-            <div class="panel-heading"><div><p class="eyebrow">The books and the bank</p><h2 id="w-eq">Why the two differ</h2></div></div>
+            <div class="panel-heading"><div><h2 id="w-eq">Why the books and the bank differ</h2></div></div>
             @include('bank.statements.sums')
         </section>
         <section class="panel" aria-labelledby="w-out">

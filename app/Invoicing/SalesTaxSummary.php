@@ -51,10 +51,10 @@ use InvalidArgumentException;
 final class SalesTaxSummary
 {
     /** The plan's own sentence, said wherever the summary is shown. */
-    public const WHAT_ANVIL_DOES = 'Anvil works out sales tax at the rate you enter, on the lines you mark taxable, for customers you have not marked exempt. Whether that is right for your sales is for your state\'s rules or your accountant.';
+    public const WHAT_ANVIL_DOES = 'Anvil Books works out sales tax at the rate you enter, on the lines you mark taxable, for customers you have not marked exempt. Whether that is right for your sales is for your state\'s rules or your accountant.';
 
     /** What it does not do, as the approved sheet says it. */
-    public const WHAT_ANVIL_DOES_NOT_DO = 'Anvil Books does not know which of your sales are taxable and does not look up rates. It handles one rate at a time: not tax by the customer\'s location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts. Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return. Nothing here is tax advice.';
+    public const WHAT_ANVIL_DOES_NOT_DO = 'Anvil Books does not know which of your sales are taxable and does not look up rates. It handles one rate at a time: not tax by the customer\'s location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts. Paying the tax over is recorded with Record a payment; Anvil Books does not prepare, file or check a return. Nothing here is tax advice.';
 
     public const HOW_DOCUMENTS_COUNT = 'Invoices count by their issue date; credit notes and voids by their own date, at the figures and rate of the invoice they lower.';
 

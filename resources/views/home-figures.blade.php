@@ -64,11 +64,11 @@
         @include('anvil-platform::partials.backup-reminder', ['reminder' => $backupReminder])
 
         @if ($sales !== null)
-            <p class="lock-line"><span>Owed to you <strong>{{ Figures::money(Money::ofMinor($sales['owed_minor'])) }}</strong> · Overdue <strong>{{ Figures::money(Money::ofMinor($sales['overdue_minor'])) }}</strong> · Credits <strong>{{ Figures::money(Money::ofMinor($sales['credits_minor'])) }}</strong></span></p>
+            <p class="lock-line money-line"><span>Owed to you <strong>{{ Figures::money(Money::ofMinor($sales['owed_minor'])) }}</strong></span> <span>Overdue <strong>{{ Figures::money(Money::ofMinor($sales['overdue_minor'])) }}</strong></span> <span>Credits <strong>{{ Figures::money(Money::ofMinor($sales['credits_minor'])) }}</strong></span></p>
         @endif
 
         @if ($moneyOut !== null)
-            <p class="lock-line"><span>Money out this month <strong>{{ Figures::money($moneyOut['this_month']['total']) }}</strong> · last month <strong>{{ Figures::money($moneyOut['last_month']['total']) }}</strong>@foreach ($moneyOut['cards'] as $owedOn) · {{ ExpenseWords::account($owedOn['account']) }} owed <strong>{{ Figures::money($owedOn['owed']) }}</strong>@endforeach</span></p>
+            <p class="lock-line money-line"><span>Money out this month <strong>{{ Figures::money($moneyOut['this_month']['total']) }}</strong></span> <span>Last month <strong>{{ Figures::money($moneyOut['last_month']['total']) }}</strong></span>@foreach ($moneyOut['cards'] as $owedOn) <span>{{ ExpenseWords::account($owedOn['account']) }} owed <strong>{{ Figures::money($owedOn['owed']) }}</strong></span>@endforeach</p>
         @endif
 
         <div class="stat-strip" role="list">
@@ -85,7 +85,7 @@
                 @else<a class="entry-no" href="{{ route('journal.entry', $thisMonth->first()->id) }}">{{ $thisMonth->first()->number }}</a> to <a class="entry-no" href="{{ route('journal.entry', $thisMonth->last()->id) }}">{{ $thisMonth->last()->number }}</a>@endif
             </span></div>
             @if ($bank !== null)
-                <div role="listitem"><p>{{ Icon::svg('accounts', 'stat-icon') }}{{ $bank->name }}</p><strong>{{ Figures::money($bankBalance) }}</strong><span class="stat-note">{{ $bank->code }} {{ $bank->name }}</span></div>
+                <div role="listitem"><p>{{ Icon::svg('accounts', 'stat-icon') }}{{ $bank->name }}</p><strong>{{ Figures::money($bankBalance) }}</strong><span class="stat-note">Account {{ $bank->code }}</span></div>
             @endif
             @if ($card !== null)
                 <div role="listitem"><p>{{ BooksIcons::svg('expenses', 'stat-icon') }}{{ $card['account']->name }}</p><strong>{{ Figures::money($card['owed']) }}</strong><span class="stat-note">{{ $card['owed']->isNegative() ? 'The card owes you, on' : 'Owed on' }} <a href="{{ route('accounts.card', $card['account']) }}">{{ ExpenseWords::account($card['account']) }}</a>.@if ($card['owed']->isPositive() && ! $card['account']->isRetired())@can('record-expenses') <a href="{{ route('expenses.transfers.create', ['card' => $card['account']->id]) }}">Pay this card</a>@endcan @endif</span></div>
@@ -116,7 +116,7 @@
 
         @if ($sales !== null && ($issued || $sales['most_overdue'] !== []))
             <section class="panel" aria-labelledby="home-overdue">
-                <div class="panel-heading"><div><p class="eyebrow">Receivables</p><h2 id="home-overdue">Most overdue</h2></div><a class="button secondary small" href="{{ route('sales') }}">Invoices</a></div>
+                <div class="panel-heading"><div><h2 id="home-overdue">Most overdue invoices</h2></div><a class="button secondary small" href="{{ route('sales') }}">Invoices</a></div>
                 @if ($sales['most_overdue'] === [])
                     <p>Nothing is overdue on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
                 @else
@@ -141,9 +141,9 @@
         @endif
 
         <div class="grid-2">
-            @foreach (['owed-to-you' => ['Receivables', 'Owed to you', $byContact->receivables, 'No one owes the business anything today.'], 'you-owe' => ['Payables', 'You owe', $byContact->payables, 'The business owes no one today.']] as $id => [$eyebrow, $heading, $part, $none])
+            @foreach (['owed-to-you' => ['Owed to you', $byContact->receivables, 'No one owes the business anything today.'], 'you-owe' => ['You owe', $byContact->payables, 'The business owes no one today.']] as $id => [$heading, $part, $none])
                 <section class="panel" aria-labelledby="{{ $id }}">
-                    <div class="panel-heading"><div><p class="eyebrow">{{ $eyebrow }}</p><h2 id="{{ $id }}">{{ $heading }}</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="{{ $id }}">{{ $heading }}</h2></div></div>
                     @if ($part['rows'] === [])
                         <p>{{ $none }}</p>
                     @else
@@ -158,7 +158,7 @@
         </div>
 
         <section class="panel" aria-labelledby="latest">
-            <div class="panel-heading"><div><p class="eyebrow">Journal</p><h2 id="latest">Latest entries</h2></div><a class="button secondary small" href="{{ route('journal') }}">The journal</a></div>
+            <div class="panel-heading"><div><h2 id="latest">Latest entries</h2></div><a class="button secondary small" href="{{ route('journal') }}">The journal</a></div>
             <table class="amount-table rtable">
                 <caption class="visually-hidden">The entries posted last</caption>
                 <thead><tr><th scope="col">Number</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col" class="num">Amount</th></tr></thead>

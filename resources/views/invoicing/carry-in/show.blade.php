@@ -52,7 +52,7 @@
             <form method="post" action="{{ route('invoicing-settings.carry-in.store') }}" class="panel" novalidate aria-labelledby="ci-add">
                 @csrf
                 <input type="hidden" name="request_key" value="{{ $values['key'] }}">
-                <div class="panel-heading"><div><p class="eyebrow">Add one</p><h2 id="ci-add">A carried-in invoice</h2></div></div>
+                <div class="panel-heading"><div><h2 id="ci-add">Add a carried-in invoice</h2></div></div>
                 <div class="doc-head">
                     <div class="field span-2"><label for="ci-customer">Customer</label><select id="ci-customer" name="customer" {!! $problems->attributes('ci-customer') !!}>
                         <option value="">Choose a customer</option>

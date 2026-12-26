@@ -6,6 +6,7 @@ use App\Banking\BankBalance;
 use App\Banking\BankWords;
 use App\Banking\MoneyItem;
 use App\Banking\StatementIntake;
+use App\Http\Books\Figures;
 use App\Http\Sales\Settling;
 use App\Ledger\Dates;
 use App\Ledger\EntrySources;
@@ -199,11 +200,6 @@ final class BankPages
 
         return $php >= self::FORM_LIMIT
             ? "Up to 5 MB and {$lines} lines."
-            : sprintf('Up to %s and %s lines: a statement can be 5 MB, but PHP on this server is set to take less (upload_max_filesize and post_max_size).', self::size($php), $lines);
-    }
-
-    private static function size(int $bytes): string
-    {
-        return $bytes >= 1048576 ? rtrim(rtrim(number_format($bytes / 1048576, 1), '0'), '.').' MB' : number_format(intdiv($bytes, 1024)).' KB';
+            : sprintf('Up to %s and %s lines: a statement can be 5 MB, but PHP on this server is set to take less (upload_max_filesize and post_max_size).', Figures::fileSize($php), $lines);
     }
 }

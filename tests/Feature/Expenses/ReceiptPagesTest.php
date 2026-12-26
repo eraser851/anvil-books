@@ -7,6 +7,7 @@ use Anvil\Platform\Http\Middleware\SecureResponseHeaders;
 use App\Expenses\Expenses;
 use App\Expenses\Receipts;
 use App\Expenses\ReceiptStore;
+use App\Http\Books\Figures;
 use App\Models\Expense;
 use App\Models\Receipt;
 use App\Models\Transfer;
@@ -69,7 +70,7 @@ class ReceiptPagesTest extends TestCase
         $photo = Receipt::query()->where('name', 'photo.jpg')->sole();
         $html = (string) $this->get(route('expenses.show', 1))->assertOk()->getContent();
         $this->assertStrictMarkup($html, 'an expense with receipts');
-        $this->assertPageSays($html, 'invoice.pdf', 'PDF, '.strlen($this->receiptPdf('invoice')).' bytes · added May 10, 2027 by Owner', 'JPEG, drawn again when added, '.number_format($photo->size_bytes).' bytes',
+        $this->assertPageSays($html, 'invoice.pdf', 'PDF, '.Figures::fileSize(strlen($this->receiptPdf('invoice'))).', added May 10, 2027 by Owner', 'JPEG, drawn again when added, '.Figures::fileSize($photo->size_bytes),
             'Each file is kept as it was added, named by its fingerprint', 'Receipts are not encrypted by Anvil Books: the data folder\'s protection is the host\'s.');
         // A refund's question and a transfer's take no file.
         $this->assertStringNotContainsString('type="file"', (string) $this->askToRecord($this->typedTransfer(['date' => '2027-05-10', 'from' => '1010', 'to' => '2010', 'amount' => 100, 'reference' => null, 'memo' => null], 'none'), 'expenses.transfers.store')->assertOk()->getContent());
@@ -110,7 +111,7 @@ class ReceiptPagesTest extends TestCase
     {
         $this->startExpenseBooks();
         $expense = $this->recordExpense($this->expenseForm(), 'an expense');
-        $this->assertPageSays((string) $this->get(route('expenses.show', $expense))->getContent(), 'Kept with it', 'No receipt yet.', 'Add a receipt', 'A PDF, JPEG, PNG or WebP file, up to 10 MB; up to 10 receipts a document.');
+        $this->assertPageSays((string) $this->get(route('expenses.show', $expense))->getContent(), 'Receipts', 'No receipt yet.', 'Add a receipt', 'A PDF, JPEG, PNG or WebP file, up to 10 MB; up to 10 receipts a document.');
         $says = function (TestResponse $sent, string ...$words) use ($expense): void {
             $this->assertPageSays((string) $this->get((string) $sent->assertRedirect(route('expenses.show', $expense))->headers->get('Location'))->getContent(), ...$words);
         };

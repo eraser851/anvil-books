@@ -101,13 +101,13 @@
             @include('expenses.partials.lines', ['caption' => $words['caption']])
             <div @class(['balance-bar', 'ok' => $allPlaced, 'off' => ! $nothingYet && ! $allPlaced])>
                 <dl>
-                    <div class="fig"><dt>{{ $words['amount'] }}</dt><dd>{{ $placed['payment'] === null ? '' : Settling::plain($placed['payment']) }}</dd></div>
+                    <div class="fig"><dt>{{ $words['amount'] }}</dt><dd>@if ($placed['payment'] === null)<span aria-hidden="true">—</span><span class="visually-hidden">No amount yet</span>@else{{ Settling::plain($placed['payment']) }}@endif</dd></div>
                     <div class="fig"><dt>Lines</dt><dd>{{ Settling::plain($placed['lines']) }}</dd></div>
-                    <div class="fig"><dt>Left to place</dt><dd>{{ $placed['left'] === null ? '' : Settling::plain($placed['left']) }}</dd></div>
+                    <div class="fig"><dt>Left to place</dt><dd>@if ($placed['left'] === null)<span aria-hidden="true">—</span><span class="visually-hidden">No amount yet</span>@else{{ Settling::plain($placed['left']) }}@endif</dd></div>
                 </dl>
                 <p class="state">{{ Icon::svg($allPlaced ? 'check' : 'alert') }}<span>{{ $nothingYet ? 'No amounts yet.' : $state }}</span></p>
             </div>
-            <p class="server-note">Worked out by Anvil Books when you choose Update totals or {{ $words['button'] }}, never by the browser.</p>
+            <p class="server-note">Worked out when you choose Update totals or {{ $words['button'] }}.</p>
 
             @if ($copied !== null && $copied['receipts'] !== [])
                 <fieldset class="kept-receipts">
@@ -128,7 +128,7 @@
 
         @if ($refundable === null)
         <section class="panel" aria-labelledby="x-words">
-            <div class="panel-heading"><div><p class="eyebrow">Words</p><h2 id="x-words">Lines and accounts</h2></div></div>
+            <div class="panel-heading"><div><h2 id="x-words">Lines and accounts</h2></div></div>
             <ul class="defs">
                 <li><strong>A line</strong> is an account and an amount. One line is the whole payment; "Add a line" splits it. A line may be a minus (a returned core, a discount on the charge), but never $0.00, and the payment stays above $0.00.</li>
                 <li><strong>An account that is not an expense</strong> (a tool bought, a loan's principal, an owner's draw, a bill on payables) is allowed, and the line says so: it does not lower profit.</li>

@@ -29,9 +29,11 @@
 @section('title', "Bank start of {$name}")
 @section('eyebrow', 'Bank start')
 @section('heading', $name)
-@section('actions')
-    <div class="chips"><span class="chip {{ $off === null ? 'ok' : 'off' }}">{{ $off === null ? 'Started' : 'Taken off' }}</span></div>
-@endsection
+@if ($off !== null)
+    @section('actions')
+        <div class="chips"><span class="chip off">Taken off</span></div>
+    @endsection
+@endif
 
 @section('content')
     <div class="stack-lg bank">
@@ -89,7 +91,7 @@
         @can('reconcile-bank')
             @if ($off === null)
                 <section class="panel" aria-labelledby="bs-off">
-                    <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="bs-off">Correcting</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="bs-off">Correcting</h2></div></div>
                     @if ($stays === [])
                         <p>A wrong date, balance or tick is corrected by taking the start off and giving another. Nothing posted changes.</p>
                         <div class="cluster form-actions"><a class="button secondary" href="{{ route('bank.starts.take-off', $start) }}">Take the start off</a></div>

@@ -47,7 +47,7 @@ class TaxPaymentPagesTest extends TestCase
                 // BM173, tax-payment-form.
                 $this->assertStrictMarkup($html, 'the payment\'s form');
                 $this->assertPageSays($html, 'Record a payment', 'It records money paid; it is not a return.', 'The books are closed through June 30, 2027. Payments dated after it can be recorded.', 'The period it covers, from', 'April 1, 2027 to June 30, 2027: net tax charged $5.04; 2200 Sales tax payable on July 15, 2027: $5.04. The summary for these dates',
-                    'Lowers 2200 Sales tax payable. At most what it holds on the date paid.', 'Other lines: tax you did not collect, a penalty, interest', 'What Anvil Books does not do');
+                    'Lowers 2200 Sales tax payable. At most what it holds on the date paid.', 'Other lines: tax you did not collect, a penalty, interest', 'About sales tax: what Anvil Books does not do');
                 $typed = $this->typedTaxPayment($payment, 'looked at');
                 $this->assertPageSays((string) $this->post(route('sales.tax.payments.store'), $typed + ['action' => 'totals'])->assertOk()->getContent(), 'Tax collected, paid over 5.04', 'Other lines 1.65', 'Payment out of 1010 Checking 6.69');
 

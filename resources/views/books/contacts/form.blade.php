@@ -72,7 +72,7 @@
 
         @if ($contact !== null && $contact->is_customer && \Illuminate\Support\Facades\Route::has('sales.customers.edit'))
             <section class="panel" aria-labelledby="ct-invoicing">
-                <div class="panel-heading"><div><p class="eyebrow">Sales</p><h2 id="ct-invoicing">Invoicing</h2></div></div>
+                <div class="panel-heading"><div><h2 id="ct-invoicing">Invoicing</h2></div></div>
                 <dl class="figure-rows">
                     <div><dt>Payment terms</dt><dd>{{ $contact->terms_days === null ? 'The default' : ((int) $contact->terms_days === 0 ? 'Due on receipt' : 'Net '.$contact->terms_days) }}</dd></div>
                     <div><dt>Sales tax</dt><dd>{{ $contact->tax_exempt ? 'Tax-exempt' : 'Charged' }}</dd></div>
@@ -90,13 +90,13 @@
         @if ($contact !== null)
             @if ($owes !== null || $contact->is_customer)
                 <section class="panel" aria-labelledby="ct-owes">
-                    <div class="panel-heading"><div><p class="eyebrow">Receivables</p><h2 id="ct-owes">Owes you</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="ct-owes">Owes you</h2></div></div>
                     <dl class="figure-rows"><div><dt>On {{ Figures::words($today) }}</dt><dd>{{ Figures::money($owes ?? Money::zero()) }}</dd></div></dl>
                 </section>
             @endif
             @if ($owed !== null || $contact->is_vendor)
                 <section class="panel" aria-labelledby="ct-owed">
-                    <div class="panel-heading"><div><p class="eyebrow">Payables</p><h2 id="ct-owed">You owe</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="ct-owed">You owe</h2></div></div>
                     <dl class="figure-rows"><div><dt>On {{ Figures::words($today) }}</dt><dd>{{ Figures::money($owed ?? Money::zero()) }}</dd></div></dl>
                 </section>
             @endif
@@ -129,11 +129,11 @@
             @if ($editable)
                 <section class="panel" aria-labelledby="ct-retire">
                     @if ($contact->retired_at !== null)
-                        <div class="panel-heading"><div><p class="eyebrow">Retired</p><h2 id="ct-retire">Retired on {{ Figures::words(Clock::local($contact->retired_at)->format('Y-m-d')) }}</h2></div></div>
+                        <div class="panel-heading"><div><h2 id="ct-retire">Retired on {{ Figures::words(Clock::local($contact->retired_at)->format('Y-m-d')) }}</h2></div></div>
                         <p>A retired contact stays on every line and report that names it, and is not offered for new lines. Bring it back to offer it again.</p>
                         <form method="post" action="{{ route('contacts.restore', $contact) }}" class="cluster">@csrf<button type="submit" class="button secondary">Bring back {{ $contact->name }}</button></form>
                     @else
-                        <div class="panel-heading"><div><p class="eyebrow">Retiring</p><h2 id="ct-retire">Retire this contact</h2></div></div>
+                        <div class="panel-heading"><div><h2 id="ct-retire">Retire this contact</h2></div></div>
                         <p>A retired contact stays on every line and report that names it, and is not offered for new lines. Nothing about it is deleted.</p>
                         <form method="post" action="{{ route('contacts.retire', $contact) }}" class="cluster">@csrf<button type="submit" class="button secondary">Retire {{ $contact->name }}</button></form>
                     @endif

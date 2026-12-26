@@ -391,7 +391,7 @@ final class CreditNotes
         $invoiceDate = Dates::plain((string) $invoice->issue_date);
 
         if ($invoice->kind !== Invoice::KIND_INVOICE) {
-            $refusals[] = Refusal::of(Reasons::CARRIED_IN_ITEM, "{$invoice->number} is a carried-in invoice: it has no lines or entry in Anvil, so it takes no credit note. Apply credit to it, or write it off.");
+            $refusals[] = Refusal::of(Reasons::CARRIED_IN_ITEM, "{$invoice->number} is a carried-in invoice: it has no lines or entry in Anvil Books, so it takes no credit note. Apply credit to it, or write it off.");
         }
 
         $void = $this->settlements->voidOf('invoice', $invoice->id);

@@ -547,25 +547,6 @@
     }
   }
 
-  /* From the books' balance to the bank's: figures in one column at every width. */
-  .app-shell .bank .figure-rows.doc-totals > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    column-gap: 14px;
-  }
-
-  /* An empty page's words in a short measure, its button under their middle. */
-  .app-shell .bank .empty-state > p {
-    max-width: 34rem;
-    margin-inline: auto;
-  }
-
-  .app-shell .bank .empty-state > .cluster {
-    justify-content: center;
-    margin-top: 16px;
-  }
-
   /* ===== A rule's place in the order ===== */
   .app-shell .rule-order {
     display: inline-flex;
@@ -645,10 +626,6 @@
   .app-shell .bank .choice.facts-note .help {
     display: block;
     margin-top: 2px;
-  }
-
-  .app-shell .bank .form-actions + .help {
-    margin-top: 10px;
   }
 
   .app-shell .bank .choice-stack .choice > span {

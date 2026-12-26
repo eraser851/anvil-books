@@ -8,7 +8,7 @@
 @use('App\Http\Books\Figures')
 @if ($reconciled !== [])
     <section class="panel" aria-labelledby="close-bank">
-        <div class="panel-heading"><div><p class="eyebrow">Bank</p><h2 id="close-bank">Reconciled through</h2></div></div>
+        <div class="panel-heading"><div><h2 id="close-bank">Bank accounts reconciled through</h2></div></div>
         <table class="amount-table rtable">
             <caption class="visually-hidden">Bank and card accounts, and how far each is reconciled</caption>
             <thead><tr><th scope="col">Account</th><th scope="col">Reconciled through</th>@if ($before !== null)<th scope="col">Before {{ Figures::short($before) }}</th>@endif</tr></thead>

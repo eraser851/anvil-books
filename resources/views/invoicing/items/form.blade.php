@@ -46,11 +46,11 @@
         @if ($item !== null)
             <section class="panel" aria-labelledby="it-retire">
                 @if ($item->retired_at === null)
-                    <div class="panel-heading"><div><p class="eyebrow">Retiring</p><h2 id="it-retire">Retire this item</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="it-retire">Retire this item</h2></div></div>
                     <p>A retired item is not offered for new lines. Invoices that used it keep their own copy of the line.</p>
                     <form method="post" action="{{ route('sales.items.retire', $item) }}" class="cluster">@csrf<button type="submit" class="button secondary">Retire {{ $item->name }}</button></form>
                 @else
-                    <div class="panel-heading"><div><p class="eyebrow">Retired</p><h2 id="it-retire">Bring this item back</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="it-retire">Bring this item back</h2></div></div>
                     <p>{{ $item->name }} is retired: it is not offered for new lines. Bring it back to offer it again.</p>
                     <form method="post" action="{{ route('sales.items.restore', $item) }}" class="cluster">@csrf<button type="submit" class="button secondary">Bring {{ $item->name }} back</button></form>
                 @endif

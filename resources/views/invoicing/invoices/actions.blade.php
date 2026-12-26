@@ -42,7 +42,7 @@
 @can('manage-sales')
     @if ($void === null && ($writeOff !== null || $groups !== []))
         <section class="panel" aria-labelledby="act-{{ $key }}">
-            <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="act-{{ $key }}">Paying, crediting, correcting</h2></div></div>
+            <div class="panel-heading"><div><h2 id="act-{{ $key }}">Paying, crediting, correcting</h2></div></div>
             <div class="doc-actions">
                 @if ($writeOff !== null)
                     @php($writeOffEntry = $entries->get($writeOff->entry_id))

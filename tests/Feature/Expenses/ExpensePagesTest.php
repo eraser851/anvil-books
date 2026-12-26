@@ -73,7 +73,7 @@ class ExpensePagesTest extends TestCase
             'exp-corliss-may' => function (): void {
                 // The current month, before any date is asked for.
                 $html = $this->read(route('expenses'));
-                $this->assertPageSays($html, 'May 1, 2027 to May 31, 2027 · voids hidden', '3 documents');
+                $this->assertPageSays($html, 'May 1, 2027 to May 31, 2027, voids hidden', '3 documents');
             },
             'ref-keyline-parts' => function (): void {
                 // BM146, expense: a split, refunded in part.
@@ -101,7 +101,7 @@ class ExpensePagesTest extends TestCase
                 // BM147, expense-voided, and BM148, expense-copied.
                 $voided = $this->page(13);
                 $this->assertPageSays($voided, 'Void', 'Reversed by J-0157', 'It was copied to Expense 14.', 'Posted as J-0156', 'Copied to Expense 14');
-                $this->assertStringNotContainsString('What can happen next', $voided);
+                $this->assertStringNotContainsString('id="act-', $voided);
                 $copy = $this->page(14);
                 $this->assertPageSays($copy, 'A copy. Made by "Void and copy" from Expense 13, which is void.', 'It kept that expense\'s date, June 3, 2027.', 'Posted as J-0158', 'Recorded June 4, 2027 by Owner', 'Copied from Expense 13');
                 $this->assertStringContainsString(route('expenses.void', ['expense' => 14, 'copy' => 1]), $copy);
@@ -116,13 +116,13 @@ class ExpensePagesTest extends TestCase
                     7 => 'Refund 7', 21 => 'Tax payment 21', default => "Expense {$id}",
                 }, array_values(array_diff(range(21, 1), [8, 13])));
                 $this->assertListIs($all, $lists['2027-05-to-07'], $labels, 'Total of what is listed');
-                $this->assertPageSays($all, '19 documents', 'May 1, 2027 to July 31, 2027 · voids hidden', 'Total of what is listed', '7,858.74', 'From or into 1010 Checking 6,978.99', 'From or into 2010 Credit card 879.75', 'Amounts as recorded, on July 31, 2027.', 'Check 1201', 'Split, 3 lines', '1 receipt', 'No receipt', 'A refund is a minus: money a vendor paid back.');
+                $this->assertPageSays($all, '19 documents', 'May 1, 2027 to July 31, 2027, voids hidden', 'Total of what is listed', '7,858.74', 'From or into 1010 Checking 6,978.99', 'From or into 2010 Credit card 879.75', 'Amounts as recorded, on July 31, 2027.', 'Check 1201', 'Split, 3 lines', '1 receipt', 'No receipt', 'A refund is a minus: money a vendor paid back.');
                 $this->assertStringNotContainsString('is-void', $all);
 
                 // BM130, expenses-by-account: 5010 Parts used.
                 $byAccount = $this->read(route('expenses', ['from' => '2027-05-01', 'to' => '2027-07-31', 'account' => $this->accountId('5010')]));
                 $this->assertListIs($byAccount, ['total' => 52935], ['Expense 20', 'Expense 16', 'Refund 7', 'Expense 4'], 'Total of the documents listed');
-                $this->assertPageSays($byAccount, 'The documents with any line on 5010 Parts used.', '4 documents', '· 5010 Parts used · voids hidden', 'Documents listed, whole amounts 529.35', 'Their lines on 5010 Parts used 180.35');
+                $this->assertPageSays($byAccount, 'The documents with any line on 5010 Parts used.', '4 documents', ', 5010 Parts used, voids hidden', 'Documents listed, whole amounts 529.35', 'Their lines on 5010 Parts used 180.35');
 
                 // BM131, expenses-may-voids: the void one struck through, and why the total differs.
                 $may = $this->read(route('expenses', ['from' => '2027-05-01', 'to' => '2027-05-31', 'void' => '1']));
@@ -135,8 +135,8 @@ class ExpensePagesTest extends TestCase
 
                 // The other filters.
                 $this->assertPageSays($this->read(route('expenses', ['from' => '2027-05-01', 'to' => '2027-07-31', 'kind' => 'vendor_refund'])), '1 document', '−69.60');
-                $this->assertPageSays($this->read(route('expenses', ['from' => '2027-05-01', 'to' => '2027-07-31', 'vendor' => $this->customerIds['cedar'], 'money' => $this->accountId('1010')])), '3 documents', '· Cedar Lane Properties · 1010 Checking ·', '2,787.75');
-                $this->assertPageSays($this->read(route('expenses', ['from' => '2027-05-01', 'to' => '2027-05-31', 'no_receipt' => '1'])), '6 documents', '· no receipt ·');
+                $this->assertPageSays($this->read(route('expenses', ['from' => '2027-05-01', 'to' => '2027-07-31', 'vendor' => $this->customerIds['cedar'], 'money' => $this->accountId('1010')])), '3 documents', ', Cedar Lane Properties, 1010 Checking, ', '2,787.75');
+                $this->assertPageSays($this->read(route('expenses', ['from' => '2027-05-01', 'to' => '2027-05-31', 'no_receipt' => '1'])), '6 documents', ', no receipt, ');
                 $this->assertPageSays($this->read(route('expenses', ['from' => '2027-08-01', 'to' => '2027-08-31'])), '0 documents', 'Nothing is recorded that matches.');
 
                 // Dates that can't be read are said on the form, with no figures.
@@ -239,7 +239,7 @@ class ExpensePagesTest extends TestCase
         preg_match('~href="([^"]*page=2[^"]*)#x-list"~', $first, $older);
         $second = $this->read(html_entity_decode($older[1]));
         $this->assertCount(2, $this->tableRows($second, 'Expenses, refunds and tax payments'));
-        $this->assertPageSays($second, 'Documents 51 to 52 of 52.', '· 6040 Bank fees ·', 'Newer');
+        $this->assertPageSays($second, 'Documents 51 to 52 of 52.', ', 6040 Bank fees, ', 'Newer');
         $this->assertSame(52, Expense::query()->count());
     }
 

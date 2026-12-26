@@ -1,0 +1,92 @@
+/*
+ * The space between the parts of a panel, the same on every page of the books. Screen only, like figures.css.
+ *
+ *   .money-line       a .lock-line of several figures: each keeps its words, and they stand apart by space alone
+ */
+
+@media screen {
+  /* ===== Words, then a button, or the other way round ===== */
+  .app-shell .panel > p + .cluster:not(.form-actions, .card-foot),
+  .app-shell .panel > p + form.cluster:not(.card-foot) {
+    margin-top: 14px;
+  }
+
+  .app-shell .panel > .cluster + p:not(.final-line, .stored-line) {
+    margin-top: 12px;
+  }
+
+  .app-shell .form-actions + .help {
+    margin-top: 10px;
+  }
+
+  /* ===== After totals and after a table ===== */
+  .app-shell .panel > .figure-rows + .form-actions,
+  .app-shell .panel > :not(.visually-hidden) + .lock-line {
+    margin-top: 16px;
+  }
+
+  .app-shell .panel > .server-note + p {
+    margin-top: 14px;
+  }
+
+  .app-shell .panel > .form-grid + .doc-lines {
+    margin-top: 14px;
+  }
+
+  .app-shell .panel > .stack + .defs {
+    margin-top: 12px;
+  }
+
+  .app-shell .panel > .disabled-note {
+    margin-top: 10px;
+  }
+
+  /* A long label wraps in its own column, and its figure stays at the right. */
+  .app-shell .doc-totals > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 14px;
+  }
+
+  /* A line about the whole page: the stack around it spaces it already. */
+  .app-shell .stack-lg > :is(.lock-line, .report-controls, .stat-strip, .subnav) {
+    margin-bottom: 0;
+  }
+
+  .app-shell .money-line {
+    flex-wrap: wrap;
+    gap: 4px 28px;
+  }
+
+  .app-shell .money-line > span {
+    flex: 0 1 auto;
+  }
+
+  /* A page's heading with no badge to show keeps no room for one. */
+  .app-shell .topbar > .cluster:has(> .chips:only-child:not(:has(*))) {
+    display: none;
+  }
+
+  /* ===== An empty page: its icon, words and buttons under one middle ===== */
+  .app-shell .empty-state > .icon {
+    margin: 0 auto 10px;
+  }
+
+  .app-shell .panel.empty-state > p {
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+
+  .app-shell .empty-state > .cluster {
+    justify-content: center;
+    margin-top: 16px;
+  }
+
+  /* A date's box is as tall as a list's or a figure's, so the labels of a row line up. */
+  @media (min-width: 761px) {
+    .app-shell input[type="date"] {
+      height: 40px;
+    }
+  }
+}

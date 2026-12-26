@@ -52,7 +52,7 @@
         @if ($read !== null)
             @php($matched = count($preview->rows) - count($refused))
             <section class="panel" aria-labelledby="csv-prev">
-                <div class="panel-heading"><div><p class="eyebrow">Preview</p><h2 id="csv-prev">{{ Figures::count(count($preview->rows), 'row', 'rows') }} read, {{ $matched }} matched</h2></div></div>
+                <div class="panel-heading"><div><h2 id="csv-prev">Preview: {{ Figures::count(count($preview->rows), 'row', 'rows') }} read, {{ $matched }} matched</h2></div></div>
                 <table class="amount-table rtable">
                     <caption class="visually-hidden">The rows of the trial balance file and what each matched</caption>
                     <thead><tr><th scope="col">Row</th><th scope="col">In the file</th><th scope="col">Matched to</th><th scope="col">Contact</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th><th scope="col">Result</th></tr></thead>

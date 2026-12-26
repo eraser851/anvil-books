@@ -33,7 +33,6 @@
             <span class="chip off">Void</span>
             @if ($reversal !== null)<span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $reversal->id) }}">{{ $reversal->number }}</a></span>@endif
         @else
-            <span class="chip ok">Recorded</span>
             @include('bank.partials.chip')
         @endif
     </div>
@@ -73,7 +72,7 @@
         @can('manage-sales')
             @if ($void === null)
                 <section class="panel" aria-labelledby="rv-{{ $refund->id }}">
-                    <div class="panel-heading"><div><p class="eyebrow">Correcting it</p><h2 id="rv-{{ $refund->id }}">Void this refund</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="rv-{{ $refund->id }}">Void this refund</h2></div></div>
                     @if ($voidRefusals === [])
                         <div class="cluster"><a class="button secondary" href="{{ route('sales.refund.void', $refund) }}">Void refund {{ $refund->id }}</a></div>
                     @endif

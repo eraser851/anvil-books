@@ -40,7 +40,6 @@
             <span class="chip off">Void</span>
             @if ($reversal !== null)<span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $reversal->id) }}">{{ $reversal->number }}</a></span>@endif
         @else
-            <span class="chip ok">Recorded</span>
             @include('bank.partials.chip')
         @endif
     </div>
@@ -93,7 +92,7 @@
         </section>
 
         <section class="panel" aria-labelledby="rc-{{ $payment->id }}">
-            <div class="panel-heading"><div><p class="eyebrow">Receipt</p><h2 id="rc-{{ $payment->id }}">For the customer</h2></div></div>
+            <div class="panel-heading"><div><h2 id="rc-{{ $payment->id }}">Receipt for the customer</h2></div></div>
             <div class="cluster"><a class="button secondary" href="{{ route('sales.payment.receipt', ['payment' => $payment->id, 'download' => 1]) }}">{{ Icon::svg('download') }}<span>Download receipt</span></a><a class="button secondary" href="{{ route('sales.payment.receipt', $payment) }}">{{ BooksIcons::svg('print') }}<span>Print receipt</span></a></div>
             <p class="stored-line">{{ Icon::svg('info') }}<span>A <span class="term">receipt</span> is made when you ask, from the payment as recorded, and is not stored. It says on it the day it was made.@if ($void !== null) It says the payment is void.@endif</span></p>
         </section>
@@ -101,7 +100,7 @@
         @can('manage-sales')
             @if ($void === null)
                 <section class="panel" aria-labelledby="pv-{{ $payment->id }}">
-                    <div class="panel-heading"><div><p class="eyebrow">Correcting it</p><h2 id="pv-{{ $payment->id }}">Void this payment</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="pv-{{ $payment->id }}">Void this payment</h2></div></div>
                     @if ($voidRefusals === [])
                         <div class="cluster"><a class="button secondary" href="{{ route('sales.payment.void', $payment) }}">Void payment {{ $payment->id }}</a></div>
                     @endif

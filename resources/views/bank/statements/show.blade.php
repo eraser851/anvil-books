@@ -89,7 +89,7 @@
             <p class="help no-print">To print it, use your browser's Print. The report prints alone: what follows here is left off.</p>
             @if ($since !== [])
                 <section class="panel no-print" aria-labelledby="rs-h">
-                    <div class="panel-heading"><div><p class="eyebrow">After the report</p><h2 id="rs-h">Recorded since this was finished</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="rs-h">Recorded since this was finished</h2></div></div>
                     <table class="amount-table rtable">
                         <caption class="visually-hidden">Entries dated by {{ Figures::words($end) }}, posted after the report</caption>
                         <thead><tr><th scope="col">Entry</th><th scope="col">Dated</th><th scope="col">Posted</th><th scope="col">What</th><th scope="col" class="num">Amount</th></tr></thead>
@@ -116,7 +116,7 @@
         @can('reconcile-bank')
             @if ($latest?->id === $statement->id)
                 <section class="panel no-print" aria-labelledby="ru-h">
-                    <div class="panel-heading"><div><p class="eyebrow">Correcting</p><h2 id="ru-h">Undo this statement</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="ru-h">Undo this statement</h2></div></div>
                     <p>It is the latest finished statement of {{ $name }}, so it can be undone, with a reason. Its matches stay.</p>
                     <div class="cluster facts-note"><a class="button secondary" href="{{ route('bank.statements.undo', $statement) }}">Undo this statement</a></div>
                 </section>

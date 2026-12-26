@@ -67,7 +67,7 @@ class SalesTaxWordingTest extends TestCase
 
     public function test_paying_the_tax_over_is_said_the_same_way_everywhere(): void
     {
-        $sentence = 'Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.';
+        $sentence = 'Paying the tax over is recorded with Record a payment; Anvil Books does not prepare, file or check a return.';
         $this->assertStringContainsString($sentence, SalesTaxSummary::WHAT_ANVIL_DOES_NOT_DO);
         $this->assertStringContainsString($sentence, (string) file_get_contents(base_path('docs/sales-tax.md')));
         $this->assertContains('app/Expenses/SalesTaxPayments.php', $this->files(), 'the payment\'s own sentences are read');

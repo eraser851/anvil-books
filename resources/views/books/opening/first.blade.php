@@ -16,7 +16,7 @@
     @include('books.accounts.tabs', ['current' => 'opening'])
     <div class="stack-lg">
         <section class="panel" aria-labelledby="ob-what">
-            <div class="panel-heading"><div><p class="eyebrow">First, a start date</p><h2 id="ob-what">What a start date is</h2></div></div>
+            <div class="panel-heading"><div><h2 id="ob-what">What a start date is</h2></div></div>
             <p>Your books' <strong>start date</strong> is the date of the opening entry. For most businesses it is the first day of a fiscal year (<time datetime="{{ $yearStart }}">{{ Figures::words($yearStart) }}</time> for this one); someone moving in partway through a year can pick any date. Nothing else can be dated before it.</p>
             <p>The opening entry holds each account's balance from your last balance sheet, spreadsheet or old system. It must balance like every entry. While the start date is in open books it can be reversed and entered again; once closed, it is corrected with ordinary journal entries.</p>
         </section>

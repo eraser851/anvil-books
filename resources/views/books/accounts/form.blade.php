@@ -65,7 +65,7 @@
 
         @if ($account !== null)
             <section class="panel" aria-labelledby="acc-activity">
-                <div class="panel-heading"><div><p class="eyebrow">On this account</p><h2 id="acc-activity">Activity</h2></div></div>
+                <div class="panel-heading"><div><h2 id="acc-activity">Activity</h2></div></div>
                 <dl class="figure-rows">
                     @php
                         $entries = $activity['lines']->unique('entry_id')->values();
@@ -85,11 +85,11 @@
             <section class="panel" aria-labelledby="acc-retire">
                 @if ($account->retired_at !== null)
                     @php($retiredOn = Clock::local($account->retired_at)->format('Y-m-d'))
-                    <div class="panel-heading"><div><p class="eyebrow">Retired</p><h2 id="acc-retire">Retired on {{ Figures::words($retiredOn) }}</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="acc-retire">Retired on {{ Figures::words($retiredOn) }}</h2></div></div>
                     <p>A retired account takes no new lines and stays on every report for the dates it was used. Bring it back to post to it again.</p>
                     <form method="post" action="{{ route('accounts.restore', $account) }}" class="cluster">@csrf<button type="submit" class="button secondary">Bring back {{ $account->code }} {{ $account->name }}</button></form>
                 @else
-                    <div class="panel-heading"><div><p class="eyebrow">Retiring</p><h2 id="acc-retire">Retire this account</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="acc-retire">Retire this account</h2></div></div>
                     <p>A retired account takes no new lines and stays on every report for the dates it was used. It can be retired only with no balance; an account with lines is never deleted.</p>
                     <form method="post" action="{{ route('accounts.retire', $account) }}" class="cluster">@csrf<button type="submit" class="button secondary">Retire {{ $account->code }} {{ $account->name }}</button></form>
                 @endif

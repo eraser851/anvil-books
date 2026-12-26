@@ -22,7 +22,7 @@
         @include('books.partials.problems', ['title' => $title])
         @if ($accounts === [])
             <section class="panel" aria-labelledby="i-none">
-                <div class="panel-heading"><div><p class="eyebrow">First</p><h2 id="i-none">No account is started yet</h2></div></div>
+                <div class="panel-heading"><div><h2 id="i-none">No account is started yet</h2></div></div>
                 <p>An account's bank lines are kept from its bank start on, so a file can be read once the account has one.</p>
                 <div class="cluster form-actions"><a class="button primary" href="{{ route('bank') }}">Start an account</a></div>
             </section>
@@ -43,7 +43,7 @@
             </form>
         @endif
         <section class="panel" aria-labelledby="i-words">
-            <div class="panel-heading"><div><p class="eyebrow">Words</p><h2 id="i-words">What Anvil Books reads, and keeps</h2></div></div>
+            <div class="panel-heading"><div><h2 id="i-words">What Anvil Books reads, and keeps</h2></div></div>
             <ul class="defs">
                 <li><strong>Which download.</strong> CSV works with nearly every bank. OFX and QFX carry the bank's own id for each line, so a line is recognized for certain. Keep to one kind for an account.</li>
                 <li><strong>Posted lines only.</strong> Where the bank offers a choice, leave out what is still pending: its words and amount can change.</li>

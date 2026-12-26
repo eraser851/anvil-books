@@ -38,7 +38,6 @@
             <span class="chip off">Void</span>
             <span class="chip warn">Reversed by <a class="entry-no" href="{{ route('journal.entry', $void['entry']) }}">{{ $void['entry']->number }}</a></span>
         @else
-            <span class="chip ok">Recorded</span>
             @include('bank.partials.chip')
         @endif
     </div>
@@ -75,7 +74,7 @@
         @can('record-expenses')
             @if ($void === null)
                 <section class="panel" aria-labelledby="act-{{ $key }}">
-                    <div class="panel-heading"><div><p class="eyebrow">What can happen next</p><h2 id="act-{{ $key }}">Correcting</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="act-{{ $key }}">Correcting</h2></div></div>
                     <div class="doc-actions">
                         @include('expenses.partials.void-action', ['words' => 'For a mistake: a wrong account, amount or date. A void turns its entry around, dated in open books; the transfer keeps its number.', 'void' => route('expenses.transfers.void', $document), 'copy' => null])
                     </div>

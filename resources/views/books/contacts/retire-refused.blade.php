@@ -18,7 +18,7 @@
             <div class="notice danger" role="alert"><strong>{{ rtrim($first, '.') }}.</strong> {{ $rest }}</div>
         @endforeach
         <section class="panel" aria-labelledby="ct-retire">
-            <div class="panel-heading"><div><p class="eyebrow">Retiring</p><h2 id="ct-retire">Retire this customer</h2></div></div>
+            <div class="panel-heading"><div><h2 id="ct-retire">Retire this customer</h2></div></div>
             <p>A retired customer takes no new invoice and stays on every report and document that names it. A customer can be retired once it owes nothing and holds no credit.</p>
             <div class="cluster card-foot">
                 @if (\Illuminate\Support\Facades\Route::has('sales.customer') && (auth()->user()?->can('view-books') ?? false))

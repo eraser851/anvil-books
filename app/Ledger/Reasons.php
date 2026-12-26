@@ -288,7 +288,7 @@ final class Reasons
     /** The credit note is dated before the invoice it is on. */
     public const CREDIT_NOTE_BEFORE_INVOICE = 'credit_note_before_invoice';
 
-    /** A carried-in invoice or credit has no lines and no entry in Anvil: it takes no credit note and no void. */
+    /** A carried-in invoice or credit has no lines and no entry in Anvil Books: it takes no credit note and no void. */
     public const CARRIED_IN_ITEM = 'carried_in_item';
 
     // Payments, credit and refunds (the invoicing plan's order step 9). The fixture's names where it has them.
@@ -839,7 +839,7 @@ final class Reasons
         self::CREDIT_BELOW_ZERO => 'The void would leave the customer\'s credit below zero.',
         self::VOID_BEFORE_APPLICATION => 'Something applied is dated after the void. Date the void on or after it.',
         self::CREDIT_NOTE_BEFORE_INVOICE => 'A credit note is dated on or after the invoice it is on.',
-        self::CARRIED_IN_ITEM => 'A carried-in item has no lines and no entry in Anvil: it takes payments, credit and a write-off, not a credit note or a void.',
+        self::CARRIED_IN_ITEM => 'A carried-in item has no lines and no entry in Anvil Books: it takes payments, credit and a write-off, not a credit note or a void.',
         self::AMOUNT_NOT_ABOVE_ZERO => 'The amount must be above $0.00.',
         self::ACCOUNT_NOT_BANK => 'Choose a bank-type account: the money goes into or comes out of a bank account or a cash box kept as one.',
         self::INVOICE_OTHER_CUSTOMER => 'An invoice chosen is not one of this customer\'s.',

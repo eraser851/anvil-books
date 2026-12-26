@@ -6,7 +6,7 @@
 --}}
 @use('App\Http\Books\Figures')
 <section class="panel" aria-labelledby="{{ $id }}-h">
-    <div class="panel-heading"><div><p class="eyebrow">Month end</p><h2 id="{{ $id }}-h">Close through a month end</h2></div></div>
+    <div class="panel-heading"><div><h2 id="{{ $id }}-h">Close through a month end</h2></div></div>
     @if ($monthEnds === [])
         <p class="disabled-note">No month end can be closed now: {{ $yearToClose !== null ? 'the next one ends fiscal year '.$yearToClose.', which is closed with its checklist.' : 'the next month end has not passed yet.' }}</p>
     @else

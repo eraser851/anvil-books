@@ -1,5 +1,5 @@
 {{--
-    "Matched" or "Reconciled", beside "Recorded".
+    "Matched" or "Reconciled": nothing while the bank has not shown it.
       atTheBank  App\Http\Banking\AtTheBank::of()
 --}}
 @if (array_filter(array_column($atTheBank, 'through')) !== [])
