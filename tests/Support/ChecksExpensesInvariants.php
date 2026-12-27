@@ -17,6 +17,7 @@ use App\Ledger\Dates;
 use App\Models\Expense;
 use App\Models\LedgerAccount;
 use App\Models\Transfer;
+use App\Models\VendorCreditRefund;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -276,6 +277,23 @@ trait ChecksExpensesInvariants
         return [];
     }
 
+    /**
+     * The documents of other kinds that the expenses list, money out and what was paid to vendors count too, each as the
+     * model keeps an expense, with no lines: the books with bills add payments of bills and refunds of a vendor's credit.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function paidByOtherDocuments(): array
+    {
+        return [];
+    }
+
+    /** @return array<string, array<string, mixed>> the documents of other kinds that hold receipts, as the model keeps an expense's; the books with bills add bills and vendors' credits */
+    private function otherDocumentsWithReceipts(): array
+    {
+        return [];
+    }
+
     /** @param list<string> $days */
     private function assertEveryBalanceIsTheModels(array $days, string $context): void
     {
@@ -348,9 +366,10 @@ trait ChecksExpensesInvariants
         $rows = DB::table('receipts')->leftJoin('receipt_removals', 'receipt_removals.receipt_id', '=', 'receipts.id')->orderBy('receipts.id')
             ->get(['receipts.id', 'receipts.document_type', 'receipts.document_id', 'receipts.sha256', 'receipts.media_type', 'receipts.size_bytes', 'receipt_removals.id as removal']);
         $count = 0;
+        $documents = $this->expDocuments + $this->otherDocumentsWithReceipts();
 
         foreach ($rows as $row) {
-            $model = $this->expDocuments["{$row->document_type} {$row->document_id}"]['receipts'][(int) $row->id] ?? null;
+            $model = $documents["{$row->document_type} {$row->document_id}"]['receipts'][(int) $row->id] ?? null;
             $this->assertNotNull($model, "invariant receipts-whole: receipt {$row->id} is one that was given {$context}");
             $this->assertSame($model['standing'], $row->removal === null, "invariant receipts-whole: receipt {$row->id} is on its document or taken off {$context}");
             $bytes = (string) file_get_contents(ReceiptStore::store()->path((string) $row->sha256));
@@ -360,14 +379,14 @@ trait ChecksExpensesInvariants
             $count++;
         }
 
-        $this->assertSame(array_sum(array_map(static fn (array $d): int => count($d['receipts']), $this->expDocuments)), $count, "invariant receipts-whole: every receipt given is there {$context}");
+        $this->assertSame(array_sum(array_map(static fn (array $d): int => count($d['receipts']), $documents)), $count, "invariant receipts-whole: every receipt given is there {$context}");
         $this->assertSame([[], [], [], []], [app(ReceiptsCheck::class)->run(), app(ReceiptsCheck::class)->unused(), app(DocumentsCheck::class)->run(), app(DocumentsCheck::class)->unused()], "invariant receipts-whole: anvil:documents:check finds nothing {$context}");
     }
 
     private function assertTheReadingsAgree(string $context): void
     {
-        $counted = static fn (array $d): int => $d['kind'] === Expense::KIND_VENDOR_REFUND ? -$d['amount'] : $d['amount'];
-        $expenses = array_filter($this->expDocuments, static fn (array $d): bool => $d['type'] === Expense::DOCUMENT_TYPE);
+        $counted = static fn (array $d): int => in_array($d['kind'], [Expense::KIND_VENDOR_REFUND, VendorCreditRefund::DOCUMENT_TYPE], true) ? -$d['amount'] : $d['amount'];
+        $expenses = array_filter($this->expDocuments, static fn (array $d): bool => $d['type'] === Expense::DOCUMENT_TYPE) + $this->paidByOtherDocuments();
         $all = array_filter($expenses, static fn (array $d): bool => $d['void'] === null);
         $days = array_column($expenses, 'date') ?: [$this->genToday];
         $in = static fn (array $documents, string $from, string $to): array => array_filter($documents, static fn (array $d): bool => $d['date'] >= $from && $d['date'] <= $to);
@@ -391,14 +410,14 @@ trait ChecksExpensesInvariants
                 && ($filter->lineAccountId === null || in_array($filter->lineAccountId, array_column($d['lines'], 0), true))
                 && ($filter->moneyAccountId === null || $d['account'] === $filter->moneyAccountId)
                 && ($filter->kind === null || $d['kind'] === $filter->kind)
-                && (! $filter->noReceipt || self::receiptsStanding($d) === []));
+                && (! $filter->noReceipt || ($d['type'] === Expense::DOCUMENT_TYPE && self::receiptsStanding($d) === [])));
             $stand = array_filter($taken, static fn (array $d): bool => $d['void'] === null);
             $listed = $filter->showVoids ? $taken : $stand;
-            uasort($listed, static fn (array $a, array $b): int => [$b['date'], $b['id']] <=> [$a['date'], $a['id']]);
+            uasort($listed, static fn (array $a, array $b): int => [$b['date'], $b['entry']] <=> [$a['date'], $a['entry']]);
             $report = app(ExpenseList::class)->read($filter);
             $this->assertSame(
-                [count($listed), count($taken) - count($stand), array_sum(array_map($counted, $stand)), array_column(array_slice($listed, 0, ExpenseList::PER_PAGE), 'id')],
-                [$report->count, $report->voids, $report->total->minor(), array_column($report->rows, 'id')],
+                [count($listed), count($taken) - count($stand), array_sum(array_map($counted, $stand)), array_map(static fn (array $d): array => [$d['kind'], $d['id']], array_values(array_slice($listed, 0, ExpenseList::PER_PAGE)))],
+                [$report->count, $report->voids, $report->total->minor(), array_map(static fn (array $row): array => [$row['kind'], $row['id']], $report->rows)],
                 'invariant readings-agree: the list by '.json_encode($filter)." {$context}",
             );
             $this->assertSame(array_map(static fn (array $d): int => count(self::receiptsStanding($d)), array_values(array_slice($listed, 0, ExpenseList::PER_PAGE))), array_column($report->rows, 'receipts'), "invariant readings-agree: the list's receipts {$context}");

@@ -204,6 +204,11 @@ final class BillVoids
      * open books and is today when it is closed; a bill's due date is kept,
      * unless it would then be before the bill's date.
      *
+     * A payment or a credit voided on a later day than its own, whose void took
+     * something of its form's off a bill, is dated the void's: until then the
+     * voided one stands on the bill, which has no room for the copy, so on the
+     * old date a payment would be refused and a credit left beside its bill.
+     *
      * A payment's form pays the bills its own form paid, less those taken off
      * before it was voided, with the rest ticked to be kept. What it left and
      * was used later is not on it: that was another form's, and is used again
@@ -217,12 +222,12 @@ final class BillVoids
             throw new InvalidArgumentException("{$document->label()} was carried in: only what was recorded here is copied.");
         }
 
+        $bills = $document instanceof VendorBill ? [] : $this->ownBills($document);
         $date = self::dateOf($document);
+        $date = $bills === [] ? $date : max($date, (string) BillSettlements::voidDate($document::DOCUMENT_TYPE, $document->id));
         $date = $this->lock->isOpen($date) ? $date : Clock::date();
 
         if ($document instanceof BillPayment) {
-            $bills = $this->ownBills($document);
-
             return [
                 'copied_from_bill_payment_id' => $document->id,
                 'contact_id' => $document->contact_id,
@@ -246,17 +251,17 @@ final class BillVoids
     }
 
     /**
-     * What a payment's own form put on bills, less what was taken off before its void.
+     * What a payment's or a credit's own form put on bills, less what was taken off before its void.
      *
      * @return list<array{vendor_bill_id: int, amount_minor: int}>
      */
-    private function ownBills(BillPayment $payment): array
+    private function ownBills(BillPayment|VendorCredit $source): array
     {
-        $rows = $this->settlements->applicationsFrom($payment);
-        $void = DocumentVoid::query()->where('document_type', BillPayment::DOCUMENT_TYPE)->where('document_id', $payment->id)->value('request_key');
+        $rows = $this->settlements->applicationsFrom($source);
+        $void = DocumentVoid::query()->where('document_type', $source::DOCUMENT_TYPE)->where('document_id', $source->id)->value('request_key');
         // The rows the void itself wrote are left out, so what it took off counts as standing.
         $before = array_values(array_filter($rows, static fn (BillApplication $row): bool => $row->request_key !== $void));
-        $own = array_filter($this->settlements->standing($before), static fn (BillApplication $row): bool => $row->request_key === $payment->request_key);
+        $own = array_filter($this->settlements->standing($before), static fn (BillApplication $row): bool => $row->request_key === $source->request_key);
 
         return array_values(array_map(static fn (BillApplication $row): array => ['vendor_bill_id' => $row->vendor_bill_id, 'amount_minor' => $row->amount_minor], $own));
     }

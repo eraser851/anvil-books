@@ -292,6 +292,23 @@ class SettlementVoidsTest extends TestCase
         app(BillVoids::class)->copyForm($this->carryInACredit());
     }
 
+    public function test_a_copy_of_what_stood_on_a_bill_until_a_later_void_is_dated_that_void_and_goes_on_the_bill(): void
+    {
+        [$one, $two] = [$this->recordBill($this->billForm(['bill_date' => '2027-05-01']), 'one'), $this->recordBill($this->billForm(['bill_date' => '2027-05-01']), 'two')];
+        $payment = $this->payBills($this->billPaymentForm(['payment_date' => '2027-05-03', 'account_id' => $this->accountId('1020')], [[$one, 5000]]), 'payment');
+        $credit = $this->recordCredit($this->creditForm(['credit_date' => '2027-05-03', 'vendor_bill_id' => $two->id, 'total_minor' => 5000]), 'credit');
+        $rest = $this->payBills($this->billPaymentForm(['payment_date' => '2027-05-03', 'amount_minor' => 900, 'keep_credit' => true]), 'rest');
+        [$paid, $credited, $kept] = array_map(fn (BillPayment|VendorCredit $of): array => app(BillVoids::class)->voidAndCopy($of, '2027-05-07', 'The wrong amount', md5("void {$of->label()}"))->form, [$payment, $credit, $rest]);
+
+        // Until May 7 the voided ones are on the two bills. What was on no bill keeps its date.
+        $this->assertSame(['2027-05-07', '2027-05-07', '2027-05-03'], [$paid['payment_date'], $credited['credit_date'], $kept['payment_date']]);
+        $this->payBills($paid, 'payment again');
+        $this->recordCredit($credited, 'credit again');
+        $this->payBills($kept, 'rest again');
+        $this->assertSame([0, 0, 0, 0], [$this->owed($one, '2027-05-06'), $this->owed($one, '2027-05-07'), $this->owed($two, '2027-05-06'), $this->owed($two, '2027-05-07')]);
+        $this->assertTheBooksCheck();
+    }
+
     public function test_a_copy_of_a_closed_months_is_of_today(): void
     {
         $payment = $this->payBills($this->billPaymentForm(['keep_credit' => true]), 'pay');
