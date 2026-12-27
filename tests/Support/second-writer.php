@@ -38,9 +38,13 @@ use App\Banking\ImportTicks;
 use App\Banking\Reconciliations;
 use App\Banking\RecordAs;
 use App\Banking\ReturnedPayments;
+use App\Bills\BillPayments;
 use App\Bills\Bills;
 use App\Bills\BillVoids;
 use App\Bills\CarriedIn;
+use App\Bills\CreditUses;
+use App\Bills\VendorCreditRefunds;
+use App\Bills\VendorCredits;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
 use App\Expenses\Transfers;
@@ -61,6 +65,8 @@ use App\Models\BankMatch;
 use App\Models\BankMatchRemoval;
 use App\Models\BankStart;
 use App\Models\BankStartRemoval;
+use App\Models\BillApplication;
+use App\Models\BillPayment;
 use App\Models\CreditNote;
 use App\Models\CustomerPayment;
 use App\Models\Deposit;
@@ -74,6 +80,8 @@ use App\Models\ReconciliationUndo;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Models\VendorBill;
+use App\Models\VendorCredit;
+use App\Models\VendorCreditRefund;
 use App\Opening\OpeningBalances;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
@@ -147,6 +155,11 @@ $bill = static fn (VendorBill $bill): array => [
     'created' => $bill->wasRecentlyCreated,
 ];
 
+$settles = static fn (BillPayment|VendorCredit|VendorCreditRefund|BillApplication $row): array => [
+    'id' => $row->id,
+    'created' => $row->wasRecentlyCreated,
+];
+
 $deposit = static fn (Deposit $deposit): array => [
     'id' => $deposit->id,
     'entry' => $deposit->entry_id,
@@ -214,6 +227,12 @@ try {
         'record_bill' => $bill(app(Bills::class)->record($order['fields'], (string) $order['key'])),
         'carry_in_bill' => $bill(app(CarriedIn::class)->bill($order['fields'], (string) $order['key'])),
         'void_bill' => $void(app(BillVoids::class)->voidBill((int) $order['bill'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'record_bill_payment' => $settles(app(BillPayments::class)->record($order['fields'], (string) $order['key'])),
+        'record_vendor_credit' => $settles(app(VendorCredits::class)->record($order['fields'], (string) $order['key'])),
+        'use_vendor_credit' => $settles(app(CreditUses::class)->record($order['fields'], (string) $order['key'])[0]),
+        'take_off_bill' => $settles(app(CreditUses::class)->takeOff((int) $order['application'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'refund_vendor_credit' => $settles(app(VendorCreditRefunds::class)->record($order['fields'], (string) $order['key'])),
+        'void_bill_payment' => $void(app(BillVoids::class)->voidPayment((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'vendor_refund' => $expense(app(VendorRefunds::class)->record($order['fields'], (string) $order['key'])),
         'bank_start' => $bank(app(BankStarts::class)->give($order['fields'], (string) $order['key'])),
         'take_off_bank_start' => $bank(app(BankStarts::class)->takeOff((int) $order['start'], $order['reason'] ?? null)),

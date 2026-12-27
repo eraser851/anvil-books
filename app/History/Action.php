@@ -211,7 +211,7 @@ final class Action
     /** A transfer was voided. The values are as an expense's void. */
     public const TRANSFER_VOIDED = 'transfer.voided';
 
-    /** A receipt was added to an expense, a transfer or a bill, which is the subject. The values hold the receipt, its name, kind, size and SHA-256; one given with the document's own form shares its batch. */
+    /** A receipt was added to an expense, a transfer, a bill or a vendor's credit, which is the subject. The values hold the receipt, its name, kind, size and SHA-256; one given with the document's own form shares its batch. */
     public const RECEIPT_ATTACHED = 'receipt.attached';
 
     /** A receipt was taken off its document, which is the subject. The values hold the receipt, its name and the reason. */
@@ -324,4 +324,37 @@ final class Action
 
     /** A vendor's credit from before the payables start date was entered. The values hold its vendor, number, date and amount. Nothing posts. */
     public const CARRIED_IN_VENDOR_CREDIT_ADDED = 'vendor_credit.carried_in';
+
+    // What settles bills (the bills plan's order step 5).
+
+    /** A vendor's credit was recorded. The values are as a bill's, with the bill it is for and what was applied to it at once. */
+    public const VENDOR_CREDIT_RECORDED = 'vendor_credit.recorded';
+
+    /** A vendor's credit was voided. The values are as a bill's void, with what the void took off which bill. */
+    public const VENDOR_CREDIT_VOIDED = 'vendor_credit.voided';
+
+    public const SUBJECT_BILL_PAYMENT = 'bill_payment';
+
+    /** A payment of bills was recorded. The values hold its vendor, date, amount, account, method, reference and entry, what it was applied to and what was kept as a credit. */
+    public const BILL_PAYMENT_RECORDED = 'bill_payment.recorded';
+
+    /** A payment of bills was voided. The values are as a vendor credit's void. */
+    public const BILL_PAYMENT_VOIDED = 'bill_payment.voided';
+
+    /** A row of bill_applications: the first a form wrote, or the one that takes another off. */
+    public const SUBJECT_BILL_APPLICATION = 'bill_application';
+
+    /** What a vendor holds was used on its bills. The values hold the vendor, the date, and each use: the credit or payment, the bill and the amount. Nothing posts. */
+    public const VENDOR_CREDIT_USED = 'bill_application.credit_used';
+
+    /** Something applied to a bill was taken off again. The values hold the application, its bill and source, the amount, the date and the reason. Nothing posts. */
+    public const BILL_APPLICATION_TAKEN_OFF = 'bill_application.taken_off';
+
+    public const SUBJECT_VENDOR_CREDIT_REFUND = 'vendor_credit_refund';
+
+    /** A vendor paid back what it held. The values hold the vendor, date, amount, account, method, reference and entry, and what it was drawn from. */
+    public const VENDOR_CREDIT_REFUND_RECORDED = 'vendor_credit_refund.recorded';
+
+    /** A refund of a vendor's credit was voided. The values are as an expense's void. */
+    public const VENDOR_CREDIT_REFUND_VOIDED = 'vendor_credit_refund.voided';
 }

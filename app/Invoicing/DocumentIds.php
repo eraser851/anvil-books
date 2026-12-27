@@ -2,12 +2,14 @@
 
 namespace App\Invoicing;
 
+use App\Models\BillPayment;
 use App\Models\CreditNote;
 use App\Models\CustomerPayment;
 use App\Models\CustomerRefund;
 use App\Models\Invoice;
 use App\Models\VendorBill;
 use App\Models\VendorCredit;
+use App\Models\VendorCreditRefund;
 use App\Models\WriteOff;
 
 /**
@@ -34,7 +36,7 @@ final class DocumentIds
      * that rule, the id could be one already used, which the posting and the
      * primary key both refuse.
      *
-     * @param  class-string<Invoice|CreditNote|CustomerPayment|CustomerRefund|WriteOff|VendorBill|VendorCredit>  $model
+     * @param  class-string<Invoice|CreditNote|CustomerPayment|CustomerRefund|WriteOff|VendorBill|VendorCredit|BillPayment|VendorCreditRefund>  $model
      */
     public static function next(string $model): int
     {

@@ -13,6 +13,7 @@ use App\Models\BankLine;
 use App\Models\BankMatch;
 use App\Models\BankMatchLine;
 use App\Models\BankStartItem;
+use App\Models\BillPayment;
 use App\Models\CustomerPayment;
 use App\Models\CustomerRefund;
 use App\Models\Deposit;
@@ -20,6 +21,7 @@ use App\Models\Expense;
 use App\Models\LedgerEntry;
 use App\Models\LedgerLine;
 use App\Models\Transfer;
+use App\Models\VendorCreditRefund;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -61,6 +63,8 @@ final class EntriesAtTheBank implements VoidCheck
         DocumentVoids::CUSTOMER_PAYMENT => CustomerPayment::class,
         DocumentVoids::CUSTOMER_REFUND => CustomerRefund::class,
         Deposit::DOCUMENT_TYPE => Deposit::class,
+        BillPayment::DOCUMENT_TYPE => BillPayment::class,
+        VendorCreditRefund::DOCUMENT_TYPE => VendorCreditRefund::class,
     ];
 
     public function __construct(

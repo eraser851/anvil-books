@@ -774,6 +774,35 @@ final class Reasons
     /** A bill is voided while a payment or a credit is applied to it. The sentence names each. (The fixture's name.) */
     public const BILL_HAS_APPLICATIONS = 'bill_has_applications';
 
+    // What settles bills (the bills plan's order step 5). The rest of its refusals are invoicing's own names, with sentences of their own.
+
+    /** A payment, a credit or a use of one names a bill that is not the vendor's. (The fixture's name.) */
+    public const BILL_OTHER_VENDOR = 'bill_other_vendor';
+
+    /** A void bill takes no payment and no credit. */
+    public const BILL_VOID = 'bill_void';
+
+    /** The credits for one bill, void ones left out, would come to more than the bill. (The fixture's name.) */
+    public const CREDIT_OVER_BILL = 'credit_over_bill';
+
+    /** What is used, or paid back, is not a credit or a payment of this vendor's. */
+    public const CREDIT_OTHER_VENDOR = 'credit_other_vendor';
+
+    /** A payment or a credit is voided while the vendor has paid some of it back. The sentence names each refund. */
+    public const CREDIT_WAS_REFUNDED = 'credit_was_refunded';
+
+    /** What a refund of credits is said to be drawn from does not add up to it. */
+    public const DRAWS_NOT_EQUAL_REFUND = 'draws_not_equal_refund';
+
+    /** What was applied to a bill was taken off already, with another date or reason. */
+    public const APPLICATION_ALREADY_RELEASED = 'application_already_released';
+
+    /** Something is taken off a bill on a day before it was put on. */
+    public const RELEASE_BEFORE_APPLICATION = 'release_before_application';
+
+    /** A vendor that is owed something, or holds a credit, is not retired. (The fixture's name.) */
+    public const VENDOR_HAS_BALANCE = 'vendor_has_balance';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -1018,6 +1047,15 @@ final class Reasons
         self::ACCOUNT_NOT_ALLOWED_ON_BILL => 'A line names an account a bill can\'t go to.',
         self::DUPLICATE_BILL_NUMBER => 'Another bill from this vendor has that number. Check the number, or tick that this is another bill.',
         self::BILL_HAS_APPLICATIONS => 'A payment or a credit is applied to the bill. Take it off or void it first, then void the bill.',
+        self::BILL_OTHER_VENDOR => 'A bill chosen is not one of this vendor\'s.',
+        self::BILL_VOID => 'The bill is void, so nothing can be applied to it.',
+        self::CREDIT_OVER_BILL => 'The credits for a bill can be at most the bill.',
+        self::CREDIT_OTHER_VENDOR => 'A credit or a payment chosen is not one of this vendor\'s.',
+        self::CREDIT_WAS_REFUNDED => 'The vendor has paid some of it back. Void that refund first.',
+        self::DRAWS_NOT_EQUAL_REFUND => 'What the refund is drawn from does not add up to it.',
+        self::APPLICATION_ALREADY_RELEASED => 'It was taken off already.',
+        self::RELEASE_BEFORE_APPLICATION => 'It is taken off on or after the day it was applied.',
+        self::VENDOR_HAS_BALANCE => 'The vendor wasn\'t retired: it is owed something or holds a credit. Settle its bills and its credit, then retire it.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

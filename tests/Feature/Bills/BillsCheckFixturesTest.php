@@ -98,8 +98,10 @@ class BillsCheckFixturesTest extends TestCase
         $events = array_column($fixture['events'], null, 'key');
         [$ids, $drafts] = [[], []];
 
-        // Only a bill's own void reverses its entry (BillVoidsTest). The rows here are written by hand, so that rule is set aside while they are.
-        app(EntrySources::class)->register(VendorBill::DOCUMENT_TYPE, static fn (array $ids): array => [], null, 'bill', 'by a void', 'Void of', static fn (int $entryId): bool => true);
+        // Only a document's own void reverses its entry (BillVoidsTest, SettlementVoidsTest). The rows here are written by hand, so that rule is set aside while they are.
+        foreach ([VendorBill::DOCUMENT_TYPE, BillPayment::DOCUMENT_TYPE] as $type) {
+            app(EntrySources::class)->register($type, static fn (array $ids): array => [], null, 'document', 'by a void', 'Void of', static fn (int $entryId): bool => true);
+        }
 
         foreach ($expected['entries'] as $entry) {
             // The start date comes after the entry of October 1 that kept September's bill the old way.

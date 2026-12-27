@@ -27,14 +27,14 @@ use Illuminate\Support\Facades\DB;
  *    that moves payables by its amount for its vendor and for no one else, and
  *    a carried-in one has none (entry_differs);
  *  - an application is of a payment or a credit of its bill's vendor, above
- *    zero, and a release turns around exactly the application it names
- *    (application_differs);
+ *    zero, and dated on or after both; a release turns around exactly the
+ *    application it names, on or after its day (application_differs);
  *  - on no day is more applied to a bill than its total (applied_over_bill),
  *    or more taken from a payment or a credit, by bills and refunds together,
  *    than it has (applied_over_source); a void one has nothing applied from
  *    the void's date;
- *  - a refund's draws are of its own vendor's credits and payments and add up
- *    to it (draws_differ);
+ *  - a refund's draws are of its own vendor's credits and payments, none
+ *    dated after it, and add up to it (draws_differ);
  *  - a credit for a bill is of the bill's vendor, and the credits for one bill,
  *    void ones left out, are at most the bill (credits_over_bill);
  *  - payables, vendor by vendor, moved from the payables start date by exactly
@@ -299,6 +299,12 @@ final class BillsCheck
             }
 
             $on = Dates::plain((string) $row->applied_date);
+            $from = max($bill['date'], $source['date'], $released === null ? '' : Dates::plain((string) $released->applied_date));
+
+            if ($on < $from) {
+                $faults[] = new LedgerFault(self::APPLICATION_DIFFERS, sprintf('Application %d: it is dated %s, but what it names is dated %s.', $id, Dates::words($on), Dates::words($from)));
+            }
+
             $days[VendorBill::DOCUMENT_TYPE][(int) $row->vendor_bill_id][$on] = ($days[VendorBill::DOCUMENT_TYPE][(int) $row->vendor_bill_id][$on] ?? 0) + $amount;
             $days[$type][(int) $row->from_id][$on] = ($days[$type][(int) $row->from_id][$on] ?? 0) + $amount;
         }
@@ -378,6 +384,8 @@ final class BillsCheck
 
             if ($refund === null || $source === null || $refund['contact'] !== $source['contact'] || (int) $draw->amount_minor <= 0) {
                 $faults[] = new LedgerFault(self::DRAWS_DIFFER, sprintf('%s: a draw of %s is not from a credit or a payment of its own vendor.', $refund['label'] ?? "Credit refund {$draw->refund_id}", self::money((int) $draw->amount_minor)));
+            } elseif ($refund['date'] < $source['date']) {
+                $faults[] = new LedgerFault(self::DRAWS_DIFFER, sprintf('%s: it is dated %s, but it draws from %s, dated %s.', $refund['label'], Dates::words($refund['date']), $source['label'], Dates::words($source['date'])));
             }
         }
 

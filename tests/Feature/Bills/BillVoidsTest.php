@@ -187,7 +187,7 @@ class BillVoidsTest extends TestCase
         $made = app(BillVoids::class)->voidAndCopy($wrong, '2027-05-10', 'The wrong account', md5('void'));
         $this->assertSame($rows['vendor_bills'], $this->rowsWritten()['vendor_bills'], 'the copy is not recorded until its form is');
         $this->assertEquals($this->billForm(['copied_from_vendor_bill_id' => $wrong->id, 'number' => 'K-1', 'bill_date' => '2027-05-07', 'due_date' => '2027-05-30', 'memo' => 'Felts'], $lines), $made->form);
-        $again = app(BillVoids::class)->voidAndCopy($wrong->id, '2027-05-10', 'The wrong account', md5('void'));
+        $again = app(BillVoids::class)->voidAndCopy($wrong, '2027-05-10', 'The wrong account', md5('void'));
         $this->assertSame([$made->void->id, $made->form], [$again->void->id, $again->form]);
 
         // The voided bill's number is free, so the copy keeps it with no tick.

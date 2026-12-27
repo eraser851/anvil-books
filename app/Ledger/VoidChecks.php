@@ -8,7 +8,8 @@ namespace App\Ledger;
  * import plan's framework ask 2). App\Invoicing\DocumentVoids asks it for an
  * invoice, a credit note, a customer payment, a customer refund and a
  * write-off; App\Expenses\ExpenseVoids for an expense (of any kind) and a
- * transfer; App\Banking\Deposits for a deposit. Each names its own document
+ * transfer; App\Banking\Deposits for a deposit; App\Bills\BillVoids for a bill,
+ * a bill payment, a vendor credit and a refund of one. Each names its own document
  * type, and none knows the rules by name.
  *
  * A rule is registered from a service provider (one instance of this lives in

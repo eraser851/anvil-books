@@ -79,7 +79,7 @@ class AppServiceProvider extends ServiceProvider
             ExpenseSources::register($sources);
             // The bank's own: an entry posted by a deposit.
             DepositSources::register($sources);
-            // Bills' own: an entry posted by a vendor's bill.
+            // Bills' own: an entry posted by a vendor's bill, a payment of bills, a vendor's credit or a refund of one.
             BillSources::register($sources);
 
             return $sources;

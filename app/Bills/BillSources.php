@@ -3,23 +3,32 @@
 namespace App\Bills;
 
 use App\Ledger\EntrySources;
+use App\Models\BillPayment;
 use App\Models\VendorBill;
+use App\Models\VendorCredit;
+use App\Models\VendorCreditRefund;
 
 /**
- * The bills' source type in the ledger's registry of entry sources
+ * The bills' source types in the ledger's registry of entry sources
  * (App\Ledger\EntrySources), so the journal and an entry's page say "Bill 14"
- * and "Void of Bill 14". A bill has no page yet, so nothing links to one.
+ * and "Void of Bill payment 6": a bill, a payment of bills, a vendor's credit
+ * and a refund of one. None has a page yet, so nothing links to one.
  *
- * A bill's entry is reversed only by the bill's own void, made by BillVoids:
- * the ledger refuses every other reversal of it.
+ * The entry of each is reversed only by the document's own void, made by
+ * BillVoids: the ledger refuses every other reversal of it.
  */
 final class BillSources
 {
+    /** Each document => the word an entry's page has for it. */
+    private const DOCUMENTS = [VendorBill::class => 'bill', BillPayment::class => 'bill payment', VendorCredit::class => 'vendor credit', VendorCreditRefund::class => 'credit refund'];
+
     public static function register(EntrySources $sources): void
     {
-        $bills = static fn (array $ids): array => VendorBill::query()->whereIn('id', $ids)->orderBy('id')->get(['id'])
-            ->mapWithKeys(static fn (VendorBill $bill): array => [$bill->id => ['before' => '', 'name' => $bill->label()]])->all();
+        foreach (self::DOCUMENTS as $model => $word) {
+            $names = static fn (array $ids): array => $model::query()->whereIn('id', $ids)->orderBy('id')->get(['id'])
+                ->mapWithKeys(static fn (VendorBill|BillPayment|VendorCredit|VendorCreditRefund $document): array => [$document->id => ['before' => '', 'name' => $document->label()]])->all();
 
-        $sources->register(Bills::SOURCE_TYPE, $bills, null, 'bill', 'by a void', 'Void of', static fn (int $entryId): bool => BillVoids::isVoiding($entryId));
+            $sources->register($model::DOCUMENT_TYPE, $names, null, $word, 'by a void', 'Void of', static fn (int $entryId): bool => BillVoids::isVoiding($entryId));
+        }
     }
 }

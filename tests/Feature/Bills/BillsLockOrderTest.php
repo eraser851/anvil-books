@@ -4,7 +4,9 @@ namespace Tests\Feature\Bills;
 
 use App\Bills\BillVoids;
 use App\Bills\CarriedIn;
+use App\Bills\CreditUses;
 use App\Expenses\Receipts;
+use App\Models\BillApplication;
 use App\Models\Receipt;
 use Closure;
 use Illuminate\Database\Events\QueryExecuted;
@@ -18,13 +20,13 @@ use Tests\TestCase;
 /**
  * The lock order of every write of bills, as far as one engine can show it,
  * read from the queries each sends (in the style of ExpensesLockOrderTest):
- * the vendor's contact row, the bill it names (the voided one of a copy, the
- * one a void voids), the ledger (the journal sequence's row), and only then
- * the request key; nothing else is read before them. The key of a bill is read
- * plainly and so is the largest id, since a void may hold the last bill's row
- * while it waits for the ledger. A file locks the vendor and the bill, and not
- * the ledger. That two writes at once really wait is BillsConcurrencyTest's
- * and BillsTwoProcessTest's.
+ * the vendor's contact row, the bills it names (the voided one of a copy, the
+ * one a void voids), then the payments, credits or refund it names, the ledger
+ * (the journal sequence's row), and only then the request key; nothing else is
+ * read before them. The key of a bill is read plainly and so is the largest
+ * id, since a void may hold the last bill's row while it waits for the ledger.
+ * A file locks the vendor and the bill, and not the ledger. That two writes at
+ * once really wait is BillsConcurrencyTest's and BillsTwoProcessTest's.
  */
 class BillsLockOrderTest extends TestCase
 {
@@ -74,7 +76,7 @@ class BillsLockOrderTest extends TestCase
         }
 
         foreach (array_slice($queries, count($locked)) as [$sql]) {
-            if (preg_match('/^select .*(vendor_bills|vendor_credits|bill_applications|max\()/', $sql) === 1) {
+            if (preg_match('/^select .*(vendor_bills|vendor_credits|bill_payments|vendor_credit_refunds|vendor_credit_draws|bill_applications|max\()/', $sql) === 1) {
                 $this->assertDoesNotMatchRegularExpression(self::LOCKS, $sql, "{$key}: a plain read");
             }
         }
@@ -98,6 +100,73 @@ class BillsLockOrderTest extends TestCase
         $this->assertItLocks(['contacts', 'vendor_bills', 'sequences'], 'voids', true, 'void', fn () => $this->voidBill($wrong, key: 'void'));
         $form = app(BillVoids::class)->copyForm($wrong);
         $this->assertItLocks(['contacts', 'vendor_bills', 'sequences'], 'vendor_bills', false, 'copy', fn () => $this->recordBill($form, 'copy'));
+    }
+
+    public function test_what_settles_a_bill_takes_the_vendor_the_bills_what_it_draws_on_and_the_ledger(): void
+    {
+        [$one, $two] = [$this->recordBill($this->billForm(), 'one'), $this->recordBill($this->billForm(), 'two')];
+        $form = $this->billPaymentForm(['amount_minor' => 9000, 'keep_credit' => true], [[$two, 1000], [$one, 1000]]);
+        $this->assertItLocks(['contacts', 'vendor_bills', 'sequences'], 'bill_payments', false, 'pay', fn () => $this->payBills($form, 'pay'));
+        $payment = $this->payBills($form, 'pay');
+        $credit = $this->creditForm(['vendor_bill_id' => $one->id]);
+        $this->assertItLocks(['contacts', 'vendor_bills', 'sequences'], 'vendor_credits', false, 'a credit', fn () => $this->recordCredit($credit, 'a credit'));
+        $other = $this->recordCredit($this->creditForm(), 'for none');
+
+        $uses = $this->useForm([[$other, $two, 100], [$payment, $one, 100]]);
+        $this->assertItLocks(['contacts', 'vendor_bills', 'bill_payments', 'vendor_credits', 'sequences'], 'bill_applications', false, 'use', static fn () => app(CreditUses::class)->record($uses, md5('use')));
+        $refund = $this->creditRefundForm([[$other, 100], [$payment, 100]]);
+        $this->assertItLocks(['contacts', 'bill_payments', 'vendor_credits', 'sequences'], 'vendor_credit_refunds', false, 'refund', fn () => $this->refundCredit($refund, 'refund'));
+    }
+
+    public function test_the_bills_a_payment_names_are_locked_in_id_order(): void
+    {
+        [$one, $two] = [$this->recordBill($this->billForm(), 'one'), $this->recordBill($this->billForm(), 'two')];
+        $sent = null;
+        DB::listen(static function (QueryExecuted $query) use (&$sent): void {
+            if ($sent === null && str_contains($query->sql, 'vendor_bills')) {
+                $sent = [strtolower($query->sql), $query->bindings];
+            }
+        });
+        $this->payBills($this->billPaymentForm(['amount_minor' => 2000], [[$two, 1000], [$one, 1000]]), 'pay');
+        $this->assertMatchesRegularExpression('/order by [`"]id[`"] asc/', $sent[0]);
+        $this->assertSame([$one->id, $two->id], $sent[1]);
+    }
+
+    public function test_the_voids_of_what_settles_a_bill_take_the_vendor_and_the_document(): void
+    {
+        $bill = $this->recordBill($this->billForm(), 'bill');
+        $payment = $this->payBills($this->billPaymentForm([], [[$bill, 5000]]), 'pay');
+        $credit = $this->recordCredit($this->creditForm(), 'credit');
+        $refund = $this->refundCredit($this->creditRefundForm([[$credit, 100]]), 'refund');
+
+        foreach (['bill_payments' => $payment, 'vendor_credit_refunds' => $refund, 'vendor_credits' => $credit] as $table => $document) {
+            $this->assertItLocks(['contacts', $table, 'sequences'], 'voids', true, "void {$table}", fn () => $this->voidIt($document, key: "void {$table}"));
+        }
+
+        $copy = app(BillVoids::class)->copyForm($payment);
+        $this->assertItLocks(['contacts', 'vendor_bills', 'bill_payments', 'sequences'], 'bill_payments', false, 'copy', fn () => $this->payBills($copy, 'copy'));
+        $copy = app(BillVoids::class)->copyForm($credit);
+        $this->assertItLocks(['contacts', 'vendor_credits', 'sequences'], 'vendor_credits', false, 'credit copy', fn () => $this->recordCredit($copy, 'credit copy'));
+    }
+
+    public function test_taking_off_locks_what_the_application_names(): void
+    {
+        $bill = $this->recordBill($this->billForm(), 'bill');
+        $this->payBills($this->billPaymentForm([], [[$bill, 5000]]), 'pay');
+        $application = BillApplication::query()->sole();
+        $sent = [];
+        DB::listen(static function (QueryExecuted $query) use (&$sent): void {
+            if ($query->connection->transactionLevel() > 0) {
+                $sent[] = strtolower($query->sql);
+            }
+        });
+        $this->takeOff($application);
+
+        foreach (['contacts', 'vendor_bills', 'bill_payments', 'sequences'] as $index => $table) {
+            $this->assertMatchesRegularExpression('/^select \* from [`"]'.$table.'[`"].*for update/', $sent[$index]);
+        }
+
+        $this->assertMatchesRegularExpression('/^select \* from [`"]bill_applications[`"] where [`"]request_key[`"]/', $sent[4], 'the key is read once the ledger is held');
     }
 
     public function test_a_file_takes_the_vendor_and_the_bill_and_not_the_ledger(): void

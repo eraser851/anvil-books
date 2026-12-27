@@ -20,7 +20,6 @@ use App\Models\VendorCredit;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * Moving in (the bills plan's section E): the open bills and the vendors'
@@ -33,7 +32,8 @@ use LogicException;
  * lines and no entry: the vendor, the vendor's number, the bill's date and due
  * date (from the vendor's terms when left out), a memo, and the amount still
  * owed on it. It may have files. A carried-in vendor credit is such a row of
- * vendor_credits, with what is left of the credit and no bill it is for.
+ * vendor_credits, with what is left of the credit and no bill it is for; it
+ * may have files too.
  *
  * Both are dated before the payables start date, which must be set first
  * (no_payables_start_date, carried_in_not_before_start), and entering one
@@ -126,7 +126,7 @@ final class CarriedIn
      * Enter a carried-in vendor credit, or return the one this form already
      * entered. $fields: ['contact_id' => int, 'number' => ?string,
      * 'credit_date' => 'YYYY-MM-DD', 'total_minor' => int (what is left of
-     * it), 'memo' => ?string].
+     * it), 'memo' => ?string, 'receipts' => as bill() takes them].
      *
      * @param  array<string, mixed>  $fields
      *
@@ -134,7 +134,9 @@ final class CarriedIn
      */
     public function credit(array $fields, string $requestKey): VendorCredit
     {
-        return $this->once($fields, $requestKey, static fn (): ?VendorCredit => self::creditByRequestKey($requestKey), function (?int $contactId, ?Contact $contact) use ($fields, $requestKey): VendorCredit {
+        [$files, $refusedFiles] = $this->receipts->given($fields['receipts'] ?? null);
+
+        return $this->once($fields, $requestKey, static fn (): ?VendorCredit => BillForms::creditByRequestKey($requestKey, VendorCredit::KIND_CARRIED_IN), function (?int $contactId, ?Contact $contact) use ($fields, $requestKey, $files, $refusedFiles): VendorCredit {
             [$number, $memo, $total] = self::values($fields);
             [$date, $refusedDate] = BillForms::date($fields['credit_date'] ?? null, null, 'Give the credit\'s date.');
 
@@ -144,6 +146,7 @@ final class CarriedIn
                 ...$this->forms->beforeStart($date, 'credit'),
                 ...BillForms::numberAndMemo($number, $memo),
                 ...$this->amounts->amount($total),
+                ...$refusedFiles,
             ]);
 
             $batch = $this->markedAVendor($contact);
@@ -167,6 +170,8 @@ final class CarriedIn
             History::record(Action::CARRIED_IN_VENDOR_CREDIT_ADDED, Action::SUBJECT_VENDOR_CREDIT, $credit->id, null, [
                 'contact_id' => $contact?->id, 'number' => $number, 'credit_date' => $date, 'total_minor' => $total,
             ], $batch);
+
+            $this->receipts->keepWith($credit, $files, $requestKey, $batch);
 
             return $credit;
         });
@@ -198,18 +203,6 @@ final class CarriedIn
         } catch (UniqueConstraintViolationException $collision) {
             return $existing() ?? throw $collision;
         }
-    }
-
-    /** The carried-in credit a form entered, if any: a plain read, as BillForms::byRequestKey() is. */
-    private static function creditByRequestKey(string $requestKey): ?VendorCredit
-    {
-        $found = VendorCredit::query()->where('request_key', $requestKey)->first();
-
-        if ($found !== null && ! $found->isCarriedIn()) {
-            throw new LogicException("The request key was used by another kind of credit ({$found->kind}).");
-        }
-
-        return $found;
     }
 
     /**

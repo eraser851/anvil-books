@@ -136,15 +136,8 @@ class PayablesOnlyThroughBillsTest extends TestCase
         $entry = $this->postAs($type, $event);
         $this->assertSame([$type, $event, $type], [$entry->source_type, $entry->source_event, $entry->kind]);
 
-        // A bill's entry is reversed only by the bill's void, which BillVoidsTest shows going through; payables have nothing against it.
-        if ($type === 'vendor_bill') {
-            $this->assertRefusedFor([Reasons::ENTRY_FROM_DOCUMENT], static fn () => app(Reversal::class)->reverse($entry->id, '2027-05-06', 'Void'));
-
-            return;
-        }
-
-        // Its void is a reversal, which goes through too.
-        $this->assertSame('reversal', app(Reversal::class)->reverse($entry->id, '2027-05-06', 'Void')->kind);
+        // It is reversed only by the document's own void, which BillVoidsTest and SettlementVoidsTest show going through; payables have nothing against it.
+        $this->assertRefusedFor([Reasons::ENTRY_FROM_DOCUMENT], static fn () => app(Reversal::class)->reverse($entry->id, '2027-05-06', 'Void'));
     }
 
     public function test_an_entry_of_any_other_source_is_refused(): void

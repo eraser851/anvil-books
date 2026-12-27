@@ -11,13 +11,16 @@ use App\Ledger\Refusal;
 use App\Models\Contact;
 use App\Models\DocumentVoid;
 use App\Models\VendorBill;
+use App\Models\VendorCredit;
 use LogicException;
 
 /**
- * What the forms of a bill, a carried-in bill and a carried-in vendor credit
- * share: reading the dates, and the refusals of the vendor, the dates, the
- * vendor's number and the memo (the bills plan's sections A and E). The amount
- * and the lines are refused as an expense's are (App\Expenses\ExpenseForms).
+ * What the forms of bills, carried in or not, and of vendor credits, payments
+ * and refunds share: reading the dates, and the refusals of the vendor, the
+ * dates, the vendor's number and the memo (the bills plan's sections A and E).
+ * The amounts and the lines are refused as an expense's are
+ * (App\Expenses\ExpenseForms), what is applied to a bill by
+ * BillSettlementForms.
  *
  * Each method gives every refusal it finds, and most read rows, so a service
  * asks only once it holds the ledger. A date that is not one is a refusal
@@ -51,11 +54,23 @@ final class BillForms
         return $found;
     }
 
+    /** The vendor credit a form already made, if any, as byRequestKey() says of a bill: a carried-in credit's key is another kind's. */
+    public static function creditByRequestKey(string $requestKey, string $kind): ?VendorCredit
+    {
+        $found = VendorCredit::query()->where('request_key', $requestKey)->first();
+
+        if ($found !== null && $found->kind !== $kind) {
+            throw new LogicException("The request key was used by another kind of credit ({$found->kind}).");
+        }
+
+        return $found;
+    }
+
     /**
      * The vendor: chosen, among the contacts and, for a new bill, not retired.
      * A contact that is not a vendor yet becomes one, as an expense makes it.
      *
-     * @param  bool  $takesNew  whether it is something new of the vendor's; what was owed before may be of a retired one
+     * @param  bool  $takesNew  whether it is a new bill; what was owed before, and what settles it, may be of a retired one
      * @return list<Refusal>
      */
     public static function vendor(?int $contactId, ?Contact $contact, bool $takesNew): array
@@ -108,14 +123,19 @@ final class BillForms
             : [$due, []];
     }
 
-    /** @return list<Refusal> a new document is dated on or after the payables start date, which must be set */
-    public function fromStart(?string $date, string $what): array
+    /**
+     * A new document is dated on or after the payables start date, which must be set.
+     *
+     * @param  string  $instead  what else to do about something from before it, if anything
+     * @return list<Refusal>
+     */
+    public function fromStart(?string $date, string $what, string $instead = ', or enter what was owed before as a carried-in bill'): array
     {
         $start = $this->settings->startDate();
 
         return match (true) {
             $start === null => [Refusal::of(Reasons::NO_PAYABLES_START_DATE)],
-            $date !== null && $date < $start => [Refusal::of(Reasons::BEFORE_PAYABLES_START, sprintf('Bills start on %s. Date %s on or after it, or enter what was owed before as a carried-in bill.', Dates::words($start), $what))],
+            $date !== null && $date < $start => [Refusal::of(Reasons::BEFORE_PAYABLES_START, sprintf('Bills start on %s. Date %s on or after it%s.', Dates::words($start), $what, $instead))],
             default => [],
         };
     }
