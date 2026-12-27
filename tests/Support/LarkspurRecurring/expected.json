@@ -1,0 +1,6025 @@
+{
+    "about": "SYNTHETIC. What expectations.php works out from recurring.json and the five earlier fixtures' inputs (../LarkspurBills/bills.json, ../LarkspurBank/bank.json, ../LarkspurExpenses/expenses.json, ../LarkspurInvoicing/invoicing.json and ../LarkspurYear/year.json): Larkspur Piano Service's recurring documents, December 2027 and January 2028, and the close of the year 2027. Amounts in cents. Not edited by hand.",
+    "counts": {
+        "entries_before": 221,
+        "entries_posted": 20,
+        "entries": 241,
+        "first_new_entry": "J-0221",
+        "last_new_entry": "J-0240",
+        "by_kind": {
+            "bill_payment": 3,
+            "customer_payment": 1,
+            "expense": 4,
+            "invoice": 2,
+            "journal": 3,
+            "reversal": 2,
+            "transfer": 1,
+            "vendor_bill": 4
+        },
+        "events": 37,
+        "schedules": 5,
+        "answers": 14,
+        "answers_by_kind": {
+            "made": 11,
+            "linked": 1,
+            "skipped": 2
+        },
+        "not_posted": 21,
+        "not_posted_by_outcome": {
+            "returns_existing": 6,
+            "refused": 15
+        },
+        "earlier_figures_compared": {
+            "year": 19073,
+            "invoicing": 3596,
+            "expenses": 4324,
+            "bank": 3050,
+            "bills": 3121
+        }
+    },
+    "last_ids": {
+        "bank_imports": 8,
+        "bank_lines": 23,
+        "bank_matches": 22,
+        "bill_applications": 15,
+        "bill_payments": 11,
+        "credit_notes": 2,
+        "customer_payments": 20,
+        "customer_refunds": 1,
+        "deposits": 3,
+        "expenses": 37,
+        "invoice_drafts": 19,
+        "invoices": 22,
+        "journal_drafts": 114,
+        "schedule_occurrences": 14,
+        "schedules": 5,
+        "transfers": 6,
+        "vendor_bill_lines": 13,
+        "vendor_bills": 13,
+        "vendor_credit_draws": 1,
+        "vendor_credit_lines": 2,
+        "vendor_credit_refunds": 1,
+        "vendor_credits": 2,
+        "voids": 10,
+        "write_offs": 1
+    },
+    "plan_figures": [
+        {
+            "what": "4010 in 2027-12",
+            "worked": 16500,
+            "plan": 16500,
+            "agrees": true
+        },
+        {
+            "what": "6010 in 2027-12",
+            "worked": 85000,
+            "plan": 85000,
+            "agrees": true
+        },
+        {
+            "what": "6120 in 2027-12",
+            "worked": 12000,
+            "plan": 12000,
+            "agrees": true
+        },
+        {
+            "what": "6020 in 2027-12",
+            "worked": 5350,
+            "plan": 5350,
+            "agrees": true
+        },
+        {
+            "what": "6100 in 2027-12",
+            "worked": 15000,
+            "plan": 15000,
+            "agrees": true
+        },
+        {
+            "what": "net income 2027-12",
+            "worked": -100850,
+            "plan": -100850,
+            "agrees": true
+        },
+        {
+            "what": "4010 in 2028-01",
+            "worked": 16500,
+            "plan": 16500,
+            "agrees": true
+        },
+        {
+            "what": "6010 in 2028-01",
+            "worked": 85000,
+            "plan": 85000,
+            "agrees": true
+        },
+        {
+            "what": "6020 in 2028-01",
+            "worked": 5350,
+            "plan": 5350,
+            "agrees": true
+        },
+        {
+            "what": "6100 in 2028-01",
+            "worked": 0,
+            "plan": 0,
+            "agrees": true
+        },
+        {
+            "what": "net income 2028-01",
+            "worked": -73850,
+            "plan": -73850,
+            "agrees": true
+        },
+        {
+            "what": "the insurance of a month",
+            "worked": 5350,
+            "plan": 5350,
+            "agrees": true
+        },
+        {
+            "what": "how many times",
+            "worked": 12,
+            "plan": 12,
+            "agrees": true
+        },
+        {
+            "what": "all of Bill 9",
+            "worked": 64200,
+            "plan": 64200,
+            "agrees": true
+        },
+        {
+            "what": "prepaid after January 31",
+            "worked": 53500,
+            "plan": 53500,
+            "agrees": true
+        },
+        {
+            "what": "the dates after January",
+            "worked": [
+                "2028-02-29",
+                "2028-03-31"
+            ],
+            "plan": [
+                "2028-02-29",
+                "2028-03-31"
+            ],
+            "agrees": true
+        }
+    ],
+    "earlier_figures": {
+        "everything_through": "2027-11-30",
+        "unchanged": true,
+        "compared": {
+            "year": 19073,
+            "invoicing": 3596,
+            "expenses": 4324,
+            "bank": 3050,
+            "bills": 3121
+        }
+    },
+    "schedules": [
+        {
+            "id": 1,
+            "key": "schedule-rent",
+            "kind": "bill",
+            "name": "Rent",
+            "contact": "Cedar Lane Properties",
+            "every": 1,
+            "unit": "month",
+            "first_date": "2027-12-01",
+            "last_date": null,
+            "times": null,
+            "amount": 85000,
+            "version": 1,
+            "made_on": "2027-12-01",
+            "retired_on": null,
+            "dates": [
+                "2027-12-01",
+                "2028-01-01",
+                "2028-02-01",
+                "2028-03-01"
+            ],
+            "dates_shown_through": "2028-03-31"
+        },
+        {
+            "id": 2,
+            "key": "schedule-hosting",
+            "kind": "expense",
+            "name": "Hosting",
+            "contact": "Pellbrook Hosting",
+            "every": 1,
+            "unit": "month",
+            "first_date": "2027-12-29",
+            "last_date": null,
+            "times": null,
+            "amount": 12000,
+            "version": 2,
+            "made_on": "2027-12-01",
+            "retired_on": "2028-01-31",
+            "dates": [
+                "2027-12-29",
+                "2028-01-29",
+                "2028-02-29",
+                "2028-03-29"
+            ],
+            "dates_shown_through": "2028-03-31"
+        },
+        {
+            "id": 3,
+            "key": "schedule-insurance",
+            "kind": "journal",
+            "name": "Insurance used",
+            "contact": null,
+            "every": 1,
+            "unit": "month",
+            "first_date": "2027-12-31",
+            "last_date": null,
+            "times": 12,
+            "amount": 5350,
+            "version": 1,
+            "made_on": "2027-12-01",
+            "retired_on": null,
+            "dates": [
+                "2027-12-31",
+                "2028-01-31",
+                "2028-02-29",
+                "2028-03-31",
+                "2028-04-30",
+                "2028-05-31",
+                "2028-06-30",
+                "2028-07-31",
+                "2028-08-31",
+                "2028-09-30",
+                "2028-10-31",
+                "2028-11-30"
+            ],
+            "dates_shown_through": "2028-11-30"
+        },
+        {
+            "id": 4,
+            "key": "schedule-tuning",
+            "kind": "invoice",
+            "name": "Monthly tuning",
+            "contact": "Pinecrest Senior Living",
+            "every": 1,
+            "unit": "month",
+            "first_date": "2027-12-15",
+            "last_date": null,
+            "times": null,
+            "amount": 16500,
+            "version": 1,
+            "made_on": "2027-12-01",
+            "retired_on": null,
+            "dates": [
+                "2027-12-15",
+                "2028-01-15",
+                "2028-02-15",
+                "2028-03-15"
+            ],
+            "dates_shown_through": "2028-03-31"
+        },
+        {
+            "id": 5,
+            "key": "schedule-draw",
+            "kind": "expense",
+            "name": "Owner's draw",
+            "contact": null,
+            "every": 2,
+            "unit": "week",
+            "first_date": "2027-12-17",
+            "last_date": null,
+            "times": null,
+            "amount": 20000,
+            "version": 2,
+            "made_on": "2027-12-01",
+            "retired_on": null,
+            "dates": [
+                "2027-12-17",
+                "2027-12-31",
+                "2028-01-14",
+                "2028-01-28",
+                "2028-02-11",
+                "2028-02-25",
+                "2028-03-10",
+                "2028-03-24"
+            ],
+            "dates_shown_through": "2028-03-31"
+        }
+    ],
+    "schedule_changes": [
+        {
+            "schedule": "Owner's draw",
+            "key": "change-draw",
+            "from_version": 1,
+            "amount_was": null,
+            "amount_is": 20000,
+            "done_on": "2028-01-14"
+        }
+    ],
+    "schedule_occurrences": [
+        {
+            "id": 1,
+            "key": "make-rent-dec",
+            "schedule": "Rent",
+            "schedule_id": 1,
+            "due_date": "2027-12-01",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "vendor_bill",
+            "document_id": 10,
+            "document": "Bill 10",
+            "reason": null,
+            "recorded_on": "2027-12-01",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Rent",
+                "schedule_id": 1,
+                "due_date": "2027-12-01",
+                "attempt": 1,
+                "offered_date": "2027-12-01",
+                "date_moved": false,
+                "amount": 85000,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 2,
+            "key": "make-tuning-dec",
+            "schedule": "Monthly tuning",
+            "schedule_id": 4,
+            "due_date": "2027-12-15",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "invoice_draft",
+            "document_id": 17,
+            "document": "invoice draft 17",
+            "reason": null,
+            "recorded_on": "2027-12-15",
+            "stands_at_the_end": false,
+            "due_line": {
+                "schedule": "Monthly tuning",
+                "schedule_id": 4,
+                "due_date": "2027-12-15",
+                "attempt": 1,
+                "offered_date": "2027-12-15",
+                "date_moved": false,
+                "amount": 16500,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 3,
+            "key": "make-tuning-dec-again",
+            "schedule": "Monthly tuning",
+            "schedule_id": 4,
+            "due_date": "2027-12-15",
+            "attempt": 2,
+            "answer": "made",
+            "document_type": "invoice_draft",
+            "document_id": 18,
+            "document": "invoice draft 18",
+            "reason": null,
+            "recorded_on": "2027-12-17",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Monthly tuning",
+                "schedule_id": 4,
+                "due_date": "2027-12-15",
+                "attempt": 2,
+                "offered_date": "2027-12-15",
+                "date_moved": false,
+                "amount": 16500,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 4,
+            "key": "link-hosting-dec",
+            "schedule": "Hosting",
+            "schedule_id": 2,
+            "due_date": "2027-12-29",
+            "attempt": 1,
+            "answer": "linked",
+            "document_type": "expense",
+            "document_id": 34,
+            "document": "Expense 34",
+            "reason": null,
+            "recorded_on": "2027-12-29",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Hosting",
+                "schedule_id": 2,
+                "due_date": "2027-12-29",
+                "attempt": 1,
+                "offered_date": "2027-12-29",
+                "date_moved": false,
+                "amount": 12000,
+                "may_be": [
+                    "Expense 34"
+                ],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 5,
+            "key": "make-insurance-dec",
+            "schedule": "Insurance used",
+            "schedule_id": 3,
+            "due_date": "2027-12-31",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "journal_draft",
+            "document_id": 112,
+            "document": "journal draft 112",
+            "reason": null,
+            "recorded_on": "2027-12-31",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Insurance used",
+                "schedule_id": 3,
+                "due_date": "2027-12-31",
+                "attempt": 1,
+                "offered_date": "2027-12-31",
+                "date_moved": false,
+                "amount": 5350,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 6,
+            "key": "make-draw-dec-17",
+            "schedule": "Owner's draw",
+            "schedule_id": 5,
+            "due_date": "2027-12-17",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "expense",
+            "document_id": 35,
+            "document": "Expense 35",
+            "reason": null,
+            "recorded_on": "2028-01-03",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Owner's draw",
+                "schedule_id": 5,
+                "due_date": "2027-12-17",
+                "attempt": 1,
+                "offered_date": "2027-12-17",
+                "date_moved": false,
+                "amount": null,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 7,
+            "key": "make-rent-jan",
+            "schedule": "Rent",
+            "schedule_id": 1,
+            "due_date": "2028-01-01",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "vendor_bill",
+            "document_id": 11,
+            "document": "Bill 11",
+            "reason": null,
+            "recorded_on": "2028-01-03",
+            "stands_at_the_end": false,
+            "due_line": {
+                "schedule": "Rent",
+                "schedule_id": 1,
+                "due_date": "2028-01-01",
+                "attempt": 1,
+                "offered_date": "2028-01-01",
+                "date_moved": false,
+                "amount": 85000,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 8,
+            "key": "make-rent-jan-again",
+            "schedule": "Rent",
+            "schedule_id": 1,
+            "due_date": "2028-01-01",
+            "attempt": 2,
+            "answer": "made",
+            "document_type": "vendor_bill",
+            "document_id": 12,
+            "document": "Bill 12",
+            "reason": null,
+            "recorded_on": "2028-01-04",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Rent",
+                "schedule_id": 1,
+                "due_date": "2028-01-01",
+                "attempt": 2,
+                "offered_date": "2028-01-01",
+                "date_moved": false,
+                "amount": 85000,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 9,
+            "key": "make-draw-dec-31",
+            "schedule": "Owner's draw",
+            "schedule_id": 5,
+            "due_date": "2027-12-31",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "expense",
+            "document_id": 36,
+            "document": "Expense 36",
+            "reason": null,
+            "recorded_on": "2028-01-14",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Owner's draw",
+                "schedule_id": 5,
+                "due_date": "2027-12-31",
+                "attempt": 1,
+                "offered_date": "2028-01-01",
+                "date_moved": true,
+                "amount": 20000,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 10,
+            "key": "make-draw-jan-14",
+            "schedule": "Owner's draw",
+            "schedule_id": 5,
+            "due_date": "2028-01-14",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "expense",
+            "document_id": 37,
+            "document": "Expense 37",
+            "reason": null,
+            "recorded_on": "2028-01-14",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Owner's draw",
+                "schedule_id": 5,
+                "due_date": "2028-01-14",
+                "attempt": 1,
+                "offered_date": "2028-01-14",
+                "date_moved": false,
+                "amount": 20000,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 11,
+            "key": "make-tuning-jan",
+            "schedule": "Monthly tuning",
+            "schedule_id": 4,
+            "due_date": "2028-01-15",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "invoice_draft",
+            "document_id": 19,
+            "document": "invoice draft 19",
+            "reason": null,
+            "recorded_on": "2028-01-17",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Monthly tuning",
+                "schedule_id": 4,
+                "due_date": "2028-01-15",
+                "attempt": 1,
+                "offered_date": "2028-01-15",
+                "date_moved": false,
+                "amount": 16500,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 12,
+            "key": "skip-draw-jan-28",
+            "schedule": "Owner's draw",
+            "schedule_id": 5,
+            "due_date": "2028-01-28",
+            "attempt": 1,
+            "answer": "skipped",
+            "document_type": null,
+            "document_id": null,
+            "document": null,
+            "reason": null,
+            "recorded_on": "2028-01-31",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Owner's draw",
+                "schedule_id": 5,
+                "due_date": "2028-01-28",
+                "attempt": 1,
+                "offered_date": "2028-01-28",
+                "date_moved": false,
+                "amount": 20000,
+                "may_be": [],
+                "to_repair": []
+            }
+        },
+        {
+            "id": 13,
+            "key": "skip-hosting-jan",
+            "schedule": "Hosting",
+            "schedule_id": 2,
+            "due_date": "2028-01-29",
+            "attempt": 1,
+            "answer": "skipped",
+            "document_type": null,
+            "document_id": null,
+            "document": null,
+            "reason": "The website was given up in December.",
+            "recorded_on": "2028-01-31",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Hosting",
+                "schedule_id": 2,
+                "due_date": "2028-01-29",
+                "attempt": 1,
+                "offered_date": "2028-01-29",
+                "date_moved": false,
+                "amount": 12000,
+                "may_be": [],
+                "to_repair": [
+                    "6120 Website and software"
+                ]
+            }
+        },
+        {
+            "id": 14,
+            "key": "make-insurance-jan",
+            "schedule": "Insurance used",
+            "schedule_id": 3,
+            "due_date": "2028-01-31",
+            "attempt": 1,
+            "answer": "made",
+            "document_type": "journal_draft",
+            "document_id": 114,
+            "document": "journal draft 114",
+            "reason": null,
+            "recorded_on": "2028-01-31",
+            "stands_at_the_end": true,
+            "due_line": {
+                "schedule": "Insurance used",
+                "schedule_id": 3,
+                "due_date": "2028-01-31",
+                "attempt": 1,
+                "offered_date": "2028-01-31",
+                "date_moved": false,
+                "amount": 5350,
+                "may_be": [],
+                "to_repair": []
+            }
+        }
+    ],
+    "due_lists": {
+        "2027-12-01": {
+            "on_opening": [],
+            "at_the_end": []
+        },
+        "2027-12-15": {
+            "on_opening": [
+                {
+                    "schedule": "Monthly tuning",
+                    "schedule_id": 4,
+                    "due_date": "2027-12-15",
+                    "attempt": 1,
+                    "offered_date": "2027-12-15",
+                    "date_moved": false,
+                    "amount": 16500,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Monthly tuning",
+                    "schedule_id": 4,
+                    "due_date": "2027-12-15",
+                    "attempt": 2,
+                    "offered_date": "2027-12-15",
+                    "date_moved": false,
+                    "amount": 16500,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2027-12-17": {
+            "on_opening": [
+                {
+                    "schedule": "Monthly tuning",
+                    "schedule_id": 4,
+                    "due_date": "2027-12-15",
+                    "attempt": 2,
+                    "offered_date": "2027-12-15",
+                    "date_moved": false,
+                    "amount": 16500,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2027-12-22": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2027-12-29": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Hosting",
+                    "schedule_id": 2,
+                    "due_date": "2027-12-29",
+                    "attempt": 1,
+                    "offered_date": "2027-12-29",
+                    "date_moved": false,
+                    "amount": 12000,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2027-12-31": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Insurance used",
+                    "schedule_id": 3,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": 5350,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2028-01-03": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-17",
+                    "attempt": 1,
+                    "offered_date": "2027-12-17",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Rent",
+                    "schedule_id": 1,
+                    "due_date": "2028-01-01",
+                    "attempt": 1,
+                    "offered_date": "2028-01-01",
+                    "date_moved": false,
+                    "amount": 85000,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2028-01-04": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2028-01-08": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2028-01-10": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2027-12-31",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2028-01-01",
+                    "date_moved": true,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ]
+        },
+        "2028-01-14": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2027-12-31",
+                    "attempt": 1,
+                    "offered_date": "2028-01-01",
+                    "date_moved": true,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2028-01-14",
+                    "attempt": 1,
+                    "offered_date": "2028-01-14",
+                    "date_moved": false,
+                    "amount": null,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": []
+        },
+        "2028-01-17": {
+            "on_opening": [
+                {
+                    "schedule": "Monthly tuning",
+                    "schedule_id": 4,
+                    "due_date": "2028-01-15",
+                    "attempt": 1,
+                    "offered_date": "2028-01-15",
+                    "date_moved": false,
+                    "amount": 16500,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": []
+        },
+        "2028-01-20": {
+            "on_opening": [],
+            "at_the_end": []
+        },
+        "2028-01-31": {
+            "on_opening": [
+                {
+                    "schedule": "Owner's draw",
+                    "schedule_id": 5,
+                    "due_date": "2028-01-28",
+                    "attempt": 1,
+                    "offered_date": "2028-01-28",
+                    "date_moved": false,
+                    "amount": 20000,
+                    "may_be": [],
+                    "to_repair": []
+                },
+                {
+                    "schedule": "Hosting",
+                    "schedule_id": 2,
+                    "due_date": "2028-01-29",
+                    "attempt": 1,
+                    "offered_date": "2028-01-29",
+                    "date_moved": false,
+                    "amount": 12000,
+                    "may_be": [],
+                    "to_repair": [
+                        "6120 Website and software"
+                    ]
+                },
+                {
+                    "schedule": "Insurance used",
+                    "schedule_id": 3,
+                    "due_date": "2028-01-31",
+                    "attempt": 1,
+                    "offered_date": "2028-01-31",
+                    "date_moved": false,
+                    "amount": 5350,
+                    "may_be": [],
+                    "to_repair": []
+                }
+            ],
+            "at_the_end": []
+        }
+    },
+    "due_counts": {
+        "2027-12-01": {
+            "on_opening": 0,
+            "at_the_end": 0
+        },
+        "2027-12-15": {
+            "on_opening": 1,
+            "at_the_end": 1
+        },
+        "2027-12-17": {
+            "on_opening": 2,
+            "at_the_end": 1
+        },
+        "2027-12-22": {
+            "on_opening": 1,
+            "at_the_end": 1
+        },
+        "2027-12-29": {
+            "on_opening": 2,
+            "at_the_end": 1
+        },
+        "2027-12-31": {
+            "on_opening": 3,
+            "at_the_end": 2
+        },
+        "2028-01-03": {
+            "on_opening": 3,
+            "at_the_end": 1
+        },
+        "2028-01-04": {
+            "on_opening": 1,
+            "at_the_end": 1
+        },
+        "2028-01-08": {
+            "on_opening": 1,
+            "at_the_end": 1
+        },
+        "2028-01-10": {
+            "on_opening": 1,
+            "at_the_end": 1
+        },
+        "2028-01-14": {
+            "on_opening": 2,
+            "at_the_end": 0
+        },
+        "2028-01-17": {
+            "on_opening": 1,
+            "at_the_end": 0
+        },
+        "2028-01-20": {
+            "on_opening": 0,
+            "at_the_end": 0
+        },
+        "2028-01-31": {
+            "on_opening": 3,
+            "at_the_end": 0
+        }
+    },
+    "insurance_dates": [
+        {
+            "date": "2027-12-31",
+            "amount": 5350,
+            "prepaid_after": 58850
+        },
+        {
+            "date": "2028-01-31",
+            "amount": 5350,
+            "prepaid_after": 53500
+        },
+        {
+            "date": "2028-02-29",
+            "amount": 5350,
+            "prepaid_after": 48150
+        },
+        {
+            "date": "2028-03-31",
+            "amount": 5350,
+            "prepaid_after": 42800
+        },
+        {
+            "date": "2028-04-30",
+            "amount": 5350,
+            "prepaid_after": 37450
+        },
+        {
+            "date": "2028-05-31",
+            "amount": 5350,
+            "prepaid_after": 32100
+        },
+        {
+            "date": "2028-06-30",
+            "amount": 5350,
+            "prepaid_after": 26750
+        },
+        {
+            "date": "2028-07-31",
+            "amount": 5350,
+            "prepaid_after": 21400
+        },
+        {
+            "date": "2028-08-31",
+            "amount": 5350,
+            "prepaid_after": 16050
+        },
+        {
+            "date": "2028-09-30",
+            "amount": 5350,
+            "prepaid_after": 10700
+        },
+        {
+            "date": "2028-10-31",
+            "amount": 5350,
+            "prepaid_after": 5350
+        },
+        {
+            "date": "2028-11-30",
+            "amount": 5350,
+            "prepaid_after": 0
+        }
+    ],
+    "invoice_drafts": [
+        {
+            "id": 17,
+            "key": "make-tuning-dec",
+            "date": "2027-12-15",
+            "contact": "Pinecrest Senior Living",
+            "memo": null,
+            "reverse_on": null,
+            "form_key": "120ad701753f6d6fb414ebc4117ee594",
+            "made_on": "2027-12-15",
+            "ends_as": "discarded",
+            "entry": null
+        },
+        {
+            "id": 18,
+            "key": "make-tuning-dec-again",
+            "date": "2027-12-15",
+            "contact": "Pinecrest Senior Living",
+            "memo": null,
+            "reverse_on": null,
+            "form_key": "72d7f9527ef5b5408aa2afc266ae086e",
+            "made_on": "2027-12-17",
+            "ends_as": "issued",
+            "entry": "J-0223"
+        },
+        {
+            "id": 19,
+            "key": "make-tuning-jan",
+            "date": "2028-01-15",
+            "contact": "Pinecrest Senior Living",
+            "memo": null,
+            "reverse_on": null,
+            "form_key": "4587b5f561cf26414ca0f778c0bd7bf5",
+            "made_on": "2028-01-17",
+            "ends_as": "issued",
+            "entry": "J-0238"
+        }
+    ],
+    "journal_drafts": [
+        {
+            "id": 112,
+            "key": "make-insurance-dec",
+            "date": "2027-12-31",
+            "contact": null,
+            "memo": "Insurance used",
+            "reverse_on": null,
+            "form_key": "03d5d4f942a98448b110711640df5d75",
+            "made_on": "2027-12-31",
+            "ends_as": "posted",
+            "entry": "J-0235"
+        },
+        {
+            "id": 113,
+            "key": "accrue-ashgrove-dec",
+            "date": "2027-12-31",
+            "contact": null,
+            "memo": "December's bookkeeping, not yet billed",
+            "reverse_on": "2028-01-01",
+            "form_key": "accrue-ashgrove-dec",
+            "made_on": "2027-12-31",
+            "ends_as": "posted",
+            "entry": "J-0226"
+        },
+        {
+            "id": 114,
+            "key": "make-insurance-jan",
+            "date": "2028-01-31",
+            "contact": null,
+            "memo": "Insurance used",
+            "reverse_on": null,
+            "form_key": "7640cd0bd72f7901a152aedcd2949952",
+            "made_on": "2028-01-31",
+            "ends_as": "posted",
+            "entry": "J-0240"
+        }
+    ],
+    "vendor_bills": [
+        {
+            "id": 10,
+            "key": "make-rent-dec",
+            "label": "Bill 10",
+            "kind": "bill",
+            "vendor": "Cedar Lane Properties",
+            "number": "WR-2027-12",
+            "bill_date": "2027-12-01",
+            "due_date": "2027-12-01",
+            "total": 85000,
+            "memo": "Workshop rent",
+            "copied_from": null,
+            "entry": "J-0221",
+            "request_key": "53dfe27b739f3768af2557512726a995",
+            "recorded_on": "2027-12-01",
+            "lines": [
+                {
+                    "id": 10,
+                    "line_no": 1,
+                    "account": "6010",
+                    "amount": 85000,
+                    "memo": "Workshop rent"
+                }
+            ],
+            "void": null,
+            "owed_at_the_end": 0
+        },
+        {
+            "id": 11,
+            "key": "make-rent-jan",
+            "label": "Bill 11",
+            "kind": "bill",
+            "vendor": "Cedar Lane Properties",
+            "number": "WR-2028-01",
+            "bill_date": "2028-01-01",
+            "due_date": "2028-01-01",
+            "total": 95000,
+            "memo": "Workshop rent",
+            "copied_from": null,
+            "entry": "J-0229",
+            "request_key": "b4467d66fd2ccc3f2ad24ffca453498a",
+            "recorded_on": "2028-01-03",
+            "lines": [
+                {
+                    "id": 11,
+                    "line_no": 1,
+                    "account": "6010",
+                    "amount": 95000,
+                    "memo": "Workshop rent"
+                }
+            ],
+            "void": {
+                "id": 10,
+                "date": "2028-01-04",
+                "entry": "J-0230"
+            },
+            "owed_at_the_end": 0
+        },
+        {
+            "id": 12,
+            "key": "make-rent-jan-again",
+            "label": "Bill 12",
+            "kind": "bill",
+            "vendor": "Cedar Lane Properties",
+            "number": "WR-2028-01",
+            "bill_date": "2028-01-01",
+            "due_date": "2028-01-01",
+            "total": 85000,
+            "memo": "Workshop rent",
+            "copied_from": null,
+            "entry": "J-0231",
+            "request_key": "d38d1570eff67d1ccab5358dfab258f4",
+            "recorded_on": "2028-01-04",
+            "lines": [
+                {
+                    "id": 12,
+                    "line_no": 1,
+                    "account": "6010",
+                    "amount": 85000,
+                    "memo": "Workshop rent"
+                }
+            ],
+            "void": null,
+            "owed_at_the_end": 0
+        },
+        {
+            "id": 13,
+            "key": "bill-ashgrove-dec",
+            "label": "Bill 13",
+            "kind": "bill",
+            "vendor": "Ashgrove Accounting",
+            "number": "2028-006",
+            "bill_date": "2028-01-08",
+            "due_date": "2028-01-08",
+            "total": 15000,
+            "memo": "Bookkeeping, December 2027",
+            "copied_from": null,
+            "entry": "J-0234",
+            "request_key": "bill-ashgrove-dec",
+            "recorded_on": "2028-01-08",
+            "lines": [
+                {
+                    "id": 13,
+                    "line_no": 1,
+                    "account": "6100",
+                    "amount": 15000,
+                    "memo": "Bookkeeping, December 2027"
+                }
+            ],
+            "void": null,
+            "owed_at_the_end": 15000
+        }
+    ],
+    "bill_payments": [
+        {
+            "id": 9,
+            "key": "pay-rent-dec",
+            "label": "Bill payment 9",
+            "vendor": "Cedar Lane Properties",
+            "payment_date": "2027-12-01",
+            "account": "1010",
+            "amount": 85000,
+            "method": "check",
+            "reference": "1212",
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0222",
+            "request_key": "pay-rent-dec",
+            "recorded_on": "2027-12-01",
+            "left_at_the_end": 0
+        },
+        {
+            "id": 10,
+            "key": "pay-brightwater",
+            "label": "Bill payment 10",
+            "vendor": "Brightwater Mutual",
+            "payment_date": "2027-12-22",
+            "account": "1010",
+            "amount": 64200,
+            "method": "check",
+            "reference": "1213",
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0224",
+            "request_key": "pay-brightwater",
+            "recorded_on": "2027-12-22",
+            "left_at_the_end": 0
+        },
+        {
+            "id": 11,
+            "key": "pay-rent-jan",
+            "label": "Bill payment 11",
+            "vendor": "Cedar Lane Properties",
+            "payment_date": "2028-01-04",
+            "account": "1010",
+            "amount": 85000,
+            "method": "check",
+            "reference": "1214",
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0233",
+            "request_key": "pay-rent-jan",
+            "recorded_on": "2028-01-04",
+            "left_at_the_end": 0
+        }
+    ],
+    "bill_applications": [
+        {
+            "id": 13,
+            "bill": "Bill 10",
+            "from": "payment",
+            "from_document": "Bill payment 9",
+            "amount": 85000,
+            "date": "2027-12-01",
+            "request_key": "pay-rent-dec"
+        },
+        {
+            "id": 14,
+            "bill": "Bill 9",
+            "from": "payment",
+            "from_document": "Bill payment 10",
+            "amount": 64200,
+            "date": "2027-12-22",
+            "request_key": "pay-brightwater"
+        },
+        {
+            "id": 15,
+            "bill": "Bill 12",
+            "from": "payment",
+            "from_document": "Bill payment 11",
+            "amount": 85000,
+            "date": "2028-01-04",
+            "request_key": "pay-rent-jan"
+        }
+    ],
+    "expenses": [
+        {
+            "id": 34,
+            "key": "exp-pellbrook-dec",
+            "label": "Expense 34",
+            "date": "2027-12-28",
+            "vendor": "Pellbrook Hosting",
+            "account": "2010",
+            "method": "card",
+            "reference": null,
+            "memo": "PELLBROOK HOSTING",
+            "amount": 12000,
+            "entry": "J-0225",
+            "request_key": "55fd500e5b94cff31322690d383a6d31",
+            "recorded_on": "2027-12-29",
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "6120",
+                    "amount": 12000,
+                    "memo": null
+                }
+            ]
+        },
+        {
+            "id": 35,
+            "key": "make-draw-dec-17",
+            "label": "Expense 35",
+            "date": "2027-12-17",
+            "vendor": null,
+            "account": "1020",
+            "method": "bank_transfer",
+            "reference": null,
+            "memo": "Owner's draw",
+            "amount": 15000,
+            "entry": "J-0228",
+            "request_key": "2a3fc407fd648c4222c94ca3d9665967",
+            "recorded_on": "2028-01-03",
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "3020",
+                    "amount": 15000,
+                    "memo": null
+                }
+            ]
+        },
+        {
+            "id": 36,
+            "key": "make-draw-dec-31",
+            "label": "Expense 36",
+            "date": "2028-01-01",
+            "vendor": null,
+            "account": "1020",
+            "method": "bank_transfer",
+            "reference": null,
+            "memo": "Owner's draw",
+            "amount": 20000,
+            "entry": "J-0236",
+            "request_key": "5a63ffa25610f374e9a3e1933a9d4237",
+            "recorded_on": "2028-01-14",
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "3020",
+                    "amount": 20000,
+                    "memo": null
+                }
+            ]
+        },
+        {
+            "id": 37,
+            "key": "make-draw-jan-14",
+            "label": "Expense 37",
+            "date": "2028-01-14",
+            "vendor": null,
+            "account": "1020",
+            "method": "bank_transfer",
+            "reference": null,
+            "memo": "Owner's draw",
+            "amount": 20000,
+            "entry": "J-0237",
+            "request_key": "0ae10a87117dc1e80fead323279b1e6b",
+            "recorded_on": "2028-01-14",
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "3020",
+                    "amount": 20000,
+                    "memo": null
+                }
+            ]
+        }
+    ],
+    "transfers": [
+        {
+            "id": 6,
+            "key": "tr-savings-jan",
+            "date": "2028-01-04",
+            "from": "1020",
+            "to": "1010",
+            "amount": 120000,
+            "memo": "From savings",
+            "entry": "J-0232"
+        }
+    ],
+    "invoices": [
+        {
+            "id": 21,
+            "key": "issue-tuning-dec",
+            "number": "INV-1060",
+            "customer": "Pinecrest Senior Living",
+            "draft": 18,
+            "issue_date": "2027-12-15",
+            "due_date": "2028-01-14",
+            "subtotal": 16500,
+            "tax": 0,
+            "total": 16500,
+            "entry": "J-0223",
+            "open_at_the_end": 0
+        },
+        {
+            "id": 22,
+            "key": "issue-tuning-jan",
+            "number": "INV-1061",
+            "customer": "Pinecrest Senior Living",
+            "draft": 19,
+            "issue_date": "2028-01-15",
+            "due_date": "2028-02-14",
+            "subtotal": 16500,
+            "tax": 0,
+            "total": 16500,
+            "entry": "J-0238",
+            "open_at_the_end": 16500
+        }
+    ],
+    "customer_payments": [
+        {
+            "id": 20,
+            "key": "pay-pinecrest-jan",
+            "customer": "Pinecrest Senior Living",
+            "date": "2028-01-20",
+            "amount": 33000,
+            "method": "check",
+            "reference": "51602",
+            "account": "1010",
+            "entry": "J-0239"
+        }
+    ],
+    "voids": [
+        {
+            "id": 10,
+            "key": "void-rent-jan",
+            "document_type": "vendor_bill",
+            "document": "Bill 11",
+            "date": "2028-01-04",
+            "reason": "The rent was not raised.",
+            "reversal_entry": "J-0230",
+            "reverses": "J-0229"
+        }
+    ],
+    "bank": {
+        "imports": [
+            {
+                "id": 8,
+                "key": "type-pellbrook-line",
+                "account": "2010",
+                "format": "typed",
+                "lines": 1,
+                "done_on": "2027-12-29"
+            }
+        ],
+        "bank_lines": [
+            {
+                "id": 23,
+                "import": "type-pellbrook-line",
+                "line": 1,
+                "account": "2010",
+                "date": "2027-12-28",
+                "description": "PELLBROOK HOSTING",
+                "check_number": null,
+                "amount": -12000
+            }
+        ],
+        "matches": [
+            {
+                "id": 22,
+                "key": "exp-pellbrook-dec",
+                "account": "2010",
+                "made": "recorded",
+                "bank_lines": [
+                    23
+                ],
+                "money_lines": [
+                    "J-0225 line 1"
+                ],
+                "request_key": "55fd500e5b94cff31322690d383a6d31",
+                "done_on": "2027-12-29"
+            }
+        ]
+    },
+    "check_numbers": {
+        "pay-rent-dec": {
+            "account": "1010",
+            "suggested": "1212",
+            "used": "1212"
+        },
+        "pay-brightwater": {
+            "account": "1010",
+            "suggested": "1213",
+            "used": "1213"
+        },
+        "pay-rent-jan": {
+            "account": "1010",
+            "suggested": "1214",
+            "used": "1214"
+        }
+    },
+    "entries": [
+        {
+            "id": 222,
+            "key": "make-rent-dec",
+            "number": "J-0221",
+            "kind": "vendor_bill",
+            "date": "2027-12-01",
+            "posted_on": "2027-12-01",
+            "source": {
+                "type": "vendor_bill",
+                "id": 10,
+                "event": "recorded"
+            },
+            "memo": "Bill 10, Cedar Lane Properties",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 85000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 85000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6010",
+                    "debit": 85000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": "Workshop rent"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 223,
+            "key": "pay-rent-dec",
+            "number": "J-0222",
+            "kind": "bill_payment",
+            "date": "2027-12-01",
+            "posted_on": "2027-12-01",
+            "source": {
+                "type": "bill_payment",
+                "id": 9,
+                "event": "paid"
+            },
+            "memo": "Bill payment 9 to Cedar Lane Properties, check 1212",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 85000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 85000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 85000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 224,
+            "key": "issue-tuning-dec",
+            "number": "J-0223",
+            "kind": "invoice",
+            "date": "2027-12-15",
+            "posted_on": "2027-12-17",
+            "source": {
+                "type": "invoice",
+                "id": 21,
+                "event": "issued"
+            },
+            "memo": "Invoice INV-1060, Pinecrest Senior Living",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 16500,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1200",
+                    "debit": 16500,
+                    "credit": 0,
+                    "contact": "Pinecrest Senior Living",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "4010",
+                    "debit": 0,
+                    "credit": 16500,
+                    "contact": null,
+                    "memo": null
+                }
+            ],
+            "document": "INV-1060"
+        },
+        {
+            "id": 225,
+            "key": "pay-brightwater",
+            "number": "J-0224",
+            "kind": "bill_payment",
+            "date": "2027-12-22",
+            "posted_on": "2027-12-22",
+            "source": {
+                "type": "bill_payment",
+                "id": 10,
+                "event": "paid"
+            },
+            "memo": "Bill payment 10 to Brightwater Mutual, check 1213",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 64200,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 64200,
+                    "contact": "Brightwater Mutual",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 64200,
+                    "credit": 0,
+                    "contact": "Brightwater Mutual",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 226,
+            "key": "exp-pellbrook-dec",
+            "number": "J-0225",
+            "kind": "expense",
+            "date": "2027-12-28",
+            "posted_on": "2027-12-29",
+            "source": {
+                "type": "expense",
+                "id": 34,
+                "event": "paid"
+            },
+            "memo": "Expense 34, Pellbrook Hosting, card",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 12000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2010",
+                    "debit": 0,
+                    "credit": 12000,
+                    "contact": "Pellbrook Hosting",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6120",
+                    "debit": 12000,
+                    "credit": 0,
+                    "contact": "Pellbrook Hosting",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 227,
+            "key": "accrue-ashgrove-dec",
+            "number": "J-0226",
+            "kind": "journal",
+            "date": "2027-12-31",
+            "posted_on": "2027-12-31",
+            "source": {
+                "type": "journal_draft",
+                "id": 113,
+                "event": "posted"
+            },
+            "memo": "December's bookkeeping, not yet billed",
+            "reverses": null,
+            "reversed_by": "J-0227",
+            "debits": 15000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "6100",
+                    "debit": 15000,
+                    "credit": 0,
+                    "contact": "Ashgrove Accounting",
+                    "memo": "Bookkeeping, December 2027"
+                },
+                {
+                    "line_no": 2,
+                    "account": "2300",
+                    "debit": 0,
+                    "credit": 15000,
+                    "contact": "Ashgrove Accounting",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 228,
+            "key": "accrue-ashgrove-dec/reversal",
+            "number": "J-0227",
+            "kind": "reversal",
+            "date": "2028-01-01",
+            "posted_on": "2027-12-31",
+            "source": {
+                "type": "ledger_entry",
+                "id": 227,
+                "event": "reversed"
+            },
+            "memo": "Reverses J-0226",
+            "reverses": "J-0226",
+            "reversed_by": null,
+            "debits": 15000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "6100",
+                    "debit": 0,
+                    "credit": 15000,
+                    "contact": "Ashgrove Accounting",
+                    "memo": "Bookkeeping, December 2027"
+                },
+                {
+                    "line_no": 2,
+                    "account": "2300",
+                    "debit": 15000,
+                    "credit": 0,
+                    "contact": "Ashgrove Accounting",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 229,
+            "key": "make-draw-dec-17",
+            "number": "J-0228",
+            "kind": "expense",
+            "date": "2027-12-17",
+            "posted_on": "2028-01-03",
+            "source": {
+                "type": "expense",
+                "id": 35,
+                "event": "paid"
+            },
+            "memo": "Expense 35, bank transfer",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 15000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1020",
+                    "debit": 0,
+                    "credit": 15000,
+                    "contact": null,
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "3020",
+                    "debit": 15000,
+                    "credit": 0,
+                    "contact": null,
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 230,
+            "key": "make-rent-jan",
+            "number": "J-0229",
+            "kind": "vendor_bill",
+            "date": "2028-01-01",
+            "posted_on": "2028-01-03",
+            "source": {
+                "type": "vendor_bill",
+                "id": 11,
+                "event": "recorded"
+            },
+            "memo": "Bill 11, Cedar Lane Properties",
+            "reverses": null,
+            "reversed_by": "J-0230",
+            "debits": 95000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 95000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6010",
+                    "debit": 95000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": "Workshop rent"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 231,
+            "key": "void-rent-jan",
+            "number": "J-0230",
+            "kind": "reversal",
+            "date": "2028-01-04",
+            "posted_on": "2028-01-04",
+            "source": {
+                "type": "ledger_entry",
+                "id": 230,
+                "event": "reversed"
+            },
+            "memo": "Void of Bill 11: The rent was not raised.",
+            "reverses": "J-0229",
+            "reversed_by": null,
+            "debits": 95000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 95000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6010",
+                    "debit": 0,
+                    "credit": 95000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": "Workshop rent"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 232,
+            "key": "make-rent-jan-again",
+            "number": "J-0231",
+            "kind": "vendor_bill",
+            "date": "2028-01-01",
+            "posted_on": "2028-01-04",
+            "source": {
+                "type": "vendor_bill",
+                "id": 12,
+                "event": "recorded"
+            },
+            "memo": "Bill 12, Cedar Lane Properties",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 85000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 85000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6010",
+                    "debit": 85000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": "Workshop rent"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 233,
+            "key": "tr-savings-jan",
+            "number": "J-0232",
+            "kind": "transfer",
+            "date": "2028-01-04",
+            "posted_on": "2028-01-04",
+            "source": {
+                "type": "transfer",
+                "id": 6,
+                "event": "made"
+            },
+            "memo": "Transfer 6, 1020 Savings to 1010 Checking",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 120000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1020",
+                    "debit": 0,
+                    "credit": 120000,
+                    "contact": null,
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "1010",
+                    "debit": 120000,
+                    "credit": 0,
+                    "contact": null,
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 234,
+            "key": "pay-rent-jan",
+            "number": "J-0233",
+            "kind": "bill_payment",
+            "date": "2028-01-04",
+            "posted_on": "2028-01-04",
+            "source": {
+                "type": "bill_payment",
+                "id": 11,
+                "event": "paid"
+            },
+            "memo": "Bill payment 11 to Cedar Lane Properties, check 1214",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 85000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 85000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 85000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 235,
+            "key": "bill-ashgrove-dec",
+            "number": "J-0234",
+            "kind": "vendor_bill",
+            "date": "2028-01-08",
+            "posted_on": "2028-01-08",
+            "source": {
+                "type": "vendor_bill",
+                "id": 13,
+                "event": "recorded"
+            },
+            "memo": "Bill 13, Ashgrove Accounting",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 15000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 15000,
+                    "contact": "Ashgrove Accounting",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6100",
+                    "debit": 15000,
+                    "credit": 0,
+                    "contact": "Ashgrove Accounting",
+                    "memo": "Bookkeeping, December 2027"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 236,
+            "key": "post-insurance-dec",
+            "number": "J-0235",
+            "kind": "journal",
+            "date": "2027-12-31",
+            "posted_on": "2028-01-10",
+            "source": {
+                "type": "journal_draft",
+                "id": 112,
+                "event": "posted"
+            },
+            "memo": "Insurance used",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 5350,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "6020",
+                    "debit": 5350,
+                    "credit": 0,
+                    "contact": null,
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "1300",
+                    "debit": 0,
+                    "credit": 5350,
+                    "contact": null,
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 237,
+            "key": "make-draw-dec-31",
+            "number": "J-0236",
+            "kind": "expense",
+            "date": "2028-01-01",
+            "posted_on": "2028-01-14",
+            "source": {
+                "type": "expense",
+                "id": 36,
+                "event": "paid"
+            },
+            "memo": "Expense 36, bank transfer",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 20000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1020",
+                    "debit": 0,
+                    "credit": 20000,
+                    "contact": null,
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "3020",
+                    "debit": 20000,
+                    "credit": 0,
+                    "contact": null,
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 238,
+            "key": "make-draw-jan-14",
+            "number": "J-0237",
+            "kind": "expense",
+            "date": "2028-01-14",
+            "posted_on": "2028-01-14",
+            "source": {
+                "type": "expense",
+                "id": 37,
+                "event": "paid"
+            },
+            "memo": "Expense 37, bank transfer",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 20000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1020",
+                    "debit": 0,
+                    "credit": 20000,
+                    "contact": null,
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "3020",
+                    "debit": 20000,
+                    "credit": 0,
+                    "contact": null,
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 239,
+            "key": "issue-tuning-jan",
+            "number": "J-0238",
+            "kind": "invoice",
+            "date": "2028-01-15",
+            "posted_on": "2028-01-17",
+            "source": {
+                "type": "invoice",
+                "id": 22,
+                "event": "issued"
+            },
+            "memo": "Invoice INV-1061, Pinecrest Senior Living",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 16500,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1200",
+                    "debit": 16500,
+                    "credit": 0,
+                    "contact": "Pinecrest Senior Living",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "4010",
+                    "debit": 0,
+                    "credit": 16500,
+                    "contact": null,
+                    "memo": null
+                }
+            ],
+            "document": "INV-1061"
+        },
+        {
+            "id": 240,
+            "key": "pay-pinecrest-jan",
+            "number": "J-0239",
+            "kind": "customer_payment",
+            "date": "2028-01-20",
+            "posted_on": "2028-01-20",
+            "source": {
+                "type": "customer_payment",
+                "id": 20,
+                "event": "received"
+            },
+            "memo": "Payment from Pinecrest Senior Living, check 51602",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 33000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 33000,
+                    "credit": 0,
+                    "contact": null,
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "1200",
+                    "debit": 0,
+                    "credit": 33000,
+                    "contact": "Pinecrest Senior Living",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 241,
+            "key": "post-insurance-jan",
+            "number": "J-0240",
+            "kind": "journal",
+            "date": "2028-01-31",
+            "posted_on": "2028-01-31",
+            "source": {
+                "type": "journal_draft",
+                "id": 114,
+                "event": "posted"
+            },
+            "memo": "Insurance used",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 5350,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "6020",
+                    "debit": 5350,
+                    "credit": 0,
+                    "contact": null,
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "1300",
+                    "debit": 0,
+                    "credit": 5350,
+                    "contact": null,
+                    "memo": null
+                }
+            ],
+            "document": null
+        }
+    ],
+    "year_closes": {
+        "close-2027": {
+            "changed_on": "2028-01-10",
+            "closed_through": "2027-12-31",
+            "fiscal_year": 2027,
+            "checklist": {
+                "trial_balance_balances": true,
+                "drafts_dated_in_year": 0,
+                "opening_entry_exists": true,
+                "fingerprint_check_passes": true
+            },
+            "entries_posted": 236,
+            "last_number": "J-0235",
+            "trial_balance_totals": [
+                5923055,
+                5923055
+            ],
+            "net_income_of_the_year": -604451,
+            "said_beside_it": {
+                "dates_still_due": [
+                    {
+                        "schedule": "Owner's draw",
+                        "schedule_id": 5,
+                        "due_date": "2027-12-31",
+                        "attempt": 1,
+                        "offered_date": "2028-01-01",
+                        "date_moved": true,
+                        "amount": null,
+                        "may_be": [],
+                        "to_repair": []
+                    }
+                ],
+                "bills_open": 0
+            },
+            "closing_entries": 0
+        }
+    },
+    "not_posted": [
+        {
+            "key": "rent-dec-in-two-windows",
+            "after": "make-rent-dec",
+            "action": "repeat",
+            "attempted_on": "2027-12-01",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "rule": "N, once only",
+            "returns": "Bill 10 (J-0221) and occurrence 1",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "rent-dec-skipped-once-made",
+            "after": "make-rent-dec",
+            "action": "skip",
+            "attempted_on": "2027-12-01",
+            "outcome": "refused",
+            "refused_because": [
+                "date_answered"
+            ],
+            "rule": "L, each due date is answered once",
+            "returns": null,
+            "applying_it_would_break": [
+                "date_answered"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "rent-jan-before-it-is-due",
+            "after": "pay-rent-dec",
+            "action": "make",
+            "attempted_on": "2027-12-01",
+            "outcome": "refused",
+            "refused_because": [
+                "date_not_due_yet"
+            ],
+            "rule": "L, due is the dates up to today",
+            "returns": null,
+            "applying_it_would_break": [
+                "date_not_due_yet"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "tuning-dec-in-two-windows",
+            "after": "make-tuning-dec",
+            "action": "repeat",
+            "attempted_on": "2027-12-15",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "rule": "N, once only",
+            "returns": "invoice draft 17 and occurrence 2",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "tuning-dec-from-an-old-window",
+            "after": "discard-tuning-dec",
+            "action": "make",
+            "attempted_on": "2027-12-15",
+            "outcome": "refused",
+            "refused_because": [
+                "attempt_is_over"
+            ],
+            "rule": "N, unique by schedule, due date and attempt",
+            "returns": null,
+            "applying_it_would_break": [
+                "attempt_is_over"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "link-form-twice",
+            "after": "link-hosting-dec",
+            "action": "repeat",
+            "attempted_on": "2027-12-29",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "rule": "N, once only",
+            "returns": "occurrence 4",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "hosting-dec-made-once-linked",
+            "after": "link-hosting-dec",
+            "action": "make",
+            "attempted_on": "2027-12-29",
+            "outcome": "refused",
+            "refused_because": [
+                "date_answered"
+            ],
+            "rule": "L, charges the bank shows first",
+            "returns": null,
+            "applying_it_would_break": [
+                "date_answered"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "accrual-reversed-before-it",
+            "after": "make-insurance-dec",
+            "action": "reversing_entry",
+            "attempted_on": "2027-12-31",
+            "outcome": "refused",
+            "refused_because": [
+                "reverse_on_not_after_entry"
+            ],
+            "rule": "M, a date after the entry's",
+            "returns": null,
+            "applying_it_would_break": [
+                "reverse_on_not_after_entry"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "accrual-reversed-the-same-day",
+            "after": "make-insurance-dec",
+            "action": "reversing_entry",
+            "attempted_on": "2027-12-31",
+            "outcome": "refused",
+            "refused_because": [
+                "reverse_on_not_after_entry"
+            ],
+            "rule": "M, a date after the entry's",
+            "returns": null,
+            "applying_it_would_break": [
+                "reverse_on_not_after_entry"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "accrual-posted-twice",
+            "after": "accrue-ashgrove-dec",
+            "action": "repeat",
+            "attempted_on": "2027-12-31",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "rule": "N, the reversal is unchanged, and posting a draft twice gives one entry",
+            "returns": "journal draft 113 (J-0226 and J-0227)",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "draw-with-no-amount",
+            "after": "accrue-ashgrove-dec",
+            "action": "make",
+            "attempted_on": "2028-01-03",
+            "outcome": "refused",
+            "refused_because": [
+                "amount_not_above_zero"
+            ],
+            "rule": "L, an amount left empty is asked for",
+            "returns": null,
+            "applying_it_would_break": [
+                "amount_not_above_zero"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "rent-jan-old-window-after-the-void",
+            "after": "void-rent-jan",
+            "action": "repeat",
+            "attempted_on": "2028-01-04",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "rule": "N, once only",
+            "returns": "Bill 11 (J-0229) and occurrence 7",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "accrual-reversed-again",
+            "after": "bill-ashgrove-dec",
+            "action": "reverse",
+            "attempted_on": "2028-01-08",
+            "outcome": "refused",
+            "refused_because": [
+                "already_reversed"
+            ],
+            "rule": "M, one reversal",
+            "returns": null,
+            "applying_it_would_break": [
+                "already_reversed"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "close-2027-with-a-draft",
+            "after": "bill-ashgrove-dec",
+            "action": "year_close",
+            "attempted_on": "2028-01-10",
+            "outcome": "refused",
+            "refused_because": [
+                "checklist_failed"
+            ],
+            "rule": "N, year close",
+            "returns": null,
+            "applying_it_would_break": [
+                "checklist_failed"
+            ],
+            "wrote_nothing": true,
+            "checklist_then": {
+                "trial_balance_balances": true,
+                "drafts_dated_in_year": 1,
+                "opening_entry_exists": true,
+                "fingerprint_check_passes": true
+            },
+            "drafts_named": [
+                "journal draft 112"
+            ]
+        },
+        {
+            "key": "accrual-with-one-date-closed",
+            "after": "close-2027",
+            "action": "reversing_entry",
+            "attempted_on": "2028-01-10",
+            "outcome": "refused",
+            "refused_because": [
+                "date_in_closed_books"
+            ],
+            "rule": "M, both dates in open books",
+            "returns": null,
+            "applying_it_would_break": [
+                "date_in_closed_books"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "draw-kept-on-its-closed-date",
+            "after": "change-draw",
+            "action": "make",
+            "attempted_on": "2028-01-14",
+            "outcome": "refused",
+            "refused_because": [
+                "date_in_closed_books"
+            ],
+            "rule": "L, a due date in closed books",
+            "returns": null,
+            "applying_it_would_break": [
+                "date_in_closed_books"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "draw-changed-from-an-old-page",
+            "after": "change-draw",
+            "action": "change_schedule",
+            "attempted_on": "2028-01-14",
+            "outcome": "refused",
+            "refused_because": [
+                "schedule_changed_elsewhere"
+            ],
+            "rule": "N, a version",
+            "returns": null,
+            "applying_it_would_break": [
+                "schedule_changed_elsewhere"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "skip-form-twice",
+            "after": "skip-draw-jan-28",
+            "action": "repeat",
+            "attempted_on": "2028-01-31",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "rule": "N, once only",
+            "returns": "occurrence 12",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "draw-made-once-skipped",
+            "after": "skip-draw-jan-28",
+            "action": "make",
+            "attempted_on": "2028-01-31",
+            "outcome": "refused",
+            "refused_because": [
+                "date_answered"
+            ],
+            "rule": "N, a second attempt only after a void or a discarded draft",
+            "returns": null,
+            "applying_it_would_break": [
+                "date_answered"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "hosting-with-its-account-retired",
+            "after": "skip-draw-jan-28",
+            "action": "make",
+            "attempted_on": "2028-01-31",
+            "outcome": "refused",
+            "refused_because": [
+                "retired_account"
+            ],
+            "rule": "L, a schedule that can no longer work",
+            "returns": null,
+            "applying_it_would_break": [
+                "retired_account"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "insurance-a-day-early",
+            "after": "retire-hosting",
+            "action": "make",
+            "attempted_on": "2028-01-31",
+            "outcome": "refused",
+            "refused_because": [
+                "not_a_schedule_date"
+            ],
+            "rule": "L, the date rule",
+            "returns": null,
+            "applying_it_would_break": [
+                "not_a_schedule_date"
+            ],
+            "wrote_nothing": true
+        }
+    ],
+    "after_each_event": [
+        {
+            "event": "schedule-rent",
+            "on": "2027-12-01",
+            "made": "schedule 1",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "schedule-hosting",
+            "on": "2027-12-01",
+            "made": "schedule 2",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "schedule-insurance",
+            "on": "2027-12-01",
+            "made": "schedule 3",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "schedule-tuning",
+            "on": "2027-12-01",
+            "made": "schedule 4",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "schedule-draw",
+            "on": "2027-12-01",
+            "made": "schedule 5",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "make-rent-dec",
+            "on": "2027-12-01",
+            "made": "Bill 10 (J-0221) and occurrence 1",
+            "entries": [
+                "J-0221"
+            ],
+            "dates_due": 0,
+            "receivables": 16500,
+            "payables": 149200
+        },
+        {
+            "event": "pay-rent-dec",
+            "on": "2027-12-01",
+            "made": "Bill payment 9 (J-0222)",
+            "entries": [
+                "J-0222"
+            ],
+            "dates_due": 0,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "make-tuning-dec",
+            "on": "2027-12-15",
+            "made": "invoice draft 17 and occurrence 2",
+            "entries": [],
+            "dates_due": 0,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "discard-tuning-dec",
+            "on": "2027-12-15",
+            "made": "invoice draft 17 discarded",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "make-tuning-dec-again",
+            "on": "2027-12-17",
+            "made": "invoice draft 18 and occurrence 3",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 64200
+        },
+        {
+            "event": "issue-tuning-dec",
+            "on": "2027-12-17",
+            "made": "INV-1060 (J-0223)",
+            "entries": [
+                "J-0223"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 64200
+        },
+        {
+            "event": "pay-brightwater",
+            "on": "2027-12-22",
+            "made": "Bill payment 10 (J-0224)",
+            "entries": [
+                "J-0224"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "type-pellbrook-line",
+            "on": "2027-12-29",
+            "made": "import 8",
+            "entries": [],
+            "dates_due": 2,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "exp-pellbrook-dec",
+            "on": "2027-12-29",
+            "made": "Expense 34 (J-0225) and match 22",
+            "entries": [
+                "J-0225"
+            ],
+            "dates_due": 2,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "link-hosting-dec",
+            "on": "2027-12-29",
+            "made": "occurrence 4",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "make-insurance-dec",
+            "on": "2027-12-31",
+            "made": "journal draft 112 and occurrence 5",
+            "entries": [],
+            "dates_due": 2,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "accrue-ashgrove-dec",
+            "on": "2027-12-31",
+            "made": "journal draft 113 (J-0226 and J-0227)",
+            "entries": [
+                "J-0226",
+                "J-0227"
+            ],
+            "dates_due": 2,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "make-draw-dec-17",
+            "on": "2028-01-03",
+            "made": "Expense 35 (J-0228) and occurrence 6",
+            "entries": [
+                "J-0228"
+            ],
+            "dates_due": 2,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "make-rent-jan",
+            "on": "2028-01-03",
+            "made": "Bill 11 (J-0229) and occurrence 7",
+            "entries": [
+                "J-0229"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 95000
+        },
+        {
+            "event": "void-rent-jan",
+            "on": "2028-01-04",
+            "made": "void 10 (J-0230)",
+            "entries": [
+                "J-0230"
+            ],
+            "dates_due": 2,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "make-rent-jan-again",
+            "on": "2028-01-04",
+            "made": "Bill 12 (J-0231) and occurrence 8",
+            "entries": [
+                "J-0231"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 85000
+        },
+        {
+            "event": "tr-savings-jan",
+            "on": "2028-01-04",
+            "made": "Transfer 6 (J-0232)",
+            "entries": [
+                "J-0232"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 85000
+        },
+        {
+            "event": "pay-rent-jan",
+            "on": "2028-01-04",
+            "made": "Bill payment 11 (J-0233)",
+            "entries": [
+                "J-0233"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 0
+        },
+        {
+            "event": "bill-ashgrove-dec",
+            "on": "2028-01-08",
+            "made": "Bill 13 (J-0234)",
+            "entries": [
+                "J-0234"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 15000
+        },
+        {
+            "event": "post-insurance-dec",
+            "on": "2028-01-10",
+            "made": "journal draft 112 (J-0235)",
+            "entries": [
+                "J-0235"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 15000
+        },
+        {
+            "event": "change-draw",
+            "on": "2028-01-14",
+            "made": "schedule 5, version 2",
+            "entries": [],
+            "dates_due": 2,
+            "receivables": 33000,
+            "payables": 15000
+        },
+        {
+            "event": "make-draw-dec-31",
+            "on": "2028-01-14",
+            "made": "Expense 36 (J-0236) and occurrence 9",
+            "entries": [
+                "J-0236"
+            ],
+            "dates_due": 1,
+            "receivables": 33000,
+            "payables": 15000
+        },
+        {
+            "event": "make-draw-jan-14",
+            "on": "2028-01-14",
+            "made": "Expense 37 (J-0237) and occurrence 10",
+            "entries": [
+                "J-0237"
+            ],
+            "dates_due": 0,
+            "receivables": 33000,
+            "payables": 15000
+        },
+        {
+            "event": "retire-6120",
+            "on": "2028-01-14",
+            "made": "6120 retired",
+            "entries": [],
+            "dates_due": 0,
+            "receivables": 33000,
+            "payables": 15000
+        },
+        {
+            "event": "make-tuning-jan",
+            "on": "2028-01-17",
+            "made": "invoice draft 19 and occurrence 11",
+            "entries": [],
+            "dates_due": 0,
+            "receivables": 33000,
+            "payables": 15000
+        },
+        {
+            "event": "issue-tuning-jan",
+            "on": "2028-01-17",
+            "made": "INV-1061 (J-0238)",
+            "entries": [
+                "J-0238"
+            ],
+            "dates_due": 0,
+            "receivables": 49500,
+            "payables": 15000
+        },
+        {
+            "event": "pay-pinecrest-jan",
+            "on": "2028-01-20",
+            "made": "customer payment 20 (J-0239)",
+            "entries": [
+                "J-0239"
+            ],
+            "dates_due": 0,
+            "receivables": 16500,
+            "payables": 15000
+        },
+        {
+            "event": "skip-draw-jan-28",
+            "on": "2028-01-31",
+            "made": "occurrence 12",
+            "entries": [],
+            "dates_due": 2,
+            "receivables": 16500,
+            "payables": 15000
+        },
+        {
+            "event": "skip-hosting-jan",
+            "on": "2028-01-31",
+            "made": "occurrence 13",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 15000
+        },
+        {
+            "event": "retire-hosting",
+            "on": "2028-01-31",
+            "made": "schedule 2 retired",
+            "entries": [],
+            "dates_due": 1,
+            "receivables": 16500,
+            "payables": 15000
+        },
+        {
+            "event": "make-insurance-jan",
+            "on": "2028-01-31",
+            "made": "journal draft 114 and occurrence 14",
+            "entries": [],
+            "dates_due": 0,
+            "receivables": 16500,
+            "payables": 15000
+        },
+        {
+            "event": "post-insurance-jan",
+            "on": "2028-01-31",
+            "made": "journal draft 114 (J-0240)",
+            "entries": [
+                "J-0240"
+            ],
+            "dates_due": 0,
+            "receivables": 16500,
+            "payables": 15000
+        }
+    ],
+    "what_you_owe": {
+        "2027-12-31": {
+            "by_vendor": [],
+            "total": {
+                "not_due": 0,
+                "late_1_to_30": 0,
+                "late_31_to_60": 0,
+                "late_61_to_90": 0,
+                "late_over_90": 0,
+                "credits": 0,
+                "total": 0
+            },
+            "open_bills": [],
+            "payables_on_the_trial_balance": 0
+        },
+        "2028-01-03": {
+            "by_vendor": {
+                "Cedar Lane Properties": {
+                    "not_due": 0,
+                    "late_1_to_30": 180000,
+                    "late_31_to_60": 0,
+                    "late_61_to_90": 0,
+                    "late_over_90": 0,
+                    "credits": 0,
+                    "total": 180000
+                }
+            },
+            "total": {
+                "not_due": 0,
+                "late_1_to_30": 180000,
+                "late_31_to_60": 0,
+                "late_61_to_90": 0,
+                "late_over_90": 0,
+                "credits": 0,
+                "total": 180000
+            },
+            "open_bills": [
+                {
+                    "bill": "Bill 11",
+                    "vendor": "Cedar Lane Properties",
+                    "due_date": "2028-01-01",
+                    "days_late": 2,
+                    "owed": 95000
+                },
+                {
+                    "bill": "Bill 12",
+                    "vendor": "Cedar Lane Properties",
+                    "due_date": "2028-01-01",
+                    "days_late": 2,
+                    "owed": 85000
+                }
+            ],
+            "payables_on_the_trial_balance": 180000
+        },
+        "2028-01-31": {
+            "by_vendor": {
+                "Ashgrove Accounting": {
+                    "not_due": 0,
+                    "late_1_to_30": 15000,
+                    "late_31_to_60": 0,
+                    "late_61_to_90": 0,
+                    "late_over_90": 0,
+                    "credits": 0,
+                    "total": 15000
+                }
+            },
+            "total": {
+                "not_due": 0,
+                "late_1_to_30": 15000,
+                "late_31_to_60": 0,
+                "late_61_to_90": 0,
+                "late_over_90": 0,
+                "credits": 0,
+                "total": 15000
+            },
+            "open_bills": [
+                {
+                    "bill": "Bill 13",
+                    "vendor": "Ashgrove Accounting",
+                    "due_date": "2028-01-08",
+                    "days_late": 23,
+                    "owed": 15000
+                }
+            ],
+            "payables_on_the_trial_balance": 15000
+        }
+    },
+    "receivables_by_age": {
+        "2027-12-31": {
+            "buckets": [
+                "current",
+                "1-30",
+                "31-60",
+                "61-90",
+                "over-90"
+            ],
+            "by_customer": {
+                "Hollis Academy of Music": {
+                    "current": 0,
+                    "1-30": 0,
+                    "31-60": 0,
+                    "61-90": 0,
+                    "over-90": 15000,
+                    "credit": -15000,
+                    "total": 0
+                },
+                "Pinecrest Senior Living": {
+                    "current": 16500,
+                    "1-30": 0,
+                    "31-60": 0,
+                    "61-90": 0,
+                    "over-90": 16500,
+                    "credit": 0,
+                    "total": 33000
+                }
+            },
+            "totals": {
+                "current": 16500,
+                "1-30": 0,
+                "31-60": 0,
+                "61-90": 0,
+                "over-90": 31500,
+                "credit": -15000,
+                "total": 33000
+            },
+            "invoices": [
+                {
+                    "number": "INV-1056",
+                    "kind": "invoice",
+                    "customer": "Hollis Academy of Music",
+                    "due_date": "2027-07-10",
+                    "days_past_due": 174,
+                    "bucket": "over-90",
+                    "open": 15000
+                },
+                {
+                    "number": "INV-1059",
+                    "kind": "invoice",
+                    "customer": "Pinecrest Senior Living",
+                    "due_date": "2027-09-03",
+                    "days_past_due": 119,
+                    "bucket": "over-90",
+                    "open": 16500
+                },
+                {
+                    "number": "INV-1060",
+                    "kind": "invoice",
+                    "customer": "Pinecrest Senior Living",
+                    "due_date": "2028-01-14",
+                    "days_past_due": 0,
+                    "bucket": "current",
+                    "open": 16500
+                }
+            ]
+        },
+        "2028-01-31": {
+            "buckets": [
+                "current",
+                "1-30",
+                "31-60",
+                "61-90",
+                "over-90"
+            ],
+            "by_customer": {
+                "Hollis Academy of Music": {
+                    "current": 0,
+                    "1-30": 0,
+                    "31-60": 0,
+                    "61-90": 0,
+                    "over-90": 15000,
+                    "credit": -15000,
+                    "total": 0
+                },
+                "Pinecrest Senior Living": {
+                    "current": 16500,
+                    "1-30": 0,
+                    "31-60": 0,
+                    "61-90": 0,
+                    "over-90": 0,
+                    "credit": 0,
+                    "total": 16500
+                }
+            },
+            "totals": {
+                "current": 16500,
+                "1-30": 0,
+                "31-60": 0,
+                "61-90": 0,
+                "over-90": 15000,
+                "credit": -15000,
+                "total": 16500
+            },
+            "invoices": [
+                {
+                    "number": "INV-1056",
+                    "kind": "invoice",
+                    "customer": "Hollis Academy of Music",
+                    "due_date": "2027-07-10",
+                    "days_past_due": 205,
+                    "bucket": "over-90",
+                    "open": 15000
+                },
+                {
+                    "number": "INV-1061",
+                    "kind": "invoice",
+                    "customer": "Pinecrest Senior Living",
+                    "due_date": "2028-02-14",
+                    "days_past_due": 0,
+                    "bucket": "current",
+                    "open": 16500
+                }
+            ]
+        }
+    },
+    "paid_to_vendors": {
+        "2027": {
+            "from": "2027-01-01",
+            "as_of": "2027-12-31",
+            "rows": {
+                "Ashgrove Accounting": {
+                    "by_bank": 72000,
+                    "by_card": 0,
+                    "total": 72000
+                },
+                "Brightwater Mutual": {
+                    "by_bank": 64200,
+                    "by_card": 0,
+                    "total": 64200
+                },
+                "Brindlewick Revenue Office": {
+                    "by_bank": 669,
+                    "by_card": 0,
+                    "total": 669
+                },
+                "Cedar Lane Properties": {
+                    "by_bank": 618775,
+                    "by_card": 0,
+                    "total": 618775
+                },
+                "Corliss Fuel and Auto": {
+                    "by_bank": 34310,
+                    "by_card": 6240,
+                    "total": 40550
+                },
+                "Fernhill Payroll Services": {
+                    "by_bank": 202500,
+                    "by_card": 0,
+                    "total": 202500
+                },
+                "Keyline Parts Supply": {
+                    "by_bank": 70495,
+                    "by_card": 57355,
+                    "total": 127850
+                },
+                "Northgate Savings Bank": {
+                    "by_bank": 40400,
+                    "by_card": 0,
+                    "total": 40400
+                },
+                "Pellbrook Hosting": {
+                    "by_bank": 0,
+                    "by_card": 60000,
+                    "total": 60000
+                },
+                "No vendor": {
+                    "by_bank": 216500,
+                    "by_card": 4800,
+                    "total": 221300
+                }
+            },
+            "totals": {
+                "by_bank": 1319849,
+                "by_card": 128395,
+                "total": 1448244
+            },
+            "journal_entries_counted": false
+        },
+        "2028": {
+            "from": "2028-01-01",
+            "as_of": "2028-01-31",
+            "rows": {
+                "Cedar Lane Properties": {
+                    "by_bank": 85000,
+                    "by_card": 0,
+                    "total": 85000
+                },
+                "No vendor": {
+                    "by_bank": 40000,
+                    "by_card": 0,
+                    "total": 40000
+                }
+            },
+            "totals": {
+                "by_bank": 125000,
+                "by_card": 0,
+                "total": 125000
+            },
+            "journal_entries_counted": false
+        }
+    },
+    "money_out": {
+        "2027-12": {
+            "total": 176200,
+            "by_account": {
+                "3020": 15000,
+                "6120": 12000,
+                "payment of bills": 149200
+            }
+        },
+        "2028-01": {
+            "total": 125000,
+            "by_account": {
+                "3020": 40000,
+                "payment of bills": 85000
+            }
+        },
+        "2027": {
+            "total": 1448244,
+            "by_account": {
+                "1500": 34900,
+                "2100": 52270,
+                "2200": 504,
+                "2700": 33177,
+                "3020": 219800,
+                "5010": 22455,
+                "6010": 340000,
+                "6030": 15250,
+                "6040": 5400,
+                "6100": 57000,
+                "6120": 60000,
+                "6200": 180000,
+                "6210": 13770,
+                "6220": 8730,
+                "7010": 165,
+                "8510": 1823,
+                "payment of bills": 406000,
+                "vendor credits refunded": -3000
+            }
+        }
+    },
+    "balances_by_day": {
+        "columns": [
+            "checking",
+            "savings",
+            "card_owed",
+            "receivables",
+            "prepaid",
+            "payables",
+            "accrued"
+        ],
+        "days": {
+            "2027-11-30": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-01": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-02": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-03": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-04": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-05": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-06": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-07": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-08": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-09": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-10": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-11": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-12": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-13": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-14": [
+                78851,
+                458628,
+                28420,
+                16500,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-15": [
+                78851,
+                458628,
+                28420,
+                33000,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-16": [
+                78851,
+                458628,
+                28420,
+                33000,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-17": [
+                78851,
+                443628,
+                28420,
+                33000,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-18": [
+                78851,
+                443628,
+                28420,
+                33000,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-19": [
+                78851,
+                443628,
+                28420,
+                33000,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-20": [
+                78851,
+                443628,
+                28420,
+                33000,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-21": [
+                78851,
+                443628,
+                28420,
+                33000,
+                64200,
+                64200,
+                0
+            ],
+            "2027-12-22": [
+                14651,
+                443628,
+                28420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-23": [
+                14651,
+                443628,
+                28420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-24": [
+                14651,
+                443628,
+                28420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-25": [
+                14651,
+                443628,
+                28420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-26": [
+                14651,
+                443628,
+                28420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-27": [
+                14651,
+                443628,
+                28420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-28": [
+                14651,
+                443628,
+                40420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-29": [
+                14651,
+                443628,
+                40420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-30": [
+                14651,
+                443628,
+                40420,
+                33000,
+                64200,
+                0,
+                0
+            ],
+            "2027-12-31": [
+                14651,
+                443628,
+                40420,
+                33000,
+                58850,
+                0,
+                15000
+            ],
+            "2028-01-01": [
+                14651,
+                423628,
+                40420,
+                33000,
+                58850,
+                180000,
+                0
+            ],
+            "2028-01-02": [
+                14651,
+                423628,
+                40420,
+                33000,
+                58850,
+                180000,
+                0
+            ],
+            "2028-01-03": [
+                14651,
+                423628,
+                40420,
+                33000,
+                58850,
+                180000,
+                0
+            ],
+            "2028-01-04": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                0,
+                0
+            ],
+            "2028-01-05": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                0,
+                0
+            ],
+            "2028-01-06": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                0,
+                0
+            ],
+            "2028-01-07": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                0,
+                0
+            ],
+            "2028-01-08": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-09": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-10": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-11": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-12": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-13": [
+                49651,
+                303628,
+                40420,
+                33000,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-14": [
+                49651,
+                283628,
+                40420,
+                33000,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-15": [
+                49651,
+                283628,
+                40420,
+                49500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-16": [
+                49651,
+                283628,
+                40420,
+                49500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-17": [
+                49651,
+                283628,
+                40420,
+                49500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-18": [
+                49651,
+                283628,
+                40420,
+                49500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-19": [
+                49651,
+                283628,
+                40420,
+                49500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-20": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-21": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-22": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-23": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-24": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-25": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-26": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-27": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-28": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-29": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-30": [
+                82651,
+                283628,
+                40420,
+                16500,
+                58850,
+                15000,
+                0
+            ],
+            "2028-01-31": [
+                82651,
+                283628,
+                40420,
+                16500,
+                53500,
+                15000,
+                0
+            ]
+        }
+    },
+    "trial_balances": {
+        "2027-11-30": {
+            "rows": [
+                {
+                    "code": "1010",
+                    "name": "Checking",
+                    "debit": 163851,
+                    "credit": 0
+                },
+                {
+                    "code": "1020",
+                    "name": "Savings",
+                    "debit": 458628,
+                    "credit": 0
+                },
+                {
+                    "code": "1200",
+                    "name": "Accounts receivable",
+                    "debit": 16500,
+                    "credit": 0
+                },
+                {
+                    "code": "1300",
+                    "name": "Prepaid insurance",
+                    "debit": 64200,
+                    "credit": 0
+                },
+                {
+                    "code": "1500",
+                    "name": "Tools and equipment",
+                    "debit": 1547400,
+                    "credit": 0
+                },
+                {
+                    "code": "1510",
+                    "name": "Accumulated depreciation",
+                    "debit": 0,
+                    "credit": 531000
+                },
+                {
+                    "code": "2010",
+                    "name": "Credit card",
+                    "debit": 0,
+                    "credit": 28420
+                },
+                {
+                    "code": "2100",
+                    "name": "Accounts payable",
+                    "debit": 0,
+                    "credit": 64200
+                },
+                {
+                    "code": "2700",
+                    "name": "Van loan",
+                    "debit": 0,
+                    "credit": 331338
+                },
+                {
+                    "code": "3010",
+                    "name": "Owner's capital",
+                    "debit": 0,
+                    "credit": 400000
+                },
+                {
+                    "code": "3020",
+                    "name": "Owner's draws",
+                    "debit": 2654800,
+                    "credit": 0
+                },
+                {
+                    "code": "3800",
+                    "name": "Retained earnings",
+                    "debit": 0,
+                    "credit": 917262
+                },
+                {
+                    "code": "3900",
+                    "name": "Opening balance equity",
+                    "debit": 0,
+                    "credit": 3136760
+                },
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "debit": 0,
+                    "credit": 472500
+                },
+                {
+                    "code": "4020",
+                    "name": "Repairs and regulation",
+                    "debit": 0,
+                    "credit": 36835
+                },
+                {
+                    "code": "4030",
+                    "name": "Parts sold",
+                    "debit": 0,
+                    "credit": 25325
+                },
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "debit": 51955,
+                    "credit": 0
+                },
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "debit": 595000,
+                    "credit": 0
+                },
+                {
+                    "code": "6030",
+                    "name": "Van fuel and upkeep",
+                    "debit": 42050,
+                    "credit": 0
+                },
+                {
+                    "code": "6040",
+                    "name": "Bank fees",
+                    "debit": 5400,
+                    "credit": 0
+                },
+                {
+                    "code": "6090",
+                    "name": "Bad debts",
+                    "debit": 19483,
+                    "credit": 0
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "debit": 72000,
+                    "credit": 0
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "debit": 48000,
+                    "credit": 0
+                },
+                {
+                    "code": "6200",
+                    "name": "Wages",
+                    "debit": 180000,
+                    "credit": 0
+                },
+                {
+                    "code": "6210",
+                    "name": "Payroll taxes",
+                    "debit": 13770,
+                    "credit": 0
+                },
+                {
+                    "code": "6220",
+                    "name": "Payroll service fees",
+                    "debit": 8730,
+                    "credit": 0
+                },
+                {
+                    "code": "7010",
+                    "name": "Taxes and licenses",
+                    "debit": 165,
+                    "credit": 0
+                },
+                {
+                    "code": "8010",
+                    "name": "Interest earned",
+                    "debit": 0,
+                    "credit": 115
+                },
+                {
+                    "code": "8510",
+                    "name": "Interest paid",
+                    "debit": 1823,
+                    "credit": 0
+                }
+            ],
+            "debit_total": 5943755,
+            "credit_total": 5943755
+        },
+        "2027-12-31": {
+            "rows": [
+                {
+                    "code": "1010",
+                    "name": "Checking",
+                    "debit": 14651,
+                    "credit": 0
+                },
+                {
+                    "code": "1020",
+                    "name": "Savings",
+                    "debit": 443628,
+                    "credit": 0
+                },
+                {
+                    "code": "1200",
+                    "name": "Accounts receivable",
+                    "debit": 33000,
+                    "credit": 0
+                },
+                {
+                    "code": "1300",
+                    "name": "Prepaid insurance",
+                    "debit": 58850,
+                    "credit": 0
+                },
+                {
+                    "code": "1500",
+                    "name": "Tools and equipment",
+                    "debit": 1547400,
+                    "credit": 0
+                },
+                {
+                    "code": "1510",
+                    "name": "Accumulated depreciation",
+                    "debit": 0,
+                    "credit": 531000
+                },
+                {
+                    "code": "2010",
+                    "name": "Credit card",
+                    "debit": 0,
+                    "credit": 40420
+                },
+                {
+                    "code": "2300",
+                    "name": "Accrued expenses",
+                    "debit": 0,
+                    "credit": 15000
+                },
+                {
+                    "code": "2700",
+                    "name": "Van loan",
+                    "debit": 0,
+                    "credit": 331338
+                },
+                {
+                    "code": "3010",
+                    "name": "Owner's capital",
+                    "debit": 0,
+                    "credit": 400000
+                },
+                {
+                    "code": "3020",
+                    "name": "Owner's draws",
+                    "debit": 2669800,
+                    "credit": 0
+                },
+                {
+                    "code": "3800",
+                    "name": "Retained earnings",
+                    "debit": 0,
+                    "credit": 917262
+                },
+                {
+                    "code": "3900",
+                    "name": "Opening balance equity",
+                    "debit": 0,
+                    "credit": 3136760
+                },
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "debit": 0,
+                    "credit": 489000
+                },
+                {
+                    "code": "4020",
+                    "name": "Repairs and regulation",
+                    "debit": 0,
+                    "credit": 36835
+                },
+                {
+                    "code": "4030",
+                    "name": "Parts sold",
+                    "debit": 0,
+                    "credit": 25325
+                },
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "debit": 51955,
+                    "credit": 0
+                },
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "debit": 680000,
+                    "credit": 0
+                },
+                {
+                    "code": "6020",
+                    "name": "Insurance",
+                    "debit": 5350,
+                    "credit": 0
+                },
+                {
+                    "code": "6030",
+                    "name": "Van fuel and upkeep",
+                    "debit": 42050,
+                    "credit": 0
+                },
+                {
+                    "code": "6040",
+                    "name": "Bank fees",
+                    "debit": 5400,
+                    "credit": 0
+                },
+                {
+                    "code": "6090",
+                    "name": "Bad debts",
+                    "debit": 19483,
+                    "credit": 0
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "debit": 87000,
+                    "credit": 0
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "debit": 60000,
+                    "credit": 0
+                },
+                {
+                    "code": "6200",
+                    "name": "Wages",
+                    "debit": 180000,
+                    "credit": 0
+                },
+                {
+                    "code": "6210",
+                    "name": "Payroll taxes",
+                    "debit": 13770,
+                    "credit": 0
+                },
+                {
+                    "code": "6220",
+                    "name": "Payroll service fees",
+                    "debit": 8730,
+                    "credit": 0
+                },
+                {
+                    "code": "7010",
+                    "name": "Taxes and licenses",
+                    "debit": 165,
+                    "credit": 0
+                },
+                {
+                    "code": "8010",
+                    "name": "Interest earned",
+                    "debit": 0,
+                    "credit": 115
+                },
+                {
+                    "code": "8510",
+                    "name": "Interest paid",
+                    "debit": 1823,
+                    "credit": 0
+                }
+            ],
+            "debit_total": 5923055,
+            "credit_total": 5923055
+        },
+        "2028-01-31": {
+            "rows": [
+                {
+                    "code": "1010",
+                    "name": "Checking",
+                    "debit": 82651,
+                    "credit": 0
+                },
+                {
+                    "code": "1020",
+                    "name": "Savings",
+                    "debit": 283628,
+                    "credit": 0
+                },
+                {
+                    "code": "1200",
+                    "name": "Accounts receivable",
+                    "debit": 16500,
+                    "credit": 0
+                },
+                {
+                    "code": "1300",
+                    "name": "Prepaid insurance",
+                    "debit": 53500,
+                    "credit": 0
+                },
+                {
+                    "code": "1500",
+                    "name": "Tools and equipment",
+                    "debit": 1547400,
+                    "credit": 0
+                },
+                {
+                    "code": "1510",
+                    "name": "Accumulated depreciation",
+                    "debit": 0,
+                    "credit": 531000
+                },
+                {
+                    "code": "2010",
+                    "name": "Credit card",
+                    "debit": 0,
+                    "credit": 40420
+                },
+                {
+                    "code": "2100",
+                    "name": "Accounts payable",
+                    "debit": 0,
+                    "credit": 15000
+                },
+                {
+                    "code": "2700",
+                    "name": "Van loan",
+                    "debit": 0,
+                    "credit": 331338
+                },
+                {
+                    "code": "3010",
+                    "name": "Owner's capital",
+                    "debit": 0,
+                    "credit": 400000
+                },
+                {
+                    "code": "3020",
+                    "name": "Owner's draws",
+                    "debit": 2709800,
+                    "credit": 0
+                },
+                {
+                    "code": "3800",
+                    "name": "Retained earnings",
+                    "debit": 0,
+                    "credit": 312811
+                },
+                {
+                    "code": "3900",
+                    "name": "Opening balance equity",
+                    "debit": 0,
+                    "credit": 3136760
+                },
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "debit": 0,
+                    "credit": 16500
+                },
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "debit": 85000,
+                    "credit": 0
+                },
+                {
+                    "code": "6020",
+                    "name": "Insurance",
+                    "debit": 5350,
+                    "credit": 0
+                }
+            ],
+            "debit_total": 4783829,
+            "credit_total": 4783829
+        }
+    },
+    "balance_sheets": {
+        "2027-11-30": {
+            "assets": {
+                "bank": [
+                    {
+                        "code": "1010",
+                        "name": "Checking",
+                        "amount": 163851
+                    },
+                    {
+                        "code": "1020",
+                        "name": "Savings",
+                        "amount": 458628
+                    }
+                ],
+                "receivable": [
+                    {
+                        "code": "1200",
+                        "name": "Accounts receivable",
+                        "amount": 16500
+                    }
+                ],
+                "other_current_asset": [
+                    {
+                        "code": "1300",
+                        "name": "Prepaid insurance",
+                        "amount": 64200
+                    }
+                ],
+                "fixed_asset": [
+                    {
+                        "code": "1500",
+                        "name": "Tools and equipment",
+                        "amount": 1547400
+                    }
+                ],
+                "accumulated_depreciation": [
+                    {
+                        "code": "1510",
+                        "name": "Accumulated depreciation",
+                        "amount": -531000
+                    }
+                ]
+            },
+            "liabilities": {
+                "credit_card": [
+                    {
+                        "code": "2010",
+                        "name": "Credit card",
+                        "amount": 28420
+                    }
+                ],
+                "payable": [
+                    {
+                        "code": "2100",
+                        "name": "Accounts payable",
+                        "amount": 64200
+                    }
+                ],
+                "long_term_liability": [
+                    {
+                        "code": "2700",
+                        "name": "Van loan",
+                        "amount": 331338
+                    }
+                ]
+            },
+            "equity": {
+                "owners_equity": [
+                    {
+                        "code": "3010",
+                        "name": "Owner's capital",
+                        "amount": 400000
+                    }
+                ],
+                "owners_draws": [
+                    {
+                        "code": "3020",
+                        "name": "Owner's draws",
+                        "amount": -2654800
+                    }
+                ],
+                "opening_balance_equity": [
+                    {
+                        "code": "3900",
+                        "name": "Opening balance equity",
+                        "amount": 3136760
+                    }
+                ]
+            },
+            "retained_earnings": 917262,
+            "net_income_this_year": -503601,
+            "total_assets": 1719579,
+            "total_liabilities": 423958,
+            "total_equity": 1295621,
+            "total_liabilities_and_equity": 1719579
+        },
+        "2027-12-31": {
+            "assets": {
+                "bank": [
+                    {
+                        "code": "1010",
+                        "name": "Checking",
+                        "amount": 14651
+                    },
+                    {
+                        "code": "1020",
+                        "name": "Savings",
+                        "amount": 443628
+                    }
+                ],
+                "receivable": [
+                    {
+                        "code": "1200",
+                        "name": "Accounts receivable",
+                        "amount": 33000
+                    }
+                ],
+                "other_current_asset": [
+                    {
+                        "code": "1300",
+                        "name": "Prepaid insurance",
+                        "amount": 58850
+                    }
+                ],
+                "fixed_asset": [
+                    {
+                        "code": "1500",
+                        "name": "Tools and equipment",
+                        "amount": 1547400
+                    }
+                ],
+                "accumulated_depreciation": [
+                    {
+                        "code": "1510",
+                        "name": "Accumulated depreciation",
+                        "amount": -531000
+                    }
+                ]
+            },
+            "liabilities": {
+                "credit_card": [
+                    {
+                        "code": "2010",
+                        "name": "Credit card",
+                        "amount": 40420
+                    }
+                ],
+                "other_current_liability": [
+                    {
+                        "code": "2300",
+                        "name": "Accrued expenses",
+                        "amount": 15000
+                    }
+                ],
+                "long_term_liability": [
+                    {
+                        "code": "2700",
+                        "name": "Van loan",
+                        "amount": 331338
+                    }
+                ]
+            },
+            "equity": {
+                "owners_equity": [
+                    {
+                        "code": "3010",
+                        "name": "Owner's capital",
+                        "amount": 400000
+                    }
+                ],
+                "owners_draws": [
+                    {
+                        "code": "3020",
+                        "name": "Owner's draws",
+                        "amount": -2669800
+                    }
+                ],
+                "opening_balance_equity": [
+                    {
+                        "code": "3900",
+                        "name": "Opening balance equity",
+                        "amount": 3136760
+                    }
+                ]
+            },
+            "retained_earnings": 917262,
+            "net_income_this_year": -604451,
+            "total_assets": 1566529,
+            "total_liabilities": 386758,
+            "total_equity": 1179771,
+            "total_liabilities_and_equity": 1566529
+        },
+        "2028-01-31": {
+            "assets": {
+                "bank": [
+                    {
+                        "code": "1010",
+                        "name": "Checking",
+                        "amount": 82651
+                    },
+                    {
+                        "code": "1020",
+                        "name": "Savings",
+                        "amount": 283628
+                    }
+                ],
+                "receivable": [
+                    {
+                        "code": "1200",
+                        "name": "Accounts receivable",
+                        "amount": 16500
+                    }
+                ],
+                "other_current_asset": [
+                    {
+                        "code": "1300",
+                        "name": "Prepaid insurance",
+                        "amount": 53500
+                    }
+                ],
+                "fixed_asset": [
+                    {
+                        "code": "1500",
+                        "name": "Tools and equipment",
+                        "amount": 1547400
+                    }
+                ],
+                "accumulated_depreciation": [
+                    {
+                        "code": "1510",
+                        "name": "Accumulated depreciation",
+                        "amount": -531000
+                    }
+                ]
+            },
+            "liabilities": {
+                "credit_card": [
+                    {
+                        "code": "2010",
+                        "name": "Credit card",
+                        "amount": 40420
+                    }
+                ],
+                "payable": [
+                    {
+                        "code": "2100",
+                        "name": "Accounts payable",
+                        "amount": 15000
+                    }
+                ],
+                "long_term_liability": [
+                    {
+                        "code": "2700",
+                        "name": "Van loan",
+                        "amount": 331338
+                    }
+                ]
+            },
+            "equity": {
+                "owners_equity": [
+                    {
+                        "code": "3010",
+                        "name": "Owner's capital",
+                        "amount": 400000
+                    }
+                ],
+                "owners_draws": [
+                    {
+                        "code": "3020",
+                        "name": "Owner's draws",
+                        "amount": -2709800
+                    }
+                ],
+                "opening_balance_equity": [
+                    {
+                        "code": "3900",
+                        "name": "Opening balance equity",
+                        "amount": 3136760
+                    }
+                ]
+            },
+            "retained_earnings": 312811,
+            "net_income_this_year": -73850,
+            "total_assets": 1452679,
+            "total_liabilities": 386758,
+            "total_equity": 1065921,
+            "total_liabilities_and_equity": 1452679
+        }
+    },
+    "retained_earnings": {
+        "2027-11-30": {
+            "posted": 0,
+            "earlier_years_net_income": 917262,
+            "retained_earnings": 917262,
+            "net_income_this_year": -503601
+        },
+        "2027-12-31": {
+            "posted": 0,
+            "earlier_years_net_income": 917262,
+            "retained_earnings": 917262,
+            "net_income_this_year": -604451
+        },
+        "2028-01-31": {
+            "posted": 0,
+            "earlier_years_net_income": 312811,
+            "retained_earnings": 312811,
+            "net_income_this_year": -73850
+        }
+    },
+    "income_statements": {
+        "2027-12": {
+            "from": "2027-12-01",
+            "to": "2027-12-31",
+            "income": [
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "amount": 16500
+                }
+            ],
+            "total_income": 16500,
+            "cost_of_sales": [],
+            "total_cost_of_sales": 0,
+            "gross_profit": 16500,
+            "expenses": [
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "amount": 85000
+                },
+                {
+                    "code": "6020",
+                    "name": "Insurance",
+                    "amount": 5350
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "amount": 15000
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "amount": 12000
+                }
+            ],
+            "total_expenses": 117350,
+            "other_income": [],
+            "total_other_income": 0,
+            "other_expenses": [],
+            "total_other_expenses": 0,
+            "net_income": -100850
+        },
+        "2028-01": {
+            "from": "2028-01-01",
+            "to": "2028-01-31",
+            "income": [
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "amount": 16500
+                }
+            ],
+            "total_income": 16500,
+            "cost_of_sales": [],
+            "total_cost_of_sales": 0,
+            "gross_profit": 16500,
+            "expenses": [
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "amount": 85000
+                },
+                {
+                    "code": "6020",
+                    "name": "Insurance",
+                    "amount": 5350
+                }
+            ],
+            "total_expenses": 90350,
+            "other_income": [],
+            "total_other_income": 0,
+            "other_expenses": [],
+            "total_other_expenses": 0,
+            "net_income": -73850
+        },
+        "2027": {
+            "from": "2027-01-01",
+            "to": "2027-12-31",
+            "income": [
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "amount": 489000
+                },
+                {
+                    "code": "4020",
+                    "name": "Repairs and regulation",
+                    "amount": 36835
+                },
+                {
+                    "code": "4030",
+                    "name": "Parts sold",
+                    "amount": 25325
+                }
+            ],
+            "total_income": 551160,
+            "cost_of_sales": [
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "amount": 51955
+                }
+            ],
+            "total_cost_of_sales": 51955,
+            "gross_profit": 499205,
+            "expenses": [
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "amount": 680000
+                },
+                {
+                    "code": "6020",
+                    "name": "Insurance",
+                    "amount": 5350
+                },
+                {
+                    "code": "6030",
+                    "name": "Van fuel and upkeep",
+                    "amount": 42050
+                },
+                {
+                    "code": "6040",
+                    "name": "Bank fees",
+                    "amount": 5400
+                },
+                {
+                    "code": "6090",
+                    "name": "Bad debts",
+                    "amount": 19483
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "amount": 87000
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "amount": 60000
+                },
+                {
+                    "code": "6200",
+                    "name": "Wages",
+                    "amount": 180000
+                },
+                {
+                    "code": "6210",
+                    "name": "Payroll taxes",
+                    "amount": 13770
+                },
+                {
+                    "code": "6220",
+                    "name": "Payroll service fees",
+                    "amount": 8730
+                },
+                {
+                    "code": "7010",
+                    "name": "Taxes and licenses",
+                    "amount": 165
+                }
+            ],
+            "total_expenses": 1101948,
+            "other_income": [
+                {
+                    "code": "8010",
+                    "name": "Interest earned",
+                    "amount": 115
+                }
+            ],
+            "total_other_income": 115,
+            "other_expenses": [
+                {
+                    "code": "8510",
+                    "name": "Interest paid",
+                    "amount": 1823
+                }
+            ],
+            "total_other_expenses": 1823,
+            "net_income": -604451
+        }
+    },
+    "receivables": {
+        "2027-11-30": {
+            "by_contact": {
+                "Pinecrest Senior Living": 16500
+            },
+            "total": 16500
+        },
+        "2027-12-31": {
+            "by_contact": {
+                "Pinecrest Senior Living": 33000
+            },
+            "total": 33000
+        },
+        "2028-01-31": {
+            "by_contact": {
+                "Pinecrest Senior Living": 16500
+            },
+            "total": 16500
+        }
+    },
+    "payables": {
+        "2027-11-30": {
+            "by_contact": {
+                "Brightwater Mutual": 64200
+            },
+            "total": 64200
+        },
+        "2027-12-31": {
+            "by_contact": [],
+            "total": 0
+        },
+        "2028-01-31": {
+            "by_contact": {
+                "Ashgrove Accounting": 15000
+            },
+            "total": 15000
+        }
+    },
+    "ledgers": {
+        "2027-12-01 to 2028-01-31": {
+            "1010": {
+                "name": "Checking",
+                "balance_before": 163851,
+                "lines": [
+                    {
+                        "date": "2027-12-01",
+                        "number": "J-0222",
+                        "memo": "Bill payment 9 to Cedar Lane Properties, check 1212",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 85000,
+                        "balance": 78851
+                    },
+                    {
+                        "date": "2027-12-22",
+                        "number": "J-0224",
+                        "memo": "Bill payment 10 to Brightwater Mutual, check 1213",
+                        "line_memo": null,
+                        "contact": "Brightwater Mutual",
+                        "debit": 0,
+                        "credit": 64200,
+                        "balance": 14651
+                    },
+                    {
+                        "date": "2028-01-04",
+                        "number": "J-0232",
+                        "memo": "Transfer 6, 1020 Savings to 1010 Checking",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 120000,
+                        "credit": 0,
+                        "balance": 134651
+                    },
+                    {
+                        "date": "2028-01-04",
+                        "number": "J-0233",
+                        "memo": "Bill payment 11 to Cedar Lane Properties, check 1214",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 85000,
+                        "balance": 49651
+                    },
+                    {
+                        "date": "2028-01-20",
+                        "number": "J-0239",
+                        "memo": "Payment from Pinecrest Senior Living, check 51602",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 33000,
+                        "credit": 0,
+                        "balance": 82651
+                    }
+                ],
+                "balance_after": 82651
+            },
+            "1020": {
+                "name": "Savings",
+                "balance_before": 458628,
+                "lines": [
+                    {
+                        "date": "2027-12-17",
+                        "number": "J-0228",
+                        "memo": "Expense 35, bank transfer",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 0,
+                        "credit": 15000,
+                        "balance": 443628
+                    },
+                    {
+                        "date": "2028-01-01",
+                        "number": "J-0236",
+                        "memo": "Expense 36, bank transfer",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 0,
+                        "credit": 20000,
+                        "balance": 423628
+                    },
+                    {
+                        "date": "2028-01-04",
+                        "number": "J-0232",
+                        "memo": "Transfer 6, 1020 Savings to 1010 Checking",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 0,
+                        "credit": 120000,
+                        "balance": 303628
+                    },
+                    {
+                        "date": "2028-01-14",
+                        "number": "J-0237",
+                        "memo": "Expense 37, bank transfer",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 0,
+                        "credit": 20000,
+                        "balance": 283628
+                    }
+                ],
+                "balance_after": 283628
+            },
+            "1200": {
+                "name": "Accounts receivable",
+                "balance_before": 16500,
+                "lines": [
+                    {
+                        "date": "2027-12-15",
+                        "number": "J-0223",
+                        "memo": "Invoice INV-1060, Pinecrest Senior Living",
+                        "line_memo": null,
+                        "contact": "Pinecrest Senior Living",
+                        "debit": 16500,
+                        "credit": 0,
+                        "balance": 33000
+                    },
+                    {
+                        "date": "2028-01-15",
+                        "number": "J-0238",
+                        "memo": "Invoice INV-1061, Pinecrest Senior Living",
+                        "line_memo": null,
+                        "contact": "Pinecrest Senior Living",
+                        "debit": 16500,
+                        "credit": 0,
+                        "balance": 49500
+                    },
+                    {
+                        "date": "2028-01-20",
+                        "number": "J-0239",
+                        "memo": "Payment from Pinecrest Senior Living, check 51602",
+                        "line_memo": null,
+                        "contact": "Pinecrest Senior Living",
+                        "debit": 0,
+                        "credit": 33000,
+                        "balance": 16500
+                    }
+                ],
+                "balance_after": 16500
+            },
+            "1300": {
+                "name": "Prepaid insurance",
+                "balance_before": 64200,
+                "lines": [
+                    {
+                        "date": "2027-12-31",
+                        "number": "J-0235",
+                        "memo": "Insurance used",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 0,
+                        "credit": 5350,
+                        "balance": 58850
+                    },
+                    {
+                        "date": "2028-01-31",
+                        "number": "J-0240",
+                        "memo": "Insurance used",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 0,
+                        "credit": 5350,
+                        "balance": 53500
+                    }
+                ],
+                "balance_after": 53500
+            },
+            "1500": {
+                "name": "Tools and equipment",
+                "balance_before": 1547400,
+                "lines": [],
+                "balance_after": 1547400
+            },
+            "1510": {
+                "name": "Accumulated depreciation",
+                "balance_before": -531000,
+                "lines": [],
+                "balance_after": -531000
+            },
+            "2010": {
+                "name": "Credit card",
+                "balance_before": -28420,
+                "lines": [
+                    {
+                        "date": "2027-12-28",
+                        "number": "J-0225",
+                        "memo": "Expense 34, Pellbrook Hosting, card",
+                        "line_memo": null,
+                        "contact": "Pellbrook Hosting",
+                        "debit": 0,
+                        "credit": 12000,
+                        "balance": -40420
+                    }
+                ],
+                "balance_after": -40420
+            },
+            "2100": {
+                "name": "Accounts payable",
+                "balance_before": -64200,
+                "lines": [
+                    {
+                        "date": "2027-12-01",
+                        "number": "J-0221",
+                        "memo": "Bill 10, Cedar Lane Properties",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 85000,
+                        "balance": -149200
+                    },
+                    {
+                        "date": "2027-12-01",
+                        "number": "J-0222",
+                        "memo": "Bill payment 9 to Cedar Lane Properties, check 1212",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 85000,
+                        "credit": 0,
+                        "balance": -64200
+                    },
+                    {
+                        "date": "2027-12-22",
+                        "number": "J-0224",
+                        "memo": "Bill payment 10 to Brightwater Mutual, check 1213",
+                        "line_memo": null,
+                        "contact": "Brightwater Mutual",
+                        "debit": 64200,
+                        "credit": 0,
+                        "balance": 0
+                    },
+                    {
+                        "date": "2028-01-01",
+                        "number": "J-0229",
+                        "memo": "Bill 11, Cedar Lane Properties",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 95000,
+                        "balance": -95000
+                    },
+                    {
+                        "date": "2028-01-01",
+                        "number": "J-0231",
+                        "memo": "Bill 12, Cedar Lane Properties",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 85000,
+                        "balance": -180000
+                    },
+                    {
+                        "date": "2028-01-04",
+                        "number": "J-0230",
+                        "memo": "Void of Bill 11: The rent was not raised.",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 95000,
+                        "credit": 0,
+                        "balance": -85000
+                    },
+                    {
+                        "date": "2028-01-04",
+                        "number": "J-0233",
+                        "memo": "Bill payment 11 to Cedar Lane Properties, check 1214",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 85000,
+                        "credit": 0,
+                        "balance": 0
+                    },
+                    {
+                        "date": "2028-01-08",
+                        "number": "J-0234",
+                        "memo": "Bill 13, Ashgrove Accounting",
+                        "line_memo": null,
+                        "contact": "Ashgrove Accounting",
+                        "debit": 0,
+                        "credit": 15000,
+                        "balance": -15000
+                    }
+                ],
+                "balance_after": -15000
+            },
+            "2300": {
+                "name": "Accrued expenses",
+                "balance_before": 0,
+                "lines": [
+                    {
+                        "date": "2027-12-31",
+                        "number": "J-0226",
+                        "memo": "December's bookkeeping, not yet billed",
+                        "line_memo": null,
+                        "contact": "Ashgrove Accounting",
+                        "debit": 0,
+                        "credit": 15000,
+                        "balance": -15000
+                    },
+                    {
+                        "date": "2028-01-01",
+                        "number": "J-0227",
+                        "memo": "Reverses J-0226",
+                        "line_memo": null,
+                        "contact": "Ashgrove Accounting",
+                        "debit": 15000,
+                        "credit": 0,
+                        "balance": 0
+                    }
+                ],
+                "balance_after": 0
+            },
+            "2700": {
+                "name": "Van loan",
+                "balance_before": -331338,
+                "lines": [],
+                "balance_after": -331338
+            },
+            "3010": {
+                "name": "Owner's capital",
+                "balance_before": -400000,
+                "lines": [],
+                "balance_after": -400000
+            },
+            "3020": {
+                "name": "Owner's draws",
+                "balance_before": 2654800,
+                "lines": [
+                    {
+                        "date": "2027-12-17",
+                        "number": "J-0228",
+                        "memo": "Expense 35, bank transfer",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 15000,
+                        "credit": 0,
+                        "balance": 2669800
+                    },
+                    {
+                        "date": "2028-01-01",
+                        "number": "J-0236",
+                        "memo": "Expense 36, bank transfer",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 20000,
+                        "credit": 0,
+                        "balance": 2689800
+                    },
+                    {
+                        "date": "2028-01-14",
+                        "number": "J-0237",
+                        "memo": "Expense 37, bank transfer",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 20000,
+                        "credit": 0,
+                        "balance": 2709800
+                    }
+                ],
+                "balance_after": 2709800
+            },
+            "3900": {
+                "name": "Opening balance equity",
+                "balance_before": -3136760,
+                "lines": [],
+                "balance_after": -3136760
+            },
+            "4010": {
+                "name": "Tuning",
+                "balance_before": -472500,
+                "lines": [
+                    {
+                        "date": "2027-12-15",
+                        "number": "J-0223",
+                        "memo": "Invoice INV-1060, Pinecrest Senior Living",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 0,
+                        "credit": 16500,
+                        "balance": -489000
+                    },
+                    {
+                        "date": "2028-01-15",
+                        "number": "J-0238",
+                        "memo": "Invoice INV-1061, Pinecrest Senior Living",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 0,
+                        "credit": 16500,
+                        "balance": -505500
+                    }
+                ],
+                "balance_after": -505500
+            },
+            "4020": {
+                "name": "Repairs and regulation",
+                "balance_before": -36835,
+                "lines": [],
+                "balance_after": -36835
+            },
+            "4030": {
+                "name": "Parts sold",
+                "balance_before": -25325,
+                "lines": [],
+                "balance_after": -25325
+            },
+            "5010": {
+                "name": "Parts used",
+                "balance_before": 51955,
+                "lines": [],
+                "balance_after": 51955
+            },
+            "6010": {
+                "name": "Workshop rent",
+                "balance_before": 595000,
+                "lines": [
+                    {
+                        "date": "2027-12-01",
+                        "number": "J-0221",
+                        "memo": "Bill 10, Cedar Lane Properties",
+                        "line_memo": "Workshop rent",
+                        "contact": "Cedar Lane Properties",
+                        "debit": 85000,
+                        "credit": 0,
+                        "balance": 680000
+                    },
+                    {
+                        "date": "2028-01-01",
+                        "number": "J-0229",
+                        "memo": "Bill 11, Cedar Lane Properties",
+                        "line_memo": "Workshop rent",
+                        "contact": "Cedar Lane Properties",
+                        "debit": 95000,
+                        "credit": 0,
+                        "balance": 775000
+                    },
+                    {
+                        "date": "2028-01-01",
+                        "number": "J-0231",
+                        "memo": "Bill 12, Cedar Lane Properties",
+                        "line_memo": "Workshop rent",
+                        "contact": "Cedar Lane Properties",
+                        "debit": 85000,
+                        "credit": 0,
+                        "balance": 860000
+                    },
+                    {
+                        "date": "2028-01-04",
+                        "number": "J-0230",
+                        "memo": "Void of Bill 11: The rent was not raised.",
+                        "line_memo": "Workshop rent",
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 95000,
+                        "balance": 765000
+                    }
+                ],
+                "balance_after": 765000
+            },
+            "6020": {
+                "name": "Insurance",
+                "balance_before": 0,
+                "lines": [
+                    {
+                        "date": "2027-12-31",
+                        "number": "J-0235",
+                        "memo": "Insurance used",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 5350,
+                        "credit": 0,
+                        "balance": 5350
+                    },
+                    {
+                        "date": "2028-01-31",
+                        "number": "J-0240",
+                        "memo": "Insurance used",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 5350,
+                        "credit": 0,
+                        "balance": 10700
+                    }
+                ],
+                "balance_after": 10700
+            },
+            "6030": {
+                "name": "Van fuel and upkeep",
+                "balance_before": 42050,
+                "lines": [],
+                "balance_after": 42050
+            },
+            "6040": {
+                "name": "Bank fees",
+                "balance_before": 5400,
+                "lines": [],
+                "balance_after": 5400
+            },
+            "6090": {
+                "name": "Bad debts",
+                "balance_before": 19483,
+                "lines": [],
+                "balance_after": 19483
+            },
+            "6100": {
+                "name": "Legal and accounting fees",
+                "balance_before": 72000,
+                "lines": [
+                    {
+                        "date": "2027-12-31",
+                        "number": "J-0226",
+                        "memo": "December's bookkeeping, not yet billed",
+                        "line_memo": "Bookkeeping, December 2027",
+                        "contact": "Ashgrove Accounting",
+                        "debit": 15000,
+                        "credit": 0,
+                        "balance": 87000
+                    },
+                    {
+                        "date": "2028-01-01",
+                        "number": "J-0227",
+                        "memo": "Reverses J-0226",
+                        "line_memo": "Bookkeeping, December 2027",
+                        "contact": "Ashgrove Accounting",
+                        "debit": 0,
+                        "credit": 15000,
+                        "balance": 72000
+                    },
+                    {
+                        "date": "2028-01-08",
+                        "number": "J-0234",
+                        "memo": "Bill 13, Ashgrove Accounting",
+                        "line_memo": "Bookkeeping, December 2027",
+                        "contact": "Ashgrove Accounting",
+                        "debit": 15000,
+                        "credit": 0,
+                        "balance": 87000
+                    }
+                ],
+                "balance_after": 87000
+            },
+            "6120": {
+                "name": "Website and software",
+                "balance_before": 48000,
+                "lines": [
+                    {
+                        "date": "2027-12-28",
+                        "number": "J-0225",
+                        "memo": "Expense 34, Pellbrook Hosting, card",
+                        "line_memo": null,
+                        "contact": "Pellbrook Hosting",
+                        "debit": 12000,
+                        "credit": 0,
+                        "balance": 60000
+                    }
+                ],
+                "balance_after": 60000
+            },
+            "6200": {
+                "name": "Wages",
+                "balance_before": 180000,
+                "lines": [],
+                "balance_after": 180000
+            },
+            "6210": {
+                "name": "Payroll taxes",
+                "balance_before": 13770,
+                "lines": [],
+                "balance_after": 13770
+            },
+            "6220": {
+                "name": "Payroll service fees",
+                "balance_before": 8730,
+                "lines": [],
+                "balance_after": 8730
+            },
+            "7010": {
+                "name": "Taxes and licenses",
+                "balance_before": 165,
+                "lines": [],
+                "balance_after": 165
+            },
+            "8010": {
+                "name": "Interest earned",
+                "balance_before": -115,
+                "lines": [],
+                "balance_after": -115
+            },
+            "8510": {
+                "name": "Interest paid",
+                "balance_before": 1823,
+                "lines": [],
+                "balance_after": 1823
+            }
+        }
+    },
+    "equation_by_day": {
+        "columns": [
+            "assets",
+            "liabilities",
+            "equity"
+        ],
+        "days": {
+            "2027-11-30": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-12-01": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-02": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-03": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-04": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-05": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-06": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-07": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-08": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-09": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-10": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-11": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-12": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-13": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-14": [
+                1634579,
+                423958,
+                1210621
+            ],
+            "2027-12-15": [
+                1651079,
+                423958,
+                1227121
+            ],
+            "2027-12-16": [
+                1651079,
+                423958,
+                1227121
+            ],
+            "2027-12-17": [
+                1636079,
+                423958,
+                1212121
+            ],
+            "2027-12-18": [
+                1636079,
+                423958,
+                1212121
+            ],
+            "2027-12-19": [
+                1636079,
+                423958,
+                1212121
+            ],
+            "2027-12-20": [
+                1636079,
+                423958,
+                1212121
+            ],
+            "2027-12-21": [
+                1636079,
+                423958,
+                1212121
+            ],
+            "2027-12-22": [
+                1571879,
+                359758,
+                1212121
+            ],
+            "2027-12-23": [
+                1571879,
+                359758,
+                1212121
+            ],
+            "2027-12-24": [
+                1571879,
+                359758,
+                1212121
+            ],
+            "2027-12-25": [
+                1571879,
+                359758,
+                1212121
+            ],
+            "2027-12-26": [
+                1571879,
+                359758,
+                1212121
+            ],
+            "2027-12-27": [
+                1571879,
+                359758,
+                1212121
+            ],
+            "2027-12-28": [
+                1571879,
+                371758,
+                1200121
+            ],
+            "2027-12-29": [
+                1571879,
+                371758,
+                1200121
+            ],
+            "2027-12-30": [
+                1571879,
+                371758,
+                1200121
+            ],
+            "2027-12-31": [
+                1566529,
+                386758,
+                1179771
+            ],
+            "2028-01-01": [
+                1546529,
+                551758,
+                994771
+            ],
+            "2028-01-02": [
+                1546529,
+                551758,
+                994771
+            ],
+            "2028-01-03": [
+                1546529,
+                551758,
+                994771
+            ],
+            "2028-01-04": [
+                1461529,
+                371758,
+                1089771
+            ],
+            "2028-01-05": [
+                1461529,
+                371758,
+                1089771
+            ],
+            "2028-01-06": [
+                1461529,
+                371758,
+                1089771
+            ],
+            "2028-01-07": [
+                1461529,
+                371758,
+                1089771
+            ],
+            "2028-01-08": [
+                1461529,
+                386758,
+                1074771
+            ],
+            "2028-01-09": [
+                1461529,
+                386758,
+                1074771
+            ],
+            "2028-01-10": [
+                1461529,
+                386758,
+                1074771
+            ],
+            "2028-01-11": [
+                1461529,
+                386758,
+                1074771
+            ],
+            "2028-01-12": [
+                1461529,
+                386758,
+                1074771
+            ],
+            "2028-01-13": [
+                1461529,
+                386758,
+                1074771
+            ],
+            "2028-01-14": [
+                1441529,
+                386758,
+                1054771
+            ],
+            "2028-01-15": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-16": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-17": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-18": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-19": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-20": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-21": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-22": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-23": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-24": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-25": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-26": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-27": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-28": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-29": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-30": [
+                1458029,
+                386758,
+                1071271
+            ],
+            "2028-01-31": [
+                1452679,
+                386758,
+                1065921
+            ]
+        }
+    },
+    "checks": {
+        "total": 1816,
+        "failed": []
+    }
+}
