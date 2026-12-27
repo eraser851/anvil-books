@@ -73,6 +73,7 @@ final class BillPayments
         private readonly ExpenseForms $amounts,
         private readonly BillSettlements $settlements,
         private readonly BillSettlementForms $forms,
+        private readonly CheckNumbers $checks,
     ) {}
 
     /**
@@ -150,10 +151,13 @@ final class BillPayments
      *  - refusals: every one record() would give;
      *  - lines: what its entry would post, the account it is paid from first; none when it is refused;
      *  - kept_minor: what is more than the bills it pays, ticked to be kept or not, also when the form is refused;
-     *  - notices: what the person should know before saying yes, in sentences.
+     *  - notices: what the person should know before saying yes, in sentences: a check number used on the account already
+     *    is one, and stops nothing;
+     *  - suggested_check: the number to propose for the check (CheckNumbers), also when the form is refused; null when the
+     *    method is not check or no check from the account has one to go by.
      *
      * @param  array<string, mixed>  $fields  as record() takes them
-     * @return array{refusals: list<Refusal>, lines: list<LineInput>, kept_minor: int, notices: list<string>}
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>, kept_minor: int, notices: list<string>, suggested_check: string|null}
      */
     public function preview(array $fields): array
     {
@@ -165,12 +169,17 @@ final class BillPayments
         $read = $this->read($fields, $contactId, $contact, $rows, BillSettlementForms::bills(array_column($rows, 'vendor_bill_id')), $copiedId, $copied);
         $kept = max(0, (int) $read['values']['amount_minor'] - BillSettlementForms::sum($rows));
         $asked = $read['refusals'] === [];
+        $checksOf = CheckNumbers::isCheck($read['values']['method']) ? $read['values']['account_id'] : null;
 
         return [
             'refusals' => $read['refusals'],
             'lines' => $asked ? self::lines((int) $read['payables'], (int) $contactId, (int) $read['values']['account_id'], (int) $read['values']['amount_minor']) : [],
             'kept_minor' => $kept,
-            'notices' => $asked ? self::notices($contact, $kept, $copied) : [],
+            'notices' => ! $asked ? [] : array_values(array_filter([
+                ...self::notices($contact, $kept, $copied),
+                $checksOf === null ? null : $this->checks->usedAlready($checksOf, $read['values']['reference'], $copied?->id),
+            ])),
+            'suggested_check' => $checksOf === null ? null : $this->checks->suggest($checksOf),
         ];
     }
 
@@ -193,11 +202,10 @@ final class BillPayments
             'reference' => SettlementForms::text($fields['reference'] ?? null),
             'memo' => SettlementForms::text($fields['memo'] ?? null),
         ];
-        $payables = LedgerAccount::query()->where('role', 'payables')->value('id');
 
         return [
             'values' => $values,
-            'payables' => $payables === null ? null : (int) $payables,
+            'payables' => self::payablesId(),
             'refusals' => [
                 ...BillForms::vendor($contactId, $contact, false),
                 ...($copiedId === null ? [] : self::copied($copied)),
@@ -205,11 +213,24 @@ final class BillPayments
                 ...$this->forms->dates($date, 'a payment', 'the payment'),
                 // A bill's payment always says how it was paid.
                 ...$this->amounts->money($values['amount_minor'], $values['account_id'], (string) $values['method'], $values['reference'], $values['memo']),
-                ...($payables === null ? [Refusal::of(Reasons::NO_PAYABLES_ACCOUNT, 'No account holds the payables role, so the payment has nowhere to take off what is owed.')] : []),
+                ...self::payables(),
                 ...($contact === null || $date === null ? [] : $this->forms->onBills($contact->id, $date, $rows, $bills)),
                 ...self::rest($values['amount_minor'], BillSettlementForms::sum($rows), filter_var($fields['keep_credit'] ?? false, FILTER_VALIDATE_BOOLEAN)),
             ],
         ];
+    }
+
+    private static function payablesId(): ?int
+    {
+        $id = LedgerAccount::query()->where('role', 'payables')->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /** @return list<Refusal> an account holds what is owed; a payment run (BillPaymentRuns) says so once for all its payments */
+    public static function payables(): array
+    {
+        return self::payablesId() === null ? [Refusal::of(Reasons::NO_PAYABLES_ACCOUNT, 'No account holds the payables role, so the payment has nowhere to take off what is owed.')] : [];
     }
 
     /** @return list<Refusal> the payment a copy names: one that is void */
@@ -256,7 +277,7 @@ final class BillPayments
     }
 
     /** The payment a form already recorded, if any: a plain read, as BillForms::byRequestKey() is. */
-    private static function byRequestKey(string $requestKey): ?BillPayment
+    public static function byRequestKey(string $requestKey): ?BillPayment
     {
         return BillPayment::query()->where('request_key', $requestKey)->first();
     }

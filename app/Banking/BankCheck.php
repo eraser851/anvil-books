@@ -8,9 +8,11 @@ use App\Invoicing\DocumentVoids;
 use App\Ledger\Dates;
 use App\Ledger\LedgerFault;
 use App\Models\BankMatch;
+use App\Models\BillPayment;
 use App\Models\Deposit;
 use App\Models\Expense;
 use App\Models\Transfer;
+use App\Models\VendorCreditRefund;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -57,9 +59,10 @@ use Illuminate\Support\Facades\DB;
  *    one (bank_match_made);
  *  - one made with a document is of one bank line and one money line, that of
  *    the document's own entry. A document recorded from the bank's line is not
- *    void, unless the bank returned the payment: its void is refused while the
- *    match stands. A returned payment's match names the payment's void or its
- *    return, dated as the bank's line is (bank_match_document).
+ *    void, unless the bank returned the payment, a customer's or one of bills:
+ *    its void is refused while the match stands. A returned payment's match
+ *    names the payment's void or its return, dated as the bank's line is
+ *    (bank_match_document).
  *
  * And of a match taken off: one made with a document says why (bank_match_made).
  *
@@ -145,7 +148,12 @@ final class BankCheck
         DocumentVoids::CUSTOMER_PAYMENT => ['customer_payments', 'payment_date'],
         DocumentVoids::CUSTOMER_REFUND => ['customer_refunds', 'refund_date'],
         Deposit::DOCUMENT_TYPE => ['deposits', 'deposit_date'],
+        BillPayment::DOCUMENT_TYPE => ['bill_payments', 'payment_date'],
+        VendorCreditRefund::DOCUMENT_TYPE => ['vendor_credit_refunds', 'refund_date'],
     ];
+
+    /** What the bank can return, by what a void names it. */
+    private const RETURNABLE = [DocumentVoids::CUSTOMER_PAYMENT, BillPayment::DOCUMENT_TYPE];
 
     public function __construct(private readonly StatementCheck $statements) {}
 
@@ -549,7 +557,7 @@ final class BankCheck
                 ->when($type === Deposit::DOCUMENT_TYPE, static fn (Builder $query): Builder => $query->where('kind', Deposit::KIND_DEPOSIT)));
         }
 
-        $keep('void', DB::table('voids')->whereIn('id', $ids['returned']['void'] ?? [])->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->select(['id', 'reversal_entry_id as entry_id', 'void_date as date']));
+        $keep('void', DB::table('voids')->whereIn('id', $ids['returned']['void'] ?? [])->whereIn('document_type', self::RETURNABLE)->select(['id', 'reversal_entry_id as entry_id', 'void_date as date']));
         $keep(Deposit::DOCUMENT_TYPE, DB::table('deposits')->whereIn('id', $ids['returned'][Deposit::DOCUMENT_TYPE] ?? [])->where('kind', Deposit::KIND_RETURN)->select(['id', 'entry_id', 'deposit_date as date']));
 
         return $found;
@@ -558,9 +566,10 @@ final class BankCheck
     /** Whether the bank returned the payment a match recorded: a match was made by its void, or it has a return. */
     private function wasReturned(object $match, int $void): bool
     {
-        return $match->document_type === DocumentVoids::CUSTOMER_PAYMENT && (
+        return in_array($match->document_type, self::RETURNABLE, true) && (
             DB::table('bank_matches')->where('made', 'returned')->where('document_type', 'void')->where('document_id', $void)->exists()
-            || DB::table('deposits')->where('kind', Deposit::KIND_RETURN)->where('returned_payment_id', $match->document_id)->exists()
+            // Only a customer's payment waits in undeposited funds, so only its return can be a row of deposits.
+            || ($match->document_type === DocumentVoids::CUSTOMER_PAYMENT && DB::table('deposits')->where('kind', Deposit::KIND_RETURN)->where('returned_payment_id', $match->document_id)->exists())
         );
     }
 

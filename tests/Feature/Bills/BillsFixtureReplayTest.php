@@ -2,20 +2,27 @@
 
 namespace Tests\Feature\Bills;
 
+use App\Banking\BankCheck;
+use App\Bills\BillPaymentRuns;
 use App\Bills\BillsCheck;
 use App\Bills\BillSettlements;
 use App\Bills\CarriedInCheck;
 use App\Bills\PayablesSettings;
+use App\Bills\RunPayment;
 use App\Contacts\Contacts;
 use App\Ledger\Balances;
 use App\Ledger\Refused;
 use App\Ledger\Reports\ByContact;
+use App\Models\BankImport;
+use App\Models\BankLine;
+use App\Models\BankMatch;
 use App\Models\BillApplication;
 use App\Models\BillPayment;
 use App\Models\Contact;
 use App\Models\DocumentVoid;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
+use App\Models\LedgerLine;
 use App\Models\VendorBill;
 use App\Models\VendorCredit;
 use App\Models\VendorCreditDraw;
@@ -29,39 +36,33 @@ use Tests\TestCase;
 /**
  * The bills fixture (tests/Support/LarkspurBills) replayed
  * (ReplaysLarkspurBills) and compared with expected.json, as far as the bills
- * plan's order step 5 goes.
+ * plan's order step 7 goes.
  *
- * Replayed through the services: every event, and the attempts in REPLAYED.
- * The payment run of October 8 is recorded as its two payments, one by one,
- * and the payment of November 22 on its own form, not from the bank's line:
- * the run is step 6's, and recording from the line step 7's, as are the
- * attempts in LATER_ATTEMPTS.
+ * Replayed through the services: every event and every attempt.
  *
  * Compared: the start date and the terms; the carried-in check, vendor by
  * vendor; every bill, vendor credit, payment, application, refund, draw and
  * void, whole; all 24 entries, line by line; what is owed on each bill and
  * held with each vendor after every event, and on every day the fixture gives;
  * payables by vendor and the trial balances at each month end, and payables on
- * every day. After each event the bills' check finds nothing. NOT compared,
- * for later steps: what you owe with its ages and days late, the suggested
- * check numbers, the notices of open bills, paid to vendors, money out, Home,
- * and the bank.
+ * every day; what the run's question said, and the check numbers proposed; the
+ * notices of open bills; and the bank's import, line and match.
+ * After each event the bills' check and the bank's find nothing. NOT compared,
+ * for a later step: what you owe with its ages and days late, paid to vendors,
+ * money out and Home.
  */
 class BillsFixtureReplayTest extends TestCase
 {
     use ReplaysLarkspurBills;
     use RunsOnEngines;
 
-    /** The attempts this step's services answer. */
+    /** Every attempt of the fixture. */
     private const REPLAYED = [
         'journal-on-payables', 'expense-on-payables', 'vendor-refund-on-payables', 'second-start-date', 'bill-form-twice', 'same-number-again', 'bill-line-on-payables', 'bill-line-on-checking',
         'bill-a-cent-short', 'void-bill-while-paid', 'bill-in-closed-books', 'void-form-twice', 'void-before-its-bill',
         'credit-form-twice', 'credit-above-its-bill', 'payment-of-anothers-bill', 'payment-over-without-tick', 'payment-form-twice', 'use-form-twice', 'credit-used-twice', 'refund-form-twice',
-        'void-payment-the-bank-has', 'retire-brightwater',
+        'void-payment-the-bank-has', 'retire-brightwater', 'run-form-twice', 'record-form-twice',
     ];
-
-    /** The payment run's form (the bills plan's order step 6) and "Record as" (step 7), each sent twice. */
-    private const LATER_ATTEMPTS = ['run-form-twice', 'record-form-twice'];
 
     /** @var list<string> */
     private array $attempted = [];
@@ -70,7 +71,7 @@ class BillsFixtureReplayTest extends TestCase
     {
         $expected = self::billsFixture('expected');
         $attempts = self::billsFixture()['not_posted'];
-        $this->assertEqualsCanonicalizing(array_column($attempts, 'key'), [...self::REPLAYED, ...self::LATER_ATTEMPTS]);
+        $this->assertEqualsCanonicalizing(array_column($attempts, 'key'), self::REPLAYED);
 
         $states = array_column($expected['after_each_event'], null, 'event');
         $this->assertSame(array_column(self::billsFixture()['events'], 'key'), array_keys($states));
@@ -82,13 +83,14 @@ class BillsFixtureReplayTest extends TestCase
             }
 
             $this->assertSame([[], []], [app(BillsCheck::class)->run(), $after === 'start-payables' ? [] : app(BillsCheck::class)->notes()], "the bills' check after {$after}");
+            $this->assertSame([], app(BankCheck::class)->run(), "the bank's check after {$after}");
 
             if ($after === 'bill-1') {
                 $this->assertTheCarriedInCheck($expected['carried_in_check']);
             }
 
             foreach ($attempts as $attempt) {
-                if ($attempt['after'] === $after && in_array($attempt['key'], self::REPLAYED, true)) {
+                if ($attempt['after'] === $after) {
                     $this->attempt($attempt, array_column($expected['not_posted'], null, 'key')[$attempt['key']]);
                 }
             }
@@ -107,6 +109,10 @@ class BillsFixtureReplayTest extends TestCase
         $this->assertCount(2, $expected['voids']);
         array_map($this->assertTheVoid(...), $expected['voids']);
         $this->assertWhatIsOwedByDay($expected['owed_by_day']);
+        $this->assertTheRuns($expected['payment_runs']);
+        $this->assertTheCheckNumbers($expected['check_numbers']);
+        $this->assertTheOpenBillNotices($expected['open_bill_notices']);
+        $this->assertTheBank($expected['bank']);
         $this->assertTheEntries($expected);
         $this->assertTheBalances($expected);
 
@@ -128,11 +134,11 @@ class BillsFixtureReplayTest extends TestCase
         $this->attempted[] = $attempt['key'];
         $rows = static fn (): array => array_map(static fn (string $table): int => DB::table($table)->count(), [
             'vendor_bills', 'vendor_bill_lines', 'bill_payments', 'vendor_credits', 'vendor_credit_lines', 'bill_applications', 'vendor_credit_refunds', 'vendor_credit_draws',
-            'voids', 'expenses', 'ledger_entries', 'ledger_lines', 'activity_history',
+            'voids', 'expenses', 'ledger_entries', 'ledger_lines', 'activity_history', 'bank_imports', 'bank_lines', 'bank_matches', 'bank_match_lines',
         ]);
 
         if ($attempt['action'] === 'journal') {
-            // Its draft is taken back with it, so the entries after it keep the fixture/x27s draft ids.
+            // Its draft is taken back with it, so the entries after it keep the fixture's draft ids.
             $this->assertRefused($attempt, $expected, function () use ($attempt): void {
                 DB::transaction(fn () => $this->journalFromTheBillsFixture($attempt['journal']));
             }, $rows());
@@ -155,25 +161,32 @@ class BillsFixtureReplayTest extends TestCase
             'repeat' => match ($of['type']) {
                 'void' => $this->billVoidFromTheFixture($of, $of['key']),
                 'bill' => $this->billFromTheFixture($of, $of['key']),
-                'bill_payment' => $this->billPaymentFromTheFixture($of, $of['key']),
+                'bill_payment' => isset($of['from_line']) ? $this->paymentAndMatch($of) : $this->billPaymentFromTheFixture($of, $of['key']),
                 'vendor_credit' => $this->vendorCreditFromTheFixture($of, $of['key']),
                 'use_credit' => $this->useFromTheFixture($of, $of['key'])[0],
                 'vendor_credit_refund' => $this->creditRefundFromTheFixture($of, $of['key']),
+                'payment_run' => $this->runAgain($of['key']),
             },
         };
 
         if ($attempt['outcome'] === 'refused') {
             $this->assertRefused($attempt, $expected, $try, $before);
         } else {
-            /** @var Model $again */
+            // A run answers with a payment for each vendor, and a bank line with the match and what it was made with.
             $again = $try();
-            $this->assertFalse($again->wasRecentlyCreated, $attempt['key']);
-            $number = LedgerEntry::query()->find($again->getAttribute('entry_id') ?? $again->getAttribute('reversal_entry_id'))?->number;
-            $this->assertSame($expected['returns'], match (true) {
-                $again instanceof BillApplication => "application {$again->id}",
-                $again instanceof DocumentVoid => "void {$again->id} ({$number})",
-                default => "{$again->label()} ({$number})",
-            }, $attempt['key']);
+            $rowsAgain = array_map(static fn (Model|RunPayment $of): ?Model => $of instanceof RunPayment ? $of->payment : $of, is_array($again) ? $again : [$again]);
+            $this->assertSame($expected['returns'], implode(' and ', array_map(function (?Model $of) use ($attempt): string {
+                $this->assertNotNull($of, $attempt['key']);
+                $this->assertFalse($of->wasRecentlyCreated, $attempt['key']);
+                $number = LedgerEntry::query()->find($of->getAttribute('entry_id') ?? $of->getAttribute('reversal_entry_id'))?->number;
+
+                return match (true) {
+                    $of instanceof BillApplication => "application {$of->id}",
+                    $of instanceof BankMatch => "match {$of->id}",
+                    $of instanceof DocumentVoid => "void {$of->id} ({$number})",
+                    default => "{$of->label()} ({$number})",
+                };
+            }, $rowsAgain)), $attempt['key']);
         }
 
         $this->assertSame($before, $rows(), "{$attempt['key']} wrote nothing");
@@ -302,9 +315,15 @@ class BillsFixtureReplayTest extends TestCase
         ];
     }
 
-    /** The fixture's key as a form sends it: the one from a bank line is written out already. */
-    private static function key(string $key): string
+    /** The fixture's key as a form sends it: a run's payment has its own from the run's and the vendor, and the one from a bank line is written out already. */
+    private function key(string $key): string
     {
+        [$run, $vendor] = explode('|', $key) + [1 => null];
+
+        if ($vendor !== null) {
+            return BillPaymentRuns::requestKey(md5($run), $this->customerIds[$vendor]);
+        }
+
         return preg_match('/^[0-9a-f]{32}$/', $key) === 1 ? $key : md5($key);
     }
 
@@ -317,11 +336,89 @@ class BillsFixtureReplayTest extends TestCase
         foreach ($expected as $want) {
             $payment = BillPayment::query()->with(['contact', 'account', 'entry', 'copiedFrom'])->findOrFail($this->replayedBillPayments[$want['key']]);
             $itsOwn = (int) BillApplication::query()->where('request_key', $payment->request_key)->sum('amount_minor');
-            $this->assertEquals(['request_key' => self::key($want['request_key'])] + array_diff_key($want, ['key' => 0]), $this->row($payment, 'payment_date') + [
+            $this->assertEquals(['request_key' => $this->key($want['request_key'])] + array_diff_key($want, ['key' => 0]), $this->row($payment, 'payment_date') + [
                 'account' => $payment->account->code, 'amount' => $payment->amount_minor, 'method' => $payment->method, 'reference' => $payment->reference, 'copied_from' => $payment->copiedFrom?->label(),
                 'kept_as_credit' => $payment->amount_minor - $itsOwn, 'left_at_the_end' => app(BillSettlements::class)->leftOn($payment, '2027-11-30'),
             ], $want['key']);
         }
+    }
+
+    /** What the question of each run said before it was recorded. @param array<string, array<string, mixed>> $expected */
+    private function assertTheRuns(array $expected): void
+    {
+        $this->assertSame(array_keys($expected), array_keys($this->askedOfRuns));
+
+        foreach ($expected as $key => $want) {
+            $asked = $this->askedOfRuns[$key];
+            $form = $this->replayedRuns[$key];
+            $this->assertSame([[], array_fill(0, $want['payments'], []), array_fill(0, $want['payments'], [])], [$asked['refusals'], array_column($asked['payments'], 'refusals'), array_column($asked['payments'], 'notices')]);
+            $this->assertSame($want, [
+                'date' => $form['payment_date'], 'account' => LedgerAccount::query()->findOrFail($form['account_id'])->code, 'payments' => count($asked['payments']), 'total' => $asked['total_minor'],
+                'account_balance_before' => $asked['balance_before_minor'], 'account_balance_after' => $asked['balance_after_minor'],
+            ], $key);
+        }
+    }
+
+    /** @param array<string, mixed> $payment @return array{BillPayment, BankMatch} */
+    private function paymentAndMatch(array $payment): array
+    {
+        $match = $this->billPaymentFromTheBank($payment);
+
+        return [BillPayment::query()->findOrFail($match->document_id), $match];
+    }
+
+    /** What was said of the vendor's open bills before each was recorded. @param array<string, array{vendor: string, open_bills: int, owed: int}> $expected */
+    private function assertTheOpenBillNotices(array $expected): void
+    {
+        $this->assertSame(array_keys($expected), array_keys($this->openBillsSaid));
+
+        foreach ($expected as $key => $want) {
+            ['open' => $open, 'notices' => $notices] = $this->openBillsSaid[$key];
+            $this->assertSame([$want['open_bills'], $want['owed'], $want['open_bills'] === 0 ? 0 : 1], [$open->count ?? 0, $open->owedMinor ?? 0, count($notices)], $key);
+
+            if ($open !== null) {
+                $this->assertSame($want['vendor'], $open->vendor);
+                $this->assertSame([$open->atTheBank()], $notices);
+            }
+        }
+
+        $this->assertSame(['Keyline Parts Supply has 1 open bill of $50.00. If this paid it, record it as a bill payment, so the cost is counted once.'], $this->openBillsSaid['pay-keyline-bank']['notices']);
+    }
+
+    /** The bank's import, its line and its match, whole. @param array<string, list<array<string, mixed>>> $expected */
+    private function assertTheBank(array $expected): void
+    {
+        $code = static fn (int $id): string => (string) LedgerAccount::query()->findOrFail($id)->code;
+        $imports = array_flip($this->typedBillLines);
+        $matches = array_flip($this->replayedBillMatches);
+
+        $this->assertSame($expected['imports'], BankImport::query()->with('lines')->where('id', '>=', $expected['imports'][0]['id'])->orderBy('id')->get()->map(static fn (BankImport $import): array => [
+            'id' => $import->id, 'key' => $imports[$import->lines->first()?->id], 'account' => $code($import->account_id), 'format' => $import->format, 'lines' => $import->lines->count(), 'done_on' => $import->imported_at->toDateString(),
+        ])->all());
+        $this->assertSame($expected['bank_lines'], BankLine::query()->where('id', '>=', $expected['bank_lines'][0]['id'])->orderBy('id')->get()->map(static fn (BankLine $line): array => [
+            'id' => $line->id, 'import' => $imports[$line->id], 'line' => BankLine::query()->where('bank_import_id', $line->bank_import_id)->where('id', '<=', $line->id)->count(), 'account' => $code($line->account_id), 'date' => substr((string) $line->line_date, 0, 10), 'description' => $line->description,
+            'check_number' => $line->check_number, 'amount' => $line->amount_minor,
+        ])->all());
+        $this->assertSame($expected['matches'], BankMatch::query()->with('lines')->where('id', '>=', $expected['matches'][0]['id'])->orderBy('id')->get()->map(static fn (BankMatch $match): array => [
+            'id' => $match->id, 'key' => $matches[$match->id], 'account' => $code($match->account_id), 'made' => $match->made, 'bank_lines' => $match->lines->pluck('bank_line_id')->filter()->values()->all(),
+            'money_lines' => LedgerLine::query()->with('entry')->whereIn('id', $match->lines->pluck('ledger_line_id')->filter())->orderBy('id')->get()->map(static fn (LedgerLine $line): string => "{$line->entry->number} line {$line->line_no}")->all(),
+            'request_key' => $match->request_key, 'done_on' => $match->matched_at->toDateString(),
+        ])->all());
+        $match = BankMatch::query()->findOrFail($this->replayedBillMatches['pay-keyline-bank']);
+        $this->assertSame(['bill_payment', $this->replayedBillPayments['pay-keyline-bank']], [$match->document_type, $match->document_id]);
+    }
+
+    /** Each check's number, as proposed before it was recorded and as used. @param array<string, array<string, string>> $expected */
+    private function assertTheCheckNumbers(array $expected): void
+    {
+        $got = [];
+
+        foreach (BillPayment::query()->with('account')->where('method', 'check')->orderBy('id')->get() as $payment) {
+            $key = (string) array_search($payment->id, $this->replayedBillPayments, true);
+            $got[$key] = ['account' => $payment->account->code, 'suggested' => $this->suggestedChecks[$key], 'used' => $payment->reference];
+        }
+
+        $this->assertSame($expected, $got);
     }
 
     /** @param list<array<string, mixed>> $expected */
@@ -343,10 +440,10 @@ class BillsFixtureReplayTest extends TestCase
     {
         $names = [BillApplication::FROM_PAYMENT => 'Bill payment', BillApplication::FROM_CREDIT => 'Vendor credit'];
         $places = [];
-        $want = array_map(static function (array $row) use (&$places): array {
+        $want = array_map(function (array $row) use (&$places): array {
             $places[$row['request_key']] = ($places[$row['request_key']] ?? 0) + 1;
 
-            return ['request_key' => self::key($row['request_key']), 'line_no' => $places[$row['request_key']]] + $row;
+            return ['request_key' => $this->key($row['request_key']), 'line_no' => $places[$row['request_key']]] + $row;
         }, $expected);
 
         $this->assertCount(12, $want);

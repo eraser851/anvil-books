@@ -2,20 +2,33 @@
 
 namespace Tests\Support;
 
+use App\Banking\BankImports;
+use App\Banking\BankRecordings;
+use App\Banking\ImportTicks;
+use App\Banking\RecordAs;
+use App\Bills\BillPaymentRuns;
 use App\Bills\BillPayments;
 use App\Bills\Bills;
 use App\Bills\BillVoids;
 use App\Bills\CarriedIn;
 use App\Bills\CreditUses;
+use App\Bills\OpenBillNotices;
+use App\Bills\OpenBills;
 use App\Bills\PayablesSettings;
+use App\Bills\RunPayment;
 use App\Bills\VendorCreditRefunds;
 use App\Bills\VendorCredits;
+use App\Expenses\Expenses;
 use App\Expenses\Vendors;
 use App\Journal\JournalDrafts;
 use App\Ledger\Lock;
+use App\Models\BankLine;
+use App\Models\BankMatch;
 use App\Models\BillApplication;
 use App\Models\BillPayment;
+use App\Models\Contact;
 use App\Models\DocumentVoid;
+use App\Models\Expense;
 use App\Models\LedgerEntry;
 use App\Models\VendorBill;
 use App\Models\VendorCredit;
@@ -26,19 +39,19 @@ use Closure;
  * The bills fixture (tests/Support/LarkspurBills) replayed on the four earlier
  * ones, in its order, with its close.
  *
- * Every event goes through the services, two of them not as the fixture says:
- *  - run-oct, the payment run (the bills plan's order step 6), is recorded as
- *    the two payments it makes, each through BillPayments::record() with the
- *    key, the check number and the place the run gives it: Ashgrove's 1208,
- *    then Cedar Lane's 1209. That a run chooses those is not shown here;
- *  - pay-keyline-bank, "Record as" on the bank's line (step 7), is recorded
- *    through BillPayments::record() with the key the fixture gives it, and
- *    then matched to the line by WritesLaterBillEvents.
+ * Every event goes through the services, as the fixture says it. The bank's own
+ * line is typed through App\Banking\BankImports, and the payment recorded from
+ * it through App\Banking\BankRecordings, which matches the two; before that the
+ * line is asked about as an expense to no vendor, for the notice that the bank's
+ * words name one with an open bill, as an expense's own form is for its vendor.
+ *
+ * The payment run is asked first, as its page asks: its bills are ticked in
+ * the other order, and the check numbers it is recorded with are the ones its
+ * question gave.
  */
 trait ReplaysLarkspurBills
 {
     use StagesLarkspurBank;
-    use WritesLaterBillEvents;
 
     /** @var array<string, int> bill event key => vendor_bills id */
     protected array $replayedBills = [];
@@ -51,6 +64,24 @@ trait ReplaysLarkspurBills
 
     /** @var array<string, int> refund event key => vendor_credit_refunds id */
     protected array $replayedCreditRefunds = [];
+
+    /** @var array<string, array<string, mixed>> run event key => the form its question page sent */
+    protected array $replayedRuns = [];
+
+    /** @var array<string, array<string, mixed>> run event key => what its question said (BillPaymentRuns::preview()) */
+    protected array $askedOfRuns = [];
+
+    /** @var array<string, string|null> payment event key => the check number its form proposed */
+    protected array $suggestedChecks = [];
+
+    /** @var array<string, int> typed lines' event key => bank_lines id */
+    protected array $typedBillLines = [];
+
+    /** @var array<string, int> payment event key => bank_matches id */
+    protected array $replayedBillMatches = [];
+
+    /** @var array<string, array{open: OpenBills|null, notices: list<string>}> event key => what was read of the vendor's open bills before it was recorded, and what the question said */
+    protected array $openBillsSaid = [];
 
     /** @return array<string, mixed> bills.json, or expected.json */
     protected static function billsFixture(string $file = 'bills'): array
@@ -77,19 +108,15 @@ trait ReplaysLarkspurBills
                 $event['type'] === 'carried_in_bill' => $this->replayedBills[$event['key']] = app(CarriedIn::class)->bill($this->billFields($event), md5($event['key']))->id,
                 $event['type'] === 'bill' => $this->replayedBills[$event['key']] = $this->billFromTheFixture($event, $event['key'])->id,
                 $event['type'] === 'payment' => $this->replayEvent($event, $drafts),
-                $event['type'] === 'expense' => $this->replayedExpenses[$event['key']] = $this->recordFromTheFixture('expense', $event, $event['key'])->id,
+                $event['type'] === 'expense' => $this->replayedExpenses[$event['key']] = $this->expenseFromTheBillsFixture($event)->id,
                 $event['type'] === 'void' => $this->replayedVoids[$event['key']] = $this->billVoidFromTheFixture($event, $event['key'])->id,
-                $event['type'] === 'payment_run' => $this->paymentsOfTheRun($event),
+                $event['type'] === 'payment_run' => $this->runFromTheFixture($event),
                 $event['type'] === 'bill_payment' => $this->replayedBillPayments[$event['key']] = $this->billPaymentFromTheFixture($event, $event['key'])->id,
                 $event['type'] === 'vendor_credit' => $this->replayedVendorCredits[$event['key']] = $this->vendorCreditFromTheFixture($event, $event['key'])->id,
                 $event['type'] === 'use_credit' => $this->useFromTheFixture($event, $event['key']),
                 $event['type'] === 'vendor_credit_refund' => $this->replayedCreditRefunds[$event['key']] = $this->creditRefundFromTheFixture($event, $event['key'])->id,
                 $event['type'] === 'typed_lines' => $this->typeTheBanksLine($event),
             };
-
-            if (isset($event['from_line'])) {
-                $this->matchTheBanksLine(BillPayment::query()->findOrFail($this->replayedBillPayments[$event['key']]));
-            }
 
             if ($after !== null) {
                 $after($event['key']);
@@ -167,25 +194,95 @@ trait ReplaysLarkspurBills
     }
 
     /**
-     * The run's payments, one by one (see the trait).
+     * The run as its page works: the bills ticked, the question asked, and what it showed sent back (see the trait).
      *
      * @param  array<string, mixed>  $run
      */
-    private function paymentsOfTheRun(array $run): void
+    private function runFromTheFixture(array $run): void
     {
-        foreach ($run['payments'] as $payment) {
-            $payment += ['date' => $run['date'], 'account' => $run['account'], 'method' => $run['method'], 'memo' => null, 'keep_credit' => false];
-            $this->replayedBillPayments[$payment['key']] = $this->billPaymentFromTheFixture($payment, "{$run['key']}|{$payment['vendor']}")->id;
+        $runs = app(BillPaymentRuns::class);
+        $ticked = array_reverse(array_merge(...array_column($run['payments'], 'applications')));
+        $form = [
+            'payment_date' => $run['date'],
+            'account_id' => $this->accountId($run['account']),
+            'method' => $run['method'],
+            'memo' => null,
+            'bills' => array_map(fn (array $of): array => ['vendor_bill_id' => $this->replayedBills[$of['bill']]], $ticked),
+        ];
+        $asked = $runs->preview($form);
+        $form['bills'] = array_merge(...array_map(static fn (array $of): array => array_map(static fn (array $paid): array => ['vendor_bill_id' => $paid['bill']->id, 'owed_minor' => $paid['amount_minor']], $of['bills']), $asked['payments']));
+
+        foreach ($asked['payments'] as $of) {
+            $form['references'][$of['contact']->id] = $of['reference'];
         }
+
+        $this->askedOfRuns[$run['key']] = $asked;
+        $this->replayedRuns[$run['key']] = $form;
+        $made = $this->runAgain($run['key']);
+
+        foreach ($run['payments'] as $index => $payment) {
+            $this->assertSame($this->customerIds[$payment['vendor']], $made[$index]->contactId, 'the run pays in the fixture\'s order');
+            $this->replayedBillPayments[$payment['key']] = (int) $made[$index]->payment?->id;
+            $this->suggestedChecks[$payment['key']] = $asked['payments'][$index]['suggested_check'];
+        }
+    }
+
+    /** Send a run's form, the first time or again. @return list<RunPayment> */
+    protected function runAgain(string $key): array
+    {
+        return app(BillPaymentRuns::class)->record($this->replayedRuns[$key], md5($key));
+    }
+
+    /** @param array<string, mixed> $event of type typed_lines, with one line */
+    private function typeTheBanksLine(array $event): void
+    {
+        $lines = array_map(static fn (array $line): array => ['amount_minor' => $line['amount']] + $line, $event['lines']);
+        $import = app(BankImports::class)->type($this->accountId($event['account']), $lines, new ImportTicks, md5($event['key']))->import;
+        $this->typedBillLines[$event['key']] = (int) $import?->lines()->sole()->id;
+    }
+
+    /** Record an expense, its question asked first. @param array<string, mixed> $event */
+    private function expenseFromTheBillsFixture(array $event): Expense
+    {
+        $this->openBillsSaid[$event['key']] = [
+            'open' => app(OpenBillNotices::class)->of(Contact::query()->findOrFail($this->customerIds[$event['vendor']]), $event['date']),
+            'notices' => app(Expenses::class)->preview([
+                'expense_date' => $event['date'], 'contact_id' => $this->customerIds[$event['vendor']], 'account_id' => $this->accountId($event['paid_from']), 'amount_minor' => $event['amount'], 'method' => $event['method'],
+                'lines' => array_map(fn (array $line): array => ['account_id' => $this->accountId($line['account']), 'amount_minor' => $line['amount'], 'memo' => $line['memo']], $event['lines']),
+            ])['notices'],
+        ];
+
+        return $this->recordFromTheFixture('expense', $event, $event['key']);
+    }
+
+    /** "Record as" a payment of bills on the bank's line, the first time or again. @param array<string, mixed> $payment */
+    protected function billPaymentFromTheBank(array $payment): BankMatch
+    {
+        $line = BankLine::query()->findOrFail($this->typedBillLines[$payment['from_line']['import']]);
+        $recordings = app(BankRecordings::class);
+        $this->openBillsSaid[$payment['key']] ??= [
+            'open' => app(OpenBillNotices::class)->inTheWords((string) $line->description, $payment['date']),
+            'notices' => $recordings->preview($line, RecordAs::Expense, ['method' => 'other', 'lines' => [['account_id' => $this->accountId('5010'), 'amount_minor' => $payment['amount'], 'memo' => null]]], $payment['attempt'])['notices'] ?? [],
+        ];
+        $form = [
+            'contact_id' => $this->customerIds[$payment['vendor']],
+            'applications' => array_map(fn (array $of): array => ['vendor_bill_id' => $this->replayedBills[$of['bill']], 'amount_minor' => $of['amount']], $payment['applications']),
+            'keep_credit' => $payment['keep_credit'],
+        ] + $recordings->startingForm($line, RecordAs::BillPayment);
+        $match = $recordings->record($line, RecordAs::BillPayment, $form, $payment['attempt']);
+        $this->replayedBillMatches[$payment['key']] ??= $match->id;
+
+        return $match;
     }
 
     /** Record a payment of bills as the fixture writes it, an event or an attempt. @param array<string, mixed> $payment */
     protected function billPaymentFromTheFixture(array $payment, string $key): BillPayment
     {
-        // The form opened from a bank line has its key from the line and the attempt; expected.json gives it.
-        $requestKey = isset($payment['from_line']) ? array_column(self::billsFixture('expected')['bill_payments'], 'request_key', 'key')[$payment['key']] : md5($key);
+        if (isset($payment['from_line'])) {
+            return BillPayment::query()->findOrFail($this->billPaymentFromTheBank($payment)->document_id);
+        }
 
-        return app(BillPayments::class)->record([
+        $form = [
             'contact_id' => $this->customerIds[$payment['vendor']],
             'payment_date' => $payment['date'],
             'account_id' => $this->accountId($payment['account']),
@@ -196,7 +293,11 @@ trait ReplaysLarkspurBills
             'applications' => array_map(fn (array $of): array => ['vendor_bill_id' => $this->replayedBills[$of['bill']], 'amount_minor' => $of['amount']], $payment['applications']),
             'keep_credit' => $payment['keep_credit'],
             'copied_from_bill_payment_id' => isset($payment['copied_from']) ? $this->replayedBillPayments[$payment['copied_from']] : null,
-        ], $requestKey);
+        ];
+        // What the form proposes when it is first opened, before anything of it is recorded.
+        $this->suggestedChecks[$key] ??= app(BillPayments::class)->preview($form)['suggested_check'];
+
+        return app(BillPayments::class)->record($form, md5($key));
     }
 
     /** Record a vendor's credit as the fixture writes it, an event or an attempt. @param array<string, mixed> $credit */

@@ -3,6 +3,9 @@
 namespace App\Banking;
 
 use Anvil\Core\Money;
+use App\Bills\BillPayments;
+use App\Bills\OpenBillNotices;
+use App\Bills\VendorCreditRefunds;
 use App\Expenses\ExpenseForms;
 use App\Expenses\Expenses;
 use App\Expenses\SalesTaxPayments;
@@ -21,6 +24,8 @@ use App\Ledger\Refused;
 use App\Models\BankLine;
 use App\Models\BankMatch;
 use App\Models\BankRule;
+use App\Models\BillPayment;
+use App\Models\Contact;
 use App\Models\CustomerPayment;
 use App\Models\CustomerRefund;
 use App\Models\Deposit;
@@ -28,6 +33,7 @@ use App\Models\Expense;
 use App\Models\LedgerAccount;
 use App\Models\LedgerLine;
 use App\Models\Transfer;
+use App\Models\VendorCreditRefund;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -36,8 +42,9 @@ use LogicException;
 /**
  * Recording from a bank line what the books do not have yet (the bank import
  * plan's section E, "Record as"): an expense, a vendor's refund, a transfer, a
- * sales tax payment, a customer's payment, a refund to a customer or a deposit
- * (RecordAs), and in the same step the match that says the two are one.
+ * sales tax payment, a customer's payment, a refund to a customer, a deposit, a
+ * payment of bills or a vendor's refund of a credit (RecordAs), and in the same
+ * step the match that says the two are one.
  *
  * Nothing here posts. The document is recorded by the service that always
  * records its kind, with the same form, the same refusals and the same entry;
@@ -63,6 +70,10 @@ use LogicException;
  *       a customer's payment  the contact, its invoices by id, the ledger
  *       a refund to a customer  the contact, the ledger
  *       a deposit             its payments by id, the ledger
+ *       a payment of bills    the contact, its bills by id, the voided payment
+ *                             it copies, the ledger
+ *       a vendor's refund of a credit  the contact, the payments and the
+ *                             credits it draws on by id, the ledger
  *  2. With the ledger held by it: the match this form already made, if any,
  *     is the answer.
  *  3. The amount and the date of what was recorded, against the line; and,
@@ -103,6 +114,10 @@ use LogicException;
  * person, one line or several, and the match names the rule. The form is sent
  * whole, so what is recorded is what the person saw: a rule changed, moved or
  * removed since changes nothing in it.
+ *
+ * AN EXPENSE THAT MAY PAY A BILL. preview() of an expense says when its vendor
+ * has open bills, or, while none is chosen, when the one vendor whose name is
+ * in the bank's words has (App\Bills\OpenBillNotices). It stops nothing.
  */
 final class BankRecordings
 {
@@ -114,6 +129,9 @@ final class BankRecordings
         private readonly CustomerPayments $payments,
         private readonly CustomerRefunds $refunds,
         private readonly Deposits $deposits,
+        private readonly BillPayments $billPayments,
+        private readonly VendorCreditRefunds $creditRefunds,
+        private readonly OpenBillNotices $openBills,
         private readonly BankMatches $matches,
         private readonly BankMatchReading $reading,
         private readonly Lock $lock,
@@ -187,29 +205,40 @@ final class BankRecordings
      * to say (its preview()). The bank's are asked here, of the line that would
      * be matched.
      *
+     * notices: what the person should know before saying yes, in sentences, none
+     * when it is refused: the kind's own service's, and of an expense the open
+     * bills it may be paying.
+     *
      * @param  array<string, mixed>  $fields  as record() takes them
-     * @return array{refusals: list<Refusal>, lines: list<LineInput>}|null null when this form was recorded already
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>, notices: list<string>}|null null when this form was recorded already
      */
     public function preview(BankLine $line, RecordAs $kind, array $fields, int $attempt, ?int $rule = null): ?array
     {
         try {
             $fields = self::withTheBanks($line, $kind, $fields);
         } catch (Refused $refused) {
-            return ['refusals' => $refused->refusals(), 'lines' => []];
+            return ['refusals' => $refused->refusals(), 'lines' => [], 'notices' => []];
         }
 
-        return $this->matches->byRequestKey(self::requestKey($line->id, $kind->value, $attempt)) !== null ? null : $this->asked($line, $kind, $fields, $attempt, $rule);
+        if ($this->matches->byRequestKey(self::requestKey($line->id, $kind->value, $attempt)) !== null) {
+            return null;
+        }
+
+        $asked = $this->asked($line, $kind, $fields, $attempt, $rule);
+
+        // Read for the question alone: record() asks the same and says nothing of it, and a list of lines is recorded one by one.
+        return $kind === RecordAs::Expense && $asked['refusals'] === [] ? ['notices' => $this->openBillsOf($line, $fields)] + $asked : $asked;
     }
 
     /**
      * preview(), of a form that has the bank's amount, account and date in it and was not recorded yet.
      *
      * @param  array<string, mixed>  $fields
-     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>, notices: list<string>}
      */
     private function asked(BankLine $line, RecordAs $kind, array $fields, int $attempt, ?int $rule): array
     {
-        ['refusals' => $refusals, 'lines' => $lines] = match ($kind) {
+        $asked = match ($kind) {
             RecordAs::Expense => $this->expenses->preview($fields),
             RecordAs::VendorRefund => $this->vendorRefunds->preview($fields),
             RecordAs::Transfer => $this->transfers->preview($fields),
@@ -217,7 +246,10 @@ final class BankRecordings
             RecordAs::CustomerPayment => $this->payments->preview($fields),
             RecordAs::CustomerRefund => $this->refunds->preview(self::customerOf($fields), $fields),
             RecordAs::Deposit => $this->deposits->preview($fields),
+            RecordAs::BillPayment => $this->billPayments->preview($fields),
+            RecordAs::VendorCreditRefund => $this->creditRefunds->preview($fields),
         };
+        ['refusals' => $refusals, 'lines' => $lines] = $asked;
 
         // The line that would be matched: the first on the bank's account, as record() picks it.
         $money = array_values(array_filter($lines, static fn (LineInput $input): bool => $input->account === $line->account_id))[0] ?? null;
@@ -230,7 +262,23 @@ final class BankRecordings
             ...$this->matches->refusalsFrom($line, $attempt),
         );
 
-        return ['refusals' => $refusals, 'lines' => $refusals === [] ? $lines : []];
+        if ($refusals !== []) {
+            return ['refusals' => $refusals, 'lines' => [], 'notices' => []];
+        }
+
+        return ['refusals' => [], 'lines' => $lines, 'notices' => $asked['notices'] ?? []];
+    }
+
+    /** What the expense may be paying: the open bills of the vendor chosen, or of the one the bank names. @param array<string, mixed> $fields @return list<string> */
+    private function openBillsOf(BankLine $line, array $fields): array
+    {
+        $date = trim((string) $fields[RecordAs::Expense->dateField()]);
+        $vendor = ExpenseForms::id($fields['contact_id'] ?? null);
+        $open = $vendor === null
+            ? $this->openBills->inTheWords((string) $line->description, $date)
+            : $this->openBills->of(Contact::query()->findOrFail($vendor), $date);
+
+        return $open === null ? [] : [$open->atTheBank()];
     }
 
     /**
@@ -310,7 +358,7 @@ final class BankRecordings
     }
 
     /** What a void calls the document, which is how the match names it. */
-    private static function documentType(Expense|Transfer|CustomerPayment|CustomerRefund|Deposit $document): string
+    private static function documentType(Expense|Transfer|CustomerPayment|CustomerRefund|Deposit|BillPayment|VendorCreditRefund $document): string
     {
         return match (true) {
             $document instanceof CustomerPayment => DocumentVoids::CUSTOMER_PAYMENT,
@@ -326,7 +374,7 @@ final class BankRecordings
     }
 
     /** @param array<string, mixed> $fields */
-    private function write(RecordAs $kind, array $fields, string $key): Expense|Transfer|CustomerPayment|CustomerRefund|Deposit
+    private function write(RecordAs $kind, array $fields, string $key): Expense|Transfer|CustomerPayment|CustomerRefund|Deposit|BillPayment|VendorCreditRefund
     {
         return match ($kind) {
             RecordAs::Expense => $this->expenses->record($fields, $key),
@@ -336,6 +384,8 @@ final class BankRecordings
             RecordAs::CustomerPayment => $this->payments->record($fields, $key),
             RecordAs::CustomerRefund => $this->refunds->pay(self::customerOf($fields), $fields, $key),
             RecordAs::Deposit => $this->deposits->record($fields, $key),
+            RecordAs::BillPayment => $this->billPayments->record($fields, $key),
+            RecordAs::VendorCreditRefund => $this->creditRefunds->record($fields, $key),
         };
     }
 

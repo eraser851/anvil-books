@@ -35,7 +35,7 @@ use Illuminate\Http\Response;
 
 /**
  * "Record as" (mockups/books-0.9, record-*): the form of one of the seven
- * kinds, filled in from a bank line; one question that says what will be
+ * kinds that have one, filled in from a bank line; one question that says what will be
  * recorded; and recording it, matched in the same step. What may be recorded
  * is App\Banking\BankRecordings' and each kind's own service's to say; the
  * request key is made of the line, the kind and the line's attempt, so a form
@@ -55,6 +55,7 @@ class RecordingsController extends Controller
     /** The form filled in from the line, or from a rule in use that suggests this kind for it (?rule=). */
     public function create(Request $request, BankLine $line, RecordAs $kind): Response|RedirectResponse
     {
+        abort_unless(RecordWords::hasPage($kind), 404);
         $elsewhere = $this->elsewhere($line, $kind);
 
         if ($elsewhere !== null) {
@@ -73,6 +74,8 @@ class RecordingsController extends Controller
     /** The question for the form as typed, or the document recorded once the question is answered. */
     public function store(Request $request, BankLine $line, RecordAs $kind): Response|RedirectResponse
     {
+        abort_unless(RecordWords::hasPage($kind), 404);
+
         if (! $kind->fits($line->amount_minor)) {
             return $this->wrongWay($line, $kind);
         }

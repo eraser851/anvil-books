@@ -793,6 +793,11 @@ trait MakesRandomBankBooks
      */
     private function fieldsToRecord(RecordAs $kind, array $line, string $date): ?array
     {
+        // The random books of the bank hold no bills: these are BillsAtTheBankTest's.
+        if ($kind === RecordAs::BillPayment || $kind === RecordAs::VendorCreditRefund) {
+            return null;
+        }
+
         $cents = abs($line['amount']);
         $bank = ['amount_minor' => $cents, 'account_id' => $line['account'], $kind->dateField() => $date, 'reference' => null, 'memo' => 'From the bank'];
         $byACustomer = in_array($line['account'], $this->genBanks, true) && $date >= (string) app(InvoicingSettings::class)->startDate();

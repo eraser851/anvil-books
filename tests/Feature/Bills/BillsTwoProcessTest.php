@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Bills;
 
+use App\Bills\BillPaymentRuns;
 use App\Ledger\Numbering;
 use App\Models\BillApplication;
 use App\Models\BillPayment;
@@ -31,7 +32,10 @@ use Tests\TestCase;
  * take-off and a refund behind itself; a second payment of one bill, a void of
  * a bill behind its payment, and a use behind a refund of the same credit
  * (each refused by what it waited for); and a payment beside a void of the
- * last one, and its form sent again beside the void of what it made.
+ * last one, and its form sent again beside the void of what it made. And a
+ * payment run: behind itself, behind a payment of one of its bills (that
+ * vendor is refused and the other is paid), and beside another whose vendors
+ * are the same, neither of which ever waits for the other's.
  */
 class BillsTwoProcessTest extends TestCase
 {
@@ -215,6 +219,58 @@ class BillsTwoProcessTest extends TestCase
         DB::beginTransaction();
         $this->payBills($this->billPaymentForm([], [[$other, 5000]]), 'whole');
         $this->assertTheSecondWriterWasRefused(['bill_has_applications'], $this->answerAfterCommitting($this->voidOrder($other, 'void')), 'a void behind a payment');
+        $this->assertTheBooksCheck();
+    }
+
+    /** A run's order over these bills of $50.00. @param list<VendorBill> $bills @return array<string, mixed> */
+    private function runOrder(array $bills, string $key): array
+    {
+        return self::order('pay_run', [
+            'payment_date' => '2027-05-10', 'account_id' => $this->accountId('1010'), 'method' => 'check',
+            'bills' => array_map(static fn (VendorBill $bill): array => ['vendor_bill_id' => $bill->id, 'owed_minor' => 5000], $bills),
+        ], $key);
+    }
+
+    public function test_a_payment_run_behind_itself_and_behind_a_payment(): void
+    {
+        $this->books();
+        $corliss = $this->vendor('Corliss Fuel and Auto')->id;
+        $bill = fn (int $vendor, string $key): VendorBill => $this->recordBill($this->billForm(['contact_id' => $vendor]), $key);
+        $bills = [$bill($corliss, 'one'), $bill($this->vendor()->id, 'two')];
+        $order = $this->runOrder($bills, 'run');
+
+        // The whole run in the first's transaction, as no page would do it: the second waits for the first vendor and then finds both.
+        DB::beginTransaction();
+        $first = app(BillPaymentRuns::class)->record($order['fields'], md5('run'));
+        $again = $this->assertTheSecondWriterWentThrough($this->answerAfterCommitting($order), 'a run behind itself');
+        $this->assertSame([[$first[0]->payment?->id, false], [$first[1]->payment?->id, false]], array_map(static fn (array $of): array => [$of['id'], $of['created']], $again));
+
+        $bills = [$bill($corliss, 'three'), $bill($this->vendor()->id, 'four')];
+        DB::beginTransaction();
+        $this->payBills($this->billPaymentForm(['contact_id' => $corliss, 'amount_minor' => 1000], [[$bills[0], 1000]]), 'part');
+        $done = $this->assertTheSecondWriterWentThrough($this->answerAfterCommitting($this->runOrder($bills, 'another')), 'a run behind a payment of one of its bills');
+        $this->assertSame([['application_over_open_balance'], null], array_column($done, 'refused'));
+        $this->assertSame([4000, 0], [$this->owed($bills[0]), $this->owed($bills[1])]);
+        $this->assertTheBooksCheck();
+    }
+
+    public function test_two_runs_at_once_never_end_each_other(): void
+    {
+        $this->books();
+        $corliss = $this->vendor('Corliss Fuel and Auto')->id;
+        $bills = [$this->recordBill($this->billForm(['contact_id' => $corliss]), 'one'), $this->recordBill($this->billForm(), 'two')];
+        $order = $this->runOrder($bills, 'second');
+
+        // The second starts as the first holds the ledger for its first vendor; from there the two go vendor by vendor, each waiting where it must.
+        [$done, $answer] = $this->answerAtTheLedger($order, static fn (): array => app(BillPaymentRuns::class)->record($order['fields'], md5('first')), 'two runs of the same bills');
+        $this->assertTrue($answer['ok'], (string) json_encode($answer));
+        $this->assertSame(2, BillPayment::query()->count(), 'each bill is paid once, by one run or the other');
+        $this->assertSame([0, 0], array_map(fn (VendorBill $bill): int => $this->owed($bill), $bills));
+
+        foreach ($done as $index => $of) {
+            $this->assertSame([$of->payment === null], [$answer['result'][$index]['refused'] === null], 'what one paid, the other was refused');
+        }
+
         $this->assertTheBooksCheck();
     }
 

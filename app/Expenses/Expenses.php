@@ -3,6 +3,7 @@
 namespace App\Expenses;
 
 use Anvil\Core\Clock;
+use App\Bills\OpenBillNotices;
 use App\Invoicing\RequestKeys;
 use App\Invoicing\SettlementForms;
 use App\Ledger\LineInput;
@@ -53,6 +54,7 @@ final class Expenses
         private readonly ExpenseForms $forms,
         private readonly ExpenseWriter $writer,
         private readonly Receipts $receipts,
+        private readonly OpenBillNotices $openBills,
     ) {}
 
     /**
@@ -114,8 +116,11 @@ final class Expenses
      * record() checks again. A date that is not one is a refusal like the others here, so a form is told everything at
      * once. The files given with the form are not looked at; the receipts a copy keeps are.
      *
+     * notices: what the person should know before saying yes, in sentences, none when it is refused: the vendor's open
+     * bills, which this expense may be paying (App\Bills\OpenBillNotices). A notice stops nothing.
+     *
      * @param  array<string, mixed>  $fields  as record() takes them
-     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>, notices: list<string>}
      */
     public function preview(array $fields): array
     {
@@ -134,7 +139,17 @@ final class Expenses
         $copied = $copiedId === null ? null : Expense::query()->find($copiedId);
         array_push($refusals, ...$this->refusals($contactId, $contact, $copiedId, $copied, $date, $values, $rows), ...$this->receipts->withKept($fields['keep_receipts'] ?? null, $copied, [])[1]);
 
-        return ['refusals' => $refusals, 'lines' => $refusals === [] ? ExpenseWriter::lines(Expense::KIND_EXPENSE, $contactId, $values['account_id'], $values['amount_minor'], $rows) : []];
+        if ($refusals !== []) {
+            return ['refusals' => $refusals, 'lines' => [], 'notices' => []];
+        }
+
+        $open = $contact === null || $date === null ? null : $this->openBills->of($contact, $date);
+
+        return [
+            'refusals' => [],
+            'lines' => ExpenseWriter::lines(Expense::KIND_EXPENSE, $contactId, $values['account_id'], $values['amount_minor'], $rows),
+            'notices' => $open === null ? [] : [$open->whenAnExpenseIsRecorded()],
+        ];
     }
 
     /**

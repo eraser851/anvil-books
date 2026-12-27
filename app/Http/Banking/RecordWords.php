@@ -10,6 +10,12 @@ use App\Banking\RecordAs;
  */
 final class RecordWords
 {
+    /** Whether the kind has its page: the two of vendor bills have none until bills have theirs. */
+    public static function hasPage(RecordAs $kind): bool
+    {
+        return ! in_array($kind, [RecordAs::BillPayment, RecordAs::VendorCreditRefund], true);
+    }
+
     /** @return list<RecordAs> the kinds that fit a line of this amount, in the order they are offered */
     public static function offered(int $minor): array
     {

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Bills;
 
+use App\Bills\BillPaymentRuns;
 use App\Bills\PayablesSettings;
+use App\Bills\RunPayment;
 use App\Contacts\Contacts;
 use App\Expenses\Receipts;
 use App\Ledger\Refused;
@@ -42,7 +44,8 @@ use Tests\TestCase;
  * a refund, and the void of each document); two payments of one bill, and two
  * credits for one; one credit used twice, and used and paid back; a payment
  * and a void of its bill, each first; a use of a payment's rest behind the
- * payment's void; and a vendor retired behind a bill.
+ * payment's void; and a vendor retired behind a bill. And a payment run: the
+ * same one sent twice at once, and two runs that tick one bill.
  */
 class BillsConcurrencyTest extends TestCase
 {
@@ -197,6 +200,38 @@ class BillsConcurrencyTest extends TestCase
         $credit = fn (string $key): Closure => fn (): VendorCredit => $this->recordCredit($this->creditForm(['vendor_bill_id' => $bill->id, 'total_minor' => 3000]), $key);
         $this->assertTheSecondIsRefusedByTheFirst($credit('credit one'), $credit('credit two'), 'credit_over_bill', 'two credits for one bill');
         $this->assertSame([1, 1, 0], [BillPayment::query()->count(), VendorCredit::query()->count(), $this->owed($bill)]);
+    }
+
+    /** @param list<RunPayment> $done @return list<array{0: int|null, 1: bool|null, 2: list<string>|null}> what a run did for each vendor: the payment, whether it is new, or why not */
+    private static function outcome(array $done): array
+    {
+        return array_map(static fn (RunPayment $of): array => [$of->payment?->id, $of->payment?->wasRecentlyCreated, $of->refused?->reasons()], $done);
+    }
+
+    public function test_a_payment_run_beside_itself_and_beside_another_pays_each_bill_once(): void
+    {
+        $this->books();
+        $corliss = $this->vendor('Corliss Fuel and Auto');
+        [$one, $two] = [$this->recordBill($this->billForm(['contact_id' => $corliss->id]), 'one'), $this->recordBill($this->billForm(), 'two')];
+        $form = [
+            'payment_date' => '2027-05-10', 'account_id' => $this->accountId('1010'), 'method' => 'check',
+            'bills' => array_map(static fn (VendorBill $bill): array => ['vendor_bill_id' => $bill->id, 'owed_minor' => 5000], [$one, $two]),
+        ];
+        $run = static fn (string $key): Closure => static fn (): array => app(BillPaymentRuns::class)->record($form, md5($key));
+
+        // The first is in the middle of its run: Corliss's payment is written and not committed.
+        DB::beginTransaction();
+        $first = app(BillPaymentRuns::class)->record(['bills' => [$form['bills'][0]]] + $form, md5('run'));
+        $this->assertTheSecondWriterWaits($run('run'), 'the same run at its first vendor');
+        $this->assertTheSecondWriterWaits($run('another'), 'another run of the same bill');
+        DB::commit();
+
+        // The same run: the first vendor's is the answer, and the other's is recorded. Another run: each is refused.
+        $id = $first[0]->payment?->id;
+        $this->assertSame([[$id, false, null], [$id + 1, true, null]], self::outcome($this->asTheSecondWriter($run('run'))));
+        $this->assertSame([[null, null, ['application_over_open_balance']], [null, null, ['application_over_open_balance']]], self::outcome($this->asTheSecondWriter($run('another'))));
+        $this->assertSame([2, 0, 0], [BillPayment::query()->count(), $this->owed($one), $this->owed($two)]);
+        $this->assertTheBooksCheck();
     }
 
     public function test_a_credit_is_not_used_twice_over(): void

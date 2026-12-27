@@ -2,6 +2,7 @@
 
 namespace App\Banking;
 
+use App\Bills\BillPayments;
 use App\Invoicing\CustomerPayments;
 use App\Invoicing\DocumentVoids;
 use App\Ledger\Dates;
@@ -51,7 +52,7 @@ use Illuminate\Database\Eloquent\Builder;
  * (VoidCheck says why). They are the bank's own rows, whose every writer holds
  * the ledger first, so none of these reads waits for another writer.
  *
- * A payment the bank returned is let past while ReturnedPayments writes its
+ * A payment the bank returned, a customer's or one of bills, is let past while ReturnedPayments writes its
  * void, and only then (R16).
  */
 final class EntriesAtTheBank implements VoidCheck
@@ -108,7 +109,7 @@ final class EntriesAtTheBank implements VoidCheck
                     'This is on the statement reconciled through %s. It cannot be %s. If that statement is the latest, it can be undone first. If only the account was wrong, a journal entry moves the amount between the two accounts, and the bank is not touched.%s',
                     Dates::words($through),
                     $done,
-                    $source === CustomerPayments::SOURCE_TYPE ? ' If the bank returned the payment, record that from the bank\'s own line.' : '',
+                    in_array($source, [CustomerPayments::SOURCE_TYPE, BillPayments::SOURCE_TYPE], true) ? ' If the bank returned the payment, record that from the bank\'s own line.' : '',
                 ));
         }
 

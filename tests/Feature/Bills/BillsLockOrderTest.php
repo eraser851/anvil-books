@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Bills;
 
+use App\Bills\BillPaymentRuns;
 use App\Bills\BillVoids;
 use App\Bills\CarriedIn;
 use App\Bills\CreditUses;
@@ -25,7 +26,8 @@ use Tests\TestCase;
  * (the journal sequence's row), and only then the request key; nothing else is
  * read before them. The key of a bill is read plainly and so is the largest
  * id, since a void may hold the last bill's row while it waits for the ledger.
- * A file locks the vendor and the bill, and not the ledger. That two writes at
+ * A file locks the vendor and the bill, and not the ledger. A payment run does
+ * the same for each vendor, in a transaction of its own. That two writes at
  * once really wait is BillsConcurrencyTest's and BillsTwoProcessTest's.
  */
 class BillsLockOrderTest extends TestCase
@@ -116,6 +118,40 @@ class BillsLockOrderTest extends TestCase
         $this->assertItLocks(['contacts', 'vendor_bills', 'bill_payments', 'vendor_credits', 'sequences'], 'bill_applications', false, 'use', static fn () => app(CreditUses::class)->record($uses, md5('use')));
         $refund = $this->creditRefundForm([[$other, 100], [$payment, 100]]);
         $this->assertItLocks(['contacts', 'bill_payments', 'vendor_credits', 'sequences'], 'vendor_credit_refunds', false, 'refund', fn () => $this->refundCredit($refund, 'refund'));
+    }
+
+    public function test_a_run_takes_each_vendor_its_bills_and_the_ledger_in_a_transaction_of_its_own(): void
+    {
+        $corliss = $this->vendor('Corliss Fuel and Auto');
+        [$keyline, $keylineToo, $first] = [$this->recordBill($this->billForm(), 'one'), $this->recordBill($this->billForm(), 'two'), $this->recordBill($this->billForm(['contact_id' => $corliss->id]), 'three')];
+        $form = [
+            'payment_date' => '2027-05-10', 'account_id' => $this->accountId('1010'), 'method' => 'check',
+            'bills' => array_map(static fn (int $id): array => ['vendor_bill_id' => $id, 'owed_minor' => 5000], [$keylineToo->id, $keyline->id, $first->id]),
+        ];
+        $level = DB::transactionLevel();
+        $sent = [];
+        DB::listen(static function (QueryExecuted $query) use (&$sent): void {
+            $sql = strtolower($query->sql);
+
+            if (preg_match('/ from [`"](contacts|vendor_bills|sequences|bill_payments)[`"]/', $sql, $from) === 1) {
+                $sent[] = [$from[1], $query->connection->transactionLevel(), preg_match(self::LOCKS, $sql) === 1, $query->bindings];
+            }
+        });
+        app(BillPaymentRuns::class)->record($form, md5('run'));
+        DB::getEventDispatcher()->forget(QueryExecuted::class);
+
+        // Which vendor each bill is of is read before any transaction, and locks nothing.
+        $this->assertSame([['vendor_bills', $level, false], ['contacts', $level, false]], array_map(static fn (array $of): array => array_slice($of, 0, 3), array_slice($sent, 0, 2)));
+
+        foreach ([[$corliss->id, [$first->id]], [$this->vendor()->id, [$keyline->id, $keylineToo->id]]] as [$vendor, $bills]) {
+            $starts = array_values(array_filter(array_keys($sent), static fn (int $at): bool => $sent[$at][0] === 'contacts' && $sent[$at][2] && (int) $sent[$at][3][0] === $vendor))[0];
+            $this->assertSame([
+                ['contacts', $level + 1, true, [$vendor]],
+                ['vendor_bills', $level + 1, true, $bills],
+                ['sequences', $level + 1, true, ['journal']],
+                ['bill_payments', $level + 1, false, [BillPaymentRuns::requestKey(md5('run'), $vendor)]],
+            ], array_map(static fn (array $of): array => [$of[0], $of[1], $of[2], $of[0] === 'sequences' ? [$of[3][0]] : array_values($of[3])], array_slice($sent, $starts, 4)));
+        }
     }
 
     public function test_the_bills_a_payment_names_are_locked_in_id_order(): void

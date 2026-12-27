@@ -3,6 +3,7 @@
 namespace App\Banking;
 
 use Anvil\Core\Clock;
+use App\Bills\BillVoids;
 use App\Expenses\ExpenseAccounts;
 use App\History\Action;
 use App\History\History;
@@ -18,6 +19,7 @@ use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Models\BankLine;
 use App\Models\BankMatch;
+use App\Models\BillPayment;
 use App\Models\Contact;
 use App\Models\CustomerPayment;
 use App\Models\Deposit;
@@ -50,21 +52,30 @@ use LogicException;
  * The payment's own match, and a statement finished since, stay as they are:
  * what they say was true.
  *
+ * A PAYMENT OF BILLS the bank returned (the bills plan's section F) comes back
+ * the other way, on the bank's line of money in: a check the vendor's bank
+ * refused, a transfer that bounced. It never waits anywhere, so one
+ * transaction voids it on the line's date, and its bills are owed again
+ * (BillVoids, with every refusal a payment's void has), and matches the line to
+ * the void. A check that was stopped and never reached the bank has no line
+ * there: it is voided, and that is all.
+ *
  * THE PASS. Two rules would refuse this void: the payment is matched or
  * reconciled at the bank (EntriesAtTheBank, whose rule the posting asks too),
  * and it is in a deposit that stands (PaymentsInDeposits). Both ask here
  * whether this very payment is being returned right now, as the ledger asks a
  * document's service whether it is voiding an entry. The answer is yes only
- * while this class is inside its call of the void, or asks DocumentVoids why it
- * would refuse one, and nothing outside this class can set it. No other rule is
- * passed.
+ * while this class is inside its call of the void, or asks DocumentVoids or
+ * BillVoids why it would refuse one, and nothing outside this class can set
+ * it. No other rule is passed.
  *
  * THE LOCKS are the void's own, in its order: the customer, the invoices the
  * payment paid, the payment's row, the ledger. The payment comes before the
  * ledger because a return names it by a foreign key. Everything read after
  * that is read with shared locks, since the void may have read something
  * plainly before it waited; a deposit's own row is never asked for, which its
- * void may hold while it waits for the ledger. Its entry says the same.
+ * void may hold while it waits for the ledger. Its entry says the same. Of a
+ * payment of bills: the vendor, the payment's row, the ledger.
  *
  * ASKED FIRST. record() asks what its question asks, preview()'s checks, before
  * the transaction, writing nothing and locking nothing, so that a refusal uses
@@ -80,6 +91,9 @@ final class ReturnedPayments
     /** The kind's word in the request key (T12). */
     public const KIND = 'returned_payment';
 
+    /** The same of a payment of bills. */
+    public const KIND_OF_BILLS = 'returned_bill_payment';
+
     /** The reason its void keeps. */
     public const REASON = 'The bank returned this payment.';
 
@@ -87,22 +101,23 @@ final class ReturnedPayments
     public const EVENT = 'returned';
 
     /**
-     * The payments being voided here at this moment: payment id => its entry's id.
+     * The payments being voided here at this moment: "customer_payment 5" => its entry's id. The two kinds have ids of their own, so each is known by both.
      *
-     * @var array<int, int>
+     * @var array<string, int>
      */
     private static array $returning = [];
 
     public function __construct(
         private readonly DocumentVoids $voids,
+        private readonly BillVoids $billVoids,
         private readonly BankMatches $matches,
         private readonly Posting $posting,
     ) {}
 
-    /** Whether the void of this payment is being written here right now (see the class, "The pass"). */
+    /** Whether the void of this customer's payment is being written here right now (see the class, "The pass"). */
     public static function isReturning(int $paymentId): bool
     {
-        return isset(self::$returning[$paymentId]);
+        return isset(self::$returning[DocumentVoids::CUSTOMER_PAYMENT." {$paymentId}"]);
     }
 
     /** The same, asked by the entry the void reverses. */
@@ -114,17 +129,18 @@ final class ReturnedPayments
     /**
      * Record that the bank's line is a payment it returned, or return the match
      * this form already made. The match names the return, or the void when the
-     * payment had gone straight into the bank.
+     * payment had gone straight into the bank or was one of bills.
      *
+     * @param  CustomerPayment|BillPayment|int  $payment  an id is a customer's payment's
      * @param  int  $attempt  the line's attempt when the form was shown (BankMatchReading::attempts())
      *
      * @throws Refused nothing was written
      */
-    public function record(BankLine|int $line, CustomerPayment|int $payment, int $attempt): BankMatch
+    public function record(BankLine|int $line, CustomerPayment|BillPayment|int $payment, int $attempt): BankMatch
     {
         $line = $line instanceof BankLine ? $line : BankLine::query()->findOrFail($line);
-        $payment = $payment instanceof CustomerPayment ? $payment : CustomerPayment::query()->findOrFail($payment);
-        $key = BankRecordings::requestKey($line->id, self::KIND, $attempt);
+        $payment = is_int($payment) ? CustomerPayment::query()->findOrFail($payment) : $payment;
+        $key = self::requestKey($line, $payment, $attempt);
         self::judge($line, $payment);
 
         if (DB::transactionLevel() === 0 && $this->matches->byRequestKey($key) === null) {
@@ -148,7 +164,7 @@ final class ReturnedPayments
                     throw new Refused([self::returnedAlready($payment, $void)]);
                 }
 
-                $made = $this->cameStraightIn($line, $payment, true) ? ['void', $void->id, $void->reversal_entry_id] : $this->writeReturn($line, $payment, $key);
+                $made = $payment instanceof BillPayment || $this->cameStraightIn($line, $payment, true) ? ['void', $void->id, $void->reversal_entry_id] : $this->writeReturn($line, $payment, $key);
                 $money = LedgerLine::query()->where('entry_id', $made[2])->where('account_id', $line->account_id)->orderBy('line_no')->firstOrFail();
 
                 return $this->matches->ofWhatWasMade($line, $attempt, $money, $key, ['made' => 'returned', 'document_type' => $made[0], 'document_id' => $made[1]]);
@@ -163,11 +179,11 @@ final class ReturnedPayments
      * What record() would do with this form now, writing nothing and locking
      * nothing: every refusal, and, when there is none, the lines it would post,
      * those of the void and those of the return (none when the payment went
-     * straight into the bank). For the question asked before it.
+     * straight into the bank or was one of bills). For the question asked before it.
      *
      * @return array{refusals: list<Refusal>, void: list<LineInput>, return: list<LineInput>}|null null when this form was recorded already
      */
-    public function preview(BankLine $line, CustomerPayment $payment, int $attempt): ?array
+    public function preview(BankLine $line, CustomerPayment|BillPayment $payment, int $attempt): ?array
     {
         try {
             self::judge($line, $payment);
@@ -175,7 +191,7 @@ final class ReturnedPayments
             return ['refusals' => $refused->refusals(), 'void' => [], 'return' => []];
         }
 
-        return $this->matches->byRequestKey(BankRecordings::requestKey($line->id, self::KIND, $attempt)) !== null ? null : $this->asked($line, $payment, $attempt);
+        return $this->matches->byRequestKey(self::requestKey($line, $payment, $attempt)) !== null ? null : $this->asked($line, $payment, $attempt);
     }
 
     /**
@@ -183,19 +199,21 @@ final class ReturnedPayments
      *
      * @return array{refusals: list<Refusal>, void: list<LineInput>, return: list<LineInput>}
      */
-    private function asked(BankLine $line, CustomerPayment $payment, int $attempt): array
+    private function asked(BankLine $line, CustomerPayment|BillPayment $payment, int $attempt): array
     {
         $date = Dates::plain($line->line_date);
-        $void = DocumentVoid::query()->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->where('document_id', $payment->id)->first();
+        $void = DocumentVoid::query()->where('document_type', self::typeOf($payment))->where('document_id', $payment->id)->first();
         $return = [];
 
         if ($void !== null) {
             // record() reads a void of the same date and reason as its own, and then finds that it is not.
             $refusals = Dates::plain((string) $void->void_date) === $date && $void->reason === self::REASON
                 ? [self::returnedAlready($payment, $void)]
-                : $this->voids->refusals(DocumentVoids::CUSTOMER_PAYMENT, $payment->id, $date);
+                : $this->voidRefusals($payment, $date);
+        } elseif ($payment instanceof BillPayment) {
+            $refusals = self::passing($payment, fn (): array => $this->voidRefusals($payment, $date));
         } else {
-            $refusals = self::passing($payment, fn (): array => $this->voids->refusals(DocumentVoids::CUSTOMER_PAYMENT, $payment->id, $date));
+            $refusals = self::passing($payment, fn (): array => $this->voidRefusals($payment, $date));
 
             try {
                 if (! $this->cameStraightIn($line, $payment, false)) {
@@ -215,9 +233,32 @@ final class ReturnedPayments
         return $refusals === [] ? ['refusals' => [], 'void' => Reversal::lines((int) $payment->entry_id), 'return' => $return] : ['refusals' => $refusals, 'void' => [], 'return' => []];
     }
 
-    private static function returnedAlready(CustomerPayment $payment, DocumentVoid $void): Refusal
+    private static function requestKey(BankLine $line, CustomerPayment|BillPayment $payment, int $attempt): string
     {
-        return Refusal::of(Reasons::ALREADY_VOID, sprintf('Payment %d was voided already, on %s. If this line of the bank\'s is its return, match the line to that.', $payment->id, Dates::words(Dates::plain((string) $void->void_date))));
+        return BankRecordings::requestKey($line->id, $payment instanceof BillPayment ? self::KIND_OF_BILLS : self::KIND, $attempt);
+    }
+
+    /** What a void calls the payment. */
+    private static function typeOf(CustomerPayment|BillPayment $payment): string
+    {
+        return $payment instanceof BillPayment ? BillPayment::DOCUMENT_TYPE : DocumentVoids::CUSTOMER_PAYMENT;
+    }
+
+    /** "Payment 15", "Bill payment 4" */
+    private static function nameOf(CustomerPayment|BillPayment $payment): string
+    {
+        return $payment instanceof BillPayment ? $payment->label() : "Payment {$payment->id}";
+    }
+
+    /** @return list<Refusal> why its void on this date would be refused */
+    private function voidRefusals(CustomerPayment|BillPayment $payment, string $date): array
+    {
+        return $payment instanceof BillPayment ? $this->billVoids->refusalsOn($payment, $date, self::REASON) : $this->voids->refusals(DocumentVoids::CUSTOMER_PAYMENT, $payment->id, $date);
+    }
+
+    private static function returnedAlready(CustomerPayment|BillPayment $payment, DocumentVoid $void): Refusal
+    {
+        return Refusal::of(Reasons::ALREADY_VOID, sprintf('%s was voided already, on %s. If this line of the bank\'s is its return, match the line to that.', self::nameOf($payment), Dates::words(Dates::plain((string) $void->void_date))));
     }
 
     /**
@@ -225,23 +266,40 @@ final class ReturnedPayments
      *
      * @throws Refused
      */
-    private static function judge(BankLine $line, CustomerPayment $payment): void
+    private static function judge(BankLine $line, CustomerPayment|BillPayment $payment): void
     {
         $bank = sprintf('The bank\'s line of %s', Dates::words(Dates::plain($line->line_date)));
+        $ofBills = $payment instanceof BillPayment;
 
-        if ($line->amount_minor >= 0) {
-            throw Refused::because(Reasons::RECORDED_WRONG_WAY, "{$bank} is money in. A payment is returned by a line of money out.");
+        if ($ofBills ? $line->amount_minor <= 0 : $line->amount_minor >= 0) {
+            throw Refused::because(Reasons::RECORDED_WRONG_WAY, $ofBills ? "{$bank} is money out. A payment of bills is returned by a line of money in." : "{$bank} is money in. A payment is returned by a line of money out.");
         }
 
-        if ($payment->amount_minor !== -$line->amount_minor) {
-            throw Refused::because(Reasons::RETURN_AMOUNT_DIFFERS, "{$bank} is for {$line->amount()->formatUnsigned()}, and payment {$payment->id} is of {$payment->amount()->format()}. Choose the payment of that amount.");
+        if ($payment->amount_minor !== abs($line->amount_minor)) {
+            throw Refused::because(Reasons::RETURN_AMOUNT_DIFFERS, "{$bank} is for {$line->amount()->formatUnsigned()}, and ".lcfirst(self::nameOf($payment))." is of {$payment->amount()->format()}. Choose the payment of that amount.");
+        }
+
+        if ($ofBills && $payment->account_id !== $line->account_id) {
+            $names = self::namesOf($payment->account_id, $line->account_id);
+
+            throw Refused::because(Reasons::RETURN_OF_ANOTHER_ACCOUNT, "{$payment->label()} was paid from {$names[$payment->account_id]}, and the bank's line is on {$names[$line->account_id]}. A payment of bills is returned into the account it was paid from.");
         }
     }
 
-    /** The payment's void, past the two rules. */
-    private function void(BankLine $line, CustomerPayment $payment, string $key): DocumentVoid
+    /** @return array<int, string> "1010 Checking", by account id */
+    private static function namesOf(int $one, int $other): array
     {
-        return self::passing($payment, fn (): DocumentVoid => $this->voids->voidPayment($payment, Dates::plain($line->line_date), self::REASON, $key));
+        return LedgerAccount::query()->whereIn('id', [$one, $other])->get()->keyBy('id')->map(static fn (LedgerAccount $account): string => "{$account->code} {$account->name}")->all();
+    }
+
+    /** The payment's void, past the two rules. */
+    private function void(BankLine $line, CustomerPayment|BillPayment $payment, string $key): DocumentVoid
+    {
+        $date = Dates::plain($line->line_date);
+
+        return self::passing($payment, fn (): DocumentVoid => $payment instanceof BillPayment
+            ? $this->billVoids->voidPayment($payment, $date, self::REASON, $key)
+            : $this->voids->voidPayment($payment, $date, self::REASON, $key));
     }
 
     /**
@@ -252,14 +310,15 @@ final class ReturnedPayments
      * @param  Closure(): T  $void
      * @return T
      */
-    private static function passing(CustomerPayment $payment, Closure $void): mixed
+    private static function passing(CustomerPayment|BillPayment $payment, Closure $void): mixed
     {
-        self::$returning[$payment->id] = (int) $payment->entry_id;
+        $name = self::typeOf($payment)." {$payment->id}";
+        self::$returning[$name] = (int) $payment->entry_id;
 
         try {
             return $void();
         } finally {
-            unset(self::$returning[$payment->id]);
+            unset(self::$returning[$name]);
         }
     }
 
@@ -287,7 +346,7 @@ final class ReturnedPayments
         $into = $first === null ? $payment->account_id : $first->account_id;
 
         if ($into !== $line->account_id) {
-            $names = LedgerAccount::query()->whereIn('id', [$into, $line->account_id])->get()->keyBy('id')->map(static fn (LedgerAccount $account): string => "{$account->code} {$account->name}");
+            $names = self::namesOf($into, $line->account_id);
 
             throw Refused::because(Reasons::RETURN_OF_ANOTHER_ACCOUNT, "Payment {$payment->id} went into {$names[$into]}, and the bank's line is on {$names[$line->account_id]}. A payment is returned out of the account it went into.");
         }

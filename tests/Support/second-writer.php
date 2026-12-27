@@ -38,11 +38,13 @@ use App\Banking\ImportTicks;
 use App\Banking\Reconciliations;
 use App\Banking\RecordAs;
 use App\Banking\ReturnedPayments;
+use App\Bills\BillPaymentRuns;
 use App\Bills\BillPayments;
 use App\Bills\Bills;
 use App\Bills\BillVoids;
 use App\Bills\CarriedIn;
 use App\Bills\CreditUses;
+use App\Bills\RunPayment;
 use App\Bills\VendorCreditRefunds;
 use App\Bills\VendorCredits;
 use App\Expenses\ExpenseVoids;
@@ -228,6 +230,7 @@ try {
         'carry_in_bill' => $bill(app(CarriedIn::class)->bill($order['fields'], (string) $order['key'])),
         'void_bill' => $void(app(BillVoids::class)->voidBill((int) $order['bill'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'record_bill_payment' => $settles(app(BillPayments::class)->record($order['fields'], (string) $order['key'])),
+        'pay_run' => array_map(static fn (RunPayment $of): array => ['id' => $of->payment?->id, 'created' => $of->payment?->wasRecentlyCreated, 'refused' => $of->refused?->reasons()], app(BillPaymentRuns::class)->record($order['fields'], (string) $order['key'])),
         'record_vendor_credit' => $settles(app(VendorCredits::class)->record($order['fields'], (string) $order['key'])),
         'use_vendor_credit' => $settles(app(CreditUses::class)->record($order['fields'], (string) $order['key'])[0]),
         'take_off_bill' => $settles(app(CreditUses::class)->takeOff((int) $order['application'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
@@ -245,6 +248,7 @@ try {
         'make_rule' => ['id' => app(BankRules::class)->make($order['fields'])->id],
         'record_lines' => array_map(static fn (ConfirmedMatch $of): array => ['id' => $of->match?->id, 'created' => $of->match?->wasRecentlyCreated, 'refused' => $of->refused?->reasons()], app(BankRecordings::class)->recordEach($order['forms'])),
         'return_payment' => $bank(app(ReturnedPayments::class)->record((int) $order['line'], (int) $order['document'], (int) $order['attempt'])),
+        'return_bill_payment' => $bank(app(ReturnedPayments::class)->record((int) $order['line'], BillPayment::query()->findOrFail((int) $order['document']), (int) $order['attempt'])),
         'finish_statement' => $bank(app(Reconciliations::class)->finish($order['fields'], (string) $order['key'])),
         'undo_statement' => $bank(app(Reconciliations::class)->undo((int) $order['statement'], $order['reason'] ?? null)),
         'deposit' => $deposit(app(Deposits::class)->record($order['fields'], (string) $order['key'])),

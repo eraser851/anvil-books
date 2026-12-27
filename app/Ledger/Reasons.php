@@ -803,6 +803,14 @@ final class Reasons
     /** A vendor that is owed something, or holds a credit, is not retired. (The fixture's name.) */
     public const VENDOR_HAS_BALANCE = 'vendor_has_balance';
 
+    // The payment run (the bills plan's order step 6).
+
+    /** A payment run with no bill ticked. */
+    public const RUN_NEEDS_A_BILL = 'run_needs_a_bill';
+
+    /** A bill of a payment run is owed more than the run would pay: more than its question page showed. */
+    public const RUN_PAYS_IN_FULL = 'run_pays_in_full';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -1056,6 +1064,8 @@ final class Reasons
         self::APPLICATION_ALREADY_RELEASED => 'It was taken off already.',
         self::RELEASE_BEFORE_APPLICATION => 'It is taken off on or after the day it was applied.',
         self::VENDOR_HAS_BALANCE => 'The vendor wasn\'t retired: it is owed something or holds a credit. Settle its bills and its credit, then retire it.',
+        self::RUN_NEEDS_A_BILL => 'Tick the bills to pay.',
+        self::RUN_PAYS_IN_FULL => 'A payment run pays each bill in full.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

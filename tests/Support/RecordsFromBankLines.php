@@ -20,8 +20,8 @@ use App\Models\LedgerLine;
 use App\Models\Transfer;
 
 /**
- * Short ways to record each of the seven kinds from a bank line
- * (App\Banking\BankRecordings), on the small books of MakesDeposits, with what
+ * Short ways to record each of the seven kinds that have a page from a bank line
+ * (App\Banking\BankRecordings; the two of bills are BillsAtTheBankTest's), on the small books of MakesDeposits, with what
  * each needs to be there first; and to void what was recorded.
  */
 trait RecordsFromBankLines
