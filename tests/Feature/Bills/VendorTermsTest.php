@@ -64,6 +64,19 @@ class VendorTermsTest extends TestCase
         $this->assertSame(365, $this->vendors()->setTerms($vendor, 365)->vendor_terms_days);
     }
 
+    public function test_the_terms_are_looked_at_without_a_vendor_and_a_bill_starts_only_with_an_account_it_takes(): void
+    {
+        foreach ([[null, []], [0, []], [365, []], [-1, [Reasons::TERMS_INVALID]], [366, [Reasons::TERMS_INVALID]]] as [$days, $reasons]) {
+            $this->assertSame($reasons, array_column(Vendors::termsRefusals($days), 'reason'));
+        }
+
+        // An expense's line may be on payables, a bill's may not.
+        foreach ([[null, null, null], ['5010', '5010', '5010'], ['2100', '2100', null]] as [$default, $expense, $bill]) {
+            $vendor = $this->vendors()->setDefaultAccount($this->vendor(), $default === null ? null : $this->accountId($default));
+            $this->assertSame([$expense, $bill], [$this->vendors()->startingAccount($vendor)?->code, $this->vendors()->startingBillAccount($vendor)?->code]);
+        }
+    }
+
     public function test_a_bill_is_due_its_terms_after_its_date_and_on_its_date_without_any(): void
     {
         $vendor = $this->vendor();

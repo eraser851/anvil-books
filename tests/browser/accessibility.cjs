@@ -55,8 +55,9 @@
 // that (helper.php replay-expenses), its clock held on July 31, 2027, for the pages of
 // Expenses ("expenses, fixture: ..."); and a fourth has the bank fixture on that, in stages
 // (helper.php replay-bank), its clock held on September 1, 2027, for the pages of Bank
-// ("bank, fixture: ..."). All refuse any data folder but the one made for
-// this run.
+// ("bank, fixture: ..."); and a fifth has the bills fixture on that (helper.php replay-bills),
+// its clock held on November 22, 2027, for the pages of bills ("bills, fixture: ..."). All
+// refuse any data folder but the one made for this run.
 
 'use strict';
 
@@ -544,6 +545,10 @@ async function worker(w, sync, app) {
   await each(w, 'sales empty: invoices, no start date', cells, at('/sales'));
   await each(w, 'expenses empty: expenses', cells, at('/expenses'));
   await each(w, 'expenses empty: new expense', cells, at('/expenses/new'));
+  await each(w, 'expenses empty: bills, no start date', cells, at('/expenses/bills'));
+  await each(w, 'expenses empty: new bill, no start date', cells, at('/expenses/bills/new'));
+  await each(w, 'expenses empty: settings, bills', cells, at('/settings/bills'));
+  await each(w, 'expenses empty: carried-in bills, no start date', cells, at('/settings/bills/carried-in'));
   await each(w, 'sales empty: settings, invoicing', cells, at('/settings/invoicing'));
   await each(w, 'sales empty: carried-in items, no start date', cells, at('/settings/invoicing/carried-in'));
   await sync();
@@ -849,6 +854,53 @@ async function expensesWorker(w, ids) {
   await each(w, name('year totals, a year with nothing'), cells, at('/expenses/totals?year=2026'));
   await each(w, name('year totals, a year that cannot be read'), cells, at('/expenses/totals?year=soon'));
   await each(w, name('home'), cells, at('/'));
+}
+
+/**
+ * Bills on the bills fixture (tests/Support/LarkspurBills): a fifth throwaway app, replayed by
+ * tests/browser/helper.php replay-bills, its servers holding the clock on November 22, 2027,
+ * the fixture's last day, with the books closed through October. The list and its filters, New
+ * bill (empty, refused, with a number the vendor used, in closed books, at its question and as
+ * a copy), a bill in each state it can be in there, its void, its settings, the carried-in
+ * bills, and the terms on a vendor's form. Nothing here is saved, as above.
+ */
+const BILLS_TODAY = '2027-11-22';
+const BILLS_PREFIX = 'bills, fixture: ';
+
+async function billsWorker(w, ids) {
+  const cells = CELLS.filter((_, i) => i % WORKERS === w.index);
+  const at = (p) => async (pg) => go(pg, p);
+  const name = (s) => BILLS_PREFIX + s;
+  const account = (code) => String(ids.accounts[code]);
+  const keyline = String(ids.contacts['Keyline Parts Supply']);
+  const bill = (button, fields) => async (pg) => {
+    await go(pg, `/expenses/bills/new?vendor=${keyline}`);
+    return submit(pg, button, { number: 'K-30900', amount: '96.25', date: '2027-11-20', 'lines[1][account]': account('5010'), 'lines[1][amount]': '96.25', 'lines[1][memo]': 'Key bushings', ...fields });
+  };
+  const voids = (id, button, fields) => async (pg) => { await go(pg, `/expenses/bills/${id}/void`); return submit(pg, button, fields); };
+
+  await signIn(w.page, OWNER);
+  await each(w, name('the list'), cells, at('/expenses/bills'));
+  await each(w, name('the list, voids shown'), cells, at('/expenses/bills?void=1'));
+  await each(w, name('the list, nothing found'), cells, at('/expenses/bills?status=overdue'));
+  await each(w, name('the list, a date that cannot be read'), cells, at('/expenses/bills?from=soon'));
+  await each(w, name('new bill'), cells, at('/expenses/bills/new'));
+  await each(w, name('new bill, a tool on a second line'), cells, async (pg) => { await bill('Add a line', { amount: '312.40', 'lines[1][amount]': '187.40' })(pg); return submit(pg, 'Update totals', { 'lines[2][account]': account('1500'), 'lines[2][amount]': '125.00', 'lines[2][memo]': 'String-winding tool' }); });
+  await each(w, name('new bill, everything wrong'), cells, bill('Record the bill', { vendor: '', date: '2027-10-30', due: '2027-10-01', amount: '1.2.3', 'lines[1][account]': '', 'lines[1][amount]': '0.00' }));
+  await each(w, name('new bill, a number the vendor used'), cells, bill('Record the bill', { number: 'K-30418' }));
+  await each(w, name('new bill, the question'), cells, bill('Record the bill', {}));
+  await each(w, name('new bill, a copy'), cells, at('/expenses/bills/new?copy=6'));
+  await each(w, name('a bill, open'), cells, at('/expenses/bills/9'));
+  await each(w, name('a bill, paid by a credit and a payment'), cells, at('/expenses/bills/3'));
+  await each(w, name('a bill, void'), cells, at('/expenses/bills/6'));
+  await each(w, name('a bill, carried in'), cells, at('/expenses/bills/1'));
+  await each(w, name('void a bill'), cells, at('/expenses/bills/9/void?copy=1'));
+  await each(w, name('void a bill, refused'), cells, voids(9, 'Void Bill 9', { date: '2027-10-31' }));
+  await each(w, name('void a bill, the question'), cells, voids(9, 'Void and copy', { reason: 'Wrong vendor' }));
+  await each(w, name('settings, bills'), cells, at('/settings/bills'));
+  await each(w, name('carried-in bills'), cells, at('/settings/bills/carried-in'));
+  await each(w, name('carried-in bills, refused'), cells, async (pg) => { await go(pg, '/settings/bills/carried-in'); return submit(pg, 'Add the bill', { date: '2027-10-02', amount: 'x' }); });
+  await each(w, name('a vendor\'s payment terms'), cells, at(`/contacts/${keyline}`));
 }
 
 /**
@@ -1173,12 +1225,14 @@ function summarise(meta) {
   const startedAt = new Date();
   const wantsInvoicing = !PAGES || PAGES.some((p) => p.startsWith(INVOICING_PREFIX) || INVOICING_PREFIX.startsWith(p));
   const wantsExpenses = !PAGES || PAGES.some((p) => p.startsWith(EXPENSES_PREFIX) || EXPENSES_PREFIX.startsWith(p));
+  const wantsBills = !PAGES || PAGES.some((p) => p.startsWith(BILLS_PREFIX) || BILLS_PREFIX.startsWith(p));
   const wantsBank = !PAGES || PAGES.some((p) => p.startsWith(BANK_PREFIX) || BANK_PREFIX.startsWith(p));
   let app = null;
   let browser;
   let invoicingApp = null;
   let expensesApp = null;
   let bankApp = null;
+  let billsApp = null;
   let exitCode = 1;
   try {
     // Every install's servers start here, before the browser opens, so each port is taken while
@@ -1189,6 +1243,7 @@ function summarise(meta) {
     if (wantsInvoicing) invoicingApp = await App.start({ count: WORKERS, port: PORT + WORKERS, today: INVOICING_TODAY });
     if (wantsExpenses) expensesApp = await App.start({ count: WORKERS, port: PORT + 2 * WORKERS, today: EXPENSES_TODAY });
     if (wantsBank) bankApp = await App.start({ count: WORKERS, port: PORT + 3 * WORKERS, today: BANK_TODAY });
+    if (wantsBills) billsApp = await App.start({ count: WORKERS, port: PORT + 4 * WORKERS, today: BILLS_TODAY });
     const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
     browser = await chromium.launch(process.env.ANVIL_CHROME ? { executablePath: process.env.ANVIL_CHROME } : { channel: 'chrome' });
     const workers = [];
@@ -1222,6 +1277,15 @@ function summarise(meta) {
       const bankSync = barrier(WORKERS);
       await Promise.all(bankWorkers.map((w) => bankWorker(w, bankApp, bankSync)));
     }
+
+    // Bills on the bills fixture, in a fifth, on the ports after the fourth's.
+    if (billsApp) {
+      const ids = JSON.parse(App.helper(billsApp.env, ['replay-bills'], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
+      const billsCookie = App.helper(billsApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
+      const billsWorkers = [];
+      for (let index = 0; index < WORKERS; index++) billsWorkers.push(await makeWorker(browser, index, billsApp.servers[index].base, billsCookie));
+      await Promise.all(billsWorkers.map((w) => billsWorker(w, ids)));
+    }
     const finishedAt = new Date();
     const pageStates = new Set(findings.map((f) => f.page)).size;
     const run = (cmd) => { try { return require('node:child_process').execFileSync('git', cmd, { cwd: App.REPO }).toString().trim(); } catch { return ''; } };
@@ -1249,7 +1313,8 @@ function summarise(meta) {
     if (invoicingApp) await App.stop({ ...invoicingApp, keep: KEEP });
     if (expensesApp) await App.stop({ ...expensesApp, keep: KEEP });
     if (bankApp) await App.stop({ ...bankApp, keep: KEEP });
-    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp, bankApp].filter(Boolean).map((a) => a.data).join(', ')}`);
+    if (billsApp) await App.stop({ ...billsApp, keep: KEEP });
+    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp, bankApp, billsApp].filter(Boolean).map((a) => a.data).join(', ')}`);
   }
   process.exit(exitCode);
 })().catch((error) => { console.error(error); process.exit(2); });

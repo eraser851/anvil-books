@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Expenses;
 
 use Anvil\Core\Clock;
+use App\Bills\PayablesSettings;
 use App\Expenses\DocumentReading;
 use App\Expenses\ExpenseFilter;
 use App\Expenses\ExpenseList;
@@ -51,6 +52,7 @@ class ExpensesController extends MoneyOutController
     public function __construct(
         private readonly Expenses $expenses,
         private readonly Vendors $vendors,
+        private readonly PayablesSettings $payables,
         Lock $lock,
     ) {
         parent::__construct($lock);
@@ -60,7 +62,7 @@ class ExpensesController extends MoneyOutController
     public function index(Request $request, ExpenseList $list, LaterVoids $laterVoids): Response
     {
         if (! ExpenseRows::exist()) {
-            return response()->view('expenses.empty', ['payables' => LedgerAccount::query()->where('role', 'payables')->first()]);
+            return response()->view('expenses.empty', ['payables' => LedgerAccount::query()->where('role', 'payables')->first(), 'billsStart' => $this->payables->startDate()]);
         }
 
         $today = Clock::date();
@@ -81,6 +83,7 @@ class ExpensesController extends MoneyOutController
 
         return response()->view('expenses.index', [
             'report' => $report,
+            'billsStart' => $this->payables->startDate(),
             'laterVoids' => $filter === null || ! $filter->showVoids ? null : $laterVoids->for($filter),
             'today' => $today,
             'problems' => $problems,
@@ -139,6 +142,7 @@ class ExpensesController extends MoneyOutController
 
         return response()->view('expenses.form', [
             'words' => FormWords::for(Expense::KIND_EXPENSE),
+            'billsStart' => $this->payables->startDate(),
             'form' => $form,
             'placed' => $form->placed(),
             'problems' => $problems,

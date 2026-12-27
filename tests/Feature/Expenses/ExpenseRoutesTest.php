@@ -19,7 +19,8 @@ use Tests\TestCase;
 /**
  * Every expense route, asked with every method: nothing recorded is changed, a
  * GET writes nothing, an empty form writes nothing, and nobody but the owner
- * gets in. A route added to Expenses is in the sweep by its name.
+ * gets in. A route added to Expenses is in the sweep by its name; the receipts of
+ * bills are in the bills' own (Tests\Feature\Bills\BillRoutesTest).
  */
 class ExpenseRoutesTest extends TestCase
 {
@@ -63,7 +64,7 @@ class ExpenseRoutesTest extends TestCase
     /** @return list<RouteDefinition> */
     private static function expenseRoutes(): array
     {
-        return array_values(array_filter(Route::getRoutes()->getRoutes(), static fn (RouteDefinition $route): bool => str_starts_with($route->getActionName(), 'App\\Http\\Controllers\\Expenses\\')));
+        return array_values(array_filter(Route::getRoutes()->getRoutes(), static fn (RouteDefinition $route): bool => str_starts_with($route->getActionName(), 'App\\Http\\Controllers\\Expenses\\') && ! str_starts_with((string) $route->getName(), 'expenses.bills.')));
     }
 
     /** A route's address with a document, an account, a vendor and a receipt that are there: a transfer's receipt is the second. */

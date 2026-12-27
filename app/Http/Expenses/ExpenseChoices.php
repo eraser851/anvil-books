@@ -9,10 +9,12 @@ use App\Http\Books\Choices;
 use App\Http\Sales\Settling;
 use App\Ledger\Chart;
 use App\Ledger\Dates;
+use App\Ledger\Refusal;
 use App\Models\Contact;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
 use App\Models\LedgerAccount;
+use App\Models\VendorBill;
 use Illuminate\Support\Collection;
 
 /**
@@ -44,16 +46,21 @@ final class ExpenseChoices
         return LedgerAccount::query()->orderBy('code')->get()->keyBy('id');
     }
 
-    /** @return list<array{0: int, 1: string}> the vendors in use, and the contact the form names */
-    public static function vendors(string $named = ''): array
+    /**
+     * The vendors in use, and the contact the form names.
+     *
+     * @param  list<int>  $also  more contacts to offer, in use or not
+     * @return list<array{0: int, 1: string}>
+     */
+    public static function vendors(string $named = '', array $also = []): array
     {
-        return self::contacts(static fn ($query) => $query->where(static fn ($inUse) => $inUse->where('is_vendor', true)->whereNull('retired_at'))->orWhere('id', ctype_digit($named) ? (int) $named : 0));
+        return self::contacts(static fn ($query) => $query->where(static fn ($inUse) => $inUse->where('is_vendor', true)->whereNull('retired_at'))->orWhereIn('id', [ctype_digit($named) ? (int) $named : 0, ...$also]));
     }
 
-    /** @return list<array{0: int, 1: string}> every vendor, and every contact a document names */
+    /** @return list<array{0: int, 1: string}> every vendor, and every contact an expense or a bill names */
     public static function everyVendor(): array
     {
-        return self::contacts(static fn ($query) => $query->where('is_vendor', true)->orWhereIn('id', Expense::query()->whereNotNull('contact_id')->select('contact_id')));
+        return self::contacts(static fn ($query) => $query->where('is_vendor', true)->orWhereIn('id', Expense::query()->whereNotNull('contact_id')->select('contact_id'))->orWhereIn('id', VendorBill::query()->select('contact_id')));
     }
 
     /**
@@ -100,11 +107,14 @@ final class ExpenseChoices
      * The accounts a line may name.
      *
      * @param  Collection<int, LedgerAccount>  $chart
+     * @param  (\Closure(LedgerAccount): list<Refusal>)|null  $refusals  why a line may not name one: an expense's (ExpenseAccounts), or a bill's (App\Bills\BillAccounts)
      * @return list<array{label: string, options: list<array{0: int, 1: string}>}>
      */
-    public static function lineAccounts(Collection $chart): array
+    public static function lineAccounts(Collection $chart, ?\Closure $refusals = null): array
     {
-        return self::grouped($chart->filter(static fn (LedgerAccount $account): bool => ExpenseAccounts::refusals($account) === []), self::PICKER, self::kindOfAccount(...));
+        $refusals ??= ExpenseAccounts::refusals(...);
+
+        return self::grouped($chart->filter(static fn (LedgerAccount $account): bool => $refusals($account) === []), self::PICKER, self::kindOfAccount(...));
     }
 
     /**

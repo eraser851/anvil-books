@@ -220,7 +220,7 @@ class ExpensePagesTest extends TestCase
         $rail = array_map(static fn (\DOMNode $link): string => trim($link->textContent), iterator_to_array($xpath->query('//nav[@aria-label="Main"]//a | //nav[contains(@class, "nav")][1]//a')));
         $this->assertSame(['Sales', 'Expenses', 'Bank'], array_slice(array_values(array_unique($rail)), (int) array_search('Sales', array_values(array_unique($rail)), true), 3));
         $tabs = array_map(static fn (\DOMNode $tab): string => trim($tab->textContent), iterator_to_array($xpath->query('//nav[@aria-label="Expenses"]//a')));
-        $built = array_keys(array_filter(['Expenses' => 'expenses', 'Vendors' => 'expenses.vendors', 'Transfers' => 'expenses.transfers', 'Year totals' => 'expenses.totals'], static fn (string $route): bool => Route::has($route)));
+        $built = array_keys(array_filter(['Expenses' => 'expenses', 'Bills' => 'expenses.bills', 'Vendors' => 'expenses.vendors', 'Transfers' => 'expenses.transfers', 'Year totals' => 'expenses.totals'], static fn (string $route): bool => Route::has($route)));
         $this->assertSame($built, $tabs);
     }
 

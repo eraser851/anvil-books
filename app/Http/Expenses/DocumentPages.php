@@ -9,12 +9,14 @@ use App\Expenses\DocumentReading;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\StoredReceipts;
 use App\Http\Banking\AtTheBank;
+use App\Http\Bills\BillPages;
 use App\Http\Books\Problems;
 use App\Http\Sales\Settling;
 use App\Invoicing\RequestKeys;
 use App\Models\Expense;
 use App\Models\Receipt;
 use App\Models\Transfer;
+use App\Models\VendorBill;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
@@ -38,9 +40,13 @@ final class DocumentPages
     ) {}
 
     /** @param Problems|null $problems why a receipt wasn't added */
-    public function of(Expense|Transfer $document, ?Problems $problems = null): Response
+    public function of(Expense|Transfer|VendorBill $document, ?Problems $problems = null): Response
     {
-        return $document instanceof Transfer ? $this->transfer($document, $problems) : $this->expense($document, $problems);
+        return match (true) {
+            $document instanceof Transfer => $this->transfer($document, $problems),
+            $document instanceof VendorBill => app(BillPages::class)->bill($document, $problems),
+            default => $this->expense($document, $problems),
+        };
     }
 
     public function expense(Expense $expense, ?Problems $problems = null): Response
@@ -62,9 +68,13 @@ final class DocumentPages
     }
 
     /** The address of a document's own page. */
-    public static function address(Expense|Transfer $document): string
+    public static function address(Expense|Transfer|VendorBill $document): string
     {
-        return route($document instanceof Transfer ? 'expenses.transfers.show' : 'expenses.show', $document);
+        return route(match (true) {
+            $document instanceof Transfer => 'expenses.transfers.show',
+            $document instanceof VendorBill => 'expenses.bills.show',
+            default => 'expenses.show',
+        }, $document);
     }
 
     /** "PDF", or "JPEG, drawn again when added". */
@@ -80,25 +90,10 @@ final class DocumentPages
     private function page(string $view, array $read, array $more, ?Problems $problems): Response
     {
         $document = $read['document'];
-        $takenOff = $read['receipts_taken_off'];
-        $names = self::names([$document->recorded_by, ...array_map(static fn (Receipt $receipt): ?int => $receipt->attached_by, $read['receipts']), ...array_map(static fn (Receipt $receipt): ?int => $receipt->removal?->removed_by, $takenOff)]);
-        $on = static fn (mixed $moment): string => Clock::local($moment)->format('Y-m-d');
-        $prefix = $document instanceof Transfer ? 'expenses.transfers.' : 'expenses.';
 
         return response()->view($view, $more + [
-            'receipts' => [
-                'kept' => array_map(static fn (Receipt $receipt): array => [
-                    'receipt' => $receipt, 'kind' => self::kind($receipt), 'added' => $on($receipt->attached_at), 'by' => $names[$receipt->attached_by] ?? null,
-                    'fault' => StoredReceipts::fault($receipt->sha256) !== null,
-                    'view' => route($prefix.'receipt', [$document->id, $receipt->id]), 'remove' => route($prefix.'receipt.remove', [$document->id, $receipt->id]),
-                ], $read['receipts']),
-                'taken_off' => array_map(static fn (Receipt $receipt): array => [
-                    'name' => $receipt->name, 'on' => $on($receipt->removal->removed_at), 'by' => $names[$receipt->removal->removed_by] ?? null, 'reason' => $receipt->removal->reason,
-                ], $takenOff),
-                'add' => route($prefix.'receipts.store', $document->id),
-                'key' => RequestKeys::make(),
-            ],
-            'recordedBy' => $names[$document->recorded_by] ?? null,
+            'receipts' => self::receipts($document, $read['receipts'], $read['receipts_taken_off']),
+            'recordedBy' => self::names([$document->recorded_by])[$document->recorded_by] ?? null,
             'voidRefusals' => $read['void'] === null ? $this->voids->refusalsOn($document, Settling::startDate(Clock::date(), ExpenseWords::dated($document))) : [],
             'atTheBank' => app(AtTheBank::class)->of($document->entry_id, $read['void'] === null),
             'problems' => $problems ?? new Problems,
@@ -107,10 +102,48 @@ final class DocumentPages
     }
 
     /**
+     * What a document's receipts panel is drawn from (expenses.partials.receipts).
+     *
+     * @param  list<Receipt>  $kept
+     * @param  list<Receipt>  $takenOff
+     * @return array{kept: list<array<string, mixed>>, taken_off: list<array<string, mixed>>, add: string, key: string}
+     */
+    public static function receipts(Expense|Transfer|VendorBill $document, array $kept, array $takenOff): array
+    {
+        $names = self::names([...array_map(static fn (Receipt $receipt): ?int => $receipt->attached_by, $kept), ...array_map(static fn (Receipt $receipt): ?int => $receipt->removal?->removed_by, $takenOff)]);
+        $on = static fn (mixed $moment): string => Clock::local($moment)->format('Y-m-d');
+
+        return [
+            'kept' => array_map(static fn (Receipt $receipt): array => [
+                'receipt' => $receipt, 'kind' => self::kind($receipt), 'added' => $on($receipt->attached_at), 'by' => $names[$receipt->attached_by] ?? null,
+                'fault' => StoredReceipts::fault($receipt->sha256) !== null,
+                'view' => route(self::receiptRoute($document, 'receipt'), [$document->id, $receipt->id]), 'remove' => route(self::receiptRoute($document, 'receipt.remove'), [$document->id, $receipt->id]),
+            ], $kept),
+            'taken_off' => array_map(static fn (Receipt $receipt): array => [
+                'name' => $receipt->name, 'on' => $on($receipt->removal->removed_at), 'by' => $names[$receipt->removal->removed_by] ?? null, 'reason' => $receipt->removal->reason,
+            ], $takenOff),
+            'add' => route(self::receiptRoute($document, 'receipts.store'), $document->id),
+            'key' => RequestKeys::make(),
+        ];
+    }
+
+    /** The name of one of the receipts' routes for a kind of document: "expenses.bills.receipt.remove". */
+    public static function receiptRoute(Expense|Transfer|VendorBill $document, string $route): string
+    {
+        return match (true) {
+            $document instanceof Transfer => "expenses.transfers.{$route}",
+            $document instanceof VendorBill => "expenses.bills.{$route}",
+            default => "expenses.{$route}",
+        };
+    }
+
+    /**
+     * People's names, by id; one who is gone has none.
+     *
      * @param  list<int|null>  $ids
      * @return array<int, string>
      */
-    private static function names(array $ids): array
+    public static function names(array $ids): array
     {
         return DB::table('users')->whereIn('id', array_filter($ids))->pluck('name', 'id')->all();
     }

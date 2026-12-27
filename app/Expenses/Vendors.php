@@ -2,6 +2,7 @@
 
 namespace App\Expenses;
 
+use App\Bills\BillAccounts;
 use App\History\Action;
 use App\History\History;
 use App\Ledger\Dates;
@@ -81,11 +82,10 @@ final class Vendors
                 return $contact;
             }
 
-            $refusals = $contact->is_vendor ? [] : [Refusal::of(Reasons::NOT_A_VENDOR, "{$contact->name} is not marked a vendor. Mark it a vendor first.")];
-
-            if ($days !== null && ($days < 0 || $days > self::MAX_TERMS_DAYS)) {
-                $refusals[] = Refusal::of(Reasons::TERMS_INVALID);
-            }
+            $refusals = [
+                ...($contact->is_vendor ? [] : [Refusal::of(Reasons::NOT_A_VENDOR, "{$contact->name} is not marked a vendor. Mark it a vendor first.")]),
+                ...self::termsRefusals($days),
+            ];
 
             if ($refusals !== []) {
                 throw new Refused($refusals);
@@ -96,6 +96,12 @@ final class Vendors
 
             return $contact;
         });
+    }
+
+    /** @return list<Refusal> why a vendor's terms can't be this many days, whoever the vendor is */
+    public static function termsRefusals(?int $days): array
+    {
+        return $days !== null && ($days < 0 || $days > self::MAX_TERMS_DAYS) ? [Refusal::of(Reasons::TERMS_INVALID)] : [];
     }
 
     /** The due date a new bill of this vendor starts with: its date plus the vendor's terms, in calendar days; its own date with no terms. */
@@ -114,5 +120,13 @@ final class Vendors
         $account = $contact->default_account_id === null ? null : LedgerAccount::query()->find($contact->default_account_id);
 
         return $account !== null && ExpenseAccounts::refusals($account) === [] ? $account : null;
+    }
+
+    /** The same for a new bill's first line: none when a bill's line may not name it, as payables, which an expense's line may. */
+    public function startingBillAccount(Contact $contact): ?LedgerAccount
+    {
+        $account = $this->startingAccount($contact);
+
+        return $account !== null && BillAccounts::refusals($account) === [] ? $account : null;
     }
 }

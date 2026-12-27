@@ -49,6 +49,10 @@
  *       reconciled; one line typed after that. The first asks for an empty database, as above;
  *       the others only for the test's own data folder.
  *
+ *   php tests/browser/helper.php replay-bills
+ *       The bills fixture (tests/Support/LarkspurBills) on all of that: October and November
+ *       2027, its bills, payments, credits and voids. The same rules and the same refusals.
+ *
  *   php tests/browser/helper.php receipt-pdf
  *       A small PDF to choose as a receipt (tests/Support/MakesReceiptFiles.php), in
  *       base64. The browser test starts programs, so it holds no file's bytes itself.
@@ -64,6 +68,7 @@ use Illuminate\Foundation\Testing\Concerns\InteractsWithTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Support\MakesReceiptFiles;
+use Tests\Support\ReplaysLarkspurBills;
 use Tests\Support\ReplaysLarkspurExpenses;
 use Tests\Support\ReplaysLarkspurInvoicing;
 use Tests\Support\ReplaysTheLarkspurYear;
@@ -195,7 +200,7 @@ if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || pr
 
 $stage = $command === 'replay-bank' && in_array($argv[2] ?? '', ['none', 'imported', 'reconciled', 'typed', 'ruled', 'waiting'], true) ? $argv[2] : null;
 
-if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage !== null) {
+if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills'], true) || $stage !== null) {
     if (! isTheTestsDataFolder()) {
         fwrite(STDERR, "{$command} runs only on a data folder the browser test made for this run (tests/browser/app.cjs): the folder's .anvil-browser-test file must hold this run's ANVIL_BROWSER_TOKEN, and the database must be SQLite in that folder.\n");
         exit(2);
@@ -241,20 +246,34 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage 
             $this->travelBack();
         }
     }
-        : new class($app)
+        : ($command === 'replay-bills' ? new class($app)
         {
             use InteractsWithAuthentication;
             use InteractsWithTime;
-            use ReplaysLarkspurInvoicing;
+            use ReplaysLarkspurBills;
 
             public function __construct(public $app) {}
 
             public function run(): void
             {
-                $this->replayLarkspurInvoicing();
+                $this->replayLarkspurBills();
                 $this->travelBack();
             }
-        });
+        }
+            : new class($app)
+            {
+                use InteractsWithAuthentication;
+                use InteractsWithTime;
+                use ReplaysLarkspurInvoicing;
+
+                public function __construct(public $app) {}
+
+                public function run(): void
+                {
+                    $this->replayLarkspurInvoicing();
+                    $this->travelBack();
+                }
+            }));
     $replay->run();
 
     // Once: a password changed under a signed-in browser would sign it out.
@@ -284,5 +303,5 @@ if ($command === 'replay-invoicing' || $command === 'replay-expenses' || $stage 
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | replay-bank <stage> | receipt-pdf\n");
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | replay-bank <stage> | replay-bills | receipt-pdf\n");
 exit(2);

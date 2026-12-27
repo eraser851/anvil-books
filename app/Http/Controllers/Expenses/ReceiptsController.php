@@ -17,6 +17,7 @@ use App\Ledger\Refused;
 use App\Models\Expense;
 use App\Models\Receipt;
 use App\Models\Transfer;
+use App\Models\VendorBill;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -33,7 +34,7 @@ use Illuminate\Http\Response;
  * it as on every page.
  *
  * The routes give the document's type ("expense" for all three kinds of the
- * expenses table, or "transfer").
+ * expenses table, "transfer", or "vendor_bill").
  */
 class ReceiptsController extends Controller
 {
@@ -140,20 +141,20 @@ class ReceiptsController extends Controller
             : self::back($document, "{$receipt->name} was removed already.", 'Nothing new was changed.', false);
     }
 
-    private function question(Expense|Transfer $document, Receipt $receipt, string $reason, string $key, Problems $problems): Response
+    private function question(Expense|Transfer|VendorBill $document, Receipt $receipt, string $reason, string $key, Problems $problems): Response
     {
         return response()->view('expenses.receipt-remove', [
             'document' => $document,
             'receipt' => $receipt,
             'reason' => $reason,
             'key' => $key,
-            'action' => route($document instanceof Transfer ? 'expenses.transfers.receipt.remove.store' : 'expenses.receipt.remove.store', [$document->id, $receipt->id]),
+            'action' => route(DocumentPages::receiptRoute($document, 'receipt.remove.store'), [$document->id, $receipt->id]),
             'back' => DocumentPages::address($document),
             'problems' => $problems,
         ], $problems->any() ? 422 : 200);
     }
 
-    private static function back(Expense|Transfer $document, string $title, string $words, bool $done): RedirectResponse
+    private static function back(Expense|Transfer|VendorBill $document, string $title, string $words, bool $done): RedirectResponse
     {
         return redirect()->to(DocumentPages::address($document))->with('receipt_news', ['title' => $title, 'words' => $words, 'done' => $done]);
     }
@@ -165,15 +166,19 @@ class ReceiptsController extends Controller
         return is_string($key) && preg_match('/\A[0-9a-f]{32}\z/', $key) === 1 ? $key : RequestKeys::make();
     }
 
-    private static function document(Request $request): Expense|Transfer
+    private static function document(Request $request): Expense|Transfer|VendorBill
     {
         $id = (int) $request->route('document');
 
-        return ($request->route()?->defaults['type'] ?? null) === Transfer::DOCUMENT_TYPE ? Transfer::query()->findOrFail($id) : Expense::query()->findOrFail($id);
+        return match ($request->route()?->defaults['type'] ?? null) {
+            Transfer::DOCUMENT_TYPE => Transfer::query()->findOrFail($id),
+            VendorBill::DOCUMENT_TYPE => VendorBill::query()->findOrFail($id),
+            default => Expense::query()->findOrFail($id),
+        };
     }
 
     /** The receipt named, when it is this document's. @param bool $takenOff whether one that was taken off is found too */
-    private static function receipt(Request $request, Expense|Transfer $document, bool $takenOff): Receipt
+    private static function receipt(Request $request, Expense|Transfer|VendorBill $document, bool $takenOff): Receipt
     {
         return Receipt::query()->with('removal')->where('document_type', $document::DOCUMENT_TYPE)->where('document_id', $document->id)
             ->when(! $takenOff, static fn ($query) => $query->whereDoesntHave('removal'))->findOrFail((int) $request->route('receipt'));

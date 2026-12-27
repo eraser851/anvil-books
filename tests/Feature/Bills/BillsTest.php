@@ -228,7 +228,7 @@ class BillsTest extends TestCase
     {
         $bill = $this->recordBill($this->billForm(), 'form');
         $entry = LedgerEntry::query()->findOrFail($bill->entry_id);
-        $this->assertSame(['before' => '', 'name' => 'Bill 1', 'url' => null, 'kind' => 'bill', 'correctedBy' => 'by a void', 'reversal' => false], app(EntrySources::class)->describe([$entry])[$entry->id]);
+        $this->assertSame(['before' => '', 'name' => 'Bill 1', 'url' => route('expenses.bills.show', $bill), 'kind' => 'bill', 'correctedBy' => 'by a void', 'reversal' => false], app(EntrySources::class)->describe([$entry])[$entry->id]);
         $refused = $this->assertRefusedFor([Reasons::ENTRY_FROM_DOCUMENT], fn () => app(Reversal::class)->reverse($entry->id, '2027-05-10'));
         $this->assertStringContainsString('was posted by bill 1, so it is corrected from the document: void it there.', $refused->refusals()[0]->sentence);
     }

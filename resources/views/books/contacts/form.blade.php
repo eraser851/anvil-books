@@ -13,6 +13,8 @@
       account   a vendor's default account as chosen ('' is none), or null when it is not marked a
                 vendor; with accounts, the groups offered, and accountNotOffered, the chosen one when
                 it is not among them (mockups/books-0.8, BM180)
+      terms     a vendor's payment terms in days as typed ('' is none), or null as for account;
+                asked for when asksTerms: once bills have a start date
     A customer also shows its invoicing terms and exemption, with the way to change them under
     Sales (mockups/books-0.7, customer-form).
 --}}
@@ -63,6 +65,12 @@
                             <optgroup label="Not offered"><option value="{{ $accountNotOffered->id }}" selected>{{ Choices::accountLabel($accountNotOffered) }}</option></optgroup>
                         @endif
                     </select><p class="help" id="ct-default-help">The account the first line of a new expense to {{ $contact === null ? 'this vendor' : $contact->name }} starts with. It only fills the form: changing it changes nothing recorded.@if ($contact !== null && $contact->is_vendor) What it was paid is on its <a href="{{ route('expenses.vendors.show', $contact) }}">vendor page</a>.@endif</p>@include('books.partials.field-error', ['id' => 'ct-default'])</div>
+                </div>
+            @endif
+            @if ($terms !== null && $asksTerms)
+                <h2 class="field-label">Bills</h2>
+                <div class="form-grid">
+                    <div class="field"><label for="ct-terms">Payment terms, in days</label><input class="amount-in" id="ct-terms" name="vendor_terms" inputmode="numeric" autocomplete="off" maxlength="3" value="{{ $terms }}" {!! $problems->attributesWithHelp('ct-terms') !!}><p class="help" id="ct-terms-help">How long after its date a bill is due: 0 is due on receipt. It fills the due date of a new bill, which can be typed over. Left empty, a bill is due on its own date.</p>@include('books.partials.field-error', ['id' => 'ct-terms'])</div>
                 </div>
             @endif
             @if ($editable)

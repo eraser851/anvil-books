@@ -34,6 +34,7 @@ use App\Models\VendorBill;
 use App\Models\VendorCredit;
 use App\Models\VendorCreditRefund;
 use Closure;
+use PHPUnit\Framework\Assert;
 
 /**
  * The bills fixture (tests/Support/LarkspurBills) replayed on the four earlier
@@ -152,7 +153,7 @@ trait ReplaysLarkspurBills
         app(PayablesSettings::class)->setStartDate($event['start_date']);
 
         foreach ($terms as $of) {
-            $this->assertSame($event['done_on'], $of['entered_on']);
+            Assert::assertSame($event['done_on'], $of['entered_on']);
             app(Vendors::class)->setTerms($this->customerIds[$of['vendor']], $of['days']);
         }
     }
@@ -221,7 +222,7 @@ trait ReplaysLarkspurBills
         $made = $this->runAgain($run['key']);
 
         foreach ($run['payments'] as $index => $payment) {
-            $this->assertSame($this->customerIds[$payment['vendor']], $made[$index]->contactId, 'the run pays in the fixture\'s order');
+            Assert::assertSame($this->customerIds[$payment['vendor']], $made[$index]->contactId, 'the run pays in the fixture\'s order');
             $this->replayedBillPayments[$payment['key']] = (int) $made[$index]->payment?->id;
             $this->suggestedChecks[$payment['key']] = $asked['payments'][$index]['suggested_check'];
         }

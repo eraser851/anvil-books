@@ -14,6 +14,7 @@
       vendors        list of [id, name]
       accounts       groups of the accounts a line may be on
       moneyAccounts  groups of the bank and card accounts
+      billsStart     the start date for bills, or null
 --}}
 
 @use('App\Http\Books\Figures')
@@ -36,7 +37,7 @@
 @endphp
 
 @section('content')
-    <p class="page-lead">@if ($onAccount !== null)The documents with any line on {{ ExpenseWords::account($onAccount) }}.@else{{ 'Money out of your bank and card accounts, newest first: expenses, vendor refunds (a minus) and sales tax payments.' }}@endif Amounts as recorded, on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
+    <p class="page-lead">@if ($onAccount !== null)The documents with any line on {{ ExpenseWords::account($onAccount) }}.@else{{ 'Money out of your bank and card accounts, newest first: expenses, '.($billsStart === null ? '' : 'payments of bills, ').'vendor refunds (a minus) and sales tax payments.' }}@endif Amounts as recorded, on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
     @include('expenses.partials.tabs', ['current' => 'expenses'])
     <div class="stack-lg">
         @include('books.partials.problems', ['title' => 'The list can\'t be shown for those dates.'])

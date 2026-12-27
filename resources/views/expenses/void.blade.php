@@ -2,15 +2,15 @@
 
 {{--
     The void of an expense, a vendor refund, a sales tax payment or a transfer (ExpenseVoidsController;
-    mockups/books-0.8, BM153 to BM156).
-      document       App\Models\Expense or App\Models\Transfer
+    mockups/books-0.8, BM153 to BM156), or of a vendor's bill (BillVoidsController).
+      document       App\Models\Expense, App\Models\Transfer or App\Models\VendorBill
       facts          list of [term, words]: what is voided
       dated          the document's date
-      noun           "expense", "refund", "sales tax payment", "transfer"
+      noun           "expense", "refund", "sales tax payment", "transfer", "bill"
       action, back   where the answer is sent; the document's page
       date, reason   as typed
       key            the form's request key
-      copies         whether "Void and copy" is offered (an expense)
+      copies         whether "Void and copy" is offered (an expense, a bill)
       copy           whether it is what was asked for
       problems       App\Http\Books\Problems
       closedThrough  the lock date, or null
@@ -52,7 +52,7 @@
                     <div class="notice info" role="status"><strong>{{ $name }} is dated {{ Figures::words($dated) }}, in closed books.</strong> Its void is dated in open books, so the closed months keep their figures and the void counts in the month it is dated.@if ($copies) "Void and copy" dates the copy today for the same reason.@endif</div>
                 @endif
                 @if ($copies)
-                    <p>"Void and copy" does both in one step: the void, then the expense form filled from {{ $name }}, ready to correct. The copy is a new expense with a new number.</p>
+                    <p>"Void and copy" does both in one step: the void, then the {{ $noun }} form filled from {{ $name }}, ready to correct. The copy is a new {{ $noun }} with a new number.</p>
                 @endif
             </div>
             @endif

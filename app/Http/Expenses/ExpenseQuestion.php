@@ -117,14 +117,24 @@ final class ExpenseQuestion
 
         if ($form->copiedFrom !== null) {
             $points[] = "It is kept as the copy of Expense {$form->copiedFrom}, which is void.";
-            $names = Receipt::query()->whereIn('id', $form->kept)->orderBy('id')->pluck('name')->all();
-
-            if ($names !== []) {
-                $points[] = sprintf('It keeps %s of Expense %d too: %s. The voided expense keeps its own.', count($names) === 1 ? 'this receipt' : count($names).' receipts', $form->copiedFrom, implode(', ', $names));
-            }
+            array_push($points, ...self::receiptsKept($form->kept, "Expense {$form->copiedFrom}", 'expense'));
         }
 
         return $points;
+    }
+
+    /**
+     * The receipts of a voided document that its copy keeps too; nothing when it keeps none.
+     *
+     * @param  list<int>  $kept
+     * @param  string|null  $of  the voided document's name, or null when nothing is copied
+     * @return list<string>
+     */
+    public static function receiptsKept(array $kept, ?string $of, string $noun): array
+    {
+        $names = $of === null ? [] : Receipt::query()->whereIn('id', $kept)->orderBy('id')->pluck('name')->all();
+
+        return $names === [] ? [] : [sprintf('It keeps %s of %s too: %s. The voided %s keeps its own.', count($names) === 1 ? 'this receipt' : count($names).' receipts', $of, implode(', ', $names), $noun)];
     }
 
     /**

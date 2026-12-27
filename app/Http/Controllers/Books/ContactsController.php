@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Books;
 
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
+use App\Bills\PayablesSettings;
 use App\Contacts\Contacts;
 use App\Expenses\ExpenseAccounts;
 use App\Expenses\Vendors;
@@ -28,7 +29,8 @@ use Illuminate\Support\Facades\DB;
  * contact's page (its details, what it owes or is owed, and the lines that
  * name it), adding, changing, retiring and bringing back. The rules are
  * App\Contacts\Contacts'. A vendor's form has one field more, its default
- * account (mockups/books-0.8, BM180), whose rules are App\Expenses\Vendors'.
+ * account (mockups/books-0.8, BM180), and, once bills have a start date, its
+ * payment terms (mockups/books-0.11's answers); their rules are App\Expenses\Vendors'.
  */
 class ContactsController extends Controller
 {
@@ -42,6 +44,7 @@ class ContactsController extends Controller
         private readonly Contacts $contacts,
         private readonly ByContact $byContact,
         private readonly Vendors $vendors,
+        private readonly PayablesSettings $payables,
     ) {}
 
     public function index(): Response
@@ -77,7 +80,7 @@ class ContactsController extends Controller
         try {
             $contact = $this->save($request, null, $values);
         } catch (Refused $refused) {
-            return $this->form(null, $values, self::problems($refused), 422, self::typedAccount($request));
+            return $this->form(null, $values, self::problems($refused), 422, self::typedAccount($request), self::typedTerms($request));
         }
 
         return redirect()->route('contacts.show', $contact)->with('status', "{$contact->name} is added.");
@@ -95,7 +98,7 @@ class ContactsController extends Controller
         try {
             $this->save($request, $contact, $values);
         } catch (Refused $refused) {
-            return $this->form($contact, $values, self::problems($refused), 422, self::typedAccount($request));
+            return $this->form($contact, $values, self::problems($refused), 422, self::typedAccount($request), self::typedTerms($request));
         }
 
         return redirect()->route('contacts.show', $contact)->with('status', 'Saved.');
@@ -121,8 +124,8 @@ class ContactsController extends Controller
     }
 
     /**
-     * The contact, and its default account when the form had the field (it has it for a vendor), in one transaction:
-     * saved together or not at all, with everything that is wrong said at once.
+     * The contact, and its default account and payment terms when the form had their fields (it has them for a vendor), in
+     * one transaction: saved together or not at all, with everything that is wrong said at once.
      *
      * @param  array{name: string, is_customer: bool, is_vendor: bool, email: string|null, phone: string|null, address: string|null, note: string|null}  $values
      *
@@ -133,15 +136,23 @@ class ContactsController extends Controller
         return DB::transaction(function () use ($request, $contact, $values): Contact {
             $typed = self::typedAccount($request);
             $account = $typed === null || $typed === '' ? null : (ctype_digit($typed) ? (int) $typed : 0);
+            $typedTerms = self::typedTerms($request);
+            // What is not a number of days is no terms the service takes: it is refused as one below zero.
+            $terms = $typedTerms === null || $typedTerms === '' ? null : (ctype_digit($typedTerms) && strlen($typedTerms) < 10 ? (int) $typedTerms : -1);
             $wasVendor = $contact?->is_vendor === true;
             $refusals = [];
 
-            // A vendor's account first, so it can be changed in the same form that stops it being a vendor.
-            if ($typed !== null && $wasVendor) {
-                try {
-                    $this->vendors->setDefaultAccount($contact, $account);
-                } catch (Refused $refused) {
-                    $refusals = $refused->refusals();
+            // A vendor's account and terms first, so they can be changed in the same form that stops it being a vendor.
+            if ($wasVendor) {
+                foreach ([
+                    $typed === null ? null : fn (): Contact => $this->vendors->setDefaultAccount($contact, $account),
+                    $typedTerms === null ? null : fn (): Contact => $this->vendors->setTerms($contact, $terms),
+                ] as $set) {
+                    try {
+                        $set === null || $set();
+                    } catch (Refused $refused) {
+                        array_push($refusals, ...$refused->refusals());
+                    }
                 }
             }
 
@@ -151,8 +162,17 @@ class ContactsController extends Controller
                 if ($typed !== null && ! $wasVendor) {
                     $this->vendors->setDefaultAccount($contact, $account);
                 }
+
+                if ($typedTerms !== null && ! $wasVendor) {
+                    $this->vendors->setTerms($contact, $terms);
+                }
             } catch (Refused $refused) {
                 array_push($refusals, ...$refused->refusals());
+
+                // The same of its terms, when they were not what was refused.
+                if (! $wasVendor && ! in_array(Reasons::TERMS_INVALID, $refused->reasons(), true)) {
+                    array_push($refusals, ...Vendors::termsRefusals($terms));
+                }
 
                 // The contact itself was refused before its account was looked at: say what is wrong with that too.
                 if ($account !== null && ! $wasVendor && array_intersect($refused->reasons(), self::ACCOUNT_REASONS) === []) {
@@ -173,11 +193,20 @@ class ContactsController extends Controller
         return $request->has('default_account') ? (is_scalar($sent) || $sent === null ? trim((string) $sent) : 'list') : null;
     }
 
+    /** What the payment terms field sent ('' is none), or null when the form had no such field. */
+    private static function typedTerms(Request $request): ?string
+    {
+        $sent = $request->input('vendor_terms');
+
+        return $request->has('vendor_terms') ? (is_scalar($sent) || $sent === null ? trim((string) $sent) : 'list') : null;
+    }
+
     /**
      * @param  array{name: string, is_customer: bool, is_vendor: bool, email: string|null, phone: string|null, address: string|null, note: string|null}  $values
      * @param  string|null  $account  the default account as sent, on a form sent back
+     * @param  string|null  $terms  the payment terms as sent, on a form sent back
      */
-    private function form(?Contact $contact, array $values, Problems $problems, int $code = 200, ?string $account = null): Response
+    private function form(?Contact $contact, array $values, Problems $problems, int $code = 200, ?string $account = null, ?string $terms = null): Response
     {
         $today = Clock::date();
         $owes = null;
@@ -205,6 +234,9 @@ class ContactsController extends Controller
             'owes' => $owes,
             'owed' => $owed,
             'lines' => $lines,
+            // Terms give a bill its due date, so they are asked for once bills have a start date.
+            'terms' => $values['is_vendor'] || $terms !== null ? ($terms ?? (string) $contact?->vendor_terms_days) : null,
+            'asksTerms' => $this->payables->startDate() !== null,
         ] + ($values['is_vendor'] || $account !== null ? self::accounts($account ?? (string) $contact?->default_account_id) : ['account' => null]), $code);
     }
 
@@ -282,6 +314,7 @@ class ContactsController extends Controller
 
             $field = match ($refusal->reason) {
                 Reasons::NAME_REQUIRED => 'ct-name',
+                Reasons::TERMS_INVALID => 'ct-terms',
                 default => in_array($refusal->reason, self::ACCOUNT_REASONS, true) ? 'ct-default' : null,
             };
 

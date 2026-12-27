@@ -197,8 +197,10 @@ final class ExpenseForm
     /**
      * The same form with line 1 on the vendor's default account, when the vendor was just chosen and has one, and line
      * 1 has no account yet or still the one filled for the vendor before. A line 1 left empty beside others stays empty.
+     *
+     * @param  bool  $ofABill  whether it is a bill's form, whose lines may name fewer accounts
      */
-    public function withDefaultAccount(Vendors $vendors): self
+    public function withDefaultAccount(Vendors $vendors, bool $ofABill = false): self
     {
         if ($this->vendor === $this->vendorShown) {
             return $this;
@@ -208,7 +210,7 @@ final class ExpenseForm
         $free = $first['account'] === '' || $first['account'] === $this->filled;
         $leftEmpty = self::isEmpty($first) && $this->rowOfLine() !== [];
         $contact = ctype_digit($this->vendor) && $free && ! $leftEmpty ? Contact::query()->find((int) $this->vendor) : null;
-        $account = $contact === null ? null : $vendors->startingAccount($contact);
+        $account = $contact === null ? null : ($ofABill ? $vendors->startingBillAccount($contact) : $vendors->startingAccount($contact));
 
         if ($account === null) {
             return $this->with($this->rows, $this->filled);
@@ -231,17 +233,6 @@ final class ExpenseForm
      */
     public function fields(Problems $problems): array
     {
-        $lines = [];
-
-        foreach ($this->rowOfLine() as $row) {
-            $typed = $this->rows[$row - 1];
-            $lines[] = [
-                'account_id' => ctype_digit($typed['account']) ? (int) $typed['account'] : null,
-                'amount_minor' => Settling::amount($typed['amount'], $problems, "l{$row}-amount", "line {$row}'s amount", $row),
-                'memo' => $typed['memo'],
-            ];
-        }
-
         return [
             'expense_date' => $this->date,
             'contact_id' => $this->vendor,
@@ -249,7 +240,7 @@ final class ExpenseForm
             'method' => $this->method,
             'reference' => $this->reference,
             'memo' => $this->memo,
-            'lines' => $lines,
+            'lines' => $this->lines($problems),
         ] + match ($this->kind) {
             Expense::KIND_VENDOR_REFUND => [
                 'amount_minor' => Settling::amount($this->amount, $problems, 'x-amount', 'the amount'),
@@ -266,6 +257,27 @@ final class ExpenseForm
                 'keep_receipts' => $this->copiedFrom === null ? [] : $this->kept,
             ],
         };
+    }
+
+    /**
+     * The lines as a service takes them, the empty rows left out. An amount that can't be read is a problem on its field, and null.
+     *
+     * @return list<array{account_id: int|null, amount_minor: int|null, memo: string}>
+     */
+    public function lines(Problems $problems): array
+    {
+        $lines = [];
+
+        foreach ($this->rowOfLine() as $row) {
+            $typed = $this->rows[$row - 1];
+            $lines[] = [
+                'account_id' => ctype_digit($typed['account']) ? (int) $typed['account'] : null,
+                'amount_minor' => Settling::amount($typed['amount'], $problems, "l{$row}-amount", "line {$row}'s amount", $row),
+                'memo' => $typed['memo'],
+            ];
+        }
+
+        return $lines;
     }
 
     /**
@@ -338,6 +350,12 @@ final class ExpenseForm
         }
 
         return $hidden;
+    }
+
+    /** The same form with another date. */
+    public function withDate(string $date): self
+    {
+        return new self($date, $this->money, $this->vendor, $this->vendorShown, $this->filled, $this->method, $this->reference, $this->amount, $this->memo, $this->rows, $this->copiedFrom, $this->key, $this->kind, $this->more, $this->kept, $this->startAt);
     }
 
     /** @param list<array{account: string, amount: string, memo: string}> $rows */

@@ -445,7 +445,7 @@ class BankInvariantsTest extends TestCase
         }
 
         // Every other route that takes something back is none of a money account's; and "undo" is the statement's own, which unlocks it and is asked for by name.
-        $others = ['sales.invoice.void.store', 'sales.credit-note.void.store', 'sales.write-off.undo.store', 'bank.statements.undo.store'];
+        $others = ['expenses.bills.void.store', 'sales.invoice.void.store', 'sales.credit-note.void.store', 'sales.write-off.undo.store', 'bank.statements.undo.store'];
         $all = array_values(array_filter(array_map(static fn ($route): string => (string) $route->getName(), Route::getRoutes()->getRoutes()), static fn (string $name): bool => preg_match('/\.(void|undo|reverse|take-off)\.store$/', $name) === 1));
         $this->assertEqualsCanonicalizing($all, [...array_keys($sent), ...$others]);
         $this->assertTheBooksHold();

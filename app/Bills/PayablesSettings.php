@@ -69,6 +69,18 @@ final class PayablesSettings
         return $this->startDate() ?? $this->lock->booksStart();
     }
 
+    /** Whether the start date is fixed: a bill, a vendor credit (carried-in ones included), a bill payment or a refund of a credit exists. */
+    public function isFixed(): bool
+    {
+        foreach (self::DOCUMENT_TABLES as $table) {
+            if (DB::table($table)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Set the start date, or take it away (null or an empty string) while no document exists.
      *
@@ -103,13 +115,11 @@ final class PayablesSettings
     /** @return list<Refusal> */
     private function refusals(?string $date, ?string $was): array
     {
-        foreach (self::DOCUMENT_TABLES as $table) {
-            if (DB::table($table)->exists()) {
-                return [Refusal::of(Reasons::START_DATE_FIXED, sprintf(
-                    'The payables start date is fixed once a bill, a bill payment, a vendor credit or a carried-in item exists.%s',
-                    $was === null ? '' : ' It is '.Dates::words($was).'.',
-                ))];
-            }
+        if ($this->isFixed()) {
+            return [Refusal::of(Reasons::START_DATE_FIXED, sprintf(
+                'The payables start date is fixed once a bill, a bill payment, a vendor credit or a carried-in item exists.%s',
+                $was === null ? '' : ' It is '.Dates::words($was).'.',
+            ))];
         }
 
         if ($date === null) {

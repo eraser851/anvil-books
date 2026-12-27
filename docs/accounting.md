@@ -67,7 +67,7 @@ Sales is second in the rail. Its tabs are Invoices, Customers, Receivables, Item
 
 ### Expenses
 
-Expenses is under Sales in the rail. Its tabs are Expenses, Vendors, Transfers and Year totals. How to use them, and what each record puts in the books, is in [expenses](expenses.md); this is what each page shows.
+Expenses is under Sales in the rail. Its tabs are Expenses, Bills, Vendors, Transfers and Year totals. Bills is new and not finished: a bill can be recorded and voided there, and not yet paid or credited (see [a bill you pay later](expenses.md#a-bill-you-pay-later)). How to use them, and what each record puts in the books, is in [expenses](expenses.md); this is what each page shows.
 
 - **Expenses** lists expenses, vendor refunds and sales tax payments, newest first, 50 to a page, for this month unless you choose other dates: date, document, vendor, the account it was paid from or into, the account or accounts of its lines, its receipts and its amount. Filter by vendor, account, bank or card account, kind and No receipt; Show voids adds the void documents, which count for nothing. Under the list are the total of every page and the total from or into each bank and card account. When a document of these dates was voided after them, a note says why the income statement differs. **Download CSV** gives the list as filtered, a row for each line. Before the first expense the page says "No expenses yet" and how to record one.
 - **New expense**: the date, the account it was paid from, the vendor (optional), how it was paid, a reference, the amount, a memo and the lines. Choosing a vendor starts the first line on its default account. A line on an account that is not an expense says so. "Add a line", "Remove line" and "Update totals" draw the form again; nothing needs JavaScript. After a line is added or removed the focus is on the line that is there now. One question then shows the entry it will post and offers a place for receipts, and nothing is recorded before you say yes.
@@ -414,7 +414,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), no bank feeds, no tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No payments of bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), no bank feeds, no tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.

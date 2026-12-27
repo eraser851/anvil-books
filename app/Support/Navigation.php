@@ -53,6 +53,7 @@ final class Navigation
     private const SETTINGS = [
         'general.edit' => ['General', 'manage-general'],
         'invoicing-settings.edit' => ['Invoicing', 'manage-sales'],
+        'bills-settings.edit' => ['Bills', 'record-expenses'],
         'security.edit' => ['Security', 'manage-security'],
         'appearance.edit' => ['Appearance', null],
         'branding.edit' => ['Branding', 'manage-branding'],

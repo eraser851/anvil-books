@@ -16,25 +16,15 @@
       closedThrough  the lock date, or null
       copied         label, id, void_date, entry, note, receipts: the voided expense this one corrects, or null
       refundable     list of [id, words]: the expenses a refund may name; null on an expense
+      billsStart     the start date for bills, or null (an expense)
 --}}
 
-@use('Anvil\Ui\Icon')
 @use('App\Http\Books\Choices')
 @use('App\Http\Books\Figures')
-@use('App\Http\Sales\Settling')
 
 @php
     $moneyOffered = array_map('strval', array_merge(...array_map(static fn (array $group): array => array_column($group['options'], 0), $moneyAccounts)));
     $sentMoney = $form->money === '' || in_array($form->money, $moneyOffered, true) ? null : $chart->get((int) $form->money);
-    $amountWord = strtolower($words['amount']);
-    $allPlaced = $placed['left'] === 0 && $placed['payment'] > 0 && ! $placed['unread'];
-    $nothingYet = $placed['payment'] === null && $placed['lines'] === 0 && ! $placed['unread'];
-    $state = 'Lines add up to '.Settling::words($placed['lines']).': '.match (true) {
-        $placed['left'] === null => "give the amount of the {$amountWord}.",
-        $placed['left'] === 0 => 'nothing left to place.',
-        $placed['left'] > 0 => Settling::words($placed['left']).' left to place.',
-        default => Settling::words(-$placed['left'])." more than the {$amountWord}.",
-    }.($placed['unread'] ? ' A line\'s amount can\'t be read.' : '');
 @endphp
 
 @section('title', $words['title'])
@@ -99,15 +89,7 @@
 
             <h2 class="field-label">{{ $words['lines'] }}</h2>
             @include('expenses.partials.lines', ['caption' => $words['caption']])
-            <div @class(['balance-bar', 'ok' => $allPlaced, 'off' => ! $nothingYet && ! $allPlaced])>
-                <dl>
-                    <div class="fig"><dt>{{ $words['amount'] }}</dt><dd>@if ($placed['payment'] === null)<span aria-hidden="true">—</span><span class="visually-hidden">No amount yet</span>@else{{ Settling::plain($placed['payment']) }}@endif</dd></div>
-                    <div class="fig"><dt>Lines</dt><dd>{{ Settling::plain($placed['lines']) }}</dd></div>
-                    <div class="fig"><dt>Left to place</dt><dd>@if ($placed['left'] === null)<span aria-hidden="true">—</span><span class="visually-hidden">No amount yet</span>@else{{ Settling::plain($placed['left']) }}@endif</dd></div>
-                </dl>
-                <p class="state">{{ Icon::svg($allPlaced ? 'check' : 'alert') }}<span>{{ $nothingYet ? 'No amounts yet.' : $state }}</span></p>
-            </div>
-            <p class="server-note">Worked out when you choose Update totals or {{ $words['button'] }}.</p>
+            @include('expenses.partials.placed', ['amount' => $words['amount'], 'button' => $words['button']])
 
             @if ($copied !== null && $copied['receipts'] !== [])
                 <fieldset class="kept-receipts">
@@ -131,8 +113,8 @@
             <div class="panel-heading"><div><h2 id="x-words">Lines and accounts</h2></div></div>
             <ul class="defs">
                 <li><strong>A line</strong> is an account and an amount. One line is the whole payment; "Add a line" splits it. A line may be a minus (a returned core, a discount on the charge), but never $0.00, and the payment stays above $0.00.</li>
-                <li><strong>An account that is not an expense</strong> (a tool bought, a loan's principal, an owner's draw, a bill on payables) is allowed, and the line says so: it does not lower profit.</li>
-                <li>Money between your own accounts, such as paying the card, is a <a href="{{ route('expenses.transfers.create') }}">transfer</a>. Sales tax you collected is paid with <a href="{{ route('sales.tax.payments.create') }}">Record a payment</a> under Sales tax. Money a vendor pays back is <a href="{{ route('expenses.refunds.create') }}">Record a refund</a>.</li>
+                <li><strong>An account that is not an expense</strong> (a tool bought, a loan's principal, an owner's draw{{ $billsStart === null ? ', a bill on payables' : '' }}) is allowed, and the line says so: it does not lower profit.</li>
+                <li>Money between your own accounts, such as paying the card, is a <a href="{{ route('expenses.transfers.create') }}">transfer</a>. Sales tax you collected is paid with <a href="{{ route('sales.tax.payments.create') }}">Record a payment</a> under Sales tax. Money a vendor pays back is <a href="{{ route('expenses.refunds.create') }}">Record a refund</a>.@if ($billsStart !== null) Something to pay later is a <a href="{{ route('expenses.bills.create') }}">bill</a>.@endif</li>
             </ul>
         </section>
         @endif

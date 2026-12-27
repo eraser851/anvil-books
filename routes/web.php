@@ -15,6 +15,10 @@ use App\Http\Controllers\Banking\ReturnsController;
 use App\Http\Controllers\Banking\RuledLinesController;
 use App\Http\Controllers\Banking\RulesController;
 use App\Http\Controllers\Banking\TypedLinesController;
+use App\Http\Controllers\Bills\BillsController;
+use App\Http\Controllers\Bills\BillsSettingsController;
+use App\Http\Controllers\Bills\BillVoidsController;
+use App\Http\Controllers\Bills\CarriedInBillsController;
 use App\Http\Controllers\Books\AccountsController;
 use App\Http\Controllers\Books\ChartImportController;
 use App\Http\Controllers\Books\CloseController;
@@ -198,6 +202,11 @@ Route::middleware('auth')->group(function (): void {
         // A receipt's file: only of the document its address names, and only while it is kept with it.
         Route::get('/expenses/{document}/receipts/{receipt}', [ReceiptsController::class, 'show'])->defaults('type', 'expense')->name('expenses.receipt')->whereNumber(['document', 'receipt']);
         Route::get('/expenses/transfers/{document}/receipts/{receipt}', [ReceiptsController::class, 'show'])->defaults('type', 'transfer')->name('expenses.transfers.receipt')->whereNumber(['document', 'receipt']);
+
+        // Vendors' bills (the bills plan's section G; the approved 0.11 mockups).
+        Route::get('/expenses/bills', [BillsController::class, 'index'])->name('expenses.bills');
+        Route::get('/expenses/bills/{bill}', [BillsController::class, 'show'])->name('expenses.bills.show')->whereNumber('bill');
+        Route::get('/expenses/bills/{document}/receipts/{receipt}', [ReceiptsController::class, 'show'])->defaults('type', 'vendor_bill')->name('expenses.bills.receipt')->whereNumber(['document', 'receipt']);
     });
 
     Route::middleware('can:record-expenses')->group(function (): void {
@@ -214,7 +223,15 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/expenses/transfers/{transfer}/void', [ExpenseVoidsController::class, 'transferForm'])->name('expenses.transfers.void')->whereNumber('transfer');
         Route::post('/expenses/transfers/{transfer}/void', [ExpenseVoidsController::class, 'transferStore'])->name('expenses.transfers.void.store')->whereNumber('transfer');
 
-        foreach (['expense' => ['/expenses', 'expenses'], 'transfer' => ['/expenses/transfers', 'expenses.transfers']] as $type => [$path, $name]) {
+        Route::get('/expenses/bills/new', [BillsController::class, 'create'])->name('expenses.bills.create');
+        Route::post('/expenses/bills/new', [BillsController::class, 'store'])->name('expenses.bills.store');
+        Route::get('/expenses/bills/{bill}/void', [BillVoidsController::class, 'form'])->name('expenses.bills.void')->whereNumber('bill');
+        Route::post('/expenses/bills/{bill}/void', [BillVoidsController::class, 'store'])->name('expenses.bills.void.store')->whereNumber('bill');
+        Route::get('/settings/bills', [BillsSettingsController::class, 'edit'])->name('bills-settings.edit');
+        Route::post('/settings/bills', [BillsSettingsController::class, 'update'])->name('bills-settings.update');
+        Route::get('/settings/bills/carried-in', [CarriedInBillsController::class, 'show'])->name('bills-settings.carry-in');
+        Route::post('/settings/bills/carried-in', [CarriedInBillsController::class, 'store'])->name('bills-settings.carry-in.store');
+        foreach (['expense' => ['/expenses', 'expenses'], 'transfer' => ['/expenses/transfers', 'expenses.transfers'], 'vendor_bill' => ['/expenses/bills', 'expenses.bills']] as $type => [$path, $name]) {
             Route::post("{$path}/{document}/receipts", [ReceiptsController::class, 'store'])->defaults('type', $type)->name("{$name}.receipts.store")->whereNumber('document');
             Route::get("{$path}/{document}/receipts/{receipt}/remove", [ReceiptsController::class, 'confirm'])->defaults('type', $type)->name("{$name}.receipt.remove")->whereNumber(['document', 'receipt']);
             Route::post("{$path}/{document}/receipts/{receipt}/remove", [ReceiptsController::class, 'remove'])->defaults('type', $type)->name("{$name}.receipt.remove.store")->whereNumber(['document', 'receipt']);

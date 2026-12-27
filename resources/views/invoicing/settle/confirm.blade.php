@@ -19,6 +19,7 @@
       receipts     whether receipts may be chosen with the answer (an expense; optional)
       notice       what to look at before answering: title, words, text and href of its link; or null (optional)
       problems     App\Http\Books\Problems: why the files chosen were not kept (optional)
+      refused      the heading over them (optional: an expense's)
 --}}
 
 @use('App\Http\Books\Figures')
@@ -30,7 +31,7 @@
 @section('content')
     <div class="stack-lg">
         @if (($problems ?? null) !== null)
-            @include('books.partials.problems', ['title' => 'The expense wasn\'t recorded.'])
+            @include('books.partials.problems', ['title' => $refused ?? 'The expense wasn\'t recorded.'])
         @endif
         @if (($notice ?? null) !== null)
             <div class="notice warning" role="status"><strong>{{ $notice['title'] }}</strong><p>{{ $notice['words'] }} <a href="{{ $notice['href'] }}">{{ $notice['text'] }}</a></p></div>

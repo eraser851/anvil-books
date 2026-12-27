@@ -53,7 +53,7 @@ Expenses, refunds and sales tax payments share one run of numbers, so Larkspur h
 
 ## A bill you pay later
 
-Anvil Books has no bills yet: it does not list what you must pay or when. What you owe can still be in the books, on 2100 Accounts payable, which is kept by vendor. There are three cases.
+Anvil Books has the first pages for bills, under Expenses, Bills, and they are not finished: a bill can be recorded, carried in and voided, and there is no page yet that pays or credits one. Until there is, leave the start date in Settings, Bills empty and go on as below: from that date on, payables move only through bills, so an expense can't pay what is on 2100. Without that date nothing here changes, and Anvil Books does not list what you must pay or when. What you owe can still be in the books, on 2100 Accounts payable, which is kept by vendor. There are three cases.
 
 **The bill was already in your opening balances.** When you pay it, put a line of the expense on 2100 and choose the vendor. The expense was counted in the year the bill was for, so paying it is not an expense again. On May 3, 2027 Larkspur wrote check 1201 to Cedar Lane Properties for $1,087.75: May's rent of $850.00 on 6010, and December's utilities bill of $237.75 on 2100. After it Cedar Lane was owed nothing.
 
@@ -235,7 +235,7 @@ Two permissions cover expenses. **Reading the books** opens the lists, every doc
 
 ## What expenses does not do
 
-- **No bills:** no list of what is due, no due dates or reminders, no part payments of a bill, no aging of payables. See [a bill you pay later](#a-bill-you-pay-later).
+- **Bills are not finished:** they can be recorded, listed with their due dates and voided, and not paid or credited; no reminders, no aging of payables. See [a bill you pay later](#a-bill-you-pay-later).
 - **No purchase orders.**
 - **No bank or card import, rules or matching to a statement.** You enter each payment.
 - **No payments.** Anvil Books records a payment you made; it moves no money and prints no checks.

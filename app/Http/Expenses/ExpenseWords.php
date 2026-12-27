@@ -18,6 +18,7 @@ use App\Ledger\Refusal;
 use App\Models\Expense;
 use App\Models\LedgerAccount;
 use App\Models\Transfer;
+use App\Models\VendorBill;
 use Illuminate\Support\Collection;
 
 /**
@@ -218,7 +219,7 @@ final class ExpenseWords
      *
      * @return array{text: string, href: string}|null
      */
-    public static function refundInTheWay(Refusal $refusal, Expense|Transfer $document): ?array
+    public static function refundInTheWay(Refusal $refusal, Expense|Transfer|VendorBill $document): ?array
     {
         if ($refusal->reason !== Reasons::REFUND_NAMES_EXPENSE || ! $document instanceof Expense) {
             return null;
@@ -282,6 +283,12 @@ final class ExpenseWords
         $up = ($amount > 0) === (Chart::normalSide($account->type, (bool) $account->contra) === Chart::DEBIT);
 
         return self::account($account).($account->subtype === 'credit_card' ? ' owed' : '').($up ? ' up' : ' down');
+    }
+
+    /** "2010 Credit card owed falls", "1010 Checking rises": how an amount (plus a debit) changes an account. */
+    public static function changes(LedgerAccount $account, int $amount): string
+    {
+        return (string) preg_replace(['/ up$/', '/ down$/'], [' rises', ' falls'], self::moves($account, $amount));
     }
 
     /** "May", or "May 2026" when it is another year than the other date's. */

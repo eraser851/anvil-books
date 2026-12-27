@@ -134,8 +134,8 @@ class ExpenseVoidsController extends Controller
         $party = $document instanceof Transfer ? ExpenseWords::account($document->fromAccount).' to '.ExpenseWords::account($document->toAccount) : $document->contact?->name;
         $points = [sprintf(
             'It posts a reversal dated %s: every line of %s turned around, so %s by %s and %s.',
-            $words, $document->entry->number, self::changes($first, $back), $amount,
-            $only === null ? 'each line\'s account goes back by its amount' : self::changes($only, -$back).' by the same'.($document instanceof Transfer ? '' : ' in '.ExpenseWords::month($date, $date)),
+            $words, $document->entry->number, ExpenseWords::changes($first, $back), $amount,
+            $only === null ? 'each line\'s account goes back by its amount' : ExpenseWords::changes($only, -$back).' by the same'.($document instanceof Transfer ? '' : ' in '.ExpenseWords::month($date, $date)),
         )];
 
         if ($closedThrough !== null && $dated <= $closedThrough) {
@@ -185,12 +185,6 @@ class ExpenseVoidsController extends Controller
     private static function action(Expense|Transfer $document): string
     {
         return route($document instanceof Transfer ? 'expenses.transfers.void.store' : 'expenses.void.store', $document);
-    }
-
-    /** "2010 Credit card owed falls", "1010 Checking rises": how an amount (plus a debit) changes an account. */
-    private static function changes(LedgerAccount $account, int $amount): string
-    {
-        return (string) preg_replace(['/ up$/', '/ down$/'], [' rises', ' falls'], ExpenseWords::moves($account, $amount));
     }
 
     private static function copies(Expense|Transfer $document): bool
