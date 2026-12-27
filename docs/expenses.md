@@ -53,7 +53,22 @@ Expenses, refunds and sales tax payments share one run of numbers, so Larkspur h
 
 ## A bill you pay later
 
-Anvil Books has the first pages for bills, under Expenses, Bills, and they are not finished: a bill can be recorded, carried in and voided, and there is no page yet that pays or credits one. Until there is, leave the start date in Settings, Bills empty and go on as below: from that date on, payables move only through bills, so an expense can't pay what is on 2100. Without that date nothing here changes, and Anvil Books does not list what you must pay or when. What you owe can still be in the books, on 2100 Accounts payable, which is kept by vendor. There are three cases.
+There are two ways to keep what you owe. One is Bills, which lists each bill with its due date and what is owed on it. The other is to go on without it, as described after it here.
+
+### With Bills
+
+Set the start date in Settings, Bills. From that date on, payables move only through bills: an expense can't pay what is on 2100 Accounts payable. Enter there what was already owed on that date, each bill as "carried in". Then, under Expenses, Bills:
+
+- **Record a bill** when it comes. The cost counts from the bill's date, not from the day you pay it.
+- **Record a bill payment** when you pay one vendor, from the bill's page. It can pay several bills, part of one, or more than is owed; the rest is kept as a credit with the vendor only when you tick it. **Record bill payments** records payments to several vendors at once, one for each: tick the bills, each is paid in full, and the next page asks for the check numbers. Anvil Books pays nobody and sends nothing: you record what you pay yourself.
+- **Record a vendor credit** when a vendor takes something off: parts returned, a price lowered. For a bill, it lowers what is owed on it at once, and what is over is left as credit. A credit is used on another bill with **Use the credit**, or paid back to you with **Record a refund of it**.
+- **Put right a mistake.** An amount put on the wrong bill is taken off with "Take ... off": the bill is owed it again, it is left as credit, and nothing posts. A wrong payment, credit or refund is voided, as [below](#void); what a payment or a credit had paid is owed again from the day of the void.
+
+These pages are new. There is no page yet of what you owe in all, and a bill payment can't be recorded from a bank line yet: record it here, then match it to the line.
+
+### Without Bills
+
+Leave the start date empty, and nothing here changes: Anvil Books does not list what you must pay or when. What you owe can still be in the books, on 2100 Accounts payable, which is kept by vendor. There are three cases.
 
 **The bill was already in your opening balances.** When you pay it, put a line of the expense on 2100 and choose the vendor. The expense was counted in the year the bill was for, so paying it is not an expense again. On May 3, 2027 Larkspur wrote check 1201 to Cedar Lane Properties for $1,087.75: May's rent of $850.00 on 6010, and December's utilities bill of $237.75 on 2100. After it Cedar Lane was owed nothing.
 

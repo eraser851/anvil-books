@@ -2,15 +2,16 @@
 
 {{--
     The void of an expense, a vendor refund, a sales tax payment or a transfer (ExpenseVoidsController;
-    mockups/books-0.8, BM153 to BM156), or of a vendor's bill (BillVoidsController).
-      document       App\Models\Expense, App\Models\Transfer or App\Models\VendorBill
+    mockups/books-0.8, BM153 to BM156), or of a bill, a payment of bills, a vendor credit or a refund of
+    one (BillVoidsController).
+      document       App\Models\Expense, App\Models\Transfer, or one of the four of bills
       facts          list of [term, words]: what is voided
       dated          the document's date
-      noun           "expense", "refund", "sales tax payment", "transfer", "bill"
+      noun           "expense", "refund", "sales tax payment", "transfer", "bill", "payment", "credit"
       action, back   where the answer is sent; the document's page
       date, reason   as typed
       key            the form's request key
-      copies         whether "Void and copy" is offered (an expense, a bill)
+      copies         whether "Void and copy" is offered (an expense, a bill, a payment, a credit)
       copy           whether it is what was asked for
       problems       App\Http\Books\Problems
       closedThrough  the lock date, or null

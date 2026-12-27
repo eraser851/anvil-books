@@ -3,6 +3,7 @@
 namespace App\Http\Bills;
 
 use App\Expenses\ExpenseAccounts;
+use App\Http\Banking\AtTheBank;
 use App\Http\Books\Figures;
 use App\Http\Books\Problems;
 use App\Http\Expenses\ExpenseForm;
@@ -89,13 +90,22 @@ final class BillWords
         Reasons::VOID_BEFORE_APPLICATION => 'v-date',
         Reasons::REASON_REQUIRED => 'v-reason',
         Reasons::TOO_LONG => 'v-reason',
+        Reasons::VOID_BEFORE_REFUND_VOID => 'v-date',
         Reasons::BILL_HAS_APPLICATIONS => null,
+        Reasons::CREDIT_WAS_REFUNDED => null,
         Reasons::CARRIED_IN_ITEM => null,
         Reasons::ALREADY_VOID => null,
+        // What the bank has of a payment's or a refund's entry: the sentence begins with a link to it.
+        Reasons::ENTRY_MATCHED => null,
+        Reasons::ENTRY_RECONCILED => null,
+        Reasons::ENTRY_SETTLED => null,
     ];
 
+    /** The reasons that name the documents in the way, each of which is linked to. */
+    public const NAMES_DOCUMENTS = [Reasons::BILL_HAS_APPLICATIONS, Reasons::CREDIT_WAS_REFUNDED];
+
     /** The reasons a line's refusal is said for in an expense's own words. */
-    private const LIKE_AN_EXPENSES = [Reasons::UNKNOWN_ACCOUNT, Reasons::RETIRED_ACCOUNT, Reasons::AMOUNT_INVALID, Reasons::ZERO_LINE, Reasons::TOO_LONG, Reasons::AMOUNT_TOO_LARGE];
+    public const LIKE_AN_EXPENSES = [Reasons::UNKNOWN_ACCOUNT, Reasons::RETIRED_ACCOUNT, Reasons::AMOUNT_INVALID, Reasons::ZERO_LINE, Reasons::TOO_LONG, Reasons::AMOUNT_TOO_LARGE];
 
     /**
      * A new bill's refusals, each on its field. One about a field that has a problem already (an amount that can't be
@@ -190,28 +200,30 @@ final class BillWords
     }
 
     /**
-     * A void's refusals, each on its field.
+     * A void's refusals, each on its field: of a bill, a payment, a credit or a refund of one. What the bank or another
+     * document stands in the way of links to it.
      *
      * @param  list<Refusal>  $refusals
+     * @param  string  $dated  the document's date
      */
-    public static function voidRefused(array $refusals, VendorBill $bill, string $date, Problems $problems, ?string $closedThrough): void
+    public static function voidRefused(array $refusals, int $entryId, string $dated, int $amount, string $date, Problems $problems, ?string $closedThrough): void
     {
-        $dated = Dates::plain((string) $bill->bill_date);
+        $atTheBank = app(AtTheBank::class)->leads($refusals, $entryId);
 
-        foreach ($refusals as $refusal) {
+        foreach ($refusals as $index => $refusal) {
             [$words, $short] = match ($refusal->reason) {
                 Reasons::DATE_INVALID => ['Enter the date as a whole date, such as 2027-06-04.', null],
                 Reasons::DATE_IN_CLOSED_BOOKS => [
                     sprintf(
                         'The books are closed through %s, so a void can\'t be dated %s. Date it on a day after %s%s.',
                         Dates::words((string) $closedThrough), Dates::words($date), Dates::words((string) $closedThrough),
-                        $dated > (string) $closedThrough ? '' : sprintf(': %s keeps the %s, and the void counts in the month it is dated', ExpenseWords::month($dated, $date), Settling::words($bill->total_minor)),
+                        $dated > (string) $closedThrough ? '' : sprintf(': %s keeps the %s, and the void counts in the month it is dated', ExpenseWords::month($dated, $date), Settling::words($amount)),
                     ),
                     'The books are closed through '.Dates::words((string) $closedThrough).'. Date the void after it.',
                 ],
                 default => [$refusal->sentence, null],
             };
-            $problems->add($words, self::VOID[$refusal->reason] ?? null, $short);
+            $problems->add($words, self::VOID[$refusal->reason] ?? null, $short, lead: $atTheBank[$index] ?? null, documents: in_array($refusal->reason, self::NAMES_DOCUMENTS, true));
         }
     }
 
@@ -238,7 +250,7 @@ final class BillWords
         };
     }
 
-    private static function noStartDate(Problems $problems): void
+    public static function noStartDate(Problems $problems): void
     {
         $lead = 'Bills have no start date yet';
         $problems->add("{$lead}, so nothing can be recorded or carried in. It is set in Settings, Bills.", lead: ['text' => $lead, 'href' => route('bills-settings.edit')]);
@@ -264,19 +276,19 @@ final class BillWords
         ];
     }
 
-    /** @return array{0: string, 1: string} */
-    private static function notEqual(ExpenseForm $typed): array
+    /** @return array{0: string, 1: string} the lines do not add up, for the summary and for the amount's field */
+    public static function notEqual(ExpenseForm $typed, string $noun = 'bill'): array
     {
         $left = $typed->placed()['left'] ?? 0;
         $by = Settling::words(abs($left)).($left > 0 ? ' short of' : ' more than');
 
-        return ["The lines are {$by} the bill. Change a line, or the amount, so they agree.", "The lines are {$by} this amount."];
+        return ["The lines are {$by} the {$noun}. Change a line, or the amount, so they agree.", "The lines are {$by} this amount."];
     }
 
-    private static function notOnABill(?LedgerAccount $account): string
+    public static function notOnABill(?LedgerAccount $account, string $noun = 'bill'): string
     {
         return $account !== null && in_array($account->subtype, ExpenseAccounts::MONEY_SUBTYPES, true)
-            ? 'One of your own money accounts. Choose what the bill is for.'
-            : 'A bill\'s line can\'t be on this account. Choose another.';
+            ? 'One of your own money accounts. Choose what the '.$noun.' is for.'
+            : 'A '.$noun.'\'s line can\'t be on this account. Choose another.';
     }
 }

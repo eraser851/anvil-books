@@ -3,7 +3,7 @@
     heading ("This entry wasn't posted.") and each problem, a link to its field. A
     problem that belongs to no field (a void refused because a credit note names the
     invoice, say) is a sentence of its own under the heading, not a link; it may begin
-    with a link to what stands in the way.
+    with a link to what stands in the way, or link each document it names.
       problems  App\Http\Books\Problems
       title     the heading
 --}}
@@ -14,7 +14,7 @@
     @endphp
     <div class="notice danger error-summary" role="alert"><strong>{{ $title }}</strong>
         @foreach ($alone as $problem)
-            <p>@if ($problem['lead'] !== null)<a href="{{ $problem['lead']['href'] }}">{{ $problem['lead']['text'] }}</a>{{ mb_substr($problem['text'], mb_strlen($problem['lead']['text'])) }}@else{{ $problem['text'] }}@endif</p>
+            <p>@if ($problem['lead'] !== null)<a href="{{ $problem['lead']['href'] }}">{{ $problem['lead']['text'] }}</a>{{ mb_substr($problem['text'], mb_strlen($problem['lead']['text'])) }}@elseif ($problem['documents']){{ App\Http\Bills\BillLinks::in($problem['text']) }}@else{{ $problem['text'] }}@endif</p>
         @endforeach
         @if ($linked !== [])
             <ul>

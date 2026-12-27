@@ -134,6 +134,31 @@ final class VendorCredits
     }
 
     /**
+     * The bills of a vendor a credit may still be for, for its form to offer: not void, and not credited whole
+     * already, the newest first; paid ones and carried-in ones too. Each with the credits it has and the most one more
+     * can be of.
+     *
+     * @return list<array{bill: VendorBill, credits: list<VendorCredit>, credited_minor: int, room_minor: int}>
+     */
+    public function billsFor(int $contactId): array
+    {
+        $bills = VendorBill::query()->where('contact_id', $contactId)->orderByDesc('bill_date')->orderByDesc('id')->get();
+        $voids = BillSettlements::voidDates(VendorBill::DOCUMENT_TYPE, $bills->modelKeys());
+        $rows = [];
+
+        foreach ($bills as $bill) {
+            $credits = isset($voids[$bill->id]) ? [] : $this->settlements->creditsFor($bill->id);
+            $credited = array_sum(array_map(static fn (VendorCredit $credit): int => $credit->total_minor, $credits));
+
+            if (! isset($voids[$bill->id]) && $credited < $bill->total_minor) {
+                $rows[] = ['bill' => $bill, 'credits' => $credits, 'credited_minor' => $credited, 'room_minor' => $bill->total_minor - $credited];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
      * What record() would do with this form now, writing nothing and locking nothing, for the question a form asks
      * before it records; record() checks again. The files given with the form are not looked at; those a copy keeps are.
      *

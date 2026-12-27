@@ -36,7 +36,7 @@ use App\Models\VendorCreditRefund;
  *  - refund_credit: paid back by the vendor (VendorCreditRefunds).
  *
  * @phpstan-type Action array{allowed: bool, refusals: list<Refusal>}
- * @phpstan-type Settled array{application_id: int, date: string, bill: VendorBill, amount: Money, reason: string|null, own_form: bool, stands: bool, take_off: Action|null}
+ * @phpstan-type Settled array{application_id: int, date: string, bill: VendorBill, amount: Money, reason: string|null, own_form: bool, by_void: bool, stands: bool, take_off: Action|null}
  * @phpstan-type Refunded array{document: VendorCreditRefund, date: string, amount: Money, void_date: string|null, stands: bool}
  * @phpstan-type Figures array{amount_minor: int, kept_minor: int, applied_minor: int, refunded_minor: int, left_minor: int}
  * @phpstan-type AtTheBank array{matches: list<array{match: BankMatch, dates: list<string>, reconciled_through: string|null}>, start: BankStart|null, returned: BankMatch|null}
@@ -55,7 +55,7 @@ final class SettlementReading
     /**
      * What it was put on and taken off again by a day, in the order of the dates: a release as a minus with its reason.
      *
-     * @return list<Settled> own_form true for what the document's own form put on a bill, false for what was used later and for a release; stands false for a release and for what one took off by then
+     * @return list<Settled> own_form true for what the document's own form put on a bill, false for what was used later and for a release; by_void true for a release its void wrote; stands false for a release and for what one took off by then
      */
     public function settled(BillPayment|VendorCredit $source, string $on): array
     {
@@ -63,8 +63,9 @@ final class SettlementReading
         $standing = array_map(static fn (BillApplication $row): int => $row->id, $this->settlements->standing($rows));
         usort($rows, static fn (BillApplication $a, BillApplication $b): int => [Dates::plain((string) $a->applied_date), $a->id] <=> [Dates::plain((string) $b->applied_date), $b->id]);
         $bills = BillSettlementForms::bills(array_map(static fn (BillApplication $row): int => $row->vendor_bill_id, $rows));
+        $void = self::voidOf($source);
 
-        return array_map(function (BillApplication $row) use ($source, $bills, $standing, $on): array {
+        return array_map(function (BillApplication $row) use ($source, $void, $bills, $standing, $on): array {
             $stands = in_array($row->id, $standing, true);
 
             /** @var VendorBill $bill */
@@ -77,6 +78,7 @@ final class SettlementReading
                 'amount' => Money::ofMinor($row->amount_minor),
                 'reason' => $row->reason,
                 'own_form' => $row->request_key === $source->request_key,
+                'by_void' => $void !== null && $row->request_key === $void['row']->request_key,
                 'stands' => $stands,
                 'take_off' => $stands ? self::action($this->uses->refusalsOn($row, $on)) : null,
             ];

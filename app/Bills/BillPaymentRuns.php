@@ -19,7 +19,6 @@ use App\Models\Contact;
 use App\Models\LedgerAccount;
 use App\Models\VendorBill;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -64,12 +63,55 @@ final class BillPaymentRuns
         private readonly BillSettlements $settlements,
         private readonly BillSettlementForms $forms,
         private readonly CheckNumbers $checks,
+        private readonly Payables $payables,
     ) {}
 
     /** The request key of a vendor's payment in a run: 32 hex characters, the same for the same two. */
     public static function requestKey(string $runKey, int $contactId): string
     {
         return substr(hash('sha256', 'bill-run|'.RequestKeys::require($runKey)."|{$contactId}"), 0, 32);
+    }
+
+    /**
+     * Every bill a run on a date may pay, for the form to list: by vendor in the run's order, each vendor's the oldest
+     * due first (BillSettlements::openBills()). Each with the least it is owed on that date and every later one, which
+     * is what the run pays, and its status on the date.
+     *
+     * @return list<array{bill: VendorBill, contact: Contact, owed: int, status: string, status_label: string}>
+     */
+    public function openBills(string $date): array
+    {
+        $owing = array_filter($this->payables->billsOn($date), static fn (array $row): bool => $row['owed_minor'] !== 0);
+        $statuses = array_column($owing, null, 'bill_id');
+        $rows = [];
+
+        foreach (self::byName(Contact::query()->whereIn('id', array_unique(array_column($owing, 'contact_id')))->get()->all()) as $contact) {
+            foreach ($this->settlements->openBills($contact->id, $date) as ['bill' => $bill, 'owed' => $owed]) {
+                $rows[] = ['bill' => $bill, 'contact' => $contact, 'owed' => $owed, 'status' => $statuses[$bill->id]['status'], 'status_label' => $statuses[$bill->id]['status_label']];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The payments a run's form has recorded, by their number, void ones too: what its result page names when nothing
+     * else is left of the run. None when the key is no run's.
+     *
+     * @return list<BillPayment>
+     */
+    public function recorded(string $runKey): array
+    {
+        $paid = [];
+
+        foreach (BillPayment::query()->distinct()->orderBy('contact_id')->pluck('contact_id')->chunk(500) as $contacts) {
+            $keys = $contacts->map(static fn (mixed $id): string => self::requestKey($runKey, (int) $id))->values()->all();
+            array_push($paid, ...BillPayment::query()->with(['contact', 'account', 'entry', 'applications.bill'])->whereIn('request_key', $keys)->get()->all());
+        }
+
+        usort($paid, static fn (BillPayment $a, BillPayment $b): int => $a->id <=> $b->id);
+
+        return $paid;
     }
 
     /**
@@ -338,14 +380,22 @@ final class BillPaymentRuns
             }
         }
 
-        /** @var Collection<int, Contact> $contacts */
-        $contacts = Contact::query()->whereIn('id', array_keys($rows))->get()->toBase();
-        $contacts = $contacts->all();
-        usort($contacts, static fn (Contact $a, Contact $b): int => strcmp(mb_strtolower($a->name, 'UTF-8'), mb_strtolower($b->name, 'UTF-8')) ?: $a->id <=> $b->id);
-
         return [
-            'vendors' => array_map(static fn (Contact $contact): array => ['contact' => $contact, 'rows' => array_values($rows[$contact->id])], $contacts),
+            'vendors' => array_map(static fn (Contact $contact): array => ['contact' => $contact, 'rows' => array_values($rows[$contact->id])], self::byName(Contact::query()->whereIn('id', array_keys($rows))->get()->all())),
             'refusals' => $refusals,
         ];
+    }
+
+    /**
+     * The run's order: by name, whatever its case, then the one recorded first.
+     *
+     * @param  array<int, Contact>  $contacts
+     * @return list<Contact>
+     */
+    private static function byName(array $contacts): array
+    {
+        usort($contacts, static fn (Contact $a, Contact $b): int => strcmp(mb_strtolower($a->name, 'UTF-8'), mb_strtolower($b->name, 'UTF-8')) ?: $a->id <=> $b->id);
+
+        return $contacts;
     }
 }

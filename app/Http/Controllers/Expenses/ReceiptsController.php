@@ -18,6 +18,7 @@ use App\Models\Expense;
 use App\Models\Receipt;
 use App\Models\Transfer;
 use App\Models\VendorBill;
+use App\Models\VendorCredit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -141,7 +142,7 @@ class ReceiptsController extends Controller
             : self::back($document, "{$receipt->name} was removed already.", 'Nothing new was changed.', false);
     }
 
-    private function question(Expense|Transfer|VendorBill $document, Receipt $receipt, string $reason, string $key, Problems $problems): Response
+    private function question(Expense|Transfer|VendorBill|VendorCredit $document, Receipt $receipt, string $reason, string $key, Problems $problems): Response
     {
         return response()->view('expenses.receipt-remove', [
             'document' => $document,
@@ -154,7 +155,7 @@ class ReceiptsController extends Controller
         ], $problems->any() ? 422 : 200);
     }
 
-    private static function back(Expense|Transfer|VendorBill $document, string $title, string $words, bool $done): RedirectResponse
+    private static function back(Expense|Transfer|VendorBill|VendorCredit $document, string $title, string $words, bool $done): RedirectResponse
     {
         return redirect()->to(DocumentPages::address($document))->with('receipt_news', ['title' => $title, 'words' => $words, 'done' => $done]);
     }
@@ -166,19 +167,20 @@ class ReceiptsController extends Controller
         return is_string($key) && preg_match('/\A[0-9a-f]{32}\z/', $key) === 1 ? $key : RequestKeys::make();
     }
 
-    private static function document(Request $request): Expense|Transfer|VendorBill
+    private static function document(Request $request): Expense|Transfer|VendorBill|VendorCredit
     {
         $id = (int) $request->route('document');
 
         return match ($request->route()?->defaults['type'] ?? null) {
             Transfer::DOCUMENT_TYPE => Transfer::query()->findOrFail($id),
             VendorBill::DOCUMENT_TYPE => VendorBill::query()->findOrFail($id),
+            VendorCredit::DOCUMENT_TYPE => VendorCredit::query()->findOrFail($id),
             default => Expense::query()->findOrFail($id),
         };
     }
 
     /** The receipt named, when it is this document's. @param bool $takenOff whether one that was taken off is found too */
-    private static function receipt(Request $request, Expense|Transfer|VendorBill $document, bool $takenOff): Receipt
+    private static function receipt(Request $request, Expense|Transfer|VendorBill|VendorCredit $document, bool $takenOff): Receipt
     {
         return Receipt::query()->with('removal')->where('document_type', $document::DOCUMENT_TYPE)->where('document_id', $document->id)
             ->when(! $takenOff, static fn ($query) => $query->whereDoesntHave('removal'))->findOrFail((int) $request->route('receipt'));

@@ -17,6 +17,7 @@ use App\Models\Expense;
 use App\Models\Receipt;
 use App\Models\Transfer;
 use App\Models\VendorBill;
+use App\Models\VendorCredit;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
@@ -40,11 +41,12 @@ final class DocumentPages
     ) {}
 
     /** @param Problems|null $problems why a receipt wasn't added */
-    public function of(Expense|Transfer|VendorBill $document, ?Problems $problems = null): Response
+    public function of(Expense|Transfer|VendorBill|VendorCredit $document, ?Problems $problems = null): Response
     {
         return match (true) {
             $document instanceof Transfer => $this->transfer($document, $problems),
             $document instanceof VendorBill => app(BillPages::class)->bill($document, $problems),
+            $document instanceof VendorCredit => app(BillPages::class)->credit($document, $problems),
             default => $this->expense($document, $problems),
         };
     }
@@ -68,11 +70,12 @@ final class DocumentPages
     }
 
     /** The address of a document's own page. */
-    public static function address(Expense|Transfer|VendorBill $document): string
+    public static function address(Expense|Transfer|VendorBill|VendorCredit $document): string
     {
         return route(match (true) {
             $document instanceof Transfer => 'expenses.transfers.show',
             $document instanceof VendorBill => 'expenses.bills.show',
+            $document instanceof VendorCredit => 'expenses.bills.credits.show',
             default => 'expenses.show',
         }, $document);
     }
@@ -108,7 +111,7 @@ final class DocumentPages
      * @param  list<Receipt>  $takenOff
      * @return array{kept: list<array<string, mixed>>, taken_off: list<array<string, mixed>>, add: string, key: string}
      */
-    public static function receipts(Expense|Transfer|VendorBill $document, array $kept, array $takenOff): array
+    public static function receipts(Expense|Transfer|VendorBill|VendorCredit $document, array $kept, array $takenOff): array
     {
         $names = self::names([...array_map(static fn (Receipt $receipt): ?int => $receipt->attached_by, $kept), ...array_map(static fn (Receipt $receipt): ?int => $receipt->removal?->removed_by, $takenOff)]);
         $on = static fn (mixed $moment): string => Clock::local($moment)->format('Y-m-d');
@@ -128,11 +131,12 @@ final class DocumentPages
     }
 
     /** The name of one of the receipts' routes for a kind of document: "expenses.bills.receipt.remove". */
-    public static function receiptRoute(Expense|Transfer|VendorBill $document, string $route): string
+    public static function receiptRoute(Expense|Transfer|VendorBill|VendorCredit $document, string $route): string
     {
         return match (true) {
             $document instanceof Transfer => "expenses.transfers.{$route}",
             $document instanceof VendorBill => "expenses.bills.{$route}",
+            $document instanceof VendorCredit => "expenses.bills.credits.{$route}",
             default => "expenses.{$route}",
         };
     }

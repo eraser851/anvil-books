@@ -15,10 +15,13 @@ use App\Ledger\Chart;
 use App\Ledger\Dates;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
+use App\Models\BillPayment;
 use App\Models\Expense;
 use App\Models\LedgerAccount;
 use App\Models\Transfer;
 use App\Models\VendorBill;
+use App\Models\VendorCredit;
+use App\Models\VendorCreditRefund;
 use Illuminate\Support\Collection;
 
 /**
@@ -219,7 +222,7 @@ final class ExpenseWords
      *
      * @return array{text: string, href: string}|null
      */
-    public static function refundInTheWay(Refusal $refusal, Expense|Transfer|VendorBill $document): ?array
+    public static function refundInTheWay(Refusal $refusal, Expense|Transfer|VendorBill|BillPayment|VendorCredit|VendorCreditRefund $document): ?array
     {
         if ($refusal->reason !== Reasons::REFUND_NAMES_EXPENSE || ! $document instanceof Expense) {
             return null;
@@ -260,8 +263,18 @@ final class ExpenseWords
         return ucfirst(mb_substr(ExpenseForms::methodAndReference($method, $reference), 2));
     }
 
-    /** Whether a kind of the expenses list has a page of its own to link to: a payment of bills and a refund of a vendor's credit have none yet. */
-    public static function hasPage(string $kind): bool
+    /** Where a row of the expenses list links to: its own page, a payment of bills' and a refund of a vendor's credit's among the bills'. */
+    public static function page(string $kind, int $id): string
+    {
+        return match ($kind) {
+            BillPayment::DOCUMENT_TYPE => route('expenses.bills.payments.show', $id),
+            VendorCreditRefund::DOCUMENT_TYPE => route('expenses.bills.refunds.show', $id),
+            default => route('expenses.show', $id),
+        };
+    }
+
+    /** Whether receipts can be kept with a kind of the expenses list: not with a payment of bills or a refund of a vendor's credit. */
+    public static function takesReceipts(string $kind): bool
     {
         return ! BillMoney::isKind($kind);
     }

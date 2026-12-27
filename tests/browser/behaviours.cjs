@@ -810,7 +810,7 @@ function printedPage() {
       // At 320 px no expense page scrolls sideways.
       await plain.setViewportSize({ width: 320, height: 800 });
       const wide = [];
-      for (const url of ['/expenses', '/expenses/new', expense, `${refunded}/void`, `${expense}/receipts/1/remove`, '/expenses/refunds/new', '/expenses/transfers', '/expenses/transfers/new', '/sales/tax/payments/new', '/', '/expenses/vendors', vendorPage, '/expenses/totals', '/expenses/bills', '/expenses/bills/new', '/settings/bills', '/settings/bills/carried-in']) {
+      for (const url of ['/expenses', '/expenses/new', expense, `${refunded}/void`, `${expense}/receipts/1/remove`, '/expenses/refunds/new', '/expenses/transfers', '/expenses/transfers/new', '/sales/tax/payments/new', '/', '/expenses/vendors', vendorPage, '/expenses/totals', '/expenses/bills', '/expenses/bills/new', '/expenses/bills/payments/new', '/expenses/bills/payments/run', '/expenses/bills/credits/new', '/expenses/bills/credits/use', '/expenses/bills/credit-refunds/new', '/settings/bills', '/settings/bills/carried-in']) {
         await go(plain, url);
         const over = await plain.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (over > 0) wide.push(`${url} ${over} px`);

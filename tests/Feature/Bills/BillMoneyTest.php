@@ -232,7 +232,7 @@ class BillMoneyTest extends TestCase
         $this->assertStringContainsString('Money out this month</p><strong>$30.00</strong><span class="stat-note">Last month $140.00</span>', $home);
 
         $list = $this->page(route('expenses', ['from' => '2027-05-01', 'to' => '2027-05-31', 'void' => '1']));
-        $this->assertStringContainsString('<span class="entry-no">Bill payment 1</span> <span class="doc-ref">Check 1210</span>', $list);
+        $this->assertStringContainsString('<a class="entry-no" href="'.route('expenses.bills.payments.show', 1).'">Bill payment 1</a> <span class="doc-ref">Check 1210</span>', $list);
         $this->assertStringContainsString('data-label="Paid into">1010 Checking</td>', $list);
         $this->assertStringContainsString('<td data-label="Account">Vendor credit refunded</td>', $list);
         $this->assertStringContainsString('4 documents, 1 void', $list);

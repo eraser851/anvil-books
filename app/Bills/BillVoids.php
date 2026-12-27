@@ -214,9 +214,10 @@ final class BillVoids
      * was used later is not on it: that was another form's, and is used again
      * from the copy.
      *
+     * @param  string|null  $voidedOn  the date a document still standing would be voided on, for the question that says how its copy starts
      * @return array<string, mixed>
      */
-    public function copyForm(VendorBill|BillPayment|VendorCredit $document): array
+    public function copyForm(VendorBill|BillPayment|VendorCredit $document, ?string $voidedOn = null): array
     {
         if (! $document instanceof BillPayment && $document->isCarriedIn()) {
             throw new InvalidArgumentException("{$document->label()} was carried in: only what was recorded here is copied.");
@@ -224,7 +225,7 @@ final class BillVoids
 
         $bills = $document instanceof VendorBill ? [] : $this->ownBills($document);
         $date = self::dateOf($document);
-        $date = $bills === [] ? $date : max($date, (string) BillSettlements::voidDate($document::DOCUMENT_TYPE, $document->id));
+        $date = $bills === [] ? $date : max($date, (string) (BillSettlements::voidDate($document::DOCUMENT_TYPE, $document->id) ?? $voidedOn));
         $date = $this->lock->isOpen($date) ? $date : Clock::date();
 
         if ($document instanceof BillPayment) {

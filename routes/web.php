@@ -15,10 +15,15 @@ use App\Http\Controllers\Banking\ReturnsController;
 use App\Http\Controllers\Banking\RuledLinesController;
 use App\Http\Controllers\Banking\RulesController;
 use App\Http\Controllers\Banking\TypedLinesController;
+use App\Http\Controllers\Bills\BillPaymentRunsController;
+use App\Http\Controllers\Bills\BillPaymentsController;
 use App\Http\Controllers\Bills\BillsController;
 use App\Http\Controllers\Bills\BillsSettingsController;
 use App\Http\Controllers\Bills\BillVoidsController;
 use App\Http\Controllers\Bills\CarriedInBillsController;
+use App\Http\Controllers\Bills\CreditRefundsController;
+use App\Http\Controllers\Bills\CreditUsesController;
+use App\Http\Controllers\Bills\VendorCreditsController;
 use App\Http\Controllers\Books\AccountsController;
 use App\Http\Controllers\Books\ChartImportController;
 use App\Http\Controllers\Books\CloseController;
@@ -207,6 +212,11 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/expenses/bills', [BillsController::class, 'index'])->name('expenses.bills');
         Route::get('/expenses/bills/{bill}', [BillsController::class, 'show'])->name('expenses.bills.show')->whereNumber('bill');
         Route::get('/expenses/bills/{document}/receipts/{receipt}', [ReceiptsController::class, 'show'])->defaults('type', 'vendor_bill')->name('expenses.bills.receipt')->whereNumber(['document', 'receipt']);
+        Route::get('/expenses/bills/payments/{payment}', [BillPaymentsController::class, 'show'])->name('expenses.bills.payments.show')->whereNumber('payment');
+        Route::get('/expenses/bills/payments/runs/{run}', [BillPaymentRunsController::class, 'show'])->name('expenses.bills.payments.runs.show')->where('run', '[0-9a-f]{32}');
+        Route::get('/expenses/bills/credits/{credit}', [VendorCreditsController::class, 'show'])->name('expenses.bills.credits.show')->whereNumber('credit');
+        Route::get('/expenses/bills/credits/{document}/receipts/{receipt}', [ReceiptsController::class, 'show'])->defaults('type', 'vendor_credit')->name('expenses.bills.credits.receipt')->whereNumber(['document', 'receipt']);
+        Route::get('/expenses/bills/credit-refunds/{refund}', [CreditRefundsController::class, 'show'])->name('expenses.bills.refunds.show')->whereNumber('refund');
     });
 
     Route::middleware('can:record-expenses')->group(function (): void {
@@ -225,13 +235,27 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/expenses/bills/new', [BillsController::class, 'create'])->name('expenses.bills.create');
         Route::post('/expenses/bills/new', [BillsController::class, 'store'])->name('expenses.bills.store');
-        Route::get('/expenses/bills/{bill}/void', [BillVoidsController::class, 'form'])->name('expenses.bills.void')->whereNumber('bill');
-        Route::post('/expenses/bills/{bill}/void', [BillVoidsController::class, 'store'])->name('expenses.bills.void.store')->whereNumber('bill');
+        Route::get('/expenses/bills/payments/new', [BillPaymentsController::class, 'create'])->name('expenses.bills.payments.create');
+        Route::post('/expenses/bills/payments/new', [BillPaymentsController::class, 'store'])->name('expenses.bills.payments.store');
+        Route::get('/expenses/bills/payments/run', [BillPaymentRunsController::class, 'create'])->name('expenses.bills.payments.run');
+        Route::post('/expenses/bills/payments/run', [BillPaymentRunsController::class, 'store'])->name('expenses.bills.payments.run.store');
+        Route::get('/expenses/bills/credits/new', [VendorCreditsController::class, 'create'])->name('expenses.bills.credits.create');
+        Route::post('/expenses/bills/credits/new', [VendorCreditsController::class, 'store'])->name('expenses.bills.credits.store');
+        Route::get('/expenses/bills/credits/use', [CreditUsesController::class, 'create'])->name('expenses.bills.credits.use');
+        Route::post('/expenses/bills/credits/use', [CreditUsesController::class, 'store'])->name('expenses.bills.credits.use.store');
+        Route::get('/expenses/bills/uses/{application}/take-off', [CreditUsesController::class, 'takeOffForm'])->name('expenses.bills.take-off')->whereNumber('application');
+        Route::post('/expenses/bills/uses/{application}/take-off', [CreditUsesController::class, 'takeOff'])->name('expenses.bills.take-off.store')->whereNumber('application');
+        Route::get('/expenses/bills/credit-refunds/new', [CreditRefundsController::class, 'create'])->name('expenses.bills.refunds.create');
+        Route::post('/expenses/bills/credit-refunds/new', [CreditRefundsController::class, 'store'])->name('expenses.bills.refunds.store');
+        foreach (['vendor_bill' => ['/expenses/bills/{bill}', 'expenses.bills'], 'bill_payment' => ['/expenses/bills/payments/{payment}', 'expenses.bills.payments'], 'vendor_credit' => ['/expenses/bills/credits/{credit}', 'expenses.bills.credits'], 'vendor_credit_refund' => ['/expenses/bills/credit-refunds/{refund}', 'expenses.bills.refunds']] as $type => [$path, $name]) {
+            Route::get("{$path}/void", [BillVoidsController::class, 'form'])->defaults('type', $type)->name("{$name}.void")->whereNumber(['bill', 'payment', 'credit', 'refund']);
+            Route::post("{$path}/void", [BillVoidsController::class, 'store'])->defaults('type', $type)->name("{$name}.void.store")->whereNumber(['bill', 'payment', 'credit', 'refund']);
+        }
         Route::get('/settings/bills', [BillsSettingsController::class, 'edit'])->name('bills-settings.edit');
         Route::post('/settings/bills', [BillsSettingsController::class, 'update'])->name('bills-settings.update');
         Route::get('/settings/bills/carried-in', [CarriedInBillsController::class, 'show'])->name('bills-settings.carry-in');
         Route::post('/settings/bills/carried-in', [CarriedInBillsController::class, 'store'])->name('bills-settings.carry-in.store');
-        foreach (['expense' => ['/expenses', 'expenses'], 'transfer' => ['/expenses/transfers', 'expenses.transfers'], 'vendor_bill' => ['/expenses/bills', 'expenses.bills']] as $type => [$path, $name]) {
+        foreach (['expense' => ['/expenses', 'expenses'], 'transfer' => ['/expenses/transfers', 'expenses.transfers'], 'vendor_bill' => ['/expenses/bills', 'expenses.bills'], 'vendor_credit' => ['/expenses/bills/credits', 'expenses.bills.credits']] as $type => [$path, $name]) {
             Route::post("{$path}/{document}/receipts", [ReceiptsController::class, 'store'])->defaults('type', $type)->name("{$name}.receipts.store")->whereNumber('document');
             Route::get("{$path}/{document}/receipts/{receipt}/remove", [ReceiptsController::class, 'confirm'])->defaults('type', $type)->name("{$name}.receipt.remove")->whereNumber(['document', 'receipt']);
             Route::post("{$path}/{document}/receipts/{receipt}/remove", [ReceiptsController::class, 'remove'])->defaults('type', $type)->name("{$name}.receipt.remove.store")->whereNumber(['document', 'receipt']);

@@ -111,7 +111,9 @@ class BillPagesTest extends TestCase
                 $this->assertPageSays($bill, 'Overdue', 'Carried in', 'Vendor Ashgrove Accounting', 'The vendor\'s number 2027-114', 'Carried in October 2, 2027 by Owner', 'Amount carried in 150.00', 'Owed on October 2, 2027 150.00', 'Nothing paid or credited yet.',
                     'A carried-in bill is from before the start date: it posted nothing here, because payables already held it, has no lines in Anvil Books, and is never changed.');
 
-                foreach (['Posted as', 'The lines of Bill 1', 'id="act-', 'id="receipts"', route('expenses.bills.void', 1)] as $none) {
+                $this->assertPageSays($bill, 'Paying, crediting, correcting', 'Record a payment', 'Record a vendor credit');
+
+                foreach (['Posted as', 'The lines of Bill 1', 'id="receipts"', route('expenses.bills.void', 1)] as $none) {
                     $this->assertStringNotContainsString($none, $bill);
                 }
 
@@ -122,7 +124,7 @@ class BillPagesTest extends TestCase
                 // BM280, bill-open.
                 $open = $this->page(4);
                 $this->assertPageSays($open, 'Bill 4', 'Open', 'Vendor Keyline Parts Supply', 'The vendor\'s number K-30502', 'Bill date October 18, 2027', 'Due date November 17, 2027', 'Posted as J-0204', 'Recorded October 18, 2027 by Owner', 'Owed on October 18, 2027 96.25', 'Nothing paid or credited yet.',
-                    'Recorded documents are final: nothing changes them. A mistake is corrected by a void, or by "Void and copy".', 'Correcting', 'the bill keeps its number.', 'No receipt yet.');
+                    'Recorded documents are final: nothing changes them. A mistake is corrected by a void, or by "Void and copy".', 'Paying, crediting, correcting', 'the bill keeps its number.', 'No receipt yet.');
                 $this->assertStringContainsString('href="'.route('expenses.bills.void', 4).'"', $open);
                 $this->assertStringContainsString('href="'.e(route('expenses.bills.void', ['bill' => 4, 'copy' => 1])).'"', $open);
                 $this->assertStringNotContainsString('In closed books', $open);

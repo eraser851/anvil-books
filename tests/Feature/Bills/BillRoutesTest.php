@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Bills;
 
+use App\Bills\BillPaymentRuns;
 use App\Expenses\Receipts;
 use App\Ledger\InsertOnlyTables;
 use App\Models\Expense;
@@ -42,6 +43,32 @@ class BillRoutesTest extends TestCase
         'expenses.bills.receipts.store' => 'can:record-expenses',
         'expenses.bills.receipt.remove' => 'can:record-expenses',
         'expenses.bills.receipt.remove.store' => 'can:record-expenses',
+        'expenses.bills.payments.show' => 'can:view-books',
+        'expenses.bills.payments.runs.show' => 'can:view-books',
+        'expenses.bills.credits.show' => 'can:view-books',
+        'expenses.bills.credits.receipt' => 'can:view-books',
+        'expenses.bills.refunds.show' => 'can:view-books',
+        'expenses.bills.payments.create' => 'can:record-expenses',
+        'expenses.bills.payments.store' => 'can:record-expenses',
+        'expenses.bills.payments.run' => 'can:record-expenses',
+        'expenses.bills.payments.run.store' => 'can:record-expenses',
+        'expenses.bills.payments.void' => 'can:record-expenses',
+        'expenses.bills.payments.void.store' => 'can:record-expenses',
+        'expenses.bills.credits.create' => 'can:record-expenses',
+        'expenses.bills.credits.store' => 'can:record-expenses',
+        'expenses.bills.credits.use' => 'can:record-expenses',
+        'expenses.bills.credits.use.store' => 'can:record-expenses',
+        'expenses.bills.credits.void' => 'can:record-expenses',
+        'expenses.bills.credits.void.store' => 'can:record-expenses',
+        'expenses.bills.credits.receipts.store' => 'can:record-expenses',
+        'expenses.bills.credits.receipt.remove' => 'can:record-expenses',
+        'expenses.bills.credits.receipt.remove.store' => 'can:record-expenses',
+        'expenses.bills.take-off' => 'can:record-expenses',
+        'expenses.bills.take-off.store' => 'can:record-expenses',
+        'expenses.bills.refunds.create' => 'can:record-expenses',
+        'expenses.bills.refunds.store' => 'can:record-expenses',
+        'expenses.bills.refunds.void' => 'can:record-expenses',
+        'expenses.bills.refunds.void.store' => 'can:record-expenses',
         'bills-settings.edit' => 'can:record-expenses',
         'bills-settings.update' => 'can:record-expenses',
         'bills-settings.carry-in' => 'can:record-expenses',
@@ -56,7 +83,12 @@ class BillRoutesTest extends TestCase
 
     private static function url(RouteDefinition $route): string
     {
-        return route((string) $route->getName(), array_fill_keys($route->parameterNames(), 1));
+        // The first of each kind, but the credit's receipt, which is the second one kept.
+        return route((string) $route->getName(), array_map(static fn (string $name): int|string => match (true) {
+            $name === 'run' => md5('a run'),
+            $name === 'receipt' && str_contains((string) $route->getName(), '.credits.') => 2,
+            default => 1,
+        }, array_combine($route->parameterNames(), $route->parameterNames())));
     }
 
     private static function posts(RouteDefinition $route): bool
@@ -64,11 +96,19 @@ class BillRoutesTest extends TestCase
         return in_array('POST', $route->methods(), true);
     }
 
+    /** Bill 1 with its receipt; Bill 3, owed; and a run's payment, a credit with its receipt, a use of it and a refund of part of it, each the first of its kind. */
     private function aBill(): VendorBill
     {
         $this->startBillBooks();
         $bill = $this->recordBill($this->billForm(), 'a bill');
         app(Receipts::class)->attach($bill, 'bill.pdf', $this->receiptPdf(), md5('a receipt'));
+        $credit = $this->recordCredit($this->creditForm(), 'a credit');
+        app(Receipts::class)->attach($credit, 'credit.pdf', $this->receiptPdf(), md5('its receipt'));
+        $paid = $this->recordBill($this->billForm(), 'a bill the run pays');
+        $this->recordBill($this->billForm(), 'one that is owed');
+        $this->useOn($credit, $paid, 500, 'a use');
+        app(BillPaymentRuns::class)->record(['payment_date' => '2027-05-10', 'account_id' => $this->accountId('1010'), 'method' => 'check', 'bills' => [['vendor_bill_id' => $paid->id, 'owed_minor' => 4500]]], md5('a run'));
+        $this->refundCredit($this->creditRefundForm([[$credit, 700]]), 'a refund');
 
         return $bill;
     }
@@ -81,6 +121,17 @@ class BillRoutesTest extends TestCase
 
         return [
             'expenses.bills.store' => $yes + ['key' => md5('would work'), 'vendor' => $vendor, 'number' => 'K-9', 'amount' => '1.00', 'date' => '2027-05-10', 'due' => '', 'memo' => '', 'lines' => [1 => ['account' => (string) $this->accountId('6040'), 'amount' => '1.00', 'memo' => '']]],
+            'expenses.bills.payments.store' => $yes + ['key' => md5('pays'), 'vendor' => $vendor, 'date' => '2027-05-10', 'amount' => '1.00', 'account' => (string) $this->accountId('1010'), 'method' => 'check', 'apply' => [3 => '1.00']],
+            'expenses.bills.payments.run.store' => $yes + ['key' => md5('runs'), 'date' => '2027-05-10', 'account' => (string) $this->accountId('1010'), 'method' => 'check', 'pay' => [3 => '1'], 'owed' => [3 => '4900'], 'check' => [$vendor => '9']],
+            'expenses.bills.credits.store' => $yes + ['key' => md5('credits'), 'vendor' => $vendor, 'number' => '', 'bill' => '3', 'amount' => '1.00', 'date' => '2027-05-10', 'memo' => '', 'lines' => [1 => ['account' => (string) $this->accountId('5010'), 'amount' => '1.00', 'memo' => '']]],
+            'expenses.bills.take-off.store' => $yes + ['date' => '2027-05-10', 'reason' => 'Would work', 'key' => md5('takes off')],
+            'expenses.bills.credits.use.store' => ['action' => 'use', 'key' => md5('uses'), 'vendor' => $vendor, 'date' => '2027-05-10', 'apply' => [2 => '1.00']],
+            'expenses.bills.refunds.store' => $yes + ['key' => md5('pays back'), 'vendor' => $vendor, 'date' => '2027-05-10', 'amount' => '1.00', 'account' => (string) $this->accountId('1010'), 'method' => 'check', 'draw' => ['credit-2' => '100']],
+            'expenses.bills.credits.receipts.store' => ['key' => md5('one more of it'), 'file' => self::upload(['name' => 'one more.pdf', 'bytes' => $this->receiptPdf('one more')])],
+            'expenses.bills.credits.receipt.remove.store' => $yes + ['key' => md5('its taken off'), 'reason' => ''],
+            'expenses.bills.refunds.void.store' => $yes + ['date' => '2027-05-10', 'reason' => 'Would work', 'key' => md5('void refund')],
+            'expenses.bills.payments.void.store' => $yes + ['date' => '2027-05-10', 'reason' => 'Would work', 'key' => md5('void payment')],
+            'expenses.bills.credits.void.store' => $yes + ['date' => '2027-05-10', 'reason' => 'Would work', 'key' => md5('void credit')],
             'expenses.bills.receipts.store' => ['key' => md5('one more'), 'file' => self::upload(['name' => 'one more.pdf', 'bytes' => $this->receiptPdf('one more')])],
             'expenses.bills.receipt.remove.store' => $yes + ['key' => md5('taken off'), 'reason' => ''],
             'expenses.bills.void.store' => $yes + ['date' => '2027-05-10', 'reason' => 'Would work', 'key' => md5('a void')],
@@ -179,7 +230,7 @@ class BillRoutesTest extends TestCase
         }
 
         $after = $this->rowsWritten();
-        $this->assertSame(2, $after['vendor_bills'] - $counts['vendor_bills'], 'one recorded, one carried in');
+        $this->assertSame([2, 2, 1, 1], array_map(static fn (string $table): int => $after[$table] - $counts[$table], ['vendor_bills', 'bill_payments', 'vendor_credits', 'vendor_credit_refunds']), 'one bill recorded and one carried in, one payment and a run\'s, a credit and a refund');
         $this->assertTheBooksCheck('after every form');
     }
 
@@ -234,7 +285,7 @@ class BillRoutesTest extends TestCase
     {
         $this->aBill();
 
-        foreach (['Expenses' => [route('expenses.bills'), route('expenses.bills.create'), route('expenses.bills.show', 1), route('expenses.bills.void', 1), route('expenses.bills.receipt.remove', [1, 1])], 'Settings' => [route('bills-settings.edit'), route('bills-settings.carry-in')]] as $part => $urls) {
+        foreach (['Expenses' => [route('expenses.bills'), route('expenses.bills.create'), route('expenses.bills.show', 1), route('expenses.bills.void', 1), route('expenses.bills.receipt.remove', [1, 1]), route('expenses.bills.payments.create'), route('expenses.bills.payments.run'), route('expenses.bills.payments.show', 1), route('expenses.bills.payments.runs.show', md5('a run')), route('expenses.bills.credits.create'), route('expenses.bills.credits.show', 1), route('expenses.bills.credits.use'), route('expenses.bills.refunds.create'), route('expenses.bills.refunds.show', 1), route('expenses.bills.take-off', 1)], 'Settings' => [route('bills-settings.edit'), route('bills-settings.carry-in')]] as $part => $urls) {
             foreach ($urls as $url) {
                 preg_match_all('~<a[^>]*aria-current="page"[^>]*>(.*?)</a>~s', (string) $this->get($url)->assertOk()->getContent(), $current);
                 $this->assertSame($part, trim(strip_tags($current[1][0] ?? '')), $url);

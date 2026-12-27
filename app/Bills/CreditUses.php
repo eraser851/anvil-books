@@ -125,6 +125,42 @@ final class CreditUses
     }
 
     /**
+     * The uses an amount for each bill comes to, as record() takes them: from what the vendor holds on the date, the
+     * oldest first (BillSettlements::held()), the bills in the order given. What the vendor does not hold enough for is
+     * in "not_covered", and is in the uses too, on the last credit, so that record() refuses them.
+     *
+     * @param  array<int, int>  $amounts  bill id => the amount to use on it
+     * @return array{uses: list<array{from_type: string|null, from_id: int|null, vendor_bill_id: int, amount_minor: int}>, not_covered: int}
+     */
+    public function proposeUses(int $contactId, string $date, array $amounts): array
+    {
+        $held = array_map(static fn (array $of): array => ['type' => BillSettlements::typeOf($of['source']), 'id' => $of['source']->id, 'left' => $of['left']], $this->settlements->held($contactId, $date));
+        [$uses, $last, $notCovered] = [[], $held[0] ?? null, 0];
+
+        foreach ($amounts as $billId => $amount) {
+            while ($amount > 0 && $held !== []) {
+                $last = $held[0];
+                $take = min($amount, $last['left']);
+                $uses[] = ['from_type' => $last['type'], 'from_id' => $last['id'], 'vendor_bill_id' => $billId, 'amount_minor' => $take];
+                $amount -= $take;
+                $held[0]['left'] -= $take;
+
+                if ($held[0]['left'] === 0) {
+                    array_shift($held);
+                }
+            }
+
+            // More than is held; or an amount below zero, which goes on whole to be refused.
+            if ($amount !== 0) {
+                $uses[] = ['from_type' => $last['type'] ?? null, 'from_id' => $last['id'] ?? null, 'vendor_bill_id' => $billId, 'amount_minor' => $amount];
+                $notCovered += max(0, $amount);
+            }
+        }
+
+        return ['uses' => $uses, 'not_covered' => $notCovered];
+    }
+
+    /**
      * Take off a bill what was applied to it, or return the row that already
      * did (this form's, or one with the same date and reason).
      *

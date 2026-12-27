@@ -11,6 +11,7 @@ use App\History\History;
 use App\Invoicing\DocumentIds;
 use App\Invoicing\RequestKeys;
 use App\Invoicing\SettlementForms;
+use App\Ledger\Balances;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\Numbering;
@@ -74,6 +75,7 @@ final class BillPayments
         private readonly BillSettlements $settlements,
         private readonly BillSettlementForms $forms,
         private readonly CheckNumbers $checks,
+        private readonly Balances $balances,
     ) {}
 
     /**
@@ -81,14 +83,24 @@ final class BillPayments
      * (BillSettlements::openBills()), the amount filled into them in that order, each up to what it is owed, and what is
      * left over.
      *
+     * @param  int|null  $first  the bill the form was opened for: filled before the others, in its own place among them
      * @return array{rows: list<array{bill: VendorBill, owed: int, amount_minor: int}>, left_over: int}
      */
-    public function proposeFill(int $contactId, string $date, int $amount): array
+    public function proposeFill(int $contactId, string $date, int $amount, ?int $first = null): array
     {
         $rows = [];
         $left = max(0, $amount);
+        $open = $this->settlements->openBills($contactId, $date);
+        $ofFirst = min($left, array_sum(array_map(static fn (array $row): int => $row['bill']->id === $first ? $row['owed'] : 0, $open)));
+        $left -= $ofFirst;
 
-        foreach ($this->settlements->openBills($contactId, $date) as ['bill' => $bill, 'owed' => $owed]) {
+        foreach ($open as ['bill' => $bill, 'owed' => $owed]) {
+            if ($bill->id === $first) {
+                $rows[] = ['bill' => $bill, 'owed' => $owed, 'amount_minor' => $ofFirst];
+
+                continue;
+            }
+
             $take = min($owed, $left);
             $left -= $take;
             $rows[] = ['bill' => $bill, 'owed' => $owed, 'amount_minor' => $take];
@@ -154,10 +166,12 @@ final class BillPayments
      *  - notices: what the person should know before saying yes, in sentences: a check number used on the account already
      *    is one, and stops nothing;
      *  - suggested_check: the number to propose for the check (CheckNumbers), also when the form is refused; null when the
-     *    method is not check or no check from the account has one to go by.
+     *    method is not check or no check from the account has one to go by;
+     *  - balance_after_minor: what the account holds at the end of the payment's day with it recorded, in the ledger's
+     *    sign; null when the form is refused.
      *
      * @param  array<string, mixed>  $fields  as record() takes them
-     * @return array{refusals: list<Refusal>, lines: list<LineInput>, kept_minor: int, notices: list<string>, suggested_check: string|null}
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>, kept_minor: int, notices: list<string>, suggested_check: string|null, balance_after_minor: int|null}
      */
     public function preview(array $fields): array
     {
@@ -180,6 +194,7 @@ final class BillPayments
                 $checksOf === null ? null : $this->checks->usedAlready($checksOf, $read['values']['reference'], $copied?->id),
             ])),
             'suggested_check' => $checksOf === null ? null : $this->checks->suggest($checksOf),
+            'balance_after_minor' => $asked ? (int) ($this->balances->asOf((string) $read['values']['payment_date'])[$read['values']['account_id']] ?? Money::ofMinor(0))->minor() - (int) $read['values']['amount_minor'] : null,
         ];
     }
 
@@ -265,7 +280,7 @@ final class BillPayments
     {
         return array_values(array_filter([
             $contact === null || $contact->is_vendor ? null : "{$contact->name} is marked a vendor when it is recorded.",
-            $kept === 0 ? null : Money::ofMinor($kept)->format()." is kept as a credit with {$contact?->name}.",
+            $kept === 0 ? null : 'The rest, '.Money::ofMinor($kept)->format().", is kept as a credit with {$contact?->name}.",
             $copied === null ? null : "It is kept as the copy of {$copied->label()}, which is void.",
         ]));
     }

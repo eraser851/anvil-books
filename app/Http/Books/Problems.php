@@ -15,7 +15,7 @@ namespace App\Http\Books;
  */
 final class Problems
 {
-    /** @var list<array{text: string, field: string|null, anchor: string|null, lead: array{text: string, href: string}|null}> */
+    /** @var list<array{text: string, field: string|null, anchor: string|null, lead: array{text: string, href: string}|null, documents: bool}> */
     private array $summary = [];
 
     /** @var array<string, array{text: string, link: array{text: string, href: string, after: string}|null}> */
@@ -30,10 +30,11 @@ final class Problems
      * @param  array{text: string, href: string, after: string}|null  $link  a link at the end of the field's message, then the words after it
      * @param  string|null  $anchor  where the summary links, when not the field itself (the first box of a group)
      * @param  array{text: string, href: string}|null  $lead  the words a problem on no field begins with, as a link
+     * @param  bool  $documents  whether a problem on no field names bills, payments or credits, each to be a link (App\Http\Bills\BillLinks)
      */
-    public function add(string $text, ?string $field = null, ?string $fieldText = null, ?array $link = null, ?int $line = null, ?string $anchor = null, ?array $lead = null): self
+    public function add(string $text, ?string $field = null, ?string $fieldText = null, ?array $link = null, ?int $line = null, ?string $anchor = null, ?array $lead = null, bool $documents = false): self
     {
-        $this->summary[] = ['text' => $text, 'field' => $field, 'anchor' => $anchor ?? $field, 'lead' => $lead];
+        $this->summary[] = ['text' => $text, 'field' => $field, 'anchor' => $anchor ?? $field, 'lead' => $lead, 'documents' => $documents];
 
         if ($field !== null && ! isset($this->fields[$field])) {
             $this->fields[$field] = ['text' => $fieldText ?? $text, 'link' => $link];
@@ -68,7 +69,7 @@ final class Problems
         return $this->summary !== [];
     }
 
-    /** @return list<array{text: string, field: string|null, anchor: string|null, lead: array{text: string, href: string}|null}> */
+    /** @return list<array{text: string, field: string|null, anchor: string|null, lead: array{text: string, href: string}|null, documents: bool}> */
     public function summary(): array
     {
         return $this->summary;

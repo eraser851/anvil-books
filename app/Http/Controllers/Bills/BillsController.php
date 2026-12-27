@@ -10,6 +10,7 @@ use App\Bills\Bills;
 use App\Bills\BillVoids;
 use App\Bills\Payables;
 use App\Bills\PayablesSettings;
+use App\Bills\PaymentsByVendor;
 use App\Expenses\Receipts;
 use App\Expenses\Vendors;
 use App\Http\Bills\BillForm;
@@ -30,6 +31,7 @@ use App\Ledger\Lock;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
+use App\Models\BillPayment;
 use App\Models\DocumentVoid;
 use App\Models\LedgerEntry;
 use App\Models\Receipt;
@@ -57,10 +59,12 @@ class BillsController extends Controller
         private readonly Lock $lock,
     ) {}
 
-    /** The list: every bill unless a status, a vendor or dates are asked for. ?format=csv is every line of them as a CSV (BillList::csv()). Dates that can't be read are said at their fields (422). */
-    public function index(Request $request, BillList $list): Response
+    /** The list: every bill unless a status, a vendor or dates are asked for. ?format=csv is every line of them as a CSV (BillList::csv()), and ?format=payments what each payment of the same dates settles (PaymentsByVendor::csv()). Dates that can't be read are said at their fields (422). */
+    public function index(Request $request, BillList $list, PaymentsByVendor $payments): Response
     {
-        if (! VendorBill::query()->exists()) {
+        $hasPayments = BillPayment::query()->exists();
+
+        if (! ($hasPayments && $request->query('format') === 'payments') && ! VendorBill::query()->exists()) {
             return response()->view('expenses.bills.empty', ['startDate' => $this->settings->startDate()]);
         }
 
@@ -83,7 +87,12 @@ class BillsController extends Controller
             return JournalController::csv($list->csv($filter, $today), "bills-on-{$today}.csv");
         }
 
+        if ($filter !== null && $request->query('format') === 'payments') {
+            return JournalController::csv($payments->csv($from, $to, $filter->showVoids), "bill-payments-on-{$today}.csv");
+        }
+
         return response()->view('expenses.bills.index', [
+            'hasPayments' => $hasPayments,
             'report' => $filter === null ? null : $list->read($filter, $today, max(1, (int) $request->query('page', '1'))),
             'today' => $today,
             'problems' => $problems,

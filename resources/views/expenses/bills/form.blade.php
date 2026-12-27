@@ -92,6 +92,7 @@
                 <li><strong>A line</strong> is an account and an amount. One line is the whole bill; "Add a line" splits it. A line may be a minus, for a discount on the bill, but never $0.00, and the bill stays above $0.00.</li>
                 <li><strong>An account that is not an expense</strong>, such as a tool bought, is allowed, and the line says so: it does not lower profit.</li>
                 <li>Something you paid for on the spot is an <a href="{{ route('expenses.create') }}">expense</a>.</li>
+                <li>Money a vendor takes off a bill is a <a href="{{ route('expenses.bills.credits.create') }}">vendor credit</a>.</li>
             </ul>
         </section>
     </div>

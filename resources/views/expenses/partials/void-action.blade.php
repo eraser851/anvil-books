@@ -1,10 +1,11 @@
 {{--
     Voiding a document, among what can happen next on its page; or, while something stands in the
     way, what that is, with a link to a refund that does (mockups/books-0.8, BM146, BM147, BM156).
-      document      App\Models\Expense or App\Models\Transfer
+      document      App\Models\Expense, App\Models\Transfer, or a bill, a payment, a credit or a refund of bills
       words         what a void is for
       void, copy    where Void and "Void and copy" go; copy is null when it is not offered
       voidRefusals  why it can't be voided now (empty when it can)
+      documents     whether the refusals name bills, payments or credits, each to be a link (optional)
 --}}
 @use('App\Http\Expenses\ExpenseWords')
 @php
@@ -25,7 +26,7 @@
     <div class="action-words">
         <p>{{ $words }}</p>
         @if ($others !== [])
-            <p class="disabled-note">Void is not available: @include('bank.partials.refusals', ['refusals' => $others, 'entryId' => $document->entry_id])</p>
+            <p class="disabled-note">Void is not available: @include('bank.partials.refusals', ['refusals' => $others, 'entryId' => $document->entry_id, 'documents' => $documents ?? false])</p>
         @endif
     </div>
 </div>

@@ -20,12 +20,11 @@
       actions            what can happen next, and why not (App\Bills\BillReading)
       problems           App\Http\Books\Problems: a receipt that wasn't added
       news               what was just recorded (invoicing.partials.news), or null
-    Bill payments, vendor credits and what they do to a bill have no page yet, so they are named
-    without a link, and neither is offered here.
 --}}
 
 @use('Anvil\Core\Clock')
 @use('Anvil\Ui\Icon')
+@use('App\Http\Bills\BillLinks')
 @use('App\Http\Bills\BillWords')
 @use('App\Http\Books\Figures')
 @use('App\Http\Expenses\ExpenseWords')
@@ -110,7 +109,7 @@
                         <thead><tr><th scope="col">Date</th><th scope="col">What</th><th scope="col" class="num">Amount</th></tr></thead>
                         <tbody>
                             @foreach ($settled as $row)
-                                <tr><td data-label="Date"><time datetime="{{ $row['date'] }}">{{ Figures::short($row['date']) }}</time></td><td class="lead"><span class="entry-no">{{ $row['label'] }}</span>@if ($row['amount']->isNegative()), taken off{{ (string) $row['reason'] === '' ? '' : ": {$row['reason']}" }}@elseif ($row['words'] !== ''), {{ $row['words'] }}@endif</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td></tr>
+                                <tr><td data-label="Date"><time datetime="{{ $row['date'] }}">{{ Figures::short($row['date']) }}</time></td><td class="lead"><a class="entry-no" href="{{ BillLinks::source($row['from_type'], $row['from_id']) }}">{{ $row['label'] }}</a>@if ($row['amount']->isNegative()), taken off{{ (string) $row['reason'] === '' ? '' : ": {$row['reason']}" }}@elseif ($row['words'] !== ''), {{ $row['words'] }}@endif</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($row['amount']->minor()) }}</td></tr>
                             @endforeach
                         </tbody>
                     </table>
@@ -119,22 +118,34 @@
                     @endif
                 @endif
                 @foreach ($creditsBeside as $credit)
-                    <p class="sign-rule">{{ $credit['document']->label() }}, of <time datetime="{{ $credit['date'] }}">{{ Figures::words($credit['date']) }}</time>, for {{ Settling::words($credit['amount']->minor()) }}, was recorded for {{ $name }}@if ($credit['void_date'] !== null) and voided on <time datetime="{{ $credit['void_date'] }}">{{ Figures::words($credit['void_date']) }}</time>@endif.</p>
+                    <p class="sign-rule"><a class="entry-no" href="{{ BillLinks::to($credit['document']) }}">{{ $credit['document']->label() }}</a>, of <time datetime="{{ $credit['date'] }}">{{ Figures::words($credit['date']) }}</time>, for {{ Settling::words($credit['amount']->minor()) }}, was recorded for {{ $name }}@if ($credit['void_date'] !== null) and voided on <time datetime="{{ $credit['void_date'] }}">{{ Figures::words($credit['void_date']) }}</time>@endif.</p>
                 @endforeach
             </section>
         @endif
 
         @can('record-expenses')
-            @if ($void === null && ! $carriedIn)
+            @if ($void === null)
                 <section class="panel" aria-labelledby="act-{{ $key }}">
-                    <div class="panel-heading"><div><h2 id="act-{{ $key }}">Correcting</h2></div></div>
+                    <div class="panel-heading"><div><h2 id="act-{{ $key }}">Paying, crediting, correcting</h2></div></div>
                     <div class="doc-actions">
+                        <div>
+                            <div class="cluster">@if ($actions['record_payment']['allowed'])<a class="button primary" href="{{ route('expenses.bills.payments.create', ['bill' => $document->id]) }}">Record a payment</a>@else<span class="action-off">Not available now</span>@endif</div>
+                            <div class="action-words"><p>One payment can pay this and other bills of the same vendor, in whole or in part.</p>@if (! $actions['record_payment']['allowed'])<p class="disabled-note">A payment is not available: @include('bank.partials.refusals', ['refusals' => $actions['record_payment']['refusals'], 'entryId' => null])</p>@endif</div>
+                        </div>
+                        <div>
+                            <div class="cluster">@if ($actions['record_credit']['allowed'])<a class="button secondary" href="{{ route('expenses.bills.credits.create', ['bill' => $document->id]) }}">Record a vendor credit</a>@else<span class="action-off">Not available now</span>@endif</div>
+                            <div class="action-words"><p>For money the vendor takes off: parts returned, a price lowered. It lowers what is owed on this bill.</p>@if (! $actions['record_credit']['allowed'])<p class="disabled-note">A credit is not available: @include('bank.partials.refusals', ['refusals' => $actions['record_credit']['refusals'], 'entryId' => null])</p>@endif</div>
+                        </div>
+                        @include('expenses.bills.partials.take-off', ['words' => 'For an amount put on the wrong bill. This bill is owed it again, and it is left as credit with the vendor: nothing posts.'])
+                        @if (! $carriedIn)
                         @include('expenses.partials.void-action', [
                             'words' => 'For a mistake: a wrong account, amount, vendor or date. A void turns its entry around, dated in open books; the bill keeps its number. "Void and copy" then opens the form filled from it.',
                             'void' => route('expenses.bills.void', $document),
                             'copy' => route('expenses.bills.void', ['bill' => $document->id, 'copy' => 1]),
                             'voidRefusals' => $actions['void']['refusals'],
+                            'documents' => true,
                         ])
+                        @endif
                     </div>
                 </section>
             @endif

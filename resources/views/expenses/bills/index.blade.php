@@ -8,6 +8,7 @@
       problems  App\Http\Books\Problems
       typed     status, vendor, from, to, void: as asked for
       vendors   list of [id, name]
+      hasPayments  whether any bill payment was recorded: their CSV, of the same dates, is offered
 --}}
 
 @use('App\Bills\Payables')
@@ -25,7 +26,7 @@
 @section('heading', 'Expenses')
 @can('record-expenses')
     @section('actions')
-        <a class="button primary" href="{{ route('expenses.bills.create') }}">New bill</a>
+        <a class="button primary" href="{{ route('expenses.bills.create') }}">New bill</a><a class="button secondary" href="{{ route('expenses.bills.payments.run') }}">Record bill payments</a><a class="button secondary" href="{{ route('expenses.bills.credits.create') }}">Record a vendor credit</a>
     @endsection
 @endcan
 
@@ -54,6 +55,9 @@
             <button type="submit" class="button secondary">Show</button>
             @if ($report !== null && $report->rows !== [])
                 <a class="button secondary push" href="{{ route('expenses.bills', $query + ['format' => 'csv']) }}">Download CSV</a>
+            @endif
+            @if ($hasPayments && ! $problems->any())
+                <a class="button secondary @if ($report === null || $report->rows === []) push @endif" href="{{ route('expenses.bills', array_intersect_key($query, ['from' => '', 'to' => '', 'void' => '']) + ['format' => 'payments']) }}">Download payments</a>
             @endif
         </form>
 

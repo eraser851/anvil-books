@@ -60,8 +60,9 @@ final class PaymentsByVendor
      * One row for every bill a payment settles as things stand now, and one for what is on no bill, oldest first. A
      * payment's amount is on its first row only, so each column adds up. A void payment settles nothing: it is one row
      * with its void's date, when void ones are asked for.
+     * A date left out leaves nothing out.
      */
-    public function csv(string $from, string $to, bool $showVoids = false): string
+    public function csv(?string $from, ?string $to, bool $showVoids = false): string
     {
         $csv = new CsvWriter(self::CSV_HEADER);
         $payments = BillMoney::documents(new ExpenseFilter($from, $to, kind: BillPayment::DOCUMENT_TYPE, showVoids: $showVoids));

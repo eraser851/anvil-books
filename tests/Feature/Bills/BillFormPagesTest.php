@@ -463,9 +463,8 @@ class BillFormPagesTest extends TestCase
         $this->assertSame([], array_values(array_diff($form, array_keys(BillWords::FORM))), 'a reason a bill is refused for has no place on the form');
         $carriedIn = array_diff([...$named('Bills/CarriedIn'), ...$shared], [Reasons::BEFORE_PAYABLES_START, Reasons::VENDOR_RETIRED]);
         $this->assertSame([], array_values(array_diff($carriedIn, array_keys(BillWords::CARRIED_IN))), 'a reason a carried-in bill is refused for has no place on its form');
-        // The other two are a vendor credit's.
-        $void = array_diff($named('Bills/BillVoids'), [Reasons::CREDIT_WAS_REFUNDED, Reasons::VOID_BEFORE_REFUND_VOID]);
+        $void = $named('Bills/BillVoids');
         $this->assertGreaterThan(6, count($void));
-        $this->assertSame([], array_values(array_diff([...$void, Reasons::DATE_INVALID], array_keys(BillWords::VOID))), 'a reason a bill\'s void is refused for has no place on its form');
+        $this->assertSame([], array_values(array_diff([...$void, Reasons::DATE_INVALID], array_keys(BillWords::VOID))), 'a reason a void is refused for has no place on its form');
     }
 }

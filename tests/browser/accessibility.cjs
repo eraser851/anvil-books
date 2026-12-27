@@ -294,6 +294,7 @@ async function submit(page, label, fields = {}) {
     const field = page.locator(`main [name="${name}"]`).first();
     const type = await field.getAttribute('type');
     if (type === 'radio') await page.locator(`main [name="${name}"][value="${value}"]`).check({ force: true });
+    else if (type === 'checkbox') await field.setChecked(value, { force: true });
     else if (type === 'file') await field.setInputFiles(value);
     else if (await field.evaluate((el) => el.tagName === 'SELECT')) await field.selectOption(value);
     else await field.fill(value);
@@ -547,6 +548,11 @@ async function worker(w, sync, app) {
   await each(w, 'expenses empty: new expense', cells, at('/expenses/new'));
   await each(w, 'expenses empty: bills, no start date', cells, at('/expenses/bills'));
   await each(w, 'expenses empty: new bill, no start date', cells, at('/expenses/bills/new'));
+  await each(w, 'expenses empty: pay a bill, no start date', cells, at('/expenses/bills/payments/new'));
+  await each(w, 'expenses empty: pay several bills, no start date', cells, at('/expenses/bills/payments/run'));
+  await each(w, 'expenses empty: a vendor credit, no start date', cells, at('/expenses/bills/credits/new'));
+  await each(w, 'expenses empty: use a credit, no start date', cells, at('/expenses/bills/credits/use'));
+  await each(w, 'expenses empty: a refund of a credit, no start date', cells, at('/expenses/bills/credit-refunds/new'));
   await each(w, 'expenses empty: settings, bills', cells, at('/settings/bills'));
   await each(w, 'expenses empty: carried-in bills, no start date', cells, at('/settings/bills/carried-in'));
   await each(w, 'sales empty: settings, invoicing', cells, at('/settings/invoicing'));
@@ -862,7 +868,10 @@ async function expensesWorker(w, ids) {
  * the fixture's last day, with the books closed through October. The list and its filters, New
  * bill (empty, refused, with a number the vendor used, in closed books, at its question and as
  * a copy), a bill in each state it can be in there, its void, its settings, the carried-in
- * bills, and the terms on a vendor's form. Nothing here is saved, as above.
+ * bills, and the terms on a vendor's form. Then the pages that pay and credit bills: the form
+ * for one payment, the run's and what it recorded, the credit's, the form that uses a credit
+ * and the refund's, each empty, refused and at its question; a payment, a credit and a refund
+ * in each state they can be in there; and their voids. Nothing here is saved, as above.
  */
 const BILLS_TODAY = '2027-11-22';
 const BILLS_PREFIX = 'bills, fixture: ';
@@ -901,6 +910,55 @@ async function billsWorker(w, ids) {
   await each(w, name('carried-in bills'), cells, at('/settings/bills/carried-in'));
   await each(w, name('carried-in bills, refused'), cells, async (pg) => { await go(pg, '/settings/bills/carried-in'); return submit(pg, 'Add the bill', { date: '2027-10-02', amount: 'x' }); });
   await each(w, name('a vendor\'s payment terms'), cells, at(`/contacts/${keyline}`));
+
+  // Paying and crediting. Bill 9 is Brightwater Mutual's and Bill 10 Keyline's, both owed whole; Vendor credit 3 is Keyline's and unused.
+  const form = (url, button, fields) => async (pg) => { await go(pg, url); return submit(pg, button, fields); };
+  const pay = '/expenses/bills/payments/new?bill=10';
+  const run = '/expenses/bills/payments/run';
+  const credit = '/expenses/bills/credits/new?bill=10';
+  const credited = { number: 'KC-0620', amount: '10.00', 'lines[1][account]': account('5010'), 'lines[1][amount]': '10.00', 'lines[1][memo]': 'One sent back' };
+  const use = `/expenses/bills/credits/use?vendor=${keyline}`;
+  const refund = `/expenses/bills/credit-refunds/new?vendor=${keyline}`;
+  await each(w, name('pay a bill'), cells, at('/expenses/bills/payments/new'));
+  await each(w, name('pay a bill, its amount filled'), cells, at(pay));
+  await each(w, name('pay a bill, more than it is owed'), cells, form(pay, 'Record the payment', { amount: '120.00' }));
+  await each(w, name('pay a bill, everything wrong'), cells, form(pay, 'Record the payment', { date: '2027-10-30', amount: '1.2.3', account: '', method: '', 'apply[10]': 'x' }));
+  await each(w, name('pay a bill, the question'), cells, async (pg) => { await form(pay, 'Update totals', { amount: '120.00' })(pg); return submit(pg, 'Record the payment', { keep: true }); });
+  await each(w, name('pay a bill, a copy'), cells, at('/expenses/bills/payments/new?copy=6'));
+  await each(w, name('pay several bills'), cells, at(run));
+  await each(w, name('pay several bills, two ticked'), cells, form(run, 'Update totals', { 'pay[9]': true, 'pay[10]': true }));
+  await each(w, name('pay several bills, none ticked'), cells, form(run, 'Record the payments', { account: account('1010') }));
+  await each(w, name('pay several bills, the question'), cells, form(run, 'Record the payments', { account: account('1010'), method: 'check', 'pay[9]': true, 'pay[10]': true }));
+  await each(w, name('pay several bills, a check number twice'), cells, async (pg) => {
+    await form(run, 'Record the payments', { account: account('1010'), method: 'check', 'pay[9]': true, 'pay[10]': true })(pg);
+    return submit(pg, 'Record 2 payments', { [`check[${keyline}]`]: '1208' });
+  });
+  await each(w, name('pay several bills, recorded'), cells, at(`${run}s/${ids.run}`));
+  await each(w, name('a payment, with a rest used later'), cells, at('/expenses/bills/payments/4'));
+  await each(w, name('a payment, void and copied'), cells, at('/expenses/bills/payments/6'));
+  await each(w, name('a payment, a copy'), cells, at('/expenses/bills/payments/7'));
+  await each(w, name('a payment, matched at the bank'), cells, at('/expenses/bills/payments/8'));
+  await each(w, name('a vendor credit'), cells, at('/expenses/bills/credits/new'));
+  await each(w, name('a vendor credit, for a bill'), cells, at(credit));
+  await each(w, name('a vendor credit, everything wrong'), cells, form(credit, 'Record the credit', { ...credited, date: '2027-10-30', amount: '500.00', 'lines[1][account]': '' }));
+  await each(w, name('a vendor credit, the question'), cells, form(credit, 'Record the credit', credited));
+  await each(w, name('a credit, unused'), cells, at('/expenses/bills/credits/3'));
+  await each(w, name('a credit, applied'), cells, at('/expenses/bills/credits/1'));
+  await each(w, name('a credit, paid back'), cells, at('/expenses/bills/credits/2'));
+  await each(w, name('use a credit'), cells, at(use));
+  await each(w, name('use a credit, no vendor chosen'), cells, at('/expenses/bills/credits/use'));
+  await each(w, name('use a credit, more than is held'), cells, form(use, 'Use the credit', { 'apply[10]': '96.26' }));
+  await each(w, name('take a credit off a bill'), cells, at('/expenses/bills/uses/1/take-off'));
+  await each(w, name('take a credit off a bill, refused'), cells, form('/expenses/bills/uses/1/take-off', 'Take it off', { date: '2027-10-30' }));
+  await each(w, name('a vendor pays a credit back'), cells, at(refund));
+  await each(w, name('a vendor pays a credit back, more than is held'), cells, form(refund, 'Record the refund', { amount: '96.26' }));
+  await each(w, name('a vendor pays a credit back, the question'), cells, form(refund, 'Record the refund', { account: account('1010'), method: 'check', reference: '4471' }));
+  await each(w, name('a refund of a credit'), cells, at('/expenses/bills/credit-refunds/1'));
+  await each(w, name('void a payment'), cells, at('/expenses/bills/payments/7/void?copy=1'));
+  await each(w, name('void a payment, refused'), cells, form('/expenses/bills/payments/8/void', 'Void Bill payment 8', { reason: 'Wrong' }));
+  await each(w, name('void a payment, the question'), cells, form('/expenses/bills/payments/7/void', 'Void and copy', { reason: 'Wrong account' }));
+  await each(w, name('void a credit, the question'), cells, form('/expenses/bills/credits/3/void', 'Void Vendor credit 3', { reason: 'Entered twice' }));
+  await each(w, name('void a refund of a credit, the question'), cells, form('/expenses/bills/credit-refunds/1/void', 'Void Credit refund 1', { reason: 'Entered twice' }));
 }
 
 /**

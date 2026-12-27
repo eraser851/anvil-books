@@ -100,7 +100,7 @@
                             <tbody>
                                 @foreach ($credits as $note)
                                     @php($dated = Dates::plain((string) $note->credit_date))
-                                    <tr><td class="lead"><span class="entry-no">{{ $note->label() }}</span>@if ($note->number !== null) <span class="doc-ref">{{ $note->number }}</span>@endif</td><td data-label="Vendor">{{ $note->contact->name }}</td><td data-label="Date"><time datetime="{{ $dated }}">{{ Figures::short($dated) }}</time></td><td class="full" data-label="Memo">{{ $note->memo }}</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($note->total_minor) }}</td></tr>
+                                    <tr><td class="lead"><a class="entry-no" href="{{ route('expenses.bills.credits.show', $note) }}">{{ $note->label() }}</a>@if ($note->number !== null) <span class="doc-ref">{{ $note->number }}</span>@endif</td><td data-label="Vendor">{{ $note->contact->name }}</td><td data-label="Date"><time datetime="{{ $dated }}">{{ Figures::short($dated) }}</time></td><td class="full" data-label="Memo">{{ $note->memo }}</td><td class="num main-amount" data-label="Amount">{{ Settling::plain($note->total_minor) }}</td></tr>
                                 @endforeach
                             </tbody>
                         </table>
