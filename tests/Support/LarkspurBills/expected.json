@@ -1,0 +1,5812 @@
+{
+    "about": "SYNTHETIC. What expectations.php works out from bills.json, ../LarkspurBank/bank.json, ../LarkspurExpenses/expenses.json, ../LarkspurInvoicing/invoicing.json and ../LarkspurYear/year.json: Larkspur Piano Service's vendor bills, October and November 2027, continuing the four earlier fixtures. Amounts in cents. Not edited by hand.",
+    "counts": {
+        "entries_before": 197,
+        "entries_posted": 24,
+        "entries": 221,
+        "first_new_entry": "J-0197",
+        "last_new_entry": "J-0220",
+        "by_kind": {
+            "bill_payment": 8,
+            "customer_payment": 1,
+            "expense": 1,
+            "journal": 1,
+            "reversal": 2,
+            "vendor_bill": 8,
+            "vendor_credit": 2,
+            "vendor_credit_refund": 1
+        },
+        "events": 27,
+        "bills": 9,
+        "bill_payments": 8,
+        "vendor_credits": 2,
+        "bill_applications": 12,
+        "not_posted": 25,
+        "not_posted_by_outcome": {
+            "refused": 17,
+            "returns_existing": 8
+        },
+        "earlier_figures_compared": {
+            "year": 3791,
+            "invoicing": 776,
+            "expenses": 2636,
+            "bank": 3422
+        }
+    },
+    "last_ids": {
+        "bank_imports": 7,
+        "bank_lines": 22,
+        "bank_matches": 21,
+        "bill_applications": 12,
+        "bill_payments": 8,
+        "credit_notes": 2,
+        "customer_payments": 19,
+        "customer_refunds": 1,
+        "deposits": 3,
+        "expenses": 33,
+        "invoice_drafts": 16,
+        "invoices": 20,
+        "journal_drafts": 111,
+        "transfers": 5,
+        "vendor_bill_lines": 9,
+        "vendor_bills": 9,
+        "vendor_credit_draws": 1,
+        "vendor_credit_lines": 2,
+        "vendor_credit_refunds": 1,
+        "vendor_credits": 2,
+        "voids": 9,
+        "write_offs": 1
+    },
+    "plan_figures": [
+        {
+            "what": "checking, 2027-09-30",
+            "worked": 326171,
+            "plan": 326171,
+            "agrees": true
+        },
+        {
+            "what": "savings, 2027-09-30",
+            "worked": 458628,
+            "plan": 458628,
+            "agrees": true
+        },
+        {
+            "what": "card owed, 2027-09-30",
+            "worked": 16420,
+            "plan": 16420,
+            "agrees": true
+        },
+        {
+            "what": "receivables, 2027-09-30",
+            "worked": 107980,
+            "plan": 107980,
+            "agrees": true
+        },
+        {
+            "what": "payables, 2027-09-30",
+            "worked": 0,
+            "plan": 0,
+            "agrees": true
+        },
+        {
+            "what": "last entry, 2027-09-30",
+            "worked": "J-0196",
+            "plan": "J-0196",
+            "agrees": true
+        },
+        {
+            "what": "checking, 2027-10-31",
+            "worked": 307651,
+            "plan": 307651,
+            "agrees": true
+        },
+        {
+            "what": "card owed, 2027-10-31",
+            "worked": 28420,
+            "plan": 28420,
+            "agrees": true
+        },
+        {
+            "what": "payables, 2027-10-31",
+            "worked": 64985,
+            "plan": 64985,
+            "agrees": true
+        },
+        {
+            "what": "payables by vendor, 2027-10-31",
+            "worked": {
+                "Corliss Fuel and Auto": 16800,
+                "Keyline Parts Supply": 36185,
+                "Pellbrook Hosting": 12000
+            },
+            "plan": {
+                "Corliss Fuel and Auto": 16800,
+                "Keyline Parts Supply": 36185,
+                "Pellbrook Hosting": 12000
+            },
+            "agrees": true
+        },
+        {
+            "what": "net income, 2027-10-31",
+            "worked": -174485,
+            "plan": -174485,
+            "agrees": true
+        },
+        {
+            "what": "last entry, 2027-10-31",
+            "worked": "J-0208",
+            "plan": "J-0208",
+            "agrees": true
+        },
+        {
+            "what": "payables, 2027-11-10",
+            "worked": 21800,
+            "plan": 21800,
+            "agrees": true
+        },
+        {
+            "what": "payables by vendor, 2027-11-10",
+            "worked": {
+                "Corliss Fuel and Auto": 16800,
+                "Keyline Parts Supply": 5000
+            },
+            "plan": {
+                "Corliss Fuel and Auto": 16800,
+                "Keyline Parts Supply": 5000
+            },
+            "agrees": true
+        },
+        {
+            "what": "days late, 2027-11-10",
+            "worked": {
+                "Bill 5": 7,
+                "Bill 7": 0
+            },
+            "plan": {
+                "Bill 5": 7,
+                "Bill 7": 0
+            },
+            "agrees": true
+        },
+        {
+            "what": "checking, 2027-11-30",
+            "worked": 163851,
+            "plan": 163851,
+            "agrees": true
+        },
+        {
+            "what": "card owed, 2027-11-30",
+            "worked": 28420,
+            "plan": 28420,
+            "agrees": true
+        },
+        {
+            "what": "payables, 2027-11-30",
+            "worked": 64200,
+            "plan": 64200,
+            "agrees": true
+        },
+        {
+            "what": "payables by vendor, 2027-11-30",
+            "worked": {
+                "Brightwater Mutual": 64200
+            },
+            "plan": {
+                "Brightwater Mutual": 64200
+            },
+            "agrees": true
+        },
+        {
+            "what": "net income, 2027-11-30",
+            "worked": -78815,
+            "plan": -78815,
+            "agrees": true
+        },
+        {
+            "what": "last entry, 2027-11-30",
+            "worked": "J-0220",
+            "plan": "J-0220",
+            "agrees": true
+        },
+        {
+            "what": "total assets, 2027-11-30",
+            "worked": 1719579,
+            "plan": 1719579,
+            "agrees": true
+        },
+        {
+            "what": "total liabilities, 2027-11-30",
+            "worked": 423958,
+            "plan": 423958,
+            "agrees": true
+        },
+        {
+            "what": "total equity, 2027-11-30",
+            "worked": 1295621,
+            "plan": 1295621,
+            "agrees": true
+        },
+        {
+            "what": "bill payments of the two months that stand",
+            "worked": 256800,
+            "plan": 256800,
+            "agrees": true
+        },
+        {
+            "what": "the same by vendor",
+            "worked": {
+                "Ashgrove Accounting": 15000,
+                "Cedar Lane Properties": 170000,
+                "Corliss Fuel and Auto": 26800,
+                "Keyline Parts Supply": 45000
+            },
+            "plan": {
+                "Ashgrove Accounting": 15000,
+                "Cedar Lane Properties": 170000,
+                "Corliss Fuel and Auto": 26800,
+                "Keyline Parts Supply": 45000
+            },
+            "agrees": true
+        },
+        {
+            "what": "refunded of credits",
+            "worked": {
+                "Keyline Parts Supply": 3000
+            },
+            "plan": {
+                "Keyline Parts Supply": 3000
+            },
+            "agrees": true
+        },
+        {
+            "what": "Bill 3 after the credit",
+            "worked": 26560,
+            "plan": 26560,
+            "agrees": true
+        },
+        {
+            "what": "Bill 5 after the part payment",
+            "worked": 16800,
+            "plan": 16800,
+            "agrees": true
+        },
+        {
+            "what": "kept from check 1210",
+            "worked": 3815,
+            "plan": 3815,
+            "agrees": true
+        },
+        {
+            "what": "Bill 7 after the credit",
+            "worked": 5000,
+            "plan": 5000,
+            "agrees": true
+        }
+    ],
+    "earlier_figures": {
+        "everything_through": "2027-09-30",
+        "unchanged": true,
+        "compared": {
+            "year": 3791,
+            "invoicing": 776,
+            "expenses": 2636,
+            "bank": 3422
+        }
+    },
+    "payables_settings": {
+        "id": 1,
+        "start_date": "2027-10-02"
+    },
+    "vendor_terms_days": {
+        "Keyline Parts Supply": 30,
+        "Corliss Fuel and Auto": 14,
+        "Brightwater Mutual": 30
+    },
+    "carried_in_check": {
+        "on": "2027-10-01",
+        "by_vendor": {
+            "Keyline Parts Supply": {
+                "carried_in_bills": 0,
+                "carried_in_credits": 0,
+                "payables": 0,
+                "difference": 0
+            },
+            "Cedar Lane Properties": {
+                "carried_in_bills": 0,
+                "carried_in_credits": 0,
+                "payables": 0,
+                "difference": 0
+            },
+            "Brightwater Mutual": {
+                "carried_in_bills": 0,
+                "carried_in_credits": 0,
+                "payables": 0,
+                "difference": 0
+            },
+            "Northgate Savings Bank": {
+                "carried_in_bills": 0,
+                "carried_in_credits": 0,
+                "payables": 0,
+                "difference": 0
+            },
+            "Corliss Fuel and Auto": {
+                "carried_in_bills": 0,
+                "carried_in_credits": 0,
+                "payables": 0,
+                "difference": 0
+            },
+            "Ashgrove Accounting": {
+                "carried_in_bills": 15000,
+                "carried_in_credits": 0,
+                "payables": 15000,
+                "difference": 0
+            },
+            "Pellbrook Hosting": {
+                "carried_in_bills": 0,
+                "carried_in_credits": 0,
+                "payables": 0,
+                "difference": 0
+            },
+            "Fernhill Payroll Services": {
+                "carried_in_bills": 0,
+                "carried_in_credits": 0,
+                "payables": 0,
+                "difference": 0
+            },
+            "Brindlewick Revenue Office": {
+                "carried_in_bills": 0,
+                "carried_in_credits": 0,
+                "payables": 0,
+                "difference": 0
+            }
+        },
+        "total_carried_in": 15000,
+        "total_payables": 15000,
+        "agrees": true
+    },
+    "vendor_bills": [
+        {
+            "id": 1,
+            "key": "bill-1",
+            "label": "Bill 1",
+            "kind": "carried_in",
+            "vendor": "Ashgrove Accounting",
+            "number": "2027-114",
+            "bill_date": "2027-10-01",
+            "due_date": "2027-10-01",
+            "total": 15000,
+            "memo": "Bookkeeping, September 2027",
+            "copied_from": null,
+            "entry": null,
+            "request_key": "bill-1",
+            "recorded_on": "2027-10-02",
+            "lines": [],
+            "void": null,
+            "owed_from": {
+                "2027-10-01": 15000,
+                "2027-10-08": 0
+            }
+        },
+        {
+            "id": 2,
+            "key": "bill-2",
+            "label": "Bill 2",
+            "kind": "bill",
+            "vendor": "Cedar Lane Properties",
+            "number": "WR-2027-10",
+            "bill_date": "2027-10-04",
+            "due_date": "2027-10-10",
+            "total": 85000,
+            "memo": "October rent",
+            "copied_from": null,
+            "entry": "J-0198",
+            "request_key": "bill-2",
+            "recorded_on": "2027-10-04",
+            "lines": [
+                {
+                    "id": 1,
+                    "line_no": 1,
+                    "account": "6010",
+                    "amount": 85000,
+                    "memo": "Workshop rent, October 2027"
+                }
+            ],
+            "void": null,
+            "owed_from": {
+                "2027-10-04": 85000,
+                "2027-10-08": 0
+            }
+        },
+        {
+            "id": 3,
+            "key": "bill-3",
+            "label": "Bill 3",
+            "kind": "bill",
+            "vendor": "Keyline Parts Supply",
+            "number": "K-30418",
+            "bill_date": "2027-10-06",
+            "due_date": "2027-11-05",
+            "total": 31240,
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0199",
+            "request_key": "bill-3",
+            "recorded_on": "2027-10-06",
+            "lines": [
+                {
+                    "id": 2,
+                    "line_no": 1,
+                    "account": "5010",
+                    "amount": 18740,
+                    "memo": "Strings and tuning pins"
+                },
+                {
+                    "id": 3,
+                    "line_no": 2,
+                    "account": "1500",
+                    "amount": 12500,
+                    "memo": "String-winding tool"
+                }
+            ],
+            "void": null,
+            "owed_from": {
+                "2027-10-06": 31240,
+                "2027-10-14": 26560,
+                "2027-11-03": 0
+            }
+        },
+        {
+            "id": 4,
+            "key": "bill-4",
+            "label": "Bill 4",
+            "kind": "bill",
+            "vendor": "Keyline Parts Supply",
+            "number": "K-30502",
+            "bill_date": "2027-10-18",
+            "due_date": "2027-11-17",
+            "total": 9625,
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0204",
+            "request_key": "bill-4",
+            "recorded_on": "2027-10-18",
+            "lines": [
+                {
+                    "id": 4,
+                    "line_no": 1,
+                    "account": "5010",
+                    "amount": 9625,
+                    "memo": "Center pins and bushing cloth"
+                }
+            ],
+            "void": null,
+            "owed_from": {
+                "2027-10-18": 9625,
+                "2027-11-03": 0
+            }
+        },
+        {
+            "id": 5,
+            "key": "bill-5",
+            "label": "Bill 5",
+            "kind": "bill",
+            "vendor": "Corliss Fuel and Auto",
+            "number": "8846",
+            "bill_date": "2027-10-20",
+            "due_date": "2027-11-03",
+            "total": 26800,
+            "memo": "Van repair",
+            "copied_from": null,
+            "entry": "J-0205",
+            "request_key": "bill-5",
+            "recorded_on": "2027-10-20",
+            "lines": [
+                {
+                    "id": 5,
+                    "line_no": 1,
+                    "account": "6030",
+                    "amount": 26800,
+                    "memo": "Van repair"
+                }
+            ],
+            "void": null,
+            "owed_from": {
+                "2027-10-20": 26800,
+                "2027-10-25": 16800,
+                "2027-11-12": 0
+            }
+        },
+        {
+            "id": 6,
+            "key": "bill-6",
+            "label": "Bill 6",
+            "kind": "bill",
+            "vendor": "Pellbrook Hosting",
+            "number": "PH-1027",
+            "bill_date": "2027-10-29",
+            "due_date": "2027-10-29",
+            "total": 12000,
+            "memo": "Website hosting, October",
+            "copied_from": null,
+            "entry": "J-0208",
+            "request_key": "bill-6",
+            "recorded_on": "2027-10-29",
+            "lines": [
+                {
+                    "id": 6,
+                    "line_no": 1,
+                    "account": "6120",
+                    "amount": 12000,
+                    "memo": null
+                }
+            ],
+            "void": {
+                "id": 8,
+                "date": "2027-11-05",
+                "entry": "J-0210"
+            },
+            "owed_from": {
+                "2027-10-29": 12000,
+                "2027-11-05": 0
+            }
+        },
+        {
+            "id": 7,
+            "key": "bill-7",
+            "label": "Bill 7",
+            "kind": "bill",
+            "vendor": "Keyline Parts Supply",
+            "number": "K-30677",
+            "bill_date": "2027-11-08",
+            "due_date": "2027-12-08",
+            "total": 8815,
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0211",
+            "request_key": "bill-7",
+            "recorded_on": "2027-11-08",
+            "lines": [
+                {
+                    "id": 7,
+                    "line_no": 1,
+                    "account": "5010",
+                    "amount": 8815,
+                    "memo": "Damper felts and springs"
+                }
+            ],
+            "void": null,
+            "owed_from": {
+                "2027-11-08": 5000,
+                "2027-11-22": 0
+            }
+        },
+        {
+            "id": 8,
+            "key": "bill-8",
+            "label": "Bill 8",
+            "kind": "bill",
+            "vendor": "Cedar Lane Properties",
+            "number": "WR-2027-11",
+            "bill_date": "2027-11-10",
+            "due_date": "2027-11-10",
+            "total": 85000,
+            "memo": "November rent",
+            "copied_from": null,
+            "entry": "J-0212",
+            "request_key": "bill-8",
+            "recorded_on": "2027-11-10",
+            "lines": [
+                {
+                    "id": 8,
+                    "line_no": 1,
+                    "account": "6010",
+                    "amount": 85000,
+                    "memo": "Workshop rent, November 2027"
+                }
+            ],
+            "void": null,
+            "owed_from": {
+                "2027-11-10": 0
+            }
+        },
+        {
+            "id": 9,
+            "key": "bill-9",
+            "label": "Bill 9",
+            "kind": "bill",
+            "vendor": "Brightwater Mutual",
+            "number": "BM-70215",
+            "bill_date": "2027-11-22",
+            "due_date": "2027-12-22",
+            "total": 64200,
+            "memo": "Business insurance, a year from December 1, 2027",
+            "copied_from": null,
+            "entry": "J-0220",
+            "request_key": "bill-9",
+            "recorded_on": "2027-11-22",
+            "lines": [
+                {
+                    "id": 9,
+                    "line_no": 1,
+                    "account": "1300",
+                    "amount": 64200,
+                    "memo": "December 2027 to November 2028"
+                }
+            ],
+            "void": null,
+            "owed_from": {
+                "2027-11-22": 64200
+            }
+        }
+    ],
+    "vendor_credits": [
+        {
+            "id": 1,
+            "key": "credit-1",
+            "label": "Vendor credit 1",
+            "kind": "vendor_credit",
+            "vendor": "Keyline Parts Supply",
+            "number": "KC-0551",
+            "credit_date": "2027-10-14",
+            "bill": "Bill 3",
+            "total": 4680,
+            "memo": "Strings sent back",
+            "entry": "J-0203",
+            "request_key": "credit-1",
+            "recorded_on": "2027-10-14",
+            "lines": [
+                {
+                    "id": 1,
+                    "line_no": 1,
+                    "account": "5010",
+                    "amount": 4680,
+                    "memo": "Strings sent back"
+                }
+            ],
+            "void": null,
+            "left_at_the_end": 0
+        },
+        {
+            "id": 2,
+            "key": "credit-2",
+            "label": "Vendor credit 2",
+            "kind": "vendor_credit",
+            "vendor": "Keyline Parts Supply",
+            "number": "KC-0593",
+            "credit_date": "2027-11-15",
+            "bill": null,
+            "total": 3000,
+            "memo": "Rebate",
+            "entry": "J-0217",
+            "request_key": "credit-2",
+            "recorded_on": "2027-11-15",
+            "lines": [
+                {
+                    "id": 2,
+                    "line_no": 1,
+                    "account": "5010",
+                    "amount": 3000,
+                    "memo": "Rebate"
+                }
+            ],
+            "void": null,
+            "left_at_the_end": 0
+        }
+    ],
+    "bill_payments": [
+        {
+            "id": 1,
+            "key": "pay-ashgrove-oct",
+            "label": "Bill payment 1",
+            "vendor": "Ashgrove Accounting",
+            "payment_date": "2027-10-08",
+            "account": "1010",
+            "amount": 15000,
+            "method": "check",
+            "reference": "1208",
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0201",
+            "request_key": "run-oct|ashgrove",
+            "recorded_on": "2027-10-08",
+            "kept_as_credit": 0,
+            "void": null,
+            "left_at_the_end": 0
+        },
+        {
+            "id": 2,
+            "key": "pay-cedar-oct",
+            "label": "Bill payment 2",
+            "vendor": "Cedar Lane Properties",
+            "payment_date": "2027-10-08",
+            "account": "1010",
+            "amount": 85000,
+            "method": "check",
+            "reference": "1209",
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0202",
+            "request_key": "run-oct|cedar",
+            "recorded_on": "2027-10-08",
+            "kept_as_credit": 0,
+            "void": null,
+            "left_at_the_end": 0
+        },
+        {
+            "id": 3,
+            "key": "pay-corliss-oct",
+            "label": "Bill payment 3",
+            "vendor": "Corliss Fuel and Auto",
+            "payment_date": "2027-10-25",
+            "account": "1010",
+            "amount": 10000,
+            "method": "bank_transfer",
+            "reference": null,
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0206",
+            "request_key": "pay-corliss-oct",
+            "recorded_on": "2027-10-25",
+            "kept_as_credit": 0,
+            "void": null,
+            "left_at_the_end": 0
+        },
+        {
+            "id": 4,
+            "key": "pay-keyline-nov",
+            "label": "Bill payment 4",
+            "vendor": "Keyline Parts Supply",
+            "payment_date": "2027-11-03",
+            "account": "1010",
+            "amount": 40000,
+            "method": "check",
+            "reference": "1210",
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0209",
+            "request_key": "pay-keyline-nov",
+            "recorded_on": "2027-11-03",
+            "kept_as_credit": 3815,
+            "void": null,
+            "left_at_the_end": 0
+        },
+        {
+            "id": 5,
+            "key": "pay-cedar-nov",
+            "label": "Bill payment 5",
+            "vendor": "Cedar Lane Properties",
+            "payment_date": "2027-11-10",
+            "account": "1010",
+            "amount": 85000,
+            "method": "check",
+            "reference": "1211",
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0213",
+            "request_key": "pay-cedar-nov",
+            "recorded_on": "2027-11-10",
+            "kept_as_credit": 0,
+            "void": null,
+            "left_at_the_end": 0
+        },
+        {
+            "id": 6,
+            "key": "pay-corliss-savings",
+            "label": "Bill payment 6",
+            "vendor": "Corliss Fuel and Auto",
+            "payment_date": "2027-11-12",
+            "account": "1020",
+            "amount": 16800,
+            "method": "bank_transfer",
+            "reference": null,
+            "memo": null,
+            "copied_from": null,
+            "entry": "J-0214",
+            "request_key": "pay-corliss-savings",
+            "recorded_on": "2027-11-12",
+            "kept_as_credit": 0,
+            "void": {
+                "id": 9,
+                "date": "2027-11-12",
+                "entry": "J-0215"
+            },
+            "left_at_the_end": 0
+        },
+        {
+            "id": 7,
+            "key": "pay-corliss-nov",
+            "label": "Bill payment 7",
+            "vendor": "Corliss Fuel and Auto",
+            "payment_date": "2027-11-12",
+            "account": "1010",
+            "amount": 16800,
+            "method": "bank_transfer",
+            "reference": null,
+            "memo": null,
+            "copied_from": "Bill payment 6",
+            "entry": "J-0216",
+            "request_key": "pay-corliss-nov",
+            "recorded_on": "2027-11-12",
+            "kept_as_credit": 0,
+            "void": null,
+            "left_at_the_end": 0
+        },
+        {
+            "id": 8,
+            "key": "pay-keyline-bank",
+            "label": "Bill payment 8",
+            "vendor": "Keyline Parts Supply",
+            "payment_date": "2027-11-22",
+            "account": "1010",
+            "amount": 5000,
+            "method": "other",
+            "reference": null,
+            "memo": "KEYLINE PARTS SUPPLY",
+            "copied_from": null,
+            "entry": "J-0219",
+            "request_key": "307f889650430e90ab035ca1e8b078f5",
+            "recorded_on": "2027-11-22",
+            "kept_as_credit": 0,
+            "void": null,
+            "left_at_the_end": 0
+        }
+    ],
+    "bill_applications": [
+        {
+            "id": 1,
+            "bill": "Bill 1",
+            "from": "payment",
+            "from_document": "Bill payment 1",
+            "amount": 15000,
+            "date": "2027-10-08",
+            "reason": null,
+            "releases": null,
+            "request_key": "run-oct|ashgrove"
+        },
+        {
+            "id": 2,
+            "bill": "Bill 2",
+            "from": "payment",
+            "from_document": "Bill payment 2",
+            "amount": 85000,
+            "date": "2027-10-08",
+            "reason": null,
+            "releases": null,
+            "request_key": "run-oct|cedar"
+        },
+        {
+            "id": 3,
+            "bill": "Bill 3",
+            "from": "credit",
+            "from_document": "Vendor credit 1",
+            "amount": 4680,
+            "date": "2027-10-14",
+            "reason": null,
+            "releases": null,
+            "request_key": "credit-1"
+        },
+        {
+            "id": 4,
+            "bill": "Bill 5",
+            "from": "payment",
+            "from_document": "Bill payment 3",
+            "amount": 10000,
+            "date": "2027-10-25",
+            "reason": null,
+            "releases": null,
+            "request_key": "pay-corliss-oct"
+        },
+        {
+            "id": 5,
+            "bill": "Bill 3",
+            "from": "payment",
+            "from_document": "Bill payment 4",
+            "amount": 26560,
+            "date": "2027-11-03",
+            "reason": null,
+            "releases": null,
+            "request_key": "pay-keyline-nov"
+        },
+        {
+            "id": 6,
+            "bill": "Bill 4",
+            "from": "payment",
+            "from_document": "Bill payment 4",
+            "amount": 9625,
+            "date": "2027-11-03",
+            "reason": null,
+            "releases": null,
+            "request_key": "pay-keyline-nov"
+        },
+        {
+            "id": 7,
+            "bill": "Bill 7",
+            "from": "payment",
+            "from_document": "Bill payment 4",
+            "amount": 3815,
+            "date": "2027-11-08",
+            "reason": null,
+            "releases": null,
+            "request_key": "use-keyline-rest"
+        },
+        {
+            "id": 8,
+            "bill": "Bill 8",
+            "from": "payment",
+            "from_document": "Bill payment 5",
+            "amount": 85000,
+            "date": "2027-11-10",
+            "reason": null,
+            "releases": null,
+            "request_key": "pay-cedar-nov"
+        },
+        {
+            "id": 9,
+            "bill": "Bill 5",
+            "from": "payment",
+            "from_document": "Bill payment 6",
+            "amount": 16800,
+            "date": "2027-11-12",
+            "reason": null,
+            "releases": null,
+            "request_key": "pay-corliss-savings"
+        },
+        {
+            "id": 10,
+            "bill": "Bill 5",
+            "from": "payment",
+            "from_document": "Bill payment 6",
+            "amount": -16800,
+            "date": "2027-11-12",
+            "reason": "Paid from checking, not savings.",
+            "releases": 9,
+            "request_key": "void-corliss-savings"
+        },
+        {
+            "id": 11,
+            "bill": "Bill 5",
+            "from": "payment",
+            "from_document": "Bill payment 7",
+            "amount": 16800,
+            "date": "2027-11-12",
+            "reason": null,
+            "releases": null,
+            "request_key": "pay-corliss-nov"
+        },
+        {
+            "id": 12,
+            "bill": "Bill 7",
+            "from": "payment",
+            "from_document": "Bill payment 8",
+            "amount": 5000,
+            "date": "2027-11-22",
+            "reason": null,
+            "releases": null,
+            "request_key": "307f889650430e90ab035ca1e8b078f5"
+        }
+    ],
+    "vendor_credit_refunds": [
+        {
+            "id": 1,
+            "key": "refund-keyline",
+            "label": "Credit refund 1",
+            "vendor": "Keyline Parts Supply",
+            "refund_date": "2027-11-18",
+            "account": "1010",
+            "amount": 3000,
+            "method": "bank_transfer",
+            "reference": null,
+            "memo": null,
+            "entry": "J-0218",
+            "request_key": "refund-keyline",
+            "recorded_on": "2027-11-18",
+            "void": null
+        }
+    ],
+    "vendor_credit_draws": [
+        {
+            "id": 1,
+            "refund": "Credit refund 1",
+            "from": "credit",
+            "from_document": "Vendor credit 2",
+            "amount": 3000
+        }
+    ],
+    "voids": [
+        {
+            "id": 8,
+            "key": "void-bill-6",
+            "document_type": "vendor_bill",
+            "document": "Bill 6",
+            "date": "2027-11-05",
+            "reason": "Already charged to the card.",
+            "reversal_entry": "J-0210",
+            "reverses": "J-0208"
+        },
+        {
+            "id": 9,
+            "key": "void-corliss-savings",
+            "document_type": "bill_payment",
+            "document": "Bill payment 6",
+            "date": "2027-11-12",
+            "reason": "Paid from checking, not savings.",
+            "reversal_entry": "J-0215",
+            "reverses": "J-0214"
+        }
+    ],
+    "expenses": [
+        {
+            "id": 33,
+            "key": "exp-pellbrook-oct",
+            "label": "Expense 33",
+            "date": "2027-10-29",
+            "vendor": "Pellbrook Hosting",
+            "account": "2010",
+            "method": "card",
+            "amount": 12000,
+            "entry": "J-0207"
+        }
+    ],
+    "customer_payments": [
+        {
+            "id": 19,
+            "key": "pay-hollis-oct",
+            "customer": "Hollis Academy of Music",
+            "date": "2027-10-08",
+            "amount": 91480,
+            "method": "check",
+            "reference": "7731",
+            "account": "1010",
+            "entry": "J-0200"
+        }
+    ],
+    "hollis_after_it_pays": {
+        "invoices_open": {
+            "INV-1056": 15000
+        },
+        "credit": 15000,
+        "receivables": 0
+    },
+    "bank": {
+        "imports": [
+            {
+                "id": 7,
+                "key": "type-keyline-line",
+                "account": "1010",
+                "format": "typed",
+                "lines": 1,
+                "done_on": "2027-11-22"
+            }
+        ],
+        "bank_lines": [
+            {
+                "id": 22,
+                "import": "type-keyline-line",
+                "line": 1,
+                "account": "1010",
+                "date": "2027-11-22",
+                "description": "KEYLINE PARTS SUPPLY",
+                "check_number": null,
+                "amount": -5000
+            }
+        ],
+        "matches": [
+            {
+                "id": 21,
+                "key": "pay-keyline-bank",
+                "account": "1010",
+                "made": "recorded",
+                "bank_lines": [
+                    22
+                ],
+                "money_lines": [
+                    "J-0219 line 1"
+                ],
+                "request_key": "307f889650430e90ab035ca1e8b078f5",
+                "done_on": "2027-11-22"
+            }
+        ]
+    },
+    "payment_runs": {
+        "run-oct": {
+            "date": "2027-10-08",
+            "account": "1010",
+            "payments": 2,
+            "total": 100000,
+            "account_balance_before": 417651,
+            "account_balance_after": 317651
+        }
+    },
+    "check_numbers": {
+        "pay-ashgrove-oct": {
+            "account": "1010",
+            "suggested": "1208",
+            "used": "1208"
+        },
+        "pay-cedar-oct": {
+            "account": "1010",
+            "suggested": "1209",
+            "used": "1209"
+        },
+        "pay-keyline-nov": {
+            "account": "1010",
+            "suggested": "1210",
+            "used": "1210"
+        },
+        "pay-cedar-nov": {
+            "account": "1010",
+            "suggested": "1211",
+            "used": "1211"
+        }
+    },
+    "open_bill_notices": {
+        "exp-pellbrook-oct": {
+            "vendor": "Pellbrook Hosting",
+            "open_bills": 0,
+            "owed": 0
+        },
+        "pay-keyline-bank": {
+            "vendor": "Keyline Parts Supply",
+            "open_bills": 1,
+            "owed": 5000
+        }
+    },
+    "entries": [
+        {
+            "id": 198,
+            "key": "jrn-ashgrove-sep",
+            "number": "J-0197",
+            "kind": "journal",
+            "date": "2027-10-01",
+            "posted_on": "2027-10-01",
+            "source": {
+                "type": "journal_draft",
+                "id": 111,
+                "event": "posted"
+            },
+            "memo": "Ashgrove Accounting, September bookkeeping",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 15000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "6100",
+                    "debit": 15000,
+                    "credit": 0,
+                    "contact": "Ashgrove Accounting",
+                    "memo": "Bookkeeping, September 2027"
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 15000,
+                    "contact": "Ashgrove Accounting",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 199,
+            "key": "bill-2",
+            "number": "J-0198",
+            "kind": "vendor_bill",
+            "date": "2027-10-04",
+            "posted_on": "2027-10-04",
+            "source": {
+                "type": "vendor_bill",
+                "id": 2,
+                "event": "recorded"
+            },
+            "memo": "Bill 2, Cedar Lane Properties",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 85000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 85000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6010",
+                    "debit": 85000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": "Workshop rent, October 2027"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 200,
+            "key": "bill-3",
+            "number": "J-0199",
+            "kind": "vendor_bill",
+            "date": "2027-10-06",
+            "posted_on": "2027-10-06",
+            "source": {
+                "type": "vendor_bill",
+                "id": 3,
+                "event": "recorded"
+            },
+            "memo": "Bill 3, Keyline Parts Supply",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 31240,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 31240,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "5010",
+                    "debit": 18740,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": "Strings and tuning pins"
+                },
+                {
+                    "line_no": 3,
+                    "account": "1500",
+                    "debit": 12500,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": "String-winding tool"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 201,
+            "key": "pay-hollis-oct",
+            "number": "J-0200",
+            "kind": "customer_payment",
+            "date": "2027-10-08",
+            "posted_on": "2027-10-08",
+            "source": {
+                "type": "customer_payment",
+                "id": 19,
+                "event": "received"
+            },
+            "memo": "Payment from Hollis Academy of Music, check 7731",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 91480,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 91480,
+                    "credit": 0,
+                    "contact": null,
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "1200",
+                    "debit": 0,
+                    "credit": 91480,
+                    "contact": "Hollis Academy of Music",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 202,
+            "key": "pay-ashgrove-oct",
+            "number": "J-0201",
+            "kind": "bill_payment",
+            "date": "2027-10-08",
+            "posted_on": "2027-10-08",
+            "source": {
+                "type": "bill_payment",
+                "id": 1,
+                "event": "paid"
+            },
+            "memo": "Bill payment 1 to Ashgrove Accounting, check 1208",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 15000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 15000,
+                    "contact": "Ashgrove Accounting",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 15000,
+                    "credit": 0,
+                    "contact": "Ashgrove Accounting",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 203,
+            "key": "pay-cedar-oct",
+            "number": "J-0202",
+            "kind": "bill_payment",
+            "date": "2027-10-08",
+            "posted_on": "2027-10-08",
+            "source": {
+                "type": "bill_payment",
+                "id": 2,
+                "event": "paid"
+            },
+            "memo": "Bill payment 2 to Cedar Lane Properties, check 1209",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 85000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 85000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 85000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 204,
+            "key": "credit-1",
+            "number": "J-0203",
+            "kind": "vendor_credit",
+            "date": "2027-10-14",
+            "posted_on": "2027-10-14",
+            "source": {
+                "type": "vendor_credit",
+                "id": 1,
+                "event": "recorded"
+            },
+            "memo": "Vendor credit 1, Keyline Parts Supply",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 4680,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 4680,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "5010",
+                    "debit": 0,
+                    "credit": 4680,
+                    "contact": "Keyline Parts Supply",
+                    "memo": "Strings sent back"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 205,
+            "key": "bill-4",
+            "number": "J-0204",
+            "kind": "vendor_bill",
+            "date": "2027-10-18",
+            "posted_on": "2027-10-18",
+            "source": {
+                "type": "vendor_bill",
+                "id": 4,
+                "event": "recorded"
+            },
+            "memo": "Bill 4, Keyline Parts Supply",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 9625,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 9625,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "5010",
+                    "debit": 9625,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": "Center pins and bushing cloth"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 206,
+            "key": "bill-5",
+            "number": "J-0205",
+            "kind": "vendor_bill",
+            "date": "2027-10-20",
+            "posted_on": "2027-10-20",
+            "source": {
+                "type": "vendor_bill",
+                "id": 5,
+                "event": "recorded"
+            },
+            "memo": "Bill 5, Corliss Fuel and Auto",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 26800,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 26800,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6030",
+                    "debit": 26800,
+                    "credit": 0,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": "Van repair"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 207,
+            "key": "pay-corliss-oct",
+            "number": "J-0206",
+            "kind": "bill_payment",
+            "date": "2027-10-25",
+            "posted_on": "2027-10-25",
+            "source": {
+                "type": "bill_payment",
+                "id": 3,
+                "event": "paid"
+            },
+            "memo": "Bill payment 3 to Corliss Fuel and Auto, bank transfer",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 10000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 10000,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 10000,
+                    "credit": 0,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 208,
+            "key": "exp-pellbrook-oct",
+            "number": "J-0207",
+            "kind": "expense",
+            "date": "2027-10-29",
+            "posted_on": "2027-10-29",
+            "source": {
+                "type": "expense",
+                "id": 33,
+                "event": "paid"
+            },
+            "memo": "Expense 33, Pellbrook Hosting, card",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 12000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2010",
+                    "debit": 0,
+                    "credit": 12000,
+                    "contact": "Pellbrook Hosting",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6120",
+                    "debit": 12000,
+                    "credit": 0,
+                    "contact": "Pellbrook Hosting",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 209,
+            "key": "bill-6",
+            "number": "J-0208",
+            "kind": "vendor_bill",
+            "date": "2027-10-29",
+            "posted_on": "2027-10-29",
+            "source": {
+                "type": "vendor_bill",
+                "id": 6,
+                "event": "recorded"
+            },
+            "memo": "Bill 6, Pellbrook Hosting",
+            "reverses": null,
+            "reversed_by": "J-0210",
+            "debits": 12000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 12000,
+                    "contact": "Pellbrook Hosting",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6120",
+                    "debit": 12000,
+                    "credit": 0,
+                    "contact": "Pellbrook Hosting",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 210,
+            "key": "pay-keyline-nov",
+            "number": "J-0209",
+            "kind": "bill_payment",
+            "date": "2027-11-03",
+            "posted_on": "2027-11-03",
+            "source": {
+                "type": "bill_payment",
+                "id": 4,
+                "event": "paid"
+            },
+            "memo": "Bill payment 4 to Keyline Parts Supply, check 1210",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 40000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 40000,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 40000,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 211,
+            "key": "void-bill-6",
+            "number": "J-0210",
+            "kind": "reversal",
+            "date": "2027-11-05",
+            "posted_on": "2027-11-05",
+            "source": {
+                "type": "ledger_entry",
+                "id": 209,
+                "event": "reversed"
+            },
+            "memo": "Void of Bill 6: Already charged to the card.",
+            "reverses": "J-0208",
+            "reversed_by": null,
+            "debits": 12000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 12000,
+                    "credit": 0,
+                    "contact": "Pellbrook Hosting",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6120",
+                    "debit": 0,
+                    "credit": 12000,
+                    "contact": "Pellbrook Hosting",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 212,
+            "key": "bill-7",
+            "number": "J-0211",
+            "kind": "vendor_bill",
+            "date": "2027-11-08",
+            "posted_on": "2027-11-08",
+            "source": {
+                "type": "vendor_bill",
+                "id": 7,
+                "event": "recorded"
+            },
+            "memo": "Bill 7, Keyline Parts Supply",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 8815,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 8815,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "5010",
+                    "debit": 8815,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": "Damper felts and springs"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 213,
+            "key": "bill-8",
+            "number": "J-0212",
+            "kind": "vendor_bill",
+            "date": "2027-11-10",
+            "posted_on": "2027-11-10",
+            "source": {
+                "type": "vendor_bill",
+                "id": 8,
+                "event": "recorded"
+            },
+            "memo": "Bill 8, Cedar Lane Properties",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 85000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 85000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "6010",
+                    "debit": 85000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": "Workshop rent, November 2027"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 214,
+            "key": "pay-cedar-nov",
+            "number": "J-0213",
+            "kind": "bill_payment",
+            "date": "2027-11-10",
+            "posted_on": "2027-11-10",
+            "source": {
+                "type": "bill_payment",
+                "id": 5,
+                "event": "paid"
+            },
+            "memo": "Bill payment 5 to Cedar Lane Properties, check 1211",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 85000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 85000,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 85000,
+                    "credit": 0,
+                    "contact": "Cedar Lane Properties",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 215,
+            "key": "pay-corliss-savings",
+            "number": "J-0214",
+            "kind": "bill_payment",
+            "date": "2027-11-12",
+            "posted_on": "2027-11-12",
+            "source": {
+                "type": "bill_payment",
+                "id": 6,
+                "event": "paid"
+            },
+            "memo": "Bill payment 6 to Corliss Fuel and Auto, bank transfer",
+            "reverses": null,
+            "reversed_by": "J-0215",
+            "debits": 16800,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1020",
+                    "debit": 0,
+                    "credit": 16800,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 16800,
+                    "credit": 0,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 216,
+            "key": "void-corliss-savings",
+            "number": "J-0215",
+            "kind": "reversal",
+            "date": "2027-11-12",
+            "posted_on": "2027-11-12",
+            "source": {
+                "type": "ledger_entry",
+                "id": 215,
+                "event": "reversed"
+            },
+            "memo": "Void of Bill payment 6: Paid from checking, not savings.",
+            "reverses": "J-0214",
+            "reversed_by": null,
+            "debits": 16800,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1020",
+                    "debit": 16800,
+                    "credit": 0,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 16800,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 217,
+            "key": "pay-corliss-nov",
+            "number": "J-0216",
+            "kind": "bill_payment",
+            "date": "2027-11-12",
+            "posted_on": "2027-11-12",
+            "source": {
+                "type": "bill_payment",
+                "id": 7,
+                "event": "paid"
+            },
+            "memo": "Bill payment 7 to Corliss Fuel and Auto, bank transfer",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 16800,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 16800,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 16800,
+                    "credit": 0,
+                    "contact": "Corliss Fuel and Auto",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 218,
+            "key": "credit-2",
+            "number": "J-0217",
+            "kind": "vendor_credit",
+            "date": "2027-11-15",
+            "posted_on": "2027-11-15",
+            "source": {
+                "type": "vendor_credit",
+                "id": 2,
+                "event": "recorded"
+            },
+            "memo": "Vendor credit 2, Keyline Parts Supply",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 3000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 3000,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "5010",
+                    "debit": 0,
+                    "credit": 3000,
+                    "contact": "Keyline Parts Supply",
+                    "memo": "Rebate"
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 219,
+            "key": "refund-keyline",
+            "number": "J-0218",
+            "kind": "vendor_credit_refund",
+            "date": "2027-11-18",
+            "posted_on": "2027-11-18",
+            "source": {
+                "type": "vendor_credit_refund",
+                "id": 1,
+                "event": "refunded"
+            },
+            "memo": "Credit refund 1 from Keyline Parts Supply, bank transfer",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 3000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 3000,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 3000,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 220,
+            "key": "pay-keyline-bank",
+            "number": "J-0219",
+            "kind": "bill_payment",
+            "date": "2027-11-22",
+            "posted_on": "2027-11-22",
+            "source": {
+                "type": "bill_payment",
+                "id": 8,
+                "event": "paid"
+            },
+            "memo": "Bill payment 8 to Keyline Parts Supply, other",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 5000,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "1010",
+                    "debit": 0,
+                    "credit": 5000,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "2100",
+                    "debit": 5000,
+                    "credit": 0,
+                    "contact": "Keyline Parts Supply",
+                    "memo": null
+                }
+            ],
+            "document": null
+        },
+        {
+            "id": 221,
+            "key": "bill-9",
+            "number": "J-0220",
+            "kind": "vendor_bill",
+            "date": "2027-11-22",
+            "posted_on": "2027-11-22",
+            "source": {
+                "type": "vendor_bill",
+                "id": 9,
+                "event": "recorded"
+            },
+            "memo": "Bill 9, Brightwater Mutual",
+            "reverses": null,
+            "reversed_by": null,
+            "debits": 64200,
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account": "2100",
+                    "debit": 0,
+                    "credit": 64200,
+                    "contact": "Brightwater Mutual",
+                    "memo": null
+                },
+                {
+                    "line_no": 2,
+                    "account": "1300",
+                    "debit": 64200,
+                    "credit": 0,
+                    "contact": "Brightwater Mutual",
+                    "memo": "December 2027 to November 2028"
+                }
+            ],
+            "document": null
+        }
+    ],
+    "not_posted": [
+        {
+            "key": "journal-on-payables",
+            "after": "bill-2",
+            "action": "journal",
+            "attempted_on": "2027-10-05",
+            "outcome": "refused",
+            "refused_because": [
+                "payables_only_through_bills"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "payables_only_through_bills"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "expense-on-payables",
+            "after": "bill-2",
+            "action": "expense",
+            "attempted_on": "2027-10-05",
+            "outcome": "refused",
+            "refused_because": [
+                "payables_only_through_bills"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "payables_only_through_bills"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "vendor-refund-on-payables",
+            "after": "bill-2",
+            "action": "vendor_refund",
+            "attempted_on": "2027-10-05",
+            "outcome": "refused",
+            "refused_because": [
+                "payables_only_through_bills"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "payables_only_through_bills"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "second-start-date",
+            "after": "bill-2",
+            "action": "payables_start",
+            "attempted_on": "2027-10-05",
+            "outcome": "refused",
+            "refused_because": [
+                "start_date_fixed"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "start_date_fixed"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "bill-form-twice",
+            "after": "bill-3",
+            "action": "repeat",
+            "attempted_on": "2027-10-06",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "account_reasons": [],
+            "names": [],
+            "returns": "Bill 3 (J-0199)",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "run-form-twice",
+            "after": "run-oct",
+            "action": "repeat",
+            "attempted_on": "2027-10-08",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "account_reasons": [],
+            "names": [],
+            "returns": "Bill payment 1 (J-0201) and Bill payment 2 (J-0202)",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "credit-form-twice",
+            "after": "credit-1",
+            "action": "repeat",
+            "attempted_on": "2027-10-14",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "account_reasons": [],
+            "names": [],
+            "returns": "Vendor credit 1 (J-0203)",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "same-number-again",
+            "after": "credit-1",
+            "action": "bill",
+            "attempted_on": "2027-10-18",
+            "outcome": "refused",
+            "refused_because": [
+                "duplicate_bill_number"
+            ],
+            "account_reasons": [],
+            "names": [
+                "Bill 3"
+            ],
+            "returns": null,
+            "applying_it_would_break": [
+                "duplicate_bill_number"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "bill-line-on-payables",
+            "after": "credit-1",
+            "action": "bill",
+            "attempted_on": "2027-10-18",
+            "outcome": "refused",
+            "refused_because": [
+                "account_not_allowed_on_bill"
+            ],
+            "account_reasons": [
+                "payables"
+            ],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "account_not_allowed_on_bill"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "bill-line-on-checking",
+            "after": "credit-1",
+            "action": "bill",
+            "attempted_on": "2027-10-18",
+            "outcome": "refused",
+            "refused_because": [
+                "account_not_allowed_on_bill"
+            ],
+            "account_reasons": [
+                "bank_or_card"
+            ],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "account_not_allowed_on_bill"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "bill-a-cent-short",
+            "after": "credit-1",
+            "action": "bill",
+            "attempted_on": "2027-10-18",
+            "outcome": "refused",
+            "refused_because": [
+                "lines_not_equal_amount"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "lines_not_equal_amount"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "credit-above-its-bill",
+            "after": "credit-1",
+            "action": "vendor_credit",
+            "attempted_on": "2027-10-18",
+            "outcome": "refused",
+            "refused_because": [
+                "credit_over_bill"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "credit_over_bill"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "payment-of-anothers-bill",
+            "after": "bill-5",
+            "action": "bill_payment",
+            "attempted_on": "2027-10-25",
+            "outcome": "refused",
+            "refused_because": [
+                "bill_other_vendor"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "bill_other_vendor"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "payment-over-without-tick",
+            "after": "bill-6",
+            "action": "bill_payment",
+            "attempted_on": "2027-11-03",
+            "outcome": "refused",
+            "refused_because": [
+                "leftover_not_kept_as_credit"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "leftover_not_kept_as_credit"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "payment-form-twice",
+            "after": "pay-keyline-nov",
+            "action": "repeat",
+            "attempted_on": "2027-11-03",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "account_reasons": [],
+            "names": [],
+            "returns": "Bill payment 4 (J-0209)",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "void-bill-while-paid",
+            "after": "pay-keyline-nov",
+            "action": "void",
+            "attempted_on": "2027-11-03",
+            "outcome": "refused",
+            "refused_because": [
+                "bill_has_applications"
+            ],
+            "account_reasons": [],
+            "names": [
+                "Vendor credit 1",
+                "Bill payment 4"
+            ],
+            "returns": null,
+            "applying_it_would_break": [
+                "bill_has_applications"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "bill-in-closed-books",
+            "after": "close-oct",
+            "action": "bill",
+            "attempted_on": "2027-11-04",
+            "outcome": "refused",
+            "refused_because": [
+                "date_in_closed_books"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "date_in_closed_books"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "void-form-twice",
+            "after": "void-bill-6",
+            "action": "repeat",
+            "attempted_on": "2027-11-05",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "account_reasons": [],
+            "names": [],
+            "returns": "void 8 (J-0210)",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "void-before-its-bill",
+            "after": "bill-7",
+            "action": "void",
+            "attempted_on": "2027-11-08",
+            "outcome": "refused",
+            "refused_because": [
+                "void_before_document_date"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "void_before_document_date"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "use-form-twice",
+            "after": "use-keyline-rest",
+            "action": "repeat",
+            "attempted_on": "2027-11-08",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "account_reasons": [],
+            "names": [],
+            "returns": "application 7",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "credit-used-twice",
+            "after": "use-keyline-rest",
+            "action": "use_credit",
+            "attempted_on": "2027-11-08",
+            "outcome": "refused",
+            "refused_because": [
+                "application_over_credit"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "application_over_credit"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "refund-form-twice",
+            "after": "refund-keyline",
+            "action": "repeat",
+            "attempted_on": "2027-11-18",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "account_reasons": [],
+            "names": [],
+            "returns": "Credit refund 1 (J-0218)",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "record-form-twice",
+            "after": "pay-keyline-bank",
+            "action": "repeat",
+            "attempted_on": "2027-11-22",
+            "outcome": "returns_existing",
+            "refused_because": [],
+            "account_reasons": [],
+            "names": [],
+            "returns": "Bill payment 8 (J-0219) and match 21",
+            "applying_it_would_break": [],
+            "wrote_nothing": true
+        },
+        {
+            "key": "void-payment-the-bank-has",
+            "after": "pay-keyline-bank",
+            "action": "void",
+            "attempted_on": "2027-11-22",
+            "outcome": "refused",
+            "refused_because": [
+                "entry_matched"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "entry_matched"
+            ],
+            "wrote_nothing": true
+        },
+        {
+            "key": "retire-brightwater",
+            "after": "bill-9",
+            "action": "retire_vendor",
+            "attempted_on": "2027-11-22",
+            "outcome": "refused",
+            "refused_because": [
+                "vendor_has_balance"
+            ],
+            "account_reasons": [],
+            "names": [],
+            "returns": null,
+            "applying_it_would_break": [
+                "vendor_has_balance"
+            ],
+            "wrote_nothing": true
+        }
+    ],
+    "after_each_event": [
+        {
+            "event": "jrn-ashgrove-sep",
+            "on": "2027-10-01",
+            "made": "Journal entry (J-0197)",
+            "bills_owed": [],
+            "credits_held": [],
+            "payables": 15000
+        },
+        {
+            "event": "start-payables",
+            "on": "2027-10-02",
+            "made": "payables start 2027-10-02",
+            "bills_owed": [],
+            "credits_held": [],
+            "payables": 15000
+        },
+        {
+            "event": "bill-1",
+            "on": "2027-10-02",
+            "made": "Bill 1",
+            "bills_owed": {
+                "Bill 1": 15000
+            },
+            "credits_held": [],
+            "payables": 15000
+        },
+        {
+            "event": "bill-2",
+            "on": "2027-10-04",
+            "made": "Bill 2 (J-0198)",
+            "bills_owed": {
+                "Bill 1": 15000,
+                "Bill 2": 85000
+            },
+            "credits_held": [],
+            "payables": 100000
+        },
+        {
+            "event": "bill-3",
+            "on": "2027-10-06",
+            "made": "Bill 3 (J-0199)",
+            "bills_owed": {
+                "Bill 1": 15000,
+                "Bill 2": 85000,
+                "Bill 3": 31240
+            },
+            "credits_held": [],
+            "payables": 131240
+        },
+        {
+            "event": "pay-hollis-oct",
+            "on": "2027-10-08",
+            "made": "customer payment 19 (J-0200)",
+            "bills_owed": {
+                "Bill 1": 15000,
+                "Bill 2": 85000,
+                "Bill 3": 31240
+            },
+            "credits_held": [],
+            "payables": 131240
+        },
+        {
+            "event": "run-oct",
+            "on": "2027-10-08",
+            "made": "Bill payment 1 (J-0201) and Bill payment 2 (J-0202)",
+            "bills_owed": {
+                "Bill 3": 31240
+            },
+            "credits_held": [],
+            "payables": 31240
+        },
+        {
+            "event": "credit-1",
+            "on": "2027-10-14",
+            "made": "Vendor credit 1 (J-0203)",
+            "bills_owed": {
+                "Bill 3": 26560
+            },
+            "credits_held": [],
+            "payables": 26560
+        },
+        {
+            "event": "bill-4",
+            "on": "2027-10-18",
+            "made": "Bill 4 (J-0204)",
+            "bills_owed": {
+                "Bill 3": 26560,
+                "Bill 4": 9625
+            },
+            "credits_held": [],
+            "payables": 36185
+        },
+        {
+            "event": "bill-5",
+            "on": "2027-10-20",
+            "made": "Bill 5 (J-0205)",
+            "bills_owed": {
+                "Bill 3": 26560,
+                "Bill 4": 9625,
+                "Bill 5": 26800
+            },
+            "credits_held": [],
+            "payables": 62985
+        },
+        {
+            "event": "pay-corliss-oct",
+            "on": "2027-10-25",
+            "made": "Bill payment 3 (J-0206)",
+            "bills_owed": {
+                "Bill 3": 26560,
+                "Bill 4": 9625,
+                "Bill 5": 16800
+            },
+            "credits_held": [],
+            "payables": 52985
+        },
+        {
+            "event": "exp-pellbrook-oct",
+            "on": "2027-10-29",
+            "made": "Expense 33 (J-0207)",
+            "bills_owed": {
+                "Bill 3": 26560,
+                "Bill 4": 9625,
+                "Bill 5": 16800
+            },
+            "credits_held": [],
+            "payables": 52985
+        },
+        {
+            "event": "bill-6",
+            "on": "2027-10-29",
+            "made": "Bill 6 (J-0208)",
+            "bills_owed": {
+                "Bill 3": 26560,
+                "Bill 4": 9625,
+                "Bill 5": 16800,
+                "Bill 6": 12000
+            },
+            "credits_held": [],
+            "payables": 64985
+        },
+        {
+            "event": "pay-keyline-nov",
+            "on": "2027-11-03",
+            "made": "Bill payment 4 (J-0209)",
+            "bills_owed": {
+                "Bill 5": 16800,
+                "Bill 6": 12000
+            },
+            "credits_held": {
+                "Keyline Parts Supply": 3815
+            },
+            "payables": 24985
+        },
+        {
+            "event": "void-bill-6",
+            "on": "2027-11-05",
+            "made": "void 8 (J-0210)",
+            "bills_owed": {
+                "Bill 5": 16800
+            },
+            "credits_held": {
+                "Keyline Parts Supply": 3815
+            },
+            "payables": 12985
+        },
+        {
+            "event": "bill-7",
+            "on": "2027-11-08",
+            "made": "Bill 7 (J-0211)",
+            "bills_owed": {
+                "Bill 5": 16800,
+                "Bill 7": 8815
+            },
+            "credits_held": {
+                "Keyline Parts Supply": 3815
+            },
+            "payables": 21800
+        },
+        {
+            "event": "use-keyline-rest",
+            "on": "2027-11-08",
+            "made": "application 7",
+            "bills_owed": {
+                "Bill 5": 16800,
+                "Bill 7": 5000
+            },
+            "credits_held": [],
+            "payables": 21800
+        },
+        {
+            "event": "bill-8",
+            "on": "2027-11-10",
+            "made": "Bill 8 (J-0212)",
+            "bills_owed": {
+                "Bill 5": 16800,
+                "Bill 7": 5000,
+                "Bill 8": 85000
+            },
+            "credits_held": [],
+            "payables": 106800
+        },
+        {
+            "event": "pay-cedar-nov",
+            "on": "2027-11-10",
+            "made": "Bill payment 5 (J-0213)",
+            "bills_owed": {
+                "Bill 5": 16800,
+                "Bill 7": 5000
+            },
+            "credits_held": [],
+            "payables": 21800
+        },
+        {
+            "event": "pay-corliss-savings",
+            "on": "2027-11-12",
+            "made": "Bill payment 6 (J-0214)",
+            "bills_owed": {
+                "Bill 7": 5000
+            },
+            "credits_held": [],
+            "payables": 5000
+        },
+        {
+            "event": "void-corliss-savings",
+            "on": "2027-11-12",
+            "made": "void 9 (J-0215)",
+            "bills_owed": {
+                "Bill 5": 16800,
+                "Bill 7": 5000
+            },
+            "credits_held": [],
+            "payables": 21800
+        },
+        {
+            "event": "pay-corliss-nov",
+            "on": "2027-11-12",
+            "made": "Bill payment 7 (J-0216)",
+            "bills_owed": {
+                "Bill 7": 5000
+            },
+            "credits_held": [],
+            "payables": 5000
+        },
+        {
+            "event": "credit-2",
+            "on": "2027-11-15",
+            "made": "Vendor credit 2 (J-0217)",
+            "bills_owed": {
+                "Bill 7": 5000
+            },
+            "credits_held": {
+                "Keyline Parts Supply": 3000
+            },
+            "payables": 2000
+        },
+        {
+            "event": "refund-keyline",
+            "on": "2027-11-18",
+            "made": "Credit refund 1 (J-0218)",
+            "bills_owed": {
+                "Bill 7": 5000
+            },
+            "credits_held": [],
+            "payables": 5000
+        },
+        {
+            "event": "type-keyline-line",
+            "on": "2027-11-22",
+            "made": "import 7",
+            "bills_owed": {
+                "Bill 7": 5000
+            },
+            "credits_held": [],
+            "payables": 5000
+        },
+        {
+            "event": "pay-keyline-bank",
+            "on": "2027-11-22",
+            "made": "Bill payment 8 (J-0219) and match 21",
+            "bills_owed": [],
+            "credits_held": [],
+            "payables": 0
+        },
+        {
+            "event": "bill-9",
+            "on": "2027-11-22",
+            "made": "Bill 9 (J-0220)",
+            "bills_owed": {
+                "Bill 9": 64200
+            },
+            "credits_held": [],
+            "payables": 64200
+        }
+    ],
+    "owed_by_day": {
+        "2027-10-01": {
+            "bills": {
+                "Bill 1": 15000
+            },
+            "days_late": [],
+            "vendors": {
+                "Ashgrove Accounting": {
+                    "owed": 15000,
+                    "credit": 0,
+                    "balance": 15000
+                }
+            },
+            "payables": 15000
+        },
+        "2027-10-04": {
+            "bills": {
+                "Bill 1": 15000,
+                "Bill 2": 85000
+            },
+            "days_late": {
+                "Bill 1": 3
+            },
+            "vendors": {
+                "Cedar Lane Properties": {
+                    "owed": 85000,
+                    "credit": 0,
+                    "balance": 85000
+                },
+                "Ashgrove Accounting": {
+                    "owed": 15000,
+                    "credit": 0,
+                    "balance": 15000
+                }
+            },
+            "payables": 100000
+        },
+        "2027-10-06": {
+            "bills": {
+                "Bill 1": 15000,
+                "Bill 2": 85000,
+                "Bill 3": 31240
+            },
+            "days_late": {
+                "Bill 1": 5
+            },
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 31240,
+                    "credit": 0,
+                    "balance": 31240
+                },
+                "Cedar Lane Properties": {
+                    "owed": 85000,
+                    "credit": 0,
+                    "balance": 85000
+                },
+                "Ashgrove Accounting": {
+                    "owed": 15000,
+                    "credit": 0,
+                    "balance": 15000
+                }
+            },
+            "payables": 131240
+        },
+        "2027-10-08": {
+            "bills": {
+                "Bill 3": 31240
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 31240,
+                    "credit": 0,
+                    "balance": 31240
+                }
+            },
+            "payables": 31240
+        },
+        "2027-10-14": {
+            "bills": {
+                "Bill 3": 26560
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 26560,
+                    "credit": 0,
+                    "balance": 26560
+                }
+            },
+            "payables": 26560
+        },
+        "2027-10-18": {
+            "bills": {
+                "Bill 3": 26560,
+                "Bill 4": 9625
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 36185,
+                    "credit": 0,
+                    "balance": 36185
+                }
+            },
+            "payables": 36185
+        },
+        "2027-10-20": {
+            "bills": {
+                "Bill 5": 26800,
+                "Bill 3": 26560,
+                "Bill 4": 9625
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 36185,
+                    "credit": 0,
+                    "balance": 36185
+                },
+                "Corliss Fuel and Auto": {
+                    "owed": 26800,
+                    "credit": 0,
+                    "balance": 26800
+                }
+            },
+            "payables": 62985
+        },
+        "2027-10-25": {
+            "bills": {
+                "Bill 5": 16800,
+                "Bill 3": 26560,
+                "Bill 4": 9625
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 36185,
+                    "credit": 0,
+                    "balance": 36185
+                },
+                "Corliss Fuel and Auto": {
+                    "owed": 16800,
+                    "credit": 0,
+                    "balance": 16800
+                }
+            },
+            "payables": 52985
+        },
+        "2027-10-29": {
+            "bills": {
+                "Bill 6": 12000,
+                "Bill 5": 16800,
+                "Bill 3": 26560,
+                "Bill 4": 9625
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 36185,
+                    "credit": 0,
+                    "balance": 36185
+                },
+                "Corliss Fuel and Auto": {
+                    "owed": 16800,
+                    "credit": 0,
+                    "balance": 16800
+                },
+                "Pellbrook Hosting": {
+                    "owed": 12000,
+                    "credit": 0,
+                    "balance": 12000
+                }
+            },
+            "payables": 64985
+        },
+        "2027-11-03": {
+            "bills": {
+                "Bill 6": 12000,
+                "Bill 5": 16800
+            },
+            "days_late": {
+                "Bill 6": 5
+            },
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 0,
+                    "credit": 3815,
+                    "balance": -3815
+                },
+                "Corliss Fuel and Auto": {
+                    "owed": 16800,
+                    "credit": 0,
+                    "balance": 16800
+                },
+                "Pellbrook Hosting": {
+                    "owed": 12000,
+                    "credit": 0,
+                    "balance": 12000
+                }
+            },
+            "payables": 24985
+        },
+        "2027-11-05": {
+            "bills": {
+                "Bill 5": 16800
+            },
+            "days_late": {
+                "Bill 5": 2
+            },
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 0,
+                    "credit": 3815,
+                    "balance": -3815
+                },
+                "Corliss Fuel and Auto": {
+                    "owed": 16800,
+                    "credit": 0,
+                    "balance": 16800
+                }
+            },
+            "payables": 12985
+        },
+        "2027-11-08": {
+            "bills": {
+                "Bill 5": 16800,
+                "Bill 7": 5000
+            },
+            "days_late": {
+                "Bill 5": 5
+            },
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 5000,
+                    "credit": 0,
+                    "balance": 5000
+                },
+                "Corliss Fuel and Auto": {
+                    "owed": 16800,
+                    "credit": 0,
+                    "balance": 16800
+                }
+            },
+            "payables": 21800
+        },
+        "2027-11-10": {
+            "bills": {
+                "Bill 5": 16800,
+                "Bill 7": 5000
+            },
+            "days_late": {
+                "Bill 5": 7
+            },
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 5000,
+                    "credit": 0,
+                    "balance": 5000
+                },
+                "Corliss Fuel and Auto": {
+                    "owed": 16800,
+                    "credit": 0,
+                    "balance": 16800
+                }
+            },
+            "payables": 21800
+        },
+        "2027-11-12": {
+            "bills": {
+                "Bill 7": 5000
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 5000,
+                    "credit": 0,
+                    "balance": 5000
+                }
+            },
+            "payables": 5000
+        },
+        "2027-11-15": {
+            "bills": {
+                "Bill 7": 5000
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 5000,
+                    "credit": 3000,
+                    "balance": 2000
+                }
+            },
+            "payables": 2000
+        },
+        "2027-11-18": {
+            "bills": {
+                "Bill 7": 5000
+            },
+            "days_late": [],
+            "vendors": {
+                "Keyline Parts Supply": {
+                    "owed": 5000,
+                    "credit": 0,
+                    "balance": 5000
+                }
+            },
+            "payables": 5000
+        },
+        "2027-11-22": {
+            "bills": {
+                "Bill 9": 64200
+            },
+            "days_late": [],
+            "vendors": {
+                "Brightwater Mutual": {
+                    "owed": 64200,
+                    "credit": 0,
+                    "balance": 64200
+                }
+            },
+            "payables": 64200
+        }
+    },
+    "what_you_owe": {
+        "2027-10-31": {
+            "by_vendor": {
+                "Corliss Fuel and Auto": {
+                    "not_due": 16800,
+                    "late_1_to_30": 0,
+                    "late_31_to_60": 0,
+                    "late_61_to_90": 0,
+                    "late_over_90": 0,
+                    "credits": 0,
+                    "total": 16800
+                },
+                "Keyline Parts Supply": {
+                    "not_due": 36185,
+                    "late_1_to_30": 0,
+                    "late_31_to_60": 0,
+                    "late_61_to_90": 0,
+                    "late_over_90": 0,
+                    "credits": 0,
+                    "total": 36185
+                },
+                "Pellbrook Hosting": {
+                    "not_due": 0,
+                    "late_1_to_30": 12000,
+                    "late_31_to_60": 0,
+                    "late_61_to_90": 0,
+                    "late_over_90": 0,
+                    "credits": 0,
+                    "total": 12000
+                }
+            },
+            "total": {
+                "not_due": 52985,
+                "late_1_to_30": 12000,
+                "late_31_to_60": 0,
+                "late_61_to_90": 0,
+                "late_over_90": 0,
+                "credits": 0,
+                "total": 64985
+            },
+            "open_bills": [
+                {
+                    "bill": "Bill 6",
+                    "vendor": "Pellbrook Hosting",
+                    "due_date": "2027-10-29",
+                    "days_late": 2,
+                    "owed": 12000
+                },
+                {
+                    "bill": "Bill 5",
+                    "vendor": "Corliss Fuel and Auto",
+                    "due_date": "2027-11-03",
+                    "days_late": 0,
+                    "owed": 16800
+                },
+                {
+                    "bill": "Bill 3",
+                    "vendor": "Keyline Parts Supply",
+                    "due_date": "2027-11-05",
+                    "days_late": 0,
+                    "owed": 26560
+                },
+                {
+                    "bill": "Bill 4",
+                    "vendor": "Keyline Parts Supply",
+                    "due_date": "2027-11-17",
+                    "days_late": 0,
+                    "owed": 9625
+                }
+            ],
+            "payables_on_the_trial_balance": 64985
+        },
+        "2027-11-10": {
+            "by_vendor": {
+                "Corliss Fuel and Auto": {
+                    "not_due": 0,
+                    "late_1_to_30": 16800,
+                    "late_31_to_60": 0,
+                    "late_61_to_90": 0,
+                    "late_over_90": 0,
+                    "credits": 0,
+                    "total": 16800
+                },
+                "Keyline Parts Supply": {
+                    "not_due": 5000,
+                    "late_1_to_30": 0,
+                    "late_31_to_60": 0,
+                    "late_61_to_90": 0,
+                    "late_over_90": 0,
+                    "credits": 0,
+                    "total": 5000
+                }
+            },
+            "total": {
+                "not_due": 5000,
+                "late_1_to_30": 16800,
+                "late_31_to_60": 0,
+                "late_61_to_90": 0,
+                "late_over_90": 0,
+                "credits": 0,
+                "total": 21800
+            },
+            "open_bills": [
+                {
+                    "bill": "Bill 5",
+                    "vendor": "Corliss Fuel and Auto",
+                    "due_date": "2027-11-03",
+                    "days_late": 7,
+                    "owed": 16800
+                },
+                {
+                    "bill": "Bill 7",
+                    "vendor": "Keyline Parts Supply",
+                    "due_date": "2027-12-08",
+                    "days_late": 0,
+                    "owed": 5000
+                }
+            ],
+            "payables_on_the_trial_balance": 21800
+        },
+        "2027-11-30": {
+            "by_vendor": {
+                "Brightwater Mutual": {
+                    "not_due": 64200,
+                    "late_1_to_30": 0,
+                    "late_31_to_60": 0,
+                    "late_61_to_90": 0,
+                    "late_over_90": 0,
+                    "credits": 0,
+                    "total": 64200
+                }
+            },
+            "total": {
+                "not_due": 64200,
+                "late_1_to_30": 0,
+                "late_31_to_60": 0,
+                "late_61_to_90": 0,
+                "late_over_90": 0,
+                "credits": 0,
+                "total": 64200
+            },
+            "open_bills": [
+                {
+                    "bill": "Bill 9",
+                    "vendor": "Brightwater Mutual",
+                    "due_date": "2027-12-22",
+                    "days_late": 0,
+                    "owed": 64200
+                }
+            ],
+            "payables_on_the_trial_balance": 64200
+        }
+    },
+    "home": {
+        "2027-10-31": {
+            "due_in_seven_days": {
+                "bills": 2,
+                "owed": 43360
+            },
+            "late": {
+                "bills": 1,
+                "owed": 12000
+            }
+        },
+        "2027-11-10": {
+            "due_in_seven_days": {
+                "bills": 0,
+                "owed": 0
+            },
+            "late": {
+                "bills": 1,
+                "owed": 16800
+            }
+        },
+        "2027-11-30": {
+            "due_in_seven_days": {
+                "bills": 0,
+                "owed": 0
+            },
+            "late": {
+                "bills": 0,
+                "owed": 0
+            }
+        }
+    },
+    "bill_payments_by_vendor": {
+        "2027-10": {
+            "by_vendor": {
+                "Ashgrove Accounting": {
+                    "paid": 15000,
+                    "refunded": 0,
+                    "net": 15000
+                },
+                "Cedar Lane Properties": {
+                    "paid": 85000,
+                    "refunded": 0,
+                    "net": 85000
+                },
+                "Corliss Fuel and Auto": {
+                    "paid": 10000,
+                    "refunded": 0,
+                    "net": 10000
+                }
+            },
+            "paid": 110000,
+            "refunded": 0,
+            "net": 110000
+        },
+        "2027-11": {
+            "by_vendor": {
+                "Cedar Lane Properties": {
+                    "paid": 85000,
+                    "refunded": 0,
+                    "net": 85000
+                },
+                "Corliss Fuel and Auto": {
+                    "paid": 16800,
+                    "refunded": 0,
+                    "net": 16800
+                },
+                "Keyline Parts Supply": {
+                    "paid": 45000,
+                    "refunded": 3000,
+                    "net": 42000
+                }
+            },
+            "paid": 146800,
+            "refunded": 3000,
+            "net": 143800
+        },
+        "2027-10-to-11": {
+            "by_vendor": {
+                "Ashgrove Accounting": {
+                    "paid": 15000,
+                    "refunded": 0,
+                    "net": 15000
+                },
+                "Cedar Lane Properties": {
+                    "paid": 170000,
+                    "refunded": 0,
+                    "net": 170000
+                },
+                "Corliss Fuel and Auto": {
+                    "paid": 26800,
+                    "refunded": 0,
+                    "net": 26800
+                },
+                "Keyline Parts Supply": {
+                    "paid": 45000,
+                    "refunded": 3000,
+                    "net": 42000
+                }
+            },
+            "paid": 256800,
+            "refunded": 3000,
+            "net": 253800
+        }
+    },
+    "paid_to_vendors": {
+        "2027": {
+            "from": "2027-01-01",
+            "as_of": "2027-11-30",
+            "rows": {
+                "Ashgrove Accounting": {
+                    "by_bank": 72000,
+                    "by_card": 0,
+                    "total": 72000
+                },
+                "Brindlewick Revenue Office": {
+                    "by_bank": 669,
+                    "by_card": 0,
+                    "total": 669
+                },
+                "Cedar Lane Properties": {
+                    "by_bank": 533775,
+                    "by_card": 0,
+                    "total": 533775
+                },
+                "Corliss Fuel and Auto": {
+                    "by_bank": 34310,
+                    "by_card": 6240,
+                    "total": 40550
+                },
+                "Fernhill Payroll Services": {
+                    "by_bank": 202500,
+                    "by_card": 0,
+                    "total": 202500
+                },
+                "Keyline Parts Supply": {
+                    "by_bank": 70495,
+                    "by_card": 57355,
+                    "total": 127850
+                },
+                "Northgate Savings Bank": {
+                    "by_bank": 40400,
+                    "by_card": 0,
+                    "total": 40400
+                },
+                "Pellbrook Hosting": {
+                    "by_bank": 0,
+                    "by_card": 48000,
+                    "total": 48000
+                },
+                "No vendor": {
+                    "by_bank": 201500,
+                    "by_card": 4800,
+                    "total": 206300
+                }
+            },
+            "totals": {
+                "by_bank": 1155649,
+                "by_card": 116395,
+                "total": 1272044
+            },
+            "journal_entries_counted": false
+        }
+    },
+    "money_out": {
+        "2027-10": {
+            "total": 122000,
+            "by_account": {
+                "6120": 12000,
+                "payment of bills": 110000
+            }
+        },
+        "2027-11": {
+            "total": 143800,
+            "by_account": {
+                "payment of bills": 146800,
+                "vendor credits refunded": -3000
+            }
+        },
+        "2027-10-to-11": {
+            "total": 265800,
+            "by_account": {
+                "6120": 12000,
+                "payment of bills": 256800,
+                "vendor credits refunded": -3000
+            }
+        }
+    },
+    "balances_by_day": {
+        "columns": [
+            "checking",
+            "savings",
+            "card_owed",
+            "receivables",
+            "payables"
+        ],
+        "days": {
+            "2027-09-30": [
+                326171,
+                458628,
+                16420,
+                107980,
+                0
+            ],
+            "2027-10-01": [
+                326171,
+                458628,
+                16420,
+                107980,
+                15000
+            ],
+            "2027-10-02": [
+                326171,
+                458628,
+                16420,
+                107980,
+                15000
+            ],
+            "2027-10-03": [
+                326171,
+                458628,
+                16420,
+                107980,
+                15000
+            ],
+            "2027-10-04": [
+                326171,
+                458628,
+                16420,
+                107980,
+                100000
+            ],
+            "2027-10-05": [
+                326171,
+                458628,
+                16420,
+                107980,
+                100000
+            ],
+            "2027-10-06": [
+                326171,
+                458628,
+                16420,
+                107980,
+                131240
+            ],
+            "2027-10-07": [
+                326171,
+                458628,
+                16420,
+                107980,
+                131240
+            ],
+            "2027-10-08": [
+                317651,
+                458628,
+                16420,
+                16500,
+                31240
+            ],
+            "2027-10-09": [
+                317651,
+                458628,
+                16420,
+                16500,
+                31240
+            ],
+            "2027-10-10": [
+                317651,
+                458628,
+                16420,
+                16500,
+                31240
+            ],
+            "2027-10-11": [
+                317651,
+                458628,
+                16420,
+                16500,
+                31240
+            ],
+            "2027-10-12": [
+                317651,
+                458628,
+                16420,
+                16500,
+                31240
+            ],
+            "2027-10-13": [
+                317651,
+                458628,
+                16420,
+                16500,
+                31240
+            ],
+            "2027-10-14": [
+                317651,
+                458628,
+                16420,
+                16500,
+                26560
+            ],
+            "2027-10-15": [
+                317651,
+                458628,
+                16420,
+                16500,
+                26560
+            ],
+            "2027-10-16": [
+                317651,
+                458628,
+                16420,
+                16500,
+                26560
+            ],
+            "2027-10-17": [
+                317651,
+                458628,
+                16420,
+                16500,
+                26560
+            ],
+            "2027-10-18": [
+                317651,
+                458628,
+                16420,
+                16500,
+                36185
+            ],
+            "2027-10-19": [
+                317651,
+                458628,
+                16420,
+                16500,
+                36185
+            ],
+            "2027-10-20": [
+                317651,
+                458628,
+                16420,
+                16500,
+                62985
+            ],
+            "2027-10-21": [
+                317651,
+                458628,
+                16420,
+                16500,
+                62985
+            ],
+            "2027-10-22": [
+                317651,
+                458628,
+                16420,
+                16500,
+                62985
+            ],
+            "2027-10-23": [
+                317651,
+                458628,
+                16420,
+                16500,
+                62985
+            ],
+            "2027-10-24": [
+                317651,
+                458628,
+                16420,
+                16500,
+                62985
+            ],
+            "2027-10-25": [
+                307651,
+                458628,
+                16420,
+                16500,
+                52985
+            ],
+            "2027-10-26": [
+                307651,
+                458628,
+                16420,
+                16500,
+                52985
+            ],
+            "2027-10-27": [
+                307651,
+                458628,
+                16420,
+                16500,
+                52985
+            ],
+            "2027-10-28": [
+                307651,
+                458628,
+                16420,
+                16500,
+                52985
+            ],
+            "2027-10-29": [
+                307651,
+                458628,
+                28420,
+                16500,
+                64985
+            ],
+            "2027-10-30": [
+                307651,
+                458628,
+                28420,
+                16500,
+                64985
+            ],
+            "2027-10-31": [
+                307651,
+                458628,
+                28420,
+                16500,
+                64985
+            ],
+            "2027-11-01": [
+                307651,
+                458628,
+                28420,
+                16500,
+                64985
+            ],
+            "2027-11-02": [
+                307651,
+                458628,
+                28420,
+                16500,
+                64985
+            ],
+            "2027-11-03": [
+                267651,
+                458628,
+                28420,
+                16500,
+                24985
+            ],
+            "2027-11-04": [
+                267651,
+                458628,
+                28420,
+                16500,
+                24985
+            ],
+            "2027-11-05": [
+                267651,
+                458628,
+                28420,
+                16500,
+                12985
+            ],
+            "2027-11-06": [
+                267651,
+                458628,
+                28420,
+                16500,
+                12985
+            ],
+            "2027-11-07": [
+                267651,
+                458628,
+                28420,
+                16500,
+                12985
+            ],
+            "2027-11-08": [
+                267651,
+                458628,
+                28420,
+                16500,
+                21800
+            ],
+            "2027-11-09": [
+                267651,
+                458628,
+                28420,
+                16500,
+                21800
+            ],
+            "2027-11-10": [
+                182651,
+                458628,
+                28420,
+                16500,
+                21800
+            ],
+            "2027-11-11": [
+                182651,
+                458628,
+                28420,
+                16500,
+                21800
+            ],
+            "2027-11-12": [
+                165851,
+                458628,
+                28420,
+                16500,
+                5000
+            ],
+            "2027-11-13": [
+                165851,
+                458628,
+                28420,
+                16500,
+                5000
+            ],
+            "2027-11-14": [
+                165851,
+                458628,
+                28420,
+                16500,
+                5000
+            ],
+            "2027-11-15": [
+                165851,
+                458628,
+                28420,
+                16500,
+                2000
+            ],
+            "2027-11-16": [
+                165851,
+                458628,
+                28420,
+                16500,
+                2000
+            ],
+            "2027-11-17": [
+                165851,
+                458628,
+                28420,
+                16500,
+                2000
+            ],
+            "2027-11-18": [
+                168851,
+                458628,
+                28420,
+                16500,
+                5000
+            ],
+            "2027-11-19": [
+                168851,
+                458628,
+                28420,
+                16500,
+                5000
+            ],
+            "2027-11-20": [
+                168851,
+                458628,
+                28420,
+                16500,
+                5000
+            ],
+            "2027-11-21": [
+                168851,
+                458628,
+                28420,
+                16500,
+                5000
+            ],
+            "2027-11-22": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ],
+            "2027-11-23": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ],
+            "2027-11-24": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ],
+            "2027-11-25": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ],
+            "2027-11-26": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ],
+            "2027-11-27": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ],
+            "2027-11-28": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ],
+            "2027-11-29": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ],
+            "2027-11-30": [
+                163851,
+                458628,
+                28420,
+                16500,
+                64200
+            ]
+        }
+    },
+    "trial_balances": {
+        "2027-09-30": {
+            "rows": [
+                {
+                    "code": "1010",
+                    "name": "Checking",
+                    "debit": 326171,
+                    "credit": 0
+                },
+                {
+                    "code": "1020",
+                    "name": "Savings",
+                    "debit": 458628,
+                    "credit": 0
+                },
+                {
+                    "code": "1200",
+                    "name": "Accounts receivable",
+                    "debit": 107980,
+                    "credit": 0
+                },
+                {
+                    "code": "1500",
+                    "name": "Tools and equipment",
+                    "debit": 1534900,
+                    "credit": 0
+                },
+                {
+                    "code": "1510",
+                    "name": "Accumulated depreciation",
+                    "debit": 0,
+                    "credit": 531000
+                },
+                {
+                    "code": "2010",
+                    "name": "Credit card",
+                    "debit": 0,
+                    "credit": 16420
+                },
+                {
+                    "code": "2700",
+                    "name": "Van loan",
+                    "debit": 0,
+                    "credit": 331338
+                },
+                {
+                    "code": "3010",
+                    "name": "Owner's capital",
+                    "debit": 0,
+                    "credit": 400000
+                },
+                {
+                    "code": "3020",
+                    "name": "Owner's draws",
+                    "debit": 2654800,
+                    "credit": 0
+                },
+                {
+                    "code": "3800",
+                    "name": "Retained earnings",
+                    "debit": 0,
+                    "credit": 917262
+                },
+                {
+                    "code": "3900",
+                    "name": "Opening balance equity",
+                    "debit": 0,
+                    "credit": 3136760
+                },
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "debit": 0,
+                    "credit": 472500
+                },
+                {
+                    "code": "4020",
+                    "name": "Repairs and regulation",
+                    "debit": 0,
+                    "credit": 36835
+                },
+                {
+                    "code": "4030",
+                    "name": "Parts sold",
+                    "debit": 0,
+                    "credit": 25325
+                },
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "debit": 22455,
+                    "credit": 0
+                },
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "debit": 425000,
+                    "credit": 0
+                },
+                {
+                    "code": "6030",
+                    "name": "Van fuel and upkeep",
+                    "debit": 15250,
+                    "credit": 0
+                },
+                {
+                    "code": "6040",
+                    "name": "Bank fees",
+                    "debit": 5400,
+                    "credit": 0
+                },
+                {
+                    "code": "6090",
+                    "name": "Bad debts",
+                    "debit": 19483,
+                    "credit": 0
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "debit": 57000,
+                    "credit": 0
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "debit": 36000,
+                    "credit": 0
+                },
+                {
+                    "code": "6200",
+                    "name": "Wages",
+                    "debit": 180000,
+                    "credit": 0
+                },
+                {
+                    "code": "6210",
+                    "name": "Payroll taxes",
+                    "debit": 13770,
+                    "credit": 0
+                },
+                {
+                    "code": "6220",
+                    "name": "Payroll service fees",
+                    "debit": 8730,
+                    "credit": 0
+                },
+                {
+                    "code": "7010",
+                    "name": "Taxes and licenses",
+                    "debit": 165,
+                    "credit": 0
+                },
+                {
+                    "code": "8010",
+                    "name": "Interest earned",
+                    "debit": 0,
+                    "credit": 115
+                },
+                {
+                    "code": "8510",
+                    "name": "Interest paid",
+                    "debit": 1823,
+                    "credit": 0
+                }
+            ],
+            "debit_total": 5867555,
+            "credit_total": 5867555
+        },
+        "2027-10-31": {
+            "rows": [
+                {
+                    "code": "1010",
+                    "name": "Checking",
+                    "debit": 307651,
+                    "credit": 0
+                },
+                {
+                    "code": "1020",
+                    "name": "Savings",
+                    "debit": 458628,
+                    "credit": 0
+                },
+                {
+                    "code": "1200",
+                    "name": "Accounts receivable",
+                    "debit": 16500,
+                    "credit": 0
+                },
+                {
+                    "code": "1500",
+                    "name": "Tools and equipment",
+                    "debit": 1547400,
+                    "credit": 0
+                },
+                {
+                    "code": "1510",
+                    "name": "Accumulated depreciation",
+                    "debit": 0,
+                    "credit": 531000
+                },
+                {
+                    "code": "2010",
+                    "name": "Credit card",
+                    "debit": 0,
+                    "credit": 28420
+                },
+                {
+                    "code": "2100",
+                    "name": "Accounts payable",
+                    "debit": 0,
+                    "credit": 64985
+                },
+                {
+                    "code": "2700",
+                    "name": "Van loan",
+                    "debit": 0,
+                    "credit": 331338
+                },
+                {
+                    "code": "3010",
+                    "name": "Owner's capital",
+                    "debit": 0,
+                    "credit": 400000
+                },
+                {
+                    "code": "3020",
+                    "name": "Owner's draws",
+                    "debit": 2654800,
+                    "credit": 0
+                },
+                {
+                    "code": "3800",
+                    "name": "Retained earnings",
+                    "debit": 0,
+                    "credit": 917262
+                },
+                {
+                    "code": "3900",
+                    "name": "Opening balance equity",
+                    "debit": 0,
+                    "credit": 3136760
+                },
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "debit": 0,
+                    "credit": 472500
+                },
+                {
+                    "code": "4020",
+                    "name": "Repairs and regulation",
+                    "debit": 0,
+                    "credit": 36835
+                },
+                {
+                    "code": "4030",
+                    "name": "Parts sold",
+                    "debit": 0,
+                    "credit": 25325
+                },
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "debit": 46140,
+                    "credit": 0
+                },
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "debit": 510000,
+                    "credit": 0
+                },
+                {
+                    "code": "6030",
+                    "name": "Van fuel and upkeep",
+                    "debit": 42050,
+                    "credit": 0
+                },
+                {
+                    "code": "6040",
+                    "name": "Bank fees",
+                    "debit": 5400,
+                    "credit": 0
+                },
+                {
+                    "code": "6090",
+                    "name": "Bad debts",
+                    "debit": 19483,
+                    "credit": 0
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "debit": 72000,
+                    "credit": 0
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "debit": 60000,
+                    "credit": 0
+                },
+                {
+                    "code": "6200",
+                    "name": "Wages",
+                    "debit": 180000,
+                    "credit": 0
+                },
+                {
+                    "code": "6210",
+                    "name": "Payroll taxes",
+                    "debit": 13770,
+                    "credit": 0
+                },
+                {
+                    "code": "6220",
+                    "name": "Payroll service fees",
+                    "debit": 8730,
+                    "credit": 0
+                },
+                {
+                    "code": "7010",
+                    "name": "Taxes and licenses",
+                    "debit": 165,
+                    "credit": 0
+                },
+                {
+                    "code": "8010",
+                    "name": "Interest earned",
+                    "debit": 0,
+                    "credit": 115
+                },
+                {
+                    "code": "8510",
+                    "name": "Interest paid",
+                    "debit": 1823,
+                    "credit": 0
+                }
+            ],
+            "debit_total": 5944540,
+            "credit_total": 5944540
+        },
+        "2027-11-30": {
+            "rows": [
+                {
+                    "code": "1010",
+                    "name": "Checking",
+                    "debit": 163851,
+                    "credit": 0
+                },
+                {
+                    "code": "1020",
+                    "name": "Savings",
+                    "debit": 458628,
+                    "credit": 0
+                },
+                {
+                    "code": "1200",
+                    "name": "Accounts receivable",
+                    "debit": 16500,
+                    "credit": 0
+                },
+                {
+                    "code": "1300",
+                    "name": "Prepaid insurance",
+                    "debit": 64200,
+                    "credit": 0
+                },
+                {
+                    "code": "1500",
+                    "name": "Tools and equipment",
+                    "debit": 1547400,
+                    "credit": 0
+                },
+                {
+                    "code": "1510",
+                    "name": "Accumulated depreciation",
+                    "debit": 0,
+                    "credit": 531000
+                },
+                {
+                    "code": "2010",
+                    "name": "Credit card",
+                    "debit": 0,
+                    "credit": 28420
+                },
+                {
+                    "code": "2100",
+                    "name": "Accounts payable",
+                    "debit": 0,
+                    "credit": 64200
+                },
+                {
+                    "code": "2700",
+                    "name": "Van loan",
+                    "debit": 0,
+                    "credit": 331338
+                },
+                {
+                    "code": "3010",
+                    "name": "Owner's capital",
+                    "debit": 0,
+                    "credit": 400000
+                },
+                {
+                    "code": "3020",
+                    "name": "Owner's draws",
+                    "debit": 2654800,
+                    "credit": 0
+                },
+                {
+                    "code": "3800",
+                    "name": "Retained earnings",
+                    "debit": 0,
+                    "credit": 917262
+                },
+                {
+                    "code": "3900",
+                    "name": "Opening balance equity",
+                    "debit": 0,
+                    "credit": 3136760
+                },
+                {
+                    "code": "4010",
+                    "name": "Tuning",
+                    "debit": 0,
+                    "credit": 472500
+                },
+                {
+                    "code": "4020",
+                    "name": "Repairs and regulation",
+                    "debit": 0,
+                    "credit": 36835
+                },
+                {
+                    "code": "4030",
+                    "name": "Parts sold",
+                    "debit": 0,
+                    "credit": 25325
+                },
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "debit": 51955,
+                    "credit": 0
+                },
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "debit": 595000,
+                    "credit": 0
+                },
+                {
+                    "code": "6030",
+                    "name": "Van fuel and upkeep",
+                    "debit": 42050,
+                    "credit": 0
+                },
+                {
+                    "code": "6040",
+                    "name": "Bank fees",
+                    "debit": 5400,
+                    "credit": 0
+                },
+                {
+                    "code": "6090",
+                    "name": "Bad debts",
+                    "debit": 19483,
+                    "credit": 0
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "debit": 72000,
+                    "credit": 0
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "debit": 48000,
+                    "credit": 0
+                },
+                {
+                    "code": "6200",
+                    "name": "Wages",
+                    "debit": 180000,
+                    "credit": 0
+                },
+                {
+                    "code": "6210",
+                    "name": "Payroll taxes",
+                    "debit": 13770,
+                    "credit": 0
+                },
+                {
+                    "code": "6220",
+                    "name": "Payroll service fees",
+                    "debit": 8730,
+                    "credit": 0
+                },
+                {
+                    "code": "7010",
+                    "name": "Taxes and licenses",
+                    "debit": 165,
+                    "credit": 0
+                },
+                {
+                    "code": "8010",
+                    "name": "Interest earned",
+                    "debit": 0,
+                    "credit": 115
+                },
+                {
+                    "code": "8510",
+                    "name": "Interest paid",
+                    "debit": 1823,
+                    "credit": 0
+                }
+            ],
+            "debit_total": 5943755,
+            "credit_total": 5943755
+        }
+    },
+    "balance_sheets": {
+        "2027-09-30": {
+            "assets": {
+                "bank": [
+                    {
+                        "code": "1010",
+                        "name": "Checking",
+                        "amount": 326171
+                    },
+                    {
+                        "code": "1020",
+                        "name": "Savings",
+                        "amount": 458628
+                    }
+                ],
+                "receivable": [
+                    {
+                        "code": "1200",
+                        "name": "Accounts receivable",
+                        "amount": 107980
+                    }
+                ],
+                "fixed_asset": [
+                    {
+                        "code": "1500",
+                        "name": "Tools and equipment",
+                        "amount": 1534900
+                    }
+                ],
+                "accumulated_depreciation": [
+                    {
+                        "code": "1510",
+                        "name": "Accumulated depreciation",
+                        "amount": -531000
+                    }
+                ]
+            },
+            "liabilities": {
+                "credit_card": [
+                    {
+                        "code": "2010",
+                        "name": "Credit card",
+                        "amount": 16420
+                    }
+                ],
+                "long_term_liability": [
+                    {
+                        "code": "2700",
+                        "name": "Van loan",
+                        "amount": 331338
+                    }
+                ]
+            },
+            "equity": {
+                "owners_equity": [
+                    {
+                        "code": "3010",
+                        "name": "Owner's capital",
+                        "amount": 400000
+                    }
+                ],
+                "owners_draws": [
+                    {
+                        "code": "3020",
+                        "name": "Owner's draws",
+                        "amount": -2654800
+                    }
+                ],
+                "opening_balance_equity": [
+                    {
+                        "code": "3900",
+                        "name": "Opening balance equity",
+                        "amount": 3136760
+                    }
+                ]
+            },
+            "retained_earnings": 917262,
+            "net_income_this_year": -250301,
+            "total_assets": 1896679,
+            "total_liabilities": 347758,
+            "total_equity": 1548921,
+            "total_liabilities_and_equity": 1896679
+        },
+        "2027-10-31": {
+            "assets": {
+                "bank": [
+                    {
+                        "code": "1010",
+                        "name": "Checking",
+                        "amount": 307651
+                    },
+                    {
+                        "code": "1020",
+                        "name": "Savings",
+                        "amount": 458628
+                    }
+                ],
+                "receivable": [
+                    {
+                        "code": "1200",
+                        "name": "Accounts receivable",
+                        "amount": 16500
+                    }
+                ],
+                "fixed_asset": [
+                    {
+                        "code": "1500",
+                        "name": "Tools and equipment",
+                        "amount": 1547400
+                    }
+                ],
+                "accumulated_depreciation": [
+                    {
+                        "code": "1510",
+                        "name": "Accumulated depreciation",
+                        "amount": -531000
+                    }
+                ]
+            },
+            "liabilities": {
+                "credit_card": [
+                    {
+                        "code": "2010",
+                        "name": "Credit card",
+                        "amount": 28420
+                    }
+                ],
+                "payable": [
+                    {
+                        "code": "2100",
+                        "name": "Accounts payable",
+                        "amount": 64985
+                    }
+                ],
+                "long_term_liability": [
+                    {
+                        "code": "2700",
+                        "name": "Van loan",
+                        "amount": 331338
+                    }
+                ]
+            },
+            "equity": {
+                "owners_equity": [
+                    {
+                        "code": "3010",
+                        "name": "Owner's capital",
+                        "amount": 400000
+                    }
+                ],
+                "owners_draws": [
+                    {
+                        "code": "3020",
+                        "name": "Owner's draws",
+                        "amount": -2654800
+                    }
+                ],
+                "opening_balance_equity": [
+                    {
+                        "code": "3900",
+                        "name": "Opening balance equity",
+                        "amount": 3136760
+                    }
+                ]
+            },
+            "retained_earnings": 917262,
+            "net_income_this_year": -424786,
+            "total_assets": 1799179,
+            "total_liabilities": 424743,
+            "total_equity": 1374436,
+            "total_liabilities_and_equity": 1799179
+        },
+        "2027-11-30": {
+            "assets": {
+                "bank": [
+                    {
+                        "code": "1010",
+                        "name": "Checking",
+                        "amount": 163851
+                    },
+                    {
+                        "code": "1020",
+                        "name": "Savings",
+                        "amount": 458628
+                    }
+                ],
+                "receivable": [
+                    {
+                        "code": "1200",
+                        "name": "Accounts receivable",
+                        "amount": 16500
+                    }
+                ],
+                "other_current_asset": [
+                    {
+                        "code": "1300",
+                        "name": "Prepaid insurance",
+                        "amount": 64200
+                    }
+                ],
+                "fixed_asset": [
+                    {
+                        "code": "1500",
+                        "name": "Tools and equipment",
+                        "amount": 1547400
+                    }
+                ],
+                "accumulated_depreciation": [
+                    {
+                        "code": "1510",
+                        "name": "Accumulated depreciation",
+                        "amount": -531000
+                    }
+                ]
+            },
+            "liabilities": {
+                "credit_card": [
+                    {
+                        "code": "2010",
+                        "name": "Credit card",
+                        "amount": 28420
+                    }
+                ],
+                "payable": [
+                    {
+                        "code": "2100",
+                        "name": "Accounts payable",
+                        "amount": 64200
+                    }
+                ],
+                "long_term_liability": [
+                    {
+                        "code": "2700",
+                        "name": "Van loan",
+                        "amount": 331338
+                    }
+                ]
+            },
+            "equity": {
+                "owners_equity": [
+                    {
+                        "code": "3010",
+                        "name": "Owner's capital",
+                        "amount": 400000
+                    }
+                ],
+                "owners_draws": [
+                    {
+                        "code": "3020",
+                        "name": "Owner's draws",
+                        "amount": -2654800
+                    }
+                ],
+                "opening_balance_equity": [
+                    {
+                        "code": "3900",
+                        "name": "Opening balance equity",
+                        "amount": 3136760
+                    }
+                ]
+            },
+            "retained_earnings": 917262,
+            "net_income_this_year": -503601,
+            "total_assets": 1719579,
+            "total_liabilities": 423958,
+            "total_equity": 1295621,
+            "total_liabilities_and_equity": 1719579
+        }
+    },
+    "retained_earnings": {
+        "2027-09-30": {
+            "posted": 0,
+            "earlier_years_net_income": 917262,
+            "retained_earnings": 917262,
+            "net_income_this_year": -250301
+        },
+        "2027-10-31": {
+            "posted": 0,
+            "earlier_years_net_income": 917262,
+            "retained_earnings": 917262,
+            "net_income_this_year": -424786
+        },
+        "2027-11-30": {
+            "posted": 0,
+            "earlier_years_net_income": 917262,
+            "retained_earnings": 917262,
+            "net_income_this_year": -503601
+        }
+    },
+    "income_statements": {
+        "2027-10": {
+            "from": "2027-10-01",
+            "to": "2027-10-31",
+            "income": [],
+            "total_income": 0,
+            "cost_of_sales": [
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "amount": 23685
+                }
+            ],
+            "total_cost_of_sales": 23685,
+            "gross_profit": -23685,
+            "expenses": [
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "amount": 85000
+                },
+                {
+                    "code": "6030",
+                    "name": "Van fuel and upkeep",
+                    "amount": 26800
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "amount": 15000
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "amount": 24000
+                }
+            ],
+            "total_expenses": 150800,
+            "other_income": [],
+            "total_other_income": 0,
+            "other_expenses": [],
+            "total_other_expenses": 0,
+            "net_income": -174485
+        },
+        "2027-11": {
+            "from": "2027-11-01",
+            "to": "2027-11-30",
+            "income": [],
+            "total_income": 0,
+            "cost_of_sales": [
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "amount": 5815
+                }
+            ],
+            "total_cost_of_sales": 5815,
+            "gross_profit": -5815,
+            "expenses": [
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "amount": 85000
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "amount": -12000
+                }
+            ],
+            "total_expenses": 73000,
+            "other_income": [],
+            "total_other_income": 0,
+            "other_expenses": [],
+            "total_other_expenses": 0,
+            "net_income": -78815
+        },
+        "2027-10-to-11": {
+            "from": "2027-10-01",
+            "to": "2027-11-30",
+            "income": [],
+            "total_income": 0,
+            "cost_of_sales": [
+                {
+                    "code": "5010",
+                    "name": "Parts used",
+                    "amount": 29500
+                }
+            ],
+            "total_cost_of_sales": 29500,
+            "gross_profit": -29500,
+            "expenses": [
+                {
+                    "code": "6010",
+                    "name": "Workshop rent",
+                    "amount": 170000
+                },
+                {
+                    "code": "6030",
+                    "name": "Van fuel and upkeep",
+                    "amount": 26800
+                },
+                {
+                    "code": "6100",
+                    "name": "Legal and accounting fees",
+                    "amount": 15000
+                },
+                {
+                    "code": "6120",
+                    "name": "Website and software",
+                    "amount": 12000
+                }
+            ],
+            "total_expenses": 223800,
+            "other_income": [],
+            "total_other_income": 0,
+            "other_expenses": [],
+            "total_other_expenses": 0,
+            "net_income": -253300
+        }
+    },
+    "receivables": {
+        "2027-09-30": {
+            "by_contact": {
+                "Hollis Academy of Music": 91480,
+                "Pinecrest Senior Living": 16500
+            },
+            "total": 107980
+        },
+        "2027-10-31": {
+            "by_contact": {
+                "Pinecrest Senior Living": 16500
+            },
+            "total": 16500
+        },
+        "2027-11-30": {
+            "by_contact": {
+                "Pinecrest Senior Living": 16500
+            },
+            "total": 16500
+        }
+    },
+    "payables": {
+        "2027-09-30": {
+            "by_contact": [],
+            "total": 0
+        },
+        "2027-10-31": {
+            "by_contact": {
+                "Keyline Parts Supply": 36185,
+                "Corliss Fuel and Auto": 16800,
+                "Pellbrook Hosting": 12000
+            },
+            "total": 64985
+        },
+        "2027-11-30": {
+            "by_contact": {
+                "Brightwater Mutual": 64200
+            },
+            "total": 64200
+        }
+    },
+    "ledgers": {
+        "2027-10-01 to 2027-11-30": {
+            "1010": {
+                "name": "Checking",
+                "balance_before": 326171,
+                "lines": [
+                    {
+                        "date": "2027-10-08",
+                        "number": "J-0200",
+                        "memo": "Payment from Hollis Academy of Music, check 7731",
+                        "line_memo": null,
+                        "contact": null,
+                        "debit": 91480,
+                        "credit": 0,
+                        "balance": 417651
+                    },
+                    {
+                        "date": "2027-10-08",
+                        "number": "J-0201",
+                        "memo": "Bill payment 1 to Ashgrove Accounting, check 1208",
+                        "line_memo": null,
+                        "contact": "Ashgrove Accounting",
+                        "debit": 0,
+                        "credit": 15000,
+                        "balance": 402651
+                    },
+                    {
+                        "date": "2027-10-08",
+                        "number": "J-0202",
+                        "memo": "Bill payment 2 to Cedar Lane Properties, check 1209",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 85000,
+                        "balance": 317651
+                    },
+                    {
+                        "date": "2027-10-25",
+                        "number": "J-0206",
+                        "memo": "Bill payment 3 to Corliss Fuel and Auto, bank transfer",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 0,
+                        "credit": 10000,
+                        "balance": 307651
+                    },
+                    {
+                        "date": "2027-11-03",
+                        "number": "J-0209",
+                        "memo": "Bill payment 4 to Keyline Parts Supply, check 1210",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 0,
+                        "credit": 40000,
+                        "balance": 267651
+                    },
+                    {
+                        "date": "2027-11-10",
+                        "number": "J-0213",
+                        "memo": "Bill payment 5 to Cedar Lane Properties, check 1211",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 85000,
+                        "balance": 182651
+                    },
+                    {
+                        "date": "2027-11-12",
+                        "number": "J-0216",
+                        "memo": "Bill payment 7 to Corliss Fuel and Auto, bank transfer",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 0,
+                        "credit": 16800,
+                        "balance": 165851
+                    },
+                    {
+                        "date": "2027-11-18",
+                        "number": "J-0218",
+                        "memo": "Credit refund 1 from Keyline Parts Supply, bank transfer",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 3000,
+                        "credit": 0,
+                        "balance": 168851
+                    },
+                    {
+                        "date": "2027-11-22",
+                        "number": "J-0219",
+                        "memo": "Bill payment 8 to Keyline Parts Supply, other",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 0,
+                        "credit": 5000,
+                        "balance": 163851
+                    }
+                ],
+                "balance_after": 163851
+            },
+            "1020": {
+                "name": "Savings",
+                "balance_before": 458628,
+                "lines": [
+                    {
+                        "date": "2027-11-12",
+                        "number": "J-0214",
+                        "memo": "Bill payment 6 to Corliss Fuel and Auto, bank transfer",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 0,
+                        "credit": 16800,
+                        "balance": 441828
+                    },
+                    {
+                        "date": "2027-11-12",
+                        "number": "J-0215",
+                        "memo": "Void of Bill payment 6: Paid from checking, not savings.",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 16800,
+                        "credit": 0,
+                        "balance": 458628
+                    }
+                ],
+                "balance_after": 458628
+            },
+            "1200": {
+                "name": "Accounts receivable",
+                "balance_before": 107980,
+                "lines": [
+                    {
+                        "date": "2027-10-08",
+                        "number": "J-0200",
+                        "memo": "Payment from Hollis Academy of Music, check 7731",
+                        "line_memo": null,
+                        "contact": "Hollis Academy of Music",
+                        "debit": 0,
+                        "credit": 91480,
+                        "balance": 16500
+                    }
+                ],
+                "balance_after": 16500
+            },
+            "1300": {
+                "name": "Prepaid insurance",
+                "balance_before": 0,
+                "lines": [
+                    {
+                        "date": "2027-11-22",
+                        "number": "J-0220",
+                        "memo": "Bill 9, Brightwater Mutual",
+                        "line_memo": "December 2027 to November 2028",
+                        "contact": "Brightwater Mutual",
+                        "debit": 64200,
+                        "credit": 0,
+                        "balance": 64200
+                    }
+                ],
+                "balance_after": 64200
+            },
+            "1500": {
+                "name": "Tools and equipment",
+                "balance_before": 1534900,
+                "lines": [
+                    {
+                        "date": "2027-10-06",
+                        "number": "J-0199",
+                        "memo": "Bill 3, Keyline Parts Supply",
+                        "line_memo": "String-winding tool",
+                        "contact": "Keyline Parts Supply",
+                        "debit": 12500,
+                        "credit": 0,
+                        "balance": 1547400
+                    }
+                ],
+                "balance_after": 1547400
+            },
+            "1510": {
+                "name": "Accumulated depreciation",
+                "balance_before": -531000,
+                "lines": [],
+                "balance_after": -531000
+            },
+            "2010": {
+                "name": "Credit card",
+                "balance_before": -16420,
+                "lines": [
+                    {
+                        "date": "2027-10-29",
+                        "number": "J-0207",
+                        "memo": "Expense 33, Pellbrook Hosting, card",
+                        "line_memo": null,
+                        "contact": "Pellbrook Hosting",
+                        "debit": 0,
+                        "credit": 12000,
+                        "balance": -28420
+                    }
+                ],
+                "balance_after": -28420
+            },
+            "2100": {
+                "name": "Accounts payable",
+                "balance_before": 0,
+                "lines": [
+                    {
+                        "date": "2027-10-01",
+                        "number": "J-0197",
+                        "memo": "Ashgrove Accounting, September bookkeeping",
+                        "line_memo": null,
+                        "contact": "Ashgrove Accounting",
+                        "debit": 0,
+                        "credit": 15000,
+                        "balance": -15000
+                    },
+                    {
+                        "date": "2027-10-04",
+                        "number": "J-0198",
+                        "memo": "Bill 2, Cedar Lane Properties",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 85000,
+                        "balance": -100000
+                    },
+                    {
+                        "date": "2027-10-06",
+                        "number": "J-0199",
+                        "memo": "Bill 3, Keyline Parts Supply",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 0,
+                        "credit": 31240,
+                        "balance": -131240
+                    },
+                    {
+                        "date": "2027-10-08",
+                        "number": "J-0201",
+                        "memo": "Bill payment 1 to Ashgrove Accounting, check 1208",
+                        "line_memo": null,
+                        "contact": "Ashgrove Accounting",
+                        "debit": 15000,
+                        "credit": 0,
+                        "balance": -116240
+                    },
+                    {
+                        "date": "2027-10-08",
+                        "number": "J-0202",
+                        "memo": "Bill payment 2 to Cedar Lane Properties, check 1209",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 85000,
+                        "credit": 0,
+                        "balance": -31240
+                    },
+                    {
+                        "date": "2027-10-14",
+                        "number": "J-0203",
+                        "memo": "Vendor credit 1, Keyline Parts Supply",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 4680,
+                        "credit": 0,
+                        "balance": -26560
+                    },
+                    {
+                        "date": "2027-10-18",
+                        "number": "J-0204",
+                        "memo": "Bill 4, Keyline Parts Supply",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 0,
+                        "credit": 9625,
+                        "balance": -36185
+                    },
+                    {
+                        "date": "2027-10-20",
+                        "number": "J-0205",
+                        "memo": "Bill 5, Corliss Fuel and Auto",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 0,
+                        "credit": 26800,
+                        "balance": -62985
+                    },
+                    {
+                        "date": "2027-10-25",
+                        "number": "J-0206",
+                        "memo": "Bill payment 3 to Corliss Fuel and Auto, bank transfer",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 10000,
+                        "credit": 0,
+                        "balance": -52985
+                    },
+                    {
+                        "date": "2027-10-29",
+                        "number": "J-0208",
+                        "memo": "Bill 6, Pellbrook Hosting",
+                        "line_memo": null,
+                        "contact": "Pellbrook Hosting",
+                        "debit": 0,
+                        "credit": 12000,
+                        "balance": -64985
+                    },
+                    {
+                        "date": "2027-11-03",
+                        "number": "J-0209",
+                        "memo": "Bill payment 4 to Keyline Parts Supply, check 1210",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 40000,
+                        "credit": 0,
+                        "balance": -24985
+                    },
+                    {
+                        "date": "2027-11-05",
+                        "number": "J-0210",
+                        "memo": "Void of Bill 6: Already charged to the card.",
+                        "line_memo": null,
+                        "contact": "Pellbrook Hosting",
+                        "debit": 12000,
+                        "credit": 0,
+                        "balance": -12985
+                    },
+                    {
+                        "date": "2027-11-08",
+                        "number": "J-0211",
+                        "memo": "Bill 7, Keyline Parts Supply",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 0,
+                        "credit": 8815,
+                        "balance": -21800
+                    },
+                    {
+                        "date": "2027-11-10",
+                        "number": "J-0212",
+                        "memo": "Bill 8, Cedar Lane Properties",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 0,
+                        "credit": 85000,
+                        "balance": -106800
+                    },
+                    {
+                        "date": "2027-11-10",
+                        "number": "J-0213",
+                        "memo": "Bill payment 5 to Cedar Lane Properties, check 1211",
+                        "line_memo": null,
+                        "contact": "Cedar Lane Properties",
+                        "debit": 85000,
+                        "credit": 0,
+                        "balance": -21800
+                    },
+                    {
+                        "date": "2027-11-12",
+                        "number": "J-0214",
+                        "memo": "Bill payment 6 to Corliss Fuel and Auto, bank transfer",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 16800,
+                        "credit": 0,
+                        "balance": -5000
+                    },
+                    {
+                        "date": "2027-11-12",
+                        "number": "J-0215",
+                        "memo": "Void of Bill payment 6: Paid from checking, not savings.",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 0,
+                        "credit": 16800,
+                        "balance": -21800
+                    },
+                    {
+                        "date": "2027-11-12",
+                        "number": "J-0216",
+                        "memo": "Bill payment 7 to Corliss Fuel and Auto, bank transfer",
+                        "line_memo": null,
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 16800,
+                        "credit": 0,
+                        "balance": -5000
+                    },
+                    {
+                        "date": "2027-11-15",
+                        "number": "J-0217",
+                        "memo": "Vendor credit 2, Keyline Parts Supply",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 3000,
+                        "credit": 0,
+                        "balance": -2000
+                    },
+                    {
+                        "date": "2027-11-18",
+                        "number": "J-0218",
+                        "memo": "Credit refund 1 from Keyline Parts Supply, bank transfer",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 0,
+                        "credit": 3000,
+                        "balance": -5000
+                    },
+                    {
+                        "date": "2027-11-22",
+                        "number": "J-0219",
+                        "memo": "Bill payment 8 to Keyline Parts Supply, other",
+                        "line_memo": null,
+                        "contact": "Keyline Parts Supply",
+                        "debit": 5000,
+                        "credit": 0,
+                        "balance": 0
+                    },
+                    {
+                        "date": "2027-11-22",
+                        "number": "J-0220",
+                        "memo": "Bill 9, Brightwater Mutual",
+                        "line_memo": null,
+                        "contact": "Brightwater Mutual",
+                        "debit": 0,
+                        "credit": 64200,
+                        "balance": -64200
+                    }
+                ],
+                "balance_after": -64200
+            },
+            "2700": {
+                "name": "Van loan",
+                "balance_before": -331338,
+                "lines": [],
+                "balance_after": -331338
+            },
+            "3010": {
+                "name": "Owner's capital",
+                "balance_before": -400000,
+                "lines": [],
+                "balance_after": -400000
+            },
+            "3020": {
+                "name": "Owner's draws",
+                "balance_before": 2654800,
+                "lines": [],
+                "balance_after": 2654800
+            },
+            "3900": {
+                "name": "Opening balance equity",
+                "balance_before": -3136760,
+                "lines": [],
+                "balance_after": -3136760
+            },
+            "4010": {
+                "name": "Tuning",
+                "balance_before": -472500,
+                "lines": [],
+                "balance_after": -472500
+            },
+            "4020": {
+                "name": "Repairs and regulation",
+                "balance_before": -36835,
+                "lines": [],
+                "balance_after": -36835
+            },
+            "4030": {
+                "name": "Parts sold",
+                "balance_before": -25325,
+                "lines": [],
+                "balance_after": -25325
+            },
+            "5010": {
+                "name": "Parts used",
+                "balance_before": 22455,
+                "lines": [
+                    {
+                        "date": "2027-10-06",
+                        "number": "J-0199",
+                        "memo": "Bill 3, Keyline Parts Supply",
+                        "line_memo": "Strings and tuning pins",
+                        "contact": "Keyline Parts Supply",
+                        "debit": 18740,
+                        "credit": 0,
+                        "balance": 41195
+                    },
+                    {
+                        "date": "2027-10-14",
+                        "number": "J-0203",
+                        "memo": "Vendor credit 1, Keyline Parts Supply",
+                        "line_memo": "Strings sent back",
+                        "contact": "Keyline Parts Supply",
+                        "debit": 0,
+                        "credit": 4680,
+                        "balance": 36515
+                    },
+                    {
+                        "date": "2027-10-18",
+                        "number": "J-0204",
+                        "memo": "Bill 4, Keyline Parts Supply",
+                        "line_memo": "Center pins and bushing cloth",
+                        "contact": "Keyline Parts Supply",
+                        "debit": 9625,
+                        "credit": 0,
+                        "balance": 46140
+                    },
+                    {
+                        "date": "2027-11-08",
+                        "number": "J-0211",
+                        "memo": "Bill 7, Keyline Parts Supply",
+                        "line_memo": "Damper felts and springs",
+                        "contact": "Keyline Parts Supply",
+                        "debit": 8815,
+                        "credit": 0,
+                        "balance": 54955
+                    },
+                    {
+                        "date": "2027-11-15",
+                        "number": "J-0217",
+                        "memo": "Vendor credit 2, Keyline Parts Supply",
+                        "line_memo": "Rebate",
+                        "contact": "Keyline Parts Supply",
+                        "debit": 0,
+                        "credit": 3000,
+                        "balance": 51955
+                    }
+                ],
+                "balance_after": 51955
+            },
+            "6010": {
+                "name": "Workshop rent",
+                "balance_before": 425000,
+                "lines": [
+                    {
+                        "date": "2027-10-04",
+                        "number": "J-0198",
+                        "memo": "Bill 2, Cedar Lane Properties",
+                        "line_memo": "Workshop rent, October 2027",
+                        "contact": "Cedar Lane Properties",
+                        "debit": 85000,
+                        "credit": 0,
+                        "balance": 510000
+                    },
+                    {
+                        "date": "2027-11-10",
+                        "number": "J-0212",
+                        "memo": "Bill 8, Cedar Lane Properties",
+                        "line_memo": "Workshop rent, November 2027",
+                        "contact": "Cedar Lane Properties",
+                        "debit": 85000,
+                        "credit": 0,
+                        "balance": 595000
+                    }
+                ],
+                "balance_after": 595000
+            },
+            "6030": {
+                "name": "Van fuel and upkeep",
+                "balance_before": 15250,
+                "lines": [
+                    {
+                        "date": "2027-10-20",
+                        "number": "J-0205",
+                        "memo": "Bill 5, Corliss Fuel and Auto",
+                        "line_memo": "Van repair",
+                        "contact": "Corliss Fuel and Auto",
+                        "debit": 26800,
+                        "credit": 0,
+                        "balance": 42050
+                    }
+                ],
+                "balance_after": 42050
+            },
+            "6040": {
+                "name": "Bank fees",
+                "balance_before": 5400,
+                "lines": [],
+                "balance_after": 5400
+            },
+            "6090": {
+                "name": "Bad debts",
+                "balance_before": 19483,
+                "lines": [],
+                "balance_after": 19483
+            },
+            "6100": {
+                "name": "Legal and accounting fees",
+                "balance_before": 57000,
+                "lines": [
+                    {
+                        "date": "2027-10-01",
+                        "number": "J-0197",
+                        "memo": "Ashgrove Accounting, September bookkeeping",
+                        "line_memo": "Bookkeeping, September 2027",
+                        "contact": "Ashgrove Accounting",
+                        "debit": 15000,
+                        "credit": 0,
+                        "balance": 72000
+                    }
+                ],
+                "balance_after": 72000
+            },
+            "6120": {
+                "name": "Website and software",
+                "balance_before": 36000,
+                "lines": [
+                    {
+                        "date": "2027-10-29",
+                        "number": "J-0207",
+                        "memo": "Expense 33, Pellbrook Hosting, card",
+                        "line_memo": null,
+                        "contact": "Pellbrook Hosting",
+                        "debit": 12000,
+                        "credit": 0,
+                        "balance": 48000
+                    },
+                    {
+                        "date": "2027-10-29",
+                        "number": "J-0208",
+                        "memo": "Bill 6, Pellbrook Hosting",
+                        "line_memo": null,
+                        "contact": "Pellbrook Hosting",
+                        "debit": 12000,
+                        "credit": 0,
+                        "balance": 60000
+                    },
+                    {
+                        "date": "2027-11-05",
+                        "number": "J-0210",
+                        "memo": "Void of Bill 6: Already charged to the card.",
+                        "line_memo": null,
+                        "contact": "Pellbrook Hosting",
+                        "debit": 0,
+                        "credit": 12000,
+                        "balance": 48000
+                    }
+                ],
+                "balance_after": 48000
+            },
+            "6200": {
+                "name": "Wages",
+                "balance_before": 180000,
+                "lines": [],
+                "balance_after": 180000
+            },
+            "6210": {
+                "name": "Payroll taxes",
+                "balance_before": 13770,
+                "lines": [],
+                "balance_after": 13770
+            },
+            "6220": {
+                "name": "Payroll service fees",
+                "balance_before": 8730,
+                "lines": [],
+                "balance_after": 8730
+            },
+            "7010": {
+                "name": "Taxes and licenses",
+                "balance_before": 165,
+                "lines": [],
+                "balance_after": 165
+            },
+            "8010": {
+                "name": "Interest earned",
+                "balance_before": -115,
+                "lines": [],
+                "balance_after": -115
+            },
+            "8510": {
+                "name": "Interest paid",
+                "balance_before": 1823,
+                "lines": [],
+                "balance_after": 1823
+            }
+        }
+    },
+    "equation_by_day": {
+        "columns": [
+            "assets",
+            "liabilities",
+            "equity"
+        ],
+        "days": {
+            "2027-09-30": [
+                1896679,
+                347758,
+                1548921
+            ],
+            "2027-10-01": [
+                1896679,
+                362758,
+                1533921
+            ],
+            "2027-10-02": [
+                1896679,
+                362758,
+                1533921
+            ],
+            "2027-10-03": [
+                1896679,
+                362758,
+                1533921
+            ],
+            "2027-10-04": [
+                1896679,
+                447758,
+                1448921
+            ],
+            "2027-10-05": [
+                1896679,
+                447758,
+                1448921
+            ],
+            "2027-10-06": [
+                1909179,
+                478998,
+                1430181
+            ],
+            "2027-10-07": [
+                1909179,
+                478998,
+                1430181
+            ],
+            "2027-10-08": [
+                1809179,
+                378998,
+                1430181
+            ],
+            "2027-10-09": [
+                1809179,
+                378998,
+                1430181
+            ],
+            "2027-10-10": [
+                1809179,
+                378998,
+                1430181
+            ],
+            "2027-10-11": [
+                1809179,
+                378998,
+                1430181
+            ],
+            "2027-10-12": [
+                1809179,
+                378998,
+                1430181
+            ],
+            "2027-10-13": [
+                1809179,
+                378998,
+                1430181
+            ],
+            "2027-10-14": [
+                1809179,
+                374318,
+                1434861
+            ],
+            "2027-10-15": [
+                1809179,
+                374318,
+                1434861
+            ],
+            "2027-10-16": [
+                1809179,
+                374318,
+                1434861
+            ],
+            "2027-10-17": [
+                1809179,
+                374318,
+                1434861
+            ],
+            "2027-10-18": [
+                1809179,
+                383943,
+                1425236
+            ],
+            "2027-10-19": [
+                1809179,
+                383943,
+                1425236
+            ],
+            "2027-10-20": [
+                1809179,
+                410743,
+                1398436
+            ],
+            "2027-10-21": [
+                1809179,
+                410743,
+                1398436
+            ],
+            "2027-10-22": [
+                1809179,
+                410743,
+                1398436
+            ],
+            "2027-10-23": [
+                1809179,
+                410743,
+                1398436
+            ],
+            "2027-10-24": [
+                1809179,
+                410743,
+                1398436
+            ],
+            "2027-10-25": [
+                1799179,
+                400743,
+                1398436
+            ],
+            "2027-10-26": [
+                1799179,
+                400743,
+                1398436
+            ],
+            "2027-10-27": [
+                1799179,
+                400743,
+                1398436
+            ],
+            "2027-10-28": [
+                1799179,
+                400743,
+                1398436
+            ],
+            "2027-10-29": [
+                1799179,
+                424743,
+                1374436
+            ],
+            "2027-10-30": [
+                1799179,
+                424743,
+                1374436
+            ],
+            "2027-10-31": [
+                1799179,
+                424743,
+                1374436
+            ],
+            "2027-11-01": [
+                1799179,
+                424743,
+                1374436
+            ],
+            "2027-11-02": [
+                1799179,
+                424743,
+                1374436
+            ],
+            "2027-11-03": [
+                1759179,
+                384743,
+                1374436
+            ],
+            "2027-11-04": [
+                1759179,
+                384743,
+                1374436
+            ],
+            "2027-11-05": [
+                1759179,
+                372743,
+                1386436
+            ],
+            "2027-11-06": [
+                1759179,
+                372743,
+                1386436
+            ],
+            "2027-11-07": [
+                1759179,
+                372743,
+                1386436
+            ],
+            "2027-11-08": [
+                1759179,
+                381558,
+                1377621
+            ],
+            "2027-11-09": [
+                1759179,
+                381558,
+                1377621
+            ],
+            "2027-11-10": [
+                1674179,
+                381558,
+                1292621
+            ],
+            "2027-11-11": [
+                1674179,
+                381558,
+                1292621
+            ],
+            "2027-11-12": [
+                1657379,
+                364758,
+                1292621
+            ],
+            "2027-11-13": [
+                1657379,
+                364758,
+                1292621
+            ],
+            "2027-11-14": [
+                1657379,
+                364758,
+                1292621
+            ],
+            "2027-11-15": [
+                1657379,
+                361758,
+                1295621
+            ],
+            "2027-11-16": [
+                1657379,
+                361758,
+                1295621
+            ],
+            "2027-11-17": [
+                1657379,
+                361758,
+                1295621
+            ],
+            "2027-11-18": [
+                1660379,
+                364758,
+                1295621
+            ],
+            "2027-11-19": [
+                1660379,
+                364758,
+                1295621
+            ],
+            "2027-11-20": [
+                1660379,
+                364758,
+                1295621
+            ],
+            "2027-11-21": [
+                1660379,
+                364758,
+                1295621
+            ],
+            "2027-11-22": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-11-23": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-11-24": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-11-25": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-11-26": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-11-27": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-11-28": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-11-29": [
+                1719579,
+                423958,
+                1295621
+            ],
+            "2027-11-30": [
+                1719579,
+                423958,
+                1295621
+            ]
+        }
+    },
+    "checks": {
+        "total": 1302,
+        "failed": []
+    }
+}
