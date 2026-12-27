@@ -4,6 +4,7 @@ namespace App\Expenses;
 
 use App\History\Action;
 use App\History\History;
+use App\Ledger\Dates;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
@@ -12,22 +13,26 @@ use App\Models\LedgerAccount;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A vendor's own field for expenses (the expenses plan's section B): its
- * default account, the one the first line of a new expense to it starts with.
- * It only fills a form: changing it changes nothing recorded. Vendors are
- * contacts marked vendors; their names and addresses stay
- * App\Contacts\Contacts'.
+ * A vendor's own fields: its default account (the expenses plan's section
+ * B), the one the first line of a new expense to it starts with, and its
+ * payment terms (the bills plan's section A), which give a new bill its due
+ * date. They only fill a form: changing one changes nothing recorded. Vendors
+ * are contacts marked vendors; their names and addresses stay
+ * App\Contacts\Contacts', and the terms of a contact that is a customer too
+ * stay App\Invoicing\Customers'.
  *
  * Refused, with nothing written: a contact that is not a vendor
- * (not_a_vendor), and an account an expense's line may not name
- * (ExpenseAccounts). A retired vendor's can still change, as a retired
- * customer's fields can.
+ * (not_a_vendor), an account an expense's line may not name
+ * (ExpenseAccounts), and terms that are not 0 to 365 days (terms_invalid). A
+ * retired vendor's can still change, as a retired customer's fields can.
  *
  * A change is one transaction and one history line; nothing changed, nothing
  * written.
  */
 final class Vendors
 {
+    public const MAX_TERMS_DAYS = 365;
+
     /**
      * Set the default account, or take it away (null).
      *
@@ -58,6 +63,45 @@ final class Vendors
 
             return $contact;
         });
+    }
+
+    /**
+     * Set the payment terms in whole days (0: due on the bill's date), or take
+     * them away (null). Bills recorded before keep their due dates.
+     *
+     * @throws Refused nothing was written
+     */
+    public function setTerms(Contact|int $contact, ?int $days): Contact
+    {
+        return DB::transaction(static function () use ($contact, $days): Contact {
+            $contact = Contact::query()->whereKey($contact instanceof Contact ? $contact->id : $contact)->lockForUpdate()->firstOrFail();
+            $before = $contact->vendor_terms_days;
+
+            if ($before === $days) {
+                return $contact;
+            }
+
+            $refusals = $contact->is_vendor ? [] : [Refusal::of(Reasons::NOT_A_VENDOR, "{$contact->name} is not marked a vendor. Mark it a vendor first.")];
+
+            if ($days !== null && ($days < 0 || $days > self::MAX_TERMS_DAYS)) {
+                $refusals[] = Refusal::of(Reasons::TERMS_INVALID);
+            }
+
+            if ($refusals !== []) {
+                throw new Refused($refusals);
+            }
+
+            $contact->forceFill(['vendor_terms_days' => $days])->save();
+            History::record(Action::VENDOR_CHANGED, Action::SUBJECT_CONTACT, $contact->id, ['vendor_terms_days' => $before], ['vendor_terms_days' => $days]);
+
+            return $contact;
+        });
+    }
+
+    /** The due date a new bill of this vendor starts with: its date plus the vendor's terms, in calendar days; its own date with no terms. */
+    public function dueDate(Contact $contact, string $billDate): string
+    {
+        return Dates::addDays($billDate, $contact->vendor_terms_days ?? 0);
     }
 
     /**

@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * A PDF or picture kept with an expense or a transfer (receipts). The file is
- * in the "receipts" store (App\Expenses\ReceiptStore) under its sha256.
+ * A PDF or picture kept with an expense, a transfer, a vendor bill or a vendor
+ * credit (receipts). The file is in the "receipts" store
+ * (App\Expenses\ReceiptStore) under its sha256.
  * INSERT-ONLY: removing a receipt is a row of receipt_removals, and the file
  * stays. document_type "expense" covers all three kinds of the expenses table.
  *
@@ -33,7 +34,7 @@ class Receipt extends Model
     use InsertOnly;
 
     /** The documents a receipt is kept with, by document_type. */
-    public const DOCUMENT_TYPES = ['expense', 'transfer'];
+    public const DOCUMENT_TYPES = ['expense', 'transfer', 'vendor_bill', 'vendor_credit'];
 
     protected function casts(): array
     {

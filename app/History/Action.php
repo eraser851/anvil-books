@@ -217,7 +217,7 @@ final class Action
     /** A receipt was taken off its document, which is the subject. The values hold the receipt, its name and the reason. */
     public const RECEIPT_REMOVED = 'receipt.removed';
 
-    /** A vendor's default account changed. The subject is the contact. */
+    /** A vendor's default account or its payment terms changed. The subject is the contact; the values hold only what changed. */
     public const VENDOR_CHANGED = 'vendor.changed';
 
     // The bank's side (the bank import plan's order step 6).
@@ -297,4 +297,11 @@ final class Action
 
     /** The latest finished statement of an account was undone. The values hold the account, the end date and the reason. Its matches stay. */
     public const STATEMENT_UNDONE = 'reconciliation.undone';
+
+    // Bills (the bills plan's order step 3).
+
+    public const SUBJECT_PAYABLES = 'payables_settings';
+
+    /** The payables start date changed; the values hold it before and after. */
+    public const PAYABLES_SETTINGS_CHANGED = 'payables_settings.changed';
 }

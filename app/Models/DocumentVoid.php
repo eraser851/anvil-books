@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The void of an issued document (voids): an invoice, a credit note, a
  * payment, a refund or a write-off (App\Invoicing\DocumentVoids), an expense, a
  * vendor refund or a sales tax payment (all three "expense"), a transfer
- * (App\Expenses\ExpenseVoids), or a deposit (App\Banking\Deposits), cancelled
- * by the reversal of its entry.
+ * (App\Expenses\ExpenseVoids), a deposit (App\Banking\Deposits), or a vendor
+ * bill, a vendor credit, a bill payment or a vendor credit refund, cancelled by
+ * the reversal of its entry.
  * INSERT-ONLY. One per document, one per reversal entry.
  *
  * @property int $id
@@ -34,7 +35,7 @@ class DocumentVoid extends Model
     use InsertOnly;
 
     /** The documents a void names, by document_type. */
-    public const DOCUMENT_TYPES = ['invoice', 'credit_note', 'customer_payment', 'customer_refund', 'write_off', 'expense', 'transfer', 'deposit'];
+    public const DOCUMENT_TYPES = ['invoice', 'credit_note', 'customer_payment', 'customer_refund', 'write_off', 'expense', 'transfer', 'deposit', 'vendor_bill', 'vendor_credit', 'bill_payment', 'vendor_credit_refund'];
 
     protected function casts(): array
     {

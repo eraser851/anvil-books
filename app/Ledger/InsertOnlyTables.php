@@ -23,7 +23,8 @@ final class InsertOnlyTables
      * section K puts its nine document tables there too, and its order step 9
      * the two settlement records that section D's apply-credit form and
      * refunds need; the expenses plan's section N its five; the bank import
-     * plan's section M its thirteen).
+     * plan's section M its thirteen; the bills plan's section I its
+     * eight).
      *
      * @var array<string, array{model: string, guarded: bool}>
      */
@@ -64,6 +65,15 @@ final class InsertOnlyTables
         'reconciliation_undos' => ['model' => 'ReconciliationUndo', 'guarded' => true],
         'deposits' => ['model' => 'Deposit', 'guarded' => true],
         'deposit_lines' => ['model' => 'DepositLine', 'guarded' => true],
+        // Bills: what vendors are owed, what paid it, their credits, and what they paid back.
+        'vendor_bills' => ['model' => 'VendorBill', 'guarded' => true],
+        'vendor_bill_lines' => ['model' => 'VendorBillLine', 'guarded' => true],
+        'vendor_credits' => ['model' => 'VendorCredit', 'guarded' => true],
+        'vendor_credit_lines' => ['model' => 'VendorCreditLine', 'guarded' => true],
+        'bill_payments' => ['model' => 'BillPayment', 'guarded' => true],
+        'bill_applications' => ['model' => 'BillApplication', 'guarded' => true],
+        'vendor_credit_refunds' => ['model' => 'VendorCreditRefund', 'guarded' => true],
+        'vendor_credit_draws' => ['model' => 'VendorCreditDraw', 'guarded' => true],
     ];
 
     /** @return list<string> */

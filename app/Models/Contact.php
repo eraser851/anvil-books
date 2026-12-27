@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $tax_exempt
  * @property string|null $tax_exempt_note printed on every invoice to an exempt customer
  * @property int|null $default_account_id a vendor's default account: the first line of a new expense starts with it
+ * @property int|null $vendor_terms_days a vendor's payment terms in days (NULL: none, so its bills are due on their own date)
  */
 #[Unguarded]
 #[Table(name: 'contacts')]
@@ -40,6 +41,7 @@ class Contact extends Model
             'terms_days' => 'integer',
             'tax_exempt' => 'boolean',
             'default_account_id' => 'integer',
+            'vendor_terms_days' => 'integer',
         ];
     }
 

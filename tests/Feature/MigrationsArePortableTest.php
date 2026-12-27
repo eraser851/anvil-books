@@ -39,7 +39,7 @@ class MigrationsArePortableTest extends TestCase
         }
     }
 
-    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_invoicing_expenses_and_the_banks_side(): void
+    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_invoicing_expenses_the_banks_side_and_bills(): void
     {
         $created = [];
 
@@ -68,6 +68,8 @@ class MigrationsArePortableTest extends TestCase
             'bank_start_items',
             'bank_start_removals',
             'bank_starts',
+            'bill_applications',
+            'bill_payments',
             'contacts',
             'credit_applications',
             'credit_note_lines',
@@ -90,6 +92,7 @@ class MigrationsArePortableTest extends TestCase
             'ledger_entries',
             'ledger_lines',
             'lock_changes',
+            'payables_settings',
             'receipt_removals',
             'receipts',
             'reconciliation_undos',
@@ -98,6 +101,12 @@ class MigrationsArePortableTest extends TestCase
             'sales_tax_rates',
             'sequences',
             'transfers',
+            'vendor_bill_lines',
+            'vendor_bills',
+            'vendor_credit_draws',
+            'vendor_credit_lines',
+            'vendor_credit_refunds',
+            'vendor_credits',
             'voids',
             'write_offs',
         ], $created);

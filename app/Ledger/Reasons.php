@@ -197,7 +197,7 @@ final class Reasons
     /** The ledger's entry sequences are never set: their numbers have no gaps. */
     public const SEQUENCE_NOT_SETTABLE = 'sequence_not_settable';
 
-    /** The invoicing start date is fixed once a document is issued or recorded, or a carried-in item entered. */
+    /** The invoicing (or the payables) start date is fixed once a document is issued or recorded, or a carried-in item entered. */
     public const START_DATE_FIXED = 'start_date_fixed';
 
     /** The invoicing start date must be after every line already on receivables that is not the opening entry's. */
@@ -746,6 +746,14 @@ final class Reasons
     /** A statement is undone while a later one of the account is finished. (The fixture's name.) */
     public const NOT_THE_LATEST_STATEMENT = 'not_the_latest_statement';
 
+    // Bills (the bills plan's order step 3).
+
+    /** From the payables start date an entry that is not a bill's, a bill payment's, a vendor credit's or its refund's may not post to the payables account. (The fixture's name.) */
+    public const PAYABLES_ONLY_THROUGH_BILLS = 'payables_only_through_bills';
+
+    /** The payables start date must be after every line already on payables that is not the opening entry's. */
+    public const START_DATE_BEFORE_PAYABLES = 'start_date_before_payables';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -982,6 +990,8 @@ final class Reasons
         self::END_DATE_NOT_LATER => 'The account is reconciled through that date already. Statements go forward only: give a later end date.',
         self::STATEMENT_NOT_ENDED => 'The end date is after today. Finish a statement once the bank has closed it.',
         self::NOT_THE_LATEST_STATEMENT => 'A later statement of this account is finished. Undo that one first: statements are undone from the latest back.',
+        self::PAYABLES_ONLY_THROUGH_BILLS => 'Payables move only through bills, bill payments, vendor credits and their refunds.',
+        self::START_DATE_BEFORE_PAYABLES => 'An entry on payables is dated on or after that date. From the payables start date payables move only through bills, bill payments, vendor credits and their refunds, so start after it.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

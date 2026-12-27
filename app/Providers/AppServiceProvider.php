@@ -7,6 +7,7 @@ use App\Banking\DepositSources;
 use App\Banking\EntriesAtTheBank;
 use App\Banking\PaymentsInDeposits;
 use App\Banking\ReversalsAtTheBank;
+use App\Bills\PayablesOnlyThroughBills;
 use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Expenses\ExpenseSources;
@@ -51,6 +52,8 @@ class AppServiceProvider extends ServiceProvider
             $checks->register(new EntriesCorrectedFromTheirDocument($app->make(EntrySources::class)));
             // Invoicing's own: from the invoicing start date receivables move only through its documents.
             $checks->register($app->make(ReceivablesOnlyThroughDocuments::class));
+            // Bills' own: from the payables start date payables move only through its documents.
+            $checks->register($app->make(PayablesOnlyThroughBills::class));
             // The bank's own: an entry matched to the bank's line, on a finished statement, or settled at the bank start is not reversed.
             $checks->register($app->make(ReversalsAtTheBank::class));
 

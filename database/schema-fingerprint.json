@@ -1,5 +1,5 @@
 {
-  "fingerprint": "826cf105ef116e7724d60030b5d54e826405ad60c786dd81779fa3b17a8dadd0",
+  "fingerprint": "12f2491ea6f6c3114c611e037009aedd6b3f2c8d6dd82368f32801723f154de2",
   "description": {
     "format": 1,
     "tables": [
@@ -1244,6 +1244,281 @@
         ]
       },
       {
+        "name": "bill_applications",
+        "columns": [
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "applied_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "from_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "from_type",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "releases_application_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "vendor_bill_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "releases_application_id"
+          ],
+          [
+            "request_key",
+            "line_no"
+          ]
+        ],
+        "indexes": [
+          [
+            "from_type",
+            "from_id"
+          ],
+          [
+            "vendor_bill_id",
+            "applied_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "releases_application_id"
+            ],
+            "references": {
+              "table": "bill_applications",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "vendor_bill_id"
+            ],
+            "references": {
+              "table": "vendor_bills",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "bill_payments",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "copied_from_bill_payment_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "payment_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "reference",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "account_id",
+            "payment_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "copied_from_bill_payment_id"
+            ],
+            "references": {
+              "table": "bill_payments",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
         "name": "cache",
         "columns": [
           {
@@ -1399,6 +1674,12 @@
           {
             "name": "updated_at",
             "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "vendor_terms_days",
+            "type": "integer",
             "nullable": true,
             "default": null
           }
@@ -4045,6 +4326,41 @@
         "foreign_keys": []
       },
       {
+        "name": "payables_settings",
+        "columns": [
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "start_date",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [],
+        "indexes": [],
+        "foreign_keys": []
+      },
+      {
         "name": "receipt_removals",
         "columns": [
           {
@@ -4802,6 +5118,648 @@
         ],
         "indexes": [],
         "foreign_keys": []
+      },
+      {
+        "name": "vendor_bill_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "vendor_bill_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "vendor_bill_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "vendor_bill_id"
+            ],
+            "references": {
+              "table": "vendor_bills",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "vendor_bills",
+        "columns": [
+          {
+            "name": "bill_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "copied_from_vendor_bill_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "due_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "total_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "contact_id",
+            "due_date"
+          ],
+          [
+            "contact_id",
+            "number"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "copied_from_vendor_bill_id"
+            ],
+            "references": {
+              "table": "vendor_bills",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "vendor_credit_draws",
+        "columns": [
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "from_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "from_type",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "refund_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "refund_id",
+            "from_type",
+            "from_id"
+          ]
+        ],
+        "indexes": [
+          [
+            "from_type",
+            "from_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "refund_id"
+            ],
+            "references": {
+              "table": "vendor_credit_refunds",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "vendor_credit_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "vendor_credit_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "vendor_credit_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "vendor_credit_id"
+            ],
+            "references": {
+              "table": "vendor_credits",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "vendor_credit_refunds",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "reference",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "refund_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "vendor_credits",
+        "columns": [
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "copied_from_vendor_credit_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "credit_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "total_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "vendor_bill_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "entry_id"
+          ],
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "contact_id",
+            "credit_date"
+          ],
+          [
+            "contact_id",
+            "number"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "copied_from_vendor_credit_id"
+            ],
+            "references": {
+              "table": "vendor_credits",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "references": {
+              "table": "ledger_entries",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "vendor_bill_id"
+            ],
+            "references": {
+              "table": "vendor_bills",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
       },
       {
         "name": "voids",

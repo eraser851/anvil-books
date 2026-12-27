@@ -12,6 +12,8 @@ use App\Models\BankMatchRemoval;
 use App\Models\BankStart;
 use App\Models\BankStartItem;
 use App\Models\BankStartRemoval;
+use App\Models\BillApplication;
+use App\Models\BillPayment;
 use App\Models\Concerns\InsertOnly;
 use App\Models\Concerns\InsertOnlyException;
 use App\Models\CreditApplication;
@@ -39,6 +41,12 @@ use App\Models\Reconciliation;
 use App\Models\ReconciliationUndo;
 use App\Models\RefundDraw;
 use App\Models\Transfer;
+use App\Models\VendorBill;
+use App\Models\VendorBillLine;
+use App\Models\VendorCredit;
+use App\Models\VendorCreditDraw;
+use App\Models\VendorCreditLine;
+use App\Models\VendorCreditRefund;
 use App\Models\WriteOff;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +54,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\WritesBankRows;
+use Tests\Support\WritesBillRows;
 use Tests\Support\WritesExpenseRows;
 use Tests\Support\WritesInvoicingRows;
 use Tests\Support\WritesTheLarkspurLedger;
@@ -55,14 +64,16 @@ use Tests\TestCase;
  * The insert-only rule at the model level: a row of any table of the one
  * list (the ledger's, the lock changes, the history, invoicing's nine
  * document tables and its two settlement records, the five tables of
- * expenses, and the thirteen of the bank's side) can be added through its model and never changed or deleted,
- * whichever way Eloquent offers, events or no events. Every attempt throws
- * and leaves every row as it was.
+ * expenses, the thirteen of the bank's side, and the eight of bills) can be
+ * added through its model and never changed or deleted, whichever way Eloquent
+ * offers, events or no events. Every attempt throws and leaves every row as it
+ * was.
  */
 class InsertOnlyModelsTest extends TestCase
 {
     use RunsOnEngines;
     use WritesBankRows;
+    use WritesBillRows;
     use WritesExpenseRows;
     use WritesInvoicingRows;
     use WritesTheLarkspurLedger;
@@ -104,6 +115,14 @@ class InsertOnlyModelsTest extends TestCase
             'reconciliation undos' => [ReconciliationUndo::class, 'reconciliation_undos', 'reason'],
             'deposits' => [Deposit::class, 'deposits', 'amount_minor'],
             'deposit lines' => [DepositLine::class, 'deposit_lines', 'amount_minor'],
+            'vendor bills' => [VendorBill::class, 'vendor_bills', 'due_date'],
+            'vendor bill lines' => [VendorBillLine::class, 'vendor_bill_lines', 'amount_minor'],
+            'vendor credits' => [VendorCredit::class, 'vendor_credits', 'number'],
+            'vendor credit lines' => [VendorCreditLine::class, 'vendor_credit_lines', 'amount_minor'],
+            'bill payments' => [BillPayment::class, 'bill_payments', 'amount_minor'],
+            'bill applications' => [BillApplication::class, 'bill_applications', 'amount_minor'],
+            'vendor credit refunds' => [VendorCreditRefund::class, 'vendor_credit_refunds', 'reference'],
+            'vendor credit draws' => [VendorCreditDraw::class, 'vendor_credit_draws', 'amount_minor'],
         ];
     }
 
@@ -158,6 +177,7 @@ class InsertOnlyModelsTest extends TestCase
         $this->writeInvoicingRows();
         $this->writeExpenseRows();
         $this->writeBankRows();
+        $this->writeBillRows();
         $before = $this->rowsOf($table);
 
         foreach (self::attempts() as $name => $attempt) {

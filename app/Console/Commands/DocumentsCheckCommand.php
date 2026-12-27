@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Bills\BillsCheck;
 use App\Expenses\ReceiptsCheck;
 use App\Invoicing\DocumentsCheck;
 use App\Ledger\LedgerFault;
@@ -12,19 +13,22 @@ use Illuminate\Console\Command;
  * keeps against its SHA-256. First every issued document's stored PDF, and
  * every issued invoice's and credit note's totals against their lines (see
  * App\Invoicing\DocumentsCheck); then, when there are any, every receipt's
- * file (App\Expenses\ReceiptsCheck). For each, plain lines, one per fault,
- * then "PASS: ..." or "FAIL: ...". Last, a "NOTE" line for each stored file
- * that nothing uses, which is not a fault. Exit 0 when every file is whole, 1
- * when a fault is found. It only reads and never makes, replaces or deletes a
- * file, so it is safe to run at any time, for example after a restore.
+ * file (App\Expenses\ReceiptsCheck); then, once there is a payables start date
+ * or a bill, vendor bills against their lines, what settled them and the
+ * payables account (App\Bills\BillsCheck). For each, plain lines, one per
+ * fault, then "PASS: ..." or "FAIL: ...". Last, a "NOTE" line for what is not a
+ * fault: a stored file that nothing uses, and a vendor whose carried-in items
+ * are not what payables held. Exit 0 when everything is whole, 1 when a fault
+ * is found. It only reads and never makes, replaces or deletes a file, so it
+ * is safe to run at any time, for example after a restore.
  */
 final class DocumentsCheckCommand extends Command
 {
     protected $signature = 'anvil:documents:check';
 
-    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF and every receipt\'s stored file is there and unchanged, and that every invoice\'s and credit note\'s totals match its lines';
+    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF and every receipt\'s stored file is there and unchanged, that every invoice\'s and credit note\'s totals match its lines, and that vendor bills agree with their lines, their payments and payables';
 
-    public function handle(DocumentsCheck $documents, ReceiptsCheck $receipts): int
+    public function handle(DocumentsCheck $documents, ReceiptsCheck $receipts, BillsCheck $bills): int
     {
         $faults = $documents->run();
         $counts = $documents->counts();
@@ -38,10 +42,21 @@ final class DocumentsCheckCommand extends Command
             $whole = $this->result($faults, $checked, "{$checked} checked; every stored file is there and matches its SHA-256.") && $whole;
         }
 
+        $faults = $bills->run();
+
+        if ($bills->covers()) {
+            $checked = $bills->count().($bills->count() === 1 ? ' bill, bill payment, vendor credit or refund' : ' bills, bill payments, vendor credits and refunds');
+            $whole = $this->result($faults, $checked, "{$checked} checked; every total matches its lines, nothing is applied twice over, and payables by vendor match them.") && $whole;
+        }
+
         foreach (['documents' => [$documents->unused(), 'invoice or credit note'], 'receipts' => [$receipts->unused(), 'receipt']] as $store => [$hashes, $what]) {
             foreach ($hashes as $hash) {
                 $this->line("NOTE (unused_file): {$store}/{$hash}: no {$what} uses this file. It is not a fault, and it is left where it is.");
             }
+        }
+
+        foreach ($bills->notes() as $note) {
+            $this->line("NOTE (carried_in_differs): {$note} It is not a fault.");
         }
 
         return $whole ? self::SUCCESS : self::FAILURE;

@@ -46,6 +46,11 @@ What is built now: the ledger, invoicing, expenses and the bank, with their page
 
 ### Added
 
+- **The tables for vendor bills, the payables start date, a vendor's terms, and their checks (December 27, 2026).** Bills are not built: no service records one, and there is no page, address or menu entry. See "Bills' tables" in `docs/databases.md`. Tested on SQLite only; the tests written for MySQL and MariaDB, and the guard pack's new files `0010` and `0011`, have not run on a server yet.
+  - Eight insert-only tables for bills, vendor credits, bill payments, what is applied, and refunds of credits; a one-row setting, `payables_settings`; and `vendor_terms_days` on contacts. They travel in backups and exports like every other table. An export or backup from before this change is of another schema, as after every new migration.
+  - The payables start date, by the rules of the invoicing start date. From it, a journal entry, an expense, a vendor refund and a sales tax payment can't post to payables. No page sets it, and until one does every set of books posts as before.
+  - `anvil:documents:check` has a part for bills. It says nothing on books with no payables start date and no bill, and the sample years of the ledger, invoicing, expenses and the bank pass as before.
+
 - **Random books with bank files, and what "reconciled" protects, tested as a whole (December 24, 2026).** Tests only; no service changed. See "Running the tests on each database" and "What only a server shows" in `docs/databases.md`.
   - `BankBooksStressTest` makes random books with a random bank beside them, from fixed seeds, and checks the whole of the bank's rows after every step.
   - `BankInvariantsTest`: a document recorded from a bank line and the same one typed by hand post the same entry, for each of the seven kinds; no service, route or model changes the lines, matches, entries or report behind a finished statement; a returned payment leaves the books as a void on that day would; 600 damaged statement files leave no row and no waiting file.
