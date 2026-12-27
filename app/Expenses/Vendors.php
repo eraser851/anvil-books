@@ -3,6 +3,7 @@
 namespace App\Expenses;
 
 use App\Bills\BillAccounts;
+use App\Bills\PayablesSettings;
 use App\History\Action;
 use App\History\History;
 use App\Ledger\Dates;
@@ -113,16 +114,17 @@ final class Vendors
     /**
      * The account the first line of a new expense to the vendor starts with:
      * its default account, or none when it has none or a line may no longer
-     * name it (it was retired since, or given another role).
+     * name it (it was retired since, given another role, or is payables, which
+     * bills keep once they have a start date).
      */
     public function startingAccount(Contact $contact): ?LedgerAccount
     {
         $account = $contact->default_account_id === null ? null : LedgerAccount::query()->find($contact->default_account_id);
 
-        return $account !== null && ExpenseAccounts::refusals($account) === [] ? $account : null;
+        return $account !== null && ExpenseAccounts::refusals($account) === [] && ! app(PayablesSettings::class)->keeps($account) ? $account : null;
     }
 
-    /** The same for a new bill's first line: none when a bill's line may not name it, as payables, which an expense's line may. */
+    /** The same for a new bill's first line: none when a bill's line may not name it. */
     public function startingBillAccount(Contact $contact): ?LedgerAccount
     {
         $account = $this->startingAccount($contact);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Bills;
 
+use App\Models\BankMatch;
 use App\Models\BillApplication;
 use App\Models\BillPayment;
 use App\Models\DocumentVoid;
@@ -22,12 +23,11 @@ use Tests\TestCase;
  * (Tests\Support\ReplaysLarkspurBills).
  *
  * Through a page: the start date, the vendors' terms, the carried-in bill,
- * every bill, the run, every payment but the last, both credits, the use of a
- * rest, the refund, and both voids, the payment's as "Void and copy" with its
- * copy. NOT through a page of bills: the payment recorded from the bank's line
- * (the bank's "Record as" does not offer one yet), and what is no document of
- * bills (the journal entry, the invoice's payment, the expense, the bank's
- * line typed).
+ * every bill, the run, every payment, both credits, the use of a rest, the
+ * refund, and both voids, the payment's as "Void and copy" with its copy; the
+ * last payment on the bank's page of its line, "Record as" a bill payment. NOT
+ * through a page here: what is no document of bills (the journal entry, the
+ * invoice's payment, the expense, the bank's line typed).
  */
 class BillsThroughThePagesTest extends TestCase
 {
@@ -36,6 +36,7 @@ class BillsThroughThePagesTest extends TestCase
         billFromTheFixture as private billThroughTheServices;
         runFromTheFixture as private runThroughTheServices;
         billPaymentFromTheFixture as private billPaymentThroughTheServices;
+        billPaymentFromTheBank as private billPaymentOfTheBankThroughTheServices;
         vendorCreditFromTheFixture as private vendorCreditThroughTheServices;
         useFromTheFixture as private useThroughTheServices;
         creditRefundFromTheFixture as private creditRefundThroughTheServices;
@@ -71,7 +72,7 @@ class BillsThroughThePagesTest extends TestCase
         $this->assertSame([9, 8, 2, 1, 2], [VendorBill::query()->count(), BillPayment::query()->count(), VendorCredit::query()->count(), VendorCreditRefund::query()->count(), DocumentVoid::query()->whereIn('document_type', [VendorBill::DOCUMENT_TYPE, BillPayment::DOCUMENT_TYPE])->count()]);
         $this->assertSame([
             'start-payables', 'bill-1', 'bill-2', 'bill-3', 'run-oct', 'credit-1', 'bill-4', 'bill-5', 'pay-corliss-oct', 'bill-6', 'pay-keyline-nov', 'void-bill-6', 'bill-7', 'use-keyline-rest',
-            'bill-8', 'pay-cedar-nov', 'pay-corliss-savings', 'void-corliss-savings', 'pay-corliss-nov', 'credit-2', 'refund-keyline', 'bill-9',
+            'bill-8', 'pay-cedar-nov', 'pay-corliss-savings', 'void-corliss-savings', 'pay-corliss-nov', 'credit-2', 'refund-keyline', 'pay-keyline-bank', 'bill-9',
         ], $this->sent);
     }
 
@@ -203,10 +204,29 @@ class BillsThroughThePagesTest extends TestCase
         }
     }
 
+    /** "Record as" on the bank's line: the form as it opens has the vendor, the bill and the amounts already. @param array<string, mixed> $payment */
+    protected function billPaymentFromTheBank(array $payment): BankMatch
+    {
+        if (! $this->throughAPage($payment['key'])) {
+            return $this->billPaymentOfTheBankThroughTheServices($payment);
+        }
+
+        $line = $this->typedBillLines[$payment['from_line']['import']];
+        $url = route('bank.record', [$line, 'bill_payment']);
+        $form = $this->openForm($url);
+        $this->assertSame((string) $this->customerIds[$payment['vendor']], $form['vendor'], 'the vendor the bank\'s words name');
+        $this->assertSame(array_combine(array_map(fn (array $of): int => $this->replayedBills[$of['bill']], $payment['applications']), array_map(static fn (array $of): string => self::typedCents($of['amount']), $payment['applications'])), $form['apply']);
+        $this->recordTwice($url, $form);
+        $match = BankMatch::query()->latest('id')->firstOrFail();
+        $this->replayedBillMatches[$payment['key']] = $match->id;
+
+        return $match;
+    }
+
     /** @param array<string, mixed> $payment */
     protected function billPaymentFromTheFixture(array $payment, string $key): BillPayment
     {
-        // The bank's own page for its line is not there yet.
+        // One the bank had first is recorded from its line, below.
         if (isset($payment['from_line']) || ! $this->throughAPage($key)) {
             return $this->billPaymentThroughTheServices($payment, $key);
         }

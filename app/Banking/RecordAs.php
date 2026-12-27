@@ -6,9 +6,6 @@ namespace App\Banking;
  * The nine things a bank line can be recorded as (the bank import plan's
  * section E, "Record as", and the bills plan's section F, which adds the last
  * two). The value is the kind's word in the request key.
- *
- * The last two have no page yet: App\Http\Banking\RecordWords says which kinds
- * have one, and the others are not found.
  */
 enum RecordAs: string
 {

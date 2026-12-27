@@ -52,6 +52,9 @@ class BillsController extends Controller
     /** The statuses the list can be asked for, in the order it offers them. */
     public const STATUSES = [Payables::STATUS_OPEN, Payables::STATUS_PART_PAID, Payables::STATUS_OVERDUE, Payables::STATUS_PAID, Payables::STATUS_VOID];
 
+    /** What the list can be asked for beside a status: Home's bills due soon (App\Bills\BillsHome). */
+    public const DUE_SOON = 'due_soon';
+
     public function __construct(
         private readonly Bills $bills,
         private readonly Vendors $vendors,
@@ -81,7 +84,8 @@ class BillsController extends Controller
         $typed = static fn (string $name): string => (string) ReadingDates::typed($request, $name);
         $vendor = ctype_digit($typed('vendor')) ? (int) $typed('vendor') : null;
         $status = in_array($typed('status'), self::STATUSES, true) ? $typed('status') : null;
-        $filter = $problems->any() ? null : new BillFilter($from, $to, $vendor, $status, $request->query('void') === '1');
+        $dueSoon = $typed('status') === self::DUE_SOON;
+        $filter = $problems->any() ? null : new BillFilter($from, $to, $vendor, $status, $request->query('void') === '1', $dueSoon);
 
         if ($filter !== null && $request->query('format') === 'csv') {
             return JournalController::csv($list->csv($filter, $today), "bills-on-{$today}.csv");
@@ -96,7 +100,7 @@ class BillsController extends Controller
             'report' => $filter === null ? null : $list->read($filter, $today, max(1, (int) $request->query('page', '1'))),
             'today' => $today,
             'problems' => $problems,
-            'typed' => ['status' => (string) $status, 'vendor' => (string) $vendor, 'from' => $typed('from'), 'to' => $typed('to'), 'void' => $request->query('void') === '1'],
+            'typed' => ['status' => $dueSoon ? self::DUE_SOON : (string) $status, 'vendor' => (string) $vendor, 'from' => $typed('from'), 'to' => $typed('to'), 'void' => $request->query('void') === '1'],
             'vendors' => ExpenseChoices::everyVendor(),
         ], $filter === null ? 422 : 200);
     }

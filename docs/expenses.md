@@ -64,7 +64,11 @@ Set the start date in Settings, Bills. From that date on, payables move only thr
 - **Record a vendor credit** when a vendor takes something off: parts returned, a price lowered. For a bill, it lowers what is owed on it at once, and what is over is left as credit. A credit is used on another bill with **Use the credit**, or paid back to you with **Record a refund of it**.
 - **Put right a mistake.** An amount put on the wrong bill is taken off with "Take ... off": the bill is owed it again, it is left as credit, and nothing posts. A wrong payment, credit or refund is voided, as [below](#void); what a payment or a credit had paid is owed again from the day of the void.
 
-These pages are new. There is no page yet of what you owe in all, and a bill payment can't be recorded from a bank line yet: record it here, then match it to the line.
+**What you owe**, the tab beside Bills, adds up every open bill for today or any date, by vendor and by how late it is, with what each vendor holds of yours as a minus, and says whether the total equals 2100 Accounts payable. A vendor's page and Home show the same for one vendor and for today.
+
+When the payment is on your bank's statement first, record it from there: **Record as**, **Bill payment** on the bank's line. If you record an expense for a vendor with an open bill, a notice asks whether it pays that bill, so that the cost is not counted twice. It stops nothing.
+
+These pages are new, and have had no release yet.
 
 ### Without Bills
 

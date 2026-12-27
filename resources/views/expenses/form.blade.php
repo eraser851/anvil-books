@@ -17,6 +17,7 @@
       copied         label, id, void_date, entry, note, receipts: the voided expense this one corrects, or null
       refundable     list of [id, words]: the expenses a refund may name; null on an expense
       billsStart     the start date for bills, or null (an expense)
+      openBills      the notice that the vendor has open bills (App\Http\Bills\OpenBillWords), or null (an expense)
 --}}
 
 @use('App\Http\Books\Choices')
@@ -35,6 +36,8 @@
     <p class="page-lead">{{ $words['lead'] }}</p>
     <div class="stack-lg">
         @include('books.partials.problems', ['title' => $words['refused']])
+
+        @includeWhen(($openBills ?? null) !== null, 'expenses.bills.partials.open-bills-notice', ['open' => $openBills ?? null])
 
         @if ($copied !== null)
             <div class="notice info" role="status"><strong>Copied from <a class="entry-no" href="{{ route('expenses.show', $copied['id']) }}">{{ $copied['label'] }}</a>,</strong> which was voided on <time datetime="{{ $copied['void_date'] }}">{{ Figures::words($copied['void_date']) }}</time> by <a class="entry-no" href="{{ route('journal.entry', $copied['entry']) }}">{{ $copied['entry']->number }}</a>. {{ $copied['note'] }}Change what was wrong, then record it: the copy is a new expense with a new number.</div>

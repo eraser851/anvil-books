@@ -32,7 +32,6 @@ final class SettlementQuestion
     {
         $account = self::account($asked['lines'][0]);
         [$vendor, $date, $amount] = [(string) $form->contact()?->name, Dates::words($form->date), Settling::words((int) $form->minor())];
-        $pays = array_map(static fn (int $id): string => "Bill {$id}, ".Settling::words((int) Settling::amount($form->rows[$id], new Problems, '', '')), $form->billIds());
         $left = (int) $asked['balance_after_minor'];
 
         return self::draw([
@@ -48,7 +47,7 @@ final class SettlementQuestion
                 [self::isCard($account) ? 'Owed on the card after it' : 'Left in the account', Settling::words(self::isCard($account) ? -$left : $left), null],
             ],
             'points' => [
-                $pays === [] ? 'It pays no bill now.' : 'It pays '.self::all($pays).'.',
+                self::pays($form),
                 ...$asked['notices'],
                 'It is recorded once and never edited: a mistake is corrected by voiding it.',
                 self::posts($asked['lines'], $date, $vendor),
@@ -99,12 +98,6 @@ final class SettlementQuestion
     public static function refund(CreditRefundForm $form, array $lines): Response
     {
         [$vendor, $date] = [(string) $form->contact()?->name, Dates::words($form->date)];
-        $draws = [];
-
-        foreach ($form->draws as $name => $cents) {
-            [$type, $id] = explode('-', $name);
-            $draws[] = Settling::words($cents).' of '.BillSettlements::source($type, (int) $id)?->label();
-        }
 
         return self::draw([
             'title' => 'Record this refund?',
@@ -118,7 +111,7 @@ final class SettlementQuestion
                 ...self::memo($form->memo),
             ],
             'points' => [
-                'It pays back '.self::all($draws).'.',
+                self::paysBack($form),
                 'It is recorded once and never edited: a mistake is corrected by voiding it.',
                 self::posts($lines, $date, $vendor),
             ],
@@ -185,6 +178,27 @@ final class SettlementQuestion
     private static function account(LineInput $line): LedgerAccount
     {
         return ExpenseChoices::chart()[$line->account];
+    }
+
+    /** "It pays Bill 7, $50.00." */
+    public static function pays(PaymentForm $form): string
+    {
+        $pays = array_map(static fn (int $id): string => "Bill {$id}, ".Settling::words((int) Settling::amount($form->rows[$id], new Problems, '', '')), $form->billIds());
+
+        return $pays === [] ? 'It pays no bill now.' : 'It pays '.self::all($pays).'.';
+    }
+
+    /** "It pays back $20.00 of Vendor credit 2." */
+    public static function paysBack(CreditRefundForm $form): string
+    {
+        $draws = [];
+
+        foreach ($form->draws as $name => $cents) {
+            [$type, $id] = explode('-', $name);
+            $draws[] = Settling::words($cents).' of '.BillSettlements::source($type, (int) $id)?->label();
+        }
+
+        return 'It pays back '.self::all($draws).'.';
     }
 
     /** @return list<array{0: string, 1: string, 2: null}> */

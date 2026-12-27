@@ -10,6 +10,7 @@ use App\Banking\BankRules;
 use App\Banking\BankStartReading;
 use App\Banking\LinesToChoose;
 use App\Banking\MoneyItem;
+use App\Bills\PayablesSettings;
 use App\Http\Banking\BankNews;
 use App\Http\Banking\BankPages;
 use App\Http\Banking\MatchForm;
@@ -49,6 +50,8 @@ class MatchesController extends Controller
         private readonly BankStartReading $starts,
         private readonly BankLineReading $lines,
         private readonly LinesToChoose $choose,
+        private readonly ToMatch $toMatch,
+        private readonly PayablesSettings $payables,
     ) {}
 
     /** Choosing by hand: with ?line=12 (or 12,13) those of the bank's lines are chosen already. */
@@ -258,14 +261,19 @@ class MatchesController extends Controller
         $dates ??= $this->near($start, array_keys($form->bank));
         $bank = $this->choose->bank($start, $dates[0], $dates[1], array_keys($form->bank));
         $books = $this->choose->books($start, $dates[0], $dates[1], $form->ids('l'), $form->ids('s'));
+        $chosen = array_values(array_filter($bank['rows'], static fn (BankLine $line): bool => array_key_exists($line->id, $form->bank)));
+        $only = count($chosen) === 1 ? $chosen[0] : null;
 
         return response()->view('bank.match.by-hand', [
             'account' => $account, 'form' => $form, 'problems' => $problems, 'dates' => $dates, 'bank' => $bank, 'books' => $books,
             'named' => BankPages::inTheBooks($books['rows']),
             // Each line is given with its attempt as it is now: what was sent is judged by the service, not here.
             'attempts' => $this->reading->attempts(array_map(static fn (BankLine $line): int => $line->id, $bank['rows'])),
+            'only' => $only,
+            'openBills' => $only === null ? null : $this->toMatch->openBillsOf([['line' => $only]])[$only->id] ?? null,
+            'withBills' => $this->payables->startDate() !== null,
             'sums' => [
-                'bank' => array_values(array_map(static fn (BankLine $line): int => $line->amount_minor, array_filter($bank['rows'], static fn (BankLine $line): bool => array_key_exists($line->id, $form->bank)))),
+                'bank' => array_map(static fn (BankLine $line): int => $line->amount_minor, $chosen),
                 'books' => array_values(array_map(static fn (MoneyItem $item): int => $item->amountMinor, array_filter($books['rows'], $form->has(...)))),
             ],
         ], $code);

@@ -8,10 +8,14 @@ use App\Banking\BankRuleSuggestions;
 use App\Banking\BankSuggestions;
 use App\Banking\LinesToChoose;
 use App\Banking\MoneyItem;
+use App\Banking\RecordAs;
 use App\Banking\SuggestedLine;
 use App\Banking\SuggestedMatch;
 use App\Banking\SuggestedRecording;
 use App\Banking\SuggestionReason;
+use App\Bills\OpenBillNotices;
+use App\Bills\OpenBills;
+use App\Http\Bills\OpenBillWords;
 use App\Http\Books\Figures;
 use App\Http\Sales\Settling;
 use App\Ledger\Dates;
@@ -19,6 +23,7 @@ use App\Models\BankLine;
 use App\Models\BankMatch;
 use App\Models\BankMatchLine;
 use App\Models\LedgerAccount;
+use Illuminate\Support\HtmlString;
 
 /**
  * An account's lines to match with what Books proposes for each, put in the
@@ -41,15 +46,16 @@ final class ToMatch
         private readonly BankSuggestions $suggestions,
         private readonly BankRuleSuggestions $rules,
         private readonly LinesToChoose $lines,
+        private readonly OpenBillNotices $openBills,
     ) {}
 
     /**
      * @return array{
      *     possible: list<array{line: BankLine, attempt: int, more: bool, answers: list<array<string, mixed>>}>,
      *     alike: list<array<string, mixed>>,
-     *     none: list<array{line: BankLine, attempt: int, tooMany: bool}>,
+     *     none: list<array{line: BankLine, attempt: int, tooMany: bool, openBills: array{title: string, words: HtmlString}|null}>,
      *     suggested: list<array<string, mixed>>,
-     *     ruled: list<array{line: BankLine, says: SuggestedRecording}>,
+     *     ruled: list<array{line: BankLine, says: SuggestedRecording, openBills: array{title: string, words: HtmlString}|null}>,
      *     confirm: int, record: int, count: int, page: int, last_page: int, shown: int
      * }
      */
@@ -113,7 +119,35 @@ final class ToMatch
             }
         }
 
+        $notices = $this->openBillsOf([...$page['none'], ...$page['ruled']]);
+
+        foreach (['none', 'ruled'] as $panel) {
+            $page[$panel] = array_map(static fn (array $row): array => $row + ['openBills' => $notices[$row['line']->id] ?? null], $page[$panel]);
+        }
+
         return [...$page, 'confirm' => count($found->toConfirm()), 'record' => count($ruled->toRecord()), 'count' => $count, 'last_page' => $last, 'shown' => count($rows)];
+    }
+
+    /**
+     * The notice that a line of money out may have paid a bill (mockups/books-0.11, BM311): where nothing is suggested,
+     * and where a rule suggests an expense, whose own vendor then decides.
+     *
+     * @param  list<array{line: BankLine, says?: SuggestedRecording}>  $rows
+     * @return array<int, array{title: string, words: HtmlString}|null> by the line's id
+     */
+    public function openBillsOf(array $rows): array
+    {
+        $lines = [];
+
+        foreach ($rows as $row) {
+            $says = $row['says'] ?? null;
+
+            if ($row['line']->amount_minor < 0 && ($says === null || $says->kind === RecordAs::Expense)) {
+                $lines[$row['line']->id] = ['words' => (string) $row['line']->description, 'date' => Dates::plain($row['line']->line_date), 'vendor' => $says?->fields['contact_id'] ?? null];
+            }
+        }
+
+        return array_map(static fn (?OpenBills $open): ?array => $open === null ? null : OpenBillWords::notice($open->atTheBank()), $this->openBills->ofEach($lines));
     }
 
     /**

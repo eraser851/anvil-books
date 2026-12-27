@@ -29,6 +29,16 @@ final class BillsHome
         private readonly PayablesSettings $settings,
     ) {}
 
+    /**
+     * Whether a bill is due soon on a day: dated by then, still owed something, and due that day or in the DUE_SOON after it.
+     *
+     * @param  array{bill_date: string, due_date: string, owed_minor: int, ...}  $bill  as Payables gives it
+     */
+    public static function isDueSoon(array $bill, string $date): bool
+    {
+        return $bill['owed_minor'] !== 0 && $bill['bill_date'] <= $date && $bill['due_date'] >= $date && $bill['due_date'] <= Dates::addDays($date, self::DUE_SOON);
+    }
+
     /** @return array{date: string, owed_minor: int, payables_minor: int, difference_minor: int, overdue_minor: int, overdue_count: int, due_soon_minor: int, due_soon_count: int, due_soon_through: string, credits_minor: int}|null */
     public function on(string $date): ?array
     {
@@ -39,8 +49,7 @@ final class BillsHome
         }
 
         $report = $this->payables->owedOn($date);
-        $through = Dates::addDays($date, self::DUE_SOON);
-        $soon = array_filter($report->bills, static fn (array $bill): bool => $bill['due_date'] >= $date && $bill['due_date'] <= $through);
+        $soon = array_filter($report->bills, static fn (array $bill): bool => self::isDueSoon($bill, $date));
 
         return [
             'date' => $date,
@@ -51,8 +60,22 @@ final class BillsHome
             'overdue_count' => $report->overdueCount,
             'due_soon_minor' => array_sum(array_column($soon, 'owed_minor')),
             'due_soon_count' => count($soon),
-            'due_soon_through' => $through,
+            'due_soon_through' => Dates::addDays($date, self::DUE_SOON),
             'credits_minor' => $report->creditsMinor(),
         ];
+    }
+
+    /** The bills still open at the end of a day, for the page that closes a year (the bills plan's section J): it says so, and refuses nothing. @return array{count: int, owed_minor: int}|null */
+    public function openAt(string $date): ?array
+    {
+        Dates::require($date);
+
+        if ($this->settings->startDate() === null) {
+            return null;
+        }
+
+        $report = $this->payables->owedOn($date);
+
+        return ['count' => count($report->bills), 'owed_minor' => $report->owedMinor()];
     }
 }

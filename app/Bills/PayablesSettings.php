@@ -63,6 +63,15 @@ final class PayablesSettings
         return $date === null ? null : Dates::plain((string) $date);
     }
 
+    /**
+     * Whether only documents of bills may post to the account from now on: it is payables, and bills have a start date
+     * (PayablesOnlyThroughBills refuses the rest). A form of anything else no longer offers it.
+     */
+    public function keeps(LedgerAccount $account): bool
+    {
+        return $account->role === 'payables' && $this->startDate() !== null;
+    }
+
     /** The date a form offers while none is set: the books' start date (null without an opening entry). */
     public function suggestedStartDate(): ?string
     {

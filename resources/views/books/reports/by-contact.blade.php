@@ -5,6 +5,7 @@
     by-contact).
       report  App\Ledger\Reports\ByContactReport
       date    its date
+      withBills  whether bills have a start date
 --}}
 
 @use('App\Http\Books\Figures')
@@ -40,6 +41,7 @@
                             <tfoot><tr class="total-row"><th scope="row">{{ $part['account'] === null ? 'Total' : 'Total, '.$part['account']->code.' '.$part['account']->name }}</th><td class="num">{{ Figures::bracketed($part['total']) }}</td></tr></tfoot>
                         </table>
                     @endif
+                    @if ($key === 'pay' && $withBills)<p class="card-foot"><a href="{{ route('expenses.owed', ['date' => $date]) }}">What you owe</a> has it bill by bill, with when each is due.</p>@endif
                 </section>
             @endforeach
         </div>

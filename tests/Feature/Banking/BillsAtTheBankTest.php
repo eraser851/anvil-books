@@ -11,14 +11,12 @@ use App\Banking\RecordAs;
 use App\Banking\ReturnedPayments;
 use App\Bills\BillPayments;
 use App\Bills\VendorCreditRefunds;
-use App\Http\Banking\RecordWords;
 use App\Ledger\Dates;
 use App\Ledger\LineInput;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Ledger\Reversal;
 use App\Models\BankLine;
-use App\Models\BankMatch;
 use App\Models\BillPayment;
 use App\Models\DocumentVoid;
 use App\Models\LedgerEntry;
@@ -388,27 +386,5 @@ class BillsAtTheBankTest extends TestCase
         $said = implode("\n", $says());
         $this->assertStringNotContainsString('Bank match 3 ', $said, 'the bank returned it');
         $this->assertStringContainsString("Bank match 4 names what is not dated as the bank's line is.", $said);
-    }
-
-    // ---- No page yet --------------------------------------------------------------------------------------------
-
-    public function test_neither_kind_is_on_a_page(): void
-    {
-        [$out, $in] = $this->bankLines([['2027-05-06', -5000], ['2027-05-06', 2000]]);
-        $this->fieldsOfBills(RecordAs::BillPayment, -5000);
-
-        foreach ([[$out, RecordAs::BillPayment], [$in, RecordAs::VendorCreditRefund]] as [$line, $kind]) {
-            $this->assertFalse(RecordWords::hasPage($kind));
-            $address = route('bank.record', [$line, $kind->value]);
-            $this->get($address)->assertNotFound();
-            $this->post($address, ['action' => 'record', 'attempt' => '0'])->assertNotFound();
-            $this->get(route('bank.account', $line->account_id))->assertOk()->assertSee(route('bank.record', [$line, 'transfer']), false)->assertDontSee($address, false);
-        }
-
-        $this->assertSame(0, BankMatch::query()->count());
-
-        foreach (array_filter(RecordAs::cases(), static fn (RecordAs $kind): bool => ! in_array($kind, [RecordAs::BillPayment, RecordAs::VendorCreditRefund], true)) as $kind) {
-            $this->assertTrue(RecordWords::hasPage($kind));
-        }
     }
 }

@@ -45,6 +45,7 @@ class RuledLinesController extends Controller
         private readonly BankRuleSuggestions $rules,
         private readonly BankRecordings $recordings,
         private readonly BankStartReading $starts,
+        private readonly ToMatch $toMatch,
     ) {}
 
     /** The question; ?seen= is how many the list offered, so that fewer are not passed over in silence. */
@@ -146,7 +147,11 @@ class RuledLinesController extends Controller
         }, $some);
         $total = array_sum(array_map(static fn (array $row): int => $row['line']->amount_minor, $rows));
 
+        $openBills = $this->toMatch->openBillsOf(array_map(static fn (SuggestedRecording $says): array => ['line' => $lines[$says->bankLineId], 'says' => $says], $some));
+
         return response()->view('bank.record.together', [
+            // Said once for each vendor and what it is owed, however many lines are to it.
+            'openBills' => array_values(array_column(array_filter($openBills), null, 'title')),
             'account' => $account, 'problems' => $problems, 'rows' => $rows, 'count' => count($all), 'fewer' => max(0, $seen - count($some)),
             'chart' => $chart, 'contacts' => $contacts, 'total' => $total, 'what' => self::what(array_column($rows, 'kind'), count($rows)),
             // Each entry has two lines: the bank's account, and the one its rule names. The bank's are added up here.

@@ -3,10 +3,11 @@
 {{--
     "Record as": what a bank line is, recorded and matched to it in one step (RecordingsController; mockups/books-0.9:
     record-expense, record-vendor-refund, record-transfer, record-tax, record-payment, record-customer-refund,
-    record-deposit, record-changed, record-closed).
+    record-deposit, record-changed, record-closed; mockups/books-0.11: record-bill-payment).
       record    App\Http\Banking\RecordForm: the date, the amount, what every form carries
       line, account, kind
       problems, closedThrough
+      startDate  of the two of vendor bills alone: the start date for bills, or null, which the page then says first
     and what the kind's own part of the form needs (RecordForm::data()).
 --}}
 
@@ -31,6 +32,7 @@
     <p class="page-lead">{{ RecordWords::lead($kind) }}</p>
     <div class="stack-lg bank">
         @include('books.partials.problems', ['title' => 'This '.RecordWords::noun($kind).' wasn\'t recorded.'])
+        @includeWhen(in_array($kind->value, ['bill_payment', 'vendor_credit_refund'], true), 'expenses.bills.start-note')
         @if ($closed)
             <div class="notice warning" role="status"><strong>The bank's line is dated <time datetime="{{ $bankDate }}">{{ Figures::words($bankDate) }}</time>, in closed books.</strong> The date below is the first open day instead. The match still holds: the reconcile page names the two dates.</div>
         @endif

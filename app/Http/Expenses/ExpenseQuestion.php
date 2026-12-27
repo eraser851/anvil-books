@@ -2,6 +2,7 @@
 
 namespace App\Http\Expenses;
 
+use App\Http\Bills\OpenBillWords;
 use App\Http\Books\Problems;
 use App\Http\Sales\Settling;
 use App\Ledger\Dates;
@@ -36,9 +37,10 @@ final class ExpenseQuestion
 
     /**
      * @param  non-empty-list<LineInput>  $lines  what the service says the entry would hold, the money account first
+     * @param  list<string>  $notices  what the service says the person should know first: the open bills it may be paying
      * @param  Problems|null  $problems  why the files chosen were not kept, when the question is asked again
      */
-    public static function ask(ExpenseForm $form, array $lines, string $action, bool $takesReceipts, ?Problems $problems = null): Response
+    public static function ask(ExpenseForm $form, array $lines, array $notices, string $action, bool $takesReceipts, ?Problems $problems = null): Response
     {
         $words = self::WORDS[$form->kind];
         $chart = ExpenseChoices::chart();
@@ -87,6 +89,7 @@ final class ExpenseQuestion
             'button' => "Record the {$words['title']}",
             'back' => 'Back to the form, as typed',
             'receipts' => $takesReceipts,
+            'openBills' => array_map(static fn (string $notice): array => OpenBillWords::notice($notice, route('expenses.bills.payments.create', ['vendor' => (int) $form->vendor])), $notices),
             'problems' => $problems ?? new Problems,
         ], $problems === null ? 200 : 422);
     }

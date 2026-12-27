@@ -37,6 +37,7 @@
 
 @section('content')
     <div class="stack-lg">
+        @include('bank.partials.news')
         @include('invoicing.partials.news')
         @include('expenses.bills.partials.void-news', ['noun' => 'payment'])
 

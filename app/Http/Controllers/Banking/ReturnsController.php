@@ -6,9 +6,11 @@ use App\Banking\BankMatchReading;
 use App\Banking\BankStartReading;
 use App\Banking\PaymentsInDeposits;
 use App\Banking\ReturnedPayments;
+use App\Bills\PayablesSettings;
 use App\Http\Banking\AtTheBank;
 use App\Http\Banking\BankNews;
 use App\Http\Banking\BankPages;
+use App\Http\Banking\ReturnedBillPayment;
 use App\Http\Books\Figures;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
@@ -20,6 +22,7 @@ use App\Ledger\LineInput;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
 use App\Models\BankLine;
+use App\Models\BillPayment;
 use App\Models\Contact;
 use App\Models\CustomerPayment;
 use App\Models\Deposit;
@@ -38,6 +41,9 @@ use Illuminate\Http\Response;
  * back, one question, and the payment's page once it is recorded. Everything
  * it does is App\Banking\ReturnedPayments'; its request key is the line's and
  * its attempt's, so a form sent twice returns once.
+ *
+ * A payment of bills comes back on a line of money in, once bills have a start
+ * date: the same pages, whose words are App\Http\Banking\ReturnedBillPayment's.
  */
 class ReturnsController extends Controller
 {
@@ -49,6 +55,7 @@ class ReturnsController extends Controller
         private readonly BankMatchReading $reading,
         private readonly BankStartReading $starts,
         private readonly Settlements $settlements,
+        private readonly PayablesSettings $payables,
     ) {}
 
     public function pick(BankLine $line): Response|RedirectResponse
@@ -61,7 +68,7 @@ class ReturnsController extends Controller
 
         return match (true) {
             $match !== null => redirect()->route('bank.matches.show', $match)->with('bank_news', 'This line of the bank\'s is matched already.'),
-            $line->amount_minor >= 0 => redirect()->route('bank.account', $line->account_id)->with('bank_news', 'That line is money in. A payment is returned by a line of money out.'),
+            $line->amount_minor >= 0 && ! $this->ofBills($line) => redirect()->route('bank.account', $line->account_id)->with('bank_news', 'That line is money in. A payment is returned by a line of money out.'),
             default => $this->page($line, null, new Problems),
         };
     }
@@ -69,7 +76,7 @@ class ReturnsController extends Controller
     public function store(Request $request, BankLine $line): Response|RedirectResponse
     {
         $id = $request->input('payment');
-        $payment = is_string($id) && preg_match('/\A\d{1,18}\z/', $id) === 1 ? CustomerPayment::query()->find((int) $id) : null;
+        $payment = is_string($id) && preg_match('/\A\d{1,18}\z/', $id) === 1 ? ($this->ofBills($line) ? BillPayment::query() : CustomerPayment::query())->find((int) $id) : null;
         $sent = $request->input('attempt');
         $attempt = is_string($sent) && preg_match('/\A\d{1,9}\z/', $sent) === 1 ? (int) $sent : -1;
 
@@ -102,13 +109,24 @@ class ReturnsController extends Controller
         }
     }
 
+    /** Whether what the line may have brought back is a payment of bills: money in, once bills have a start date. */
+    private function ofBills(BankLine $line): bool
+    {
+        return $line->amount_minor > 0 && $this->payables->startDate() !== null;
+    }
+
     /**
      * @param  list<LineInput>  $void  the lines the void would post
      * @param  list<LineInput>  $return  the return's, none when there is none
      */
-    private function question(BankLine $line, CustomerPayment $payment, int $attempt, array $void, array $return): Response
+    private function question(BankLine $line, CustomerPayment|BillPayment $payment, int $attempt, array $void, array $return): Response
     {
         $account = LedgerAccount::query()->findOrFail($line->account_id);
+
+        if ($payment instanceof BillPayment) {
+            return response()->view('invoicing.settle.confirm', ReturnedBillPayment::question($line, $account, $payment, $attempt, $void));
+        }
+
         [$name, $date, $amount] = ["Payment {$payment->id}", Figures::words(Dates::plain($line->line_date)), Settling::words($payment->amount_minor)];
         $received = Dates::plain((string) $payment->payment_date);
         $customer = (string) Contact::query()->whereKey($payment->contact_id)->value('name');
@@ -143,36 +161,54 @@ class ReturnsController extends Controller
         ]);
     }
 
-    private function recorded(BankLine $line, CustomerPayment $payment, int $attempt): RedirectResponse
+    private function recorded(BankLine $line, CustomerPayment|BillPayment $payment, int $attempt): RedirectResponse
     {
         $match = $this->returns->record($line, $payment, $attempt);
         // The first form's payment, should this one have named another.
         $void = $match->document_type === 'void' ? DocumentVoid::query()->findOrFail($match->document_id) : null;
+        $date = Figures::words(Dates::plain($line->line_date));
+        $on = ['text' => 'Go on matching', 'href' => route('bank.account', $line->account_id)];
+        $again = BankNews::of('info', 'This form was sent already.', ['The return was recorded once.']);
+
+        if ($payment instanceof BillPayment) {
+            $of = BillPayment::query()->findOrFail($void?->document_id);
+
+            return redirect()->route('expenses.bills.payments.show', $of)->with(BankNews::KEY, $match->wasRecentlyCreated ? BankNews::of('success', 'The return is recorded and matched.', ReturnedBillPayment::done($of, $date), [], $on) : $again);
+        }
+
         $of = CustomerPayment::query()->findOrFail($void->document_id ?? Deposit::query()->findOrFail($match->document_id)->returned_payment_id);
         $paid = array_values(Invoice::query()->whereIn('id', self::invoicesOf($of))->orderBy('id')->pluck('number')->all());
-        $date = Figures::words(Dates::plain($line->line_date));
 
         return redirect()->route('sales.payment', $of)->with(BankNews::KEY, $match->wasRecentlyCreated
             ? BankNews::of('success', 'The return is recorded and matched.', array_values(array_filter([
                 "Payment {$of->id} is void from {$date}.",
                 $paid === [] ? null : implode(' and ', $paid).(count($paid) === 1 ? ' is' : ' are').' owed again.',
                 'If the bank took a fee for it, that is another line, still to match.',
-            ])), [], ['text' => 'Go on matching', 'href' => route('bank.account', $line->account_id)])
-            : BankNews::of('info', 'This form was sent already.', ['The return was recorded once.']));
+            ])), [], $on)
+            : $again);
     }
 
-    private function page(BankLine $line, ?CustomerPayment $chosen, Problems $problems, int $code = 200): Response
+    private function page(BankLine $line, CustomerPayment|BillPayment|null $chosen, Problems $problems, int $code = 200): Response
     {
-        $standing = CustomerPayment::query()->where('amount_minor', -$line->amount_minor)
-            ->whereNotIn('id', DocumentVoid::query()->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->select('document_id'))
-            ->orderByDesc('payment_date')->orderByDesc('id')->limit(self::SHOWN + 1)->get();
-        $names = Contact::query()->whereIn('id', $standing->pluck('contact_id'))->pluck('name', 'id');
+        $ofBills = $this->ofBills($line);
+
+        if ($ofBills) {
+            $standing = ReturnedBillPayment::standing($line, self::SHOWN + 1);
+            $rows = $standing->map(static fn (BillPayment $payment): array => ['id' => $payment->id, 'name' => "{$payment->label()}, {$payment->contact->name}", 'words' => ReturnedBillPayment::about($payment, $line)]);
+        } else {
+            $standing = CustomerPayment::query()->where('amount_minor', -$line->amount_minor)
+                ->whereNotIn('id', DocumentVoid::query()->where('document_type', DocumentVoids::CUSTOMER_PAYMENT)->select('document_id'))
+                ->orderByDesc('payment_date')->orderByDesc('id')->limit(self::SHOWN + 1)->get();
+            $names = Contact::query()->whereIn('id', $standing->pluck('contact_id'))->pluck('name', 'id');
+            $rows = $standing->map(fn (CustomerPayment $payment): array => ['id' => $payment->id, 'name' => "Payment {$payment->id}, {$names[$payment->contact_id]}", 'words' => $this->about($payment, $line)]);
+        }
 
         return response()->view('bank.returned.pick', [
             'line' => $line, 'account' => LedgerAccount::query()->findOrFail($line->account_id), 'problems' => $problems, 'chosen' => $chosen?->id,
             'attempt' => $this->reading->attempts([$line->id])[$line->id] ?? 0,
+            'ofBills' => $ofBills,
             'more' => $standing->count() > self::SHOWN,
-            'payments' => $standing->take(self::SHOWN)->map(fn (CustomerPayment $payment): array => ['payment' => $payment, 'customer' => (string) $names[$payment->contact_id], 'words' => $this->about($payment, $line)])->all(),
+            'payments' => $rows->take(self::SHOWN)->all(),
         ], $code);
     }
 
@@ -187,8 +223,7 @@ class ReturnsController extends Controller
         return implode(' ', array_filter([
             ucfirst(Settling::method((string) $payment->method, $payment->reference)).', received '.Figures::words(Dates::plain((string) $payment->payment_date)).($paid === [] ? ', kept as credit' : ', paid '.implode(', ', $paid)).'.',
             $deposit !== null ? "Paid in with Deposit {$deposit}".($on === '' ? '' : ", {$on}").'.' : ($on === '' ? null : ucfirst($on).'.'),
-            // The bank's own number, or its words, naming the check: said, never chosen for the person.
-            $payment->reference !== null && strlen($payment->reference) > 2 && ($line->check_number === $payment->reference || preg_match('/(?<!\d)'.preg_quote($payment->reference, '/').'(?!\d)/', (string) $line->description) === 1) ? 'The bank\'s words name the same number.' : null,
+            BankPages::namesTheNumber($line, $payment->reference) ? 'The bank\'s words name the same number.' : null,
         ]));
     }
 

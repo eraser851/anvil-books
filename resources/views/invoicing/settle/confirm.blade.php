@@ -18,6 +18,7 @@
       back         the words of the button that goes back to the form, with what was typed
       receipts     whether receipts may be chosen with the answer (an expense; optional)
       notice       what to look at before answering: title, words, text and href of its link; or null (optional)
+      openBills    notices of bills this may be paying (App\Http\Bills\OpenBillWords; optional): they stop nothing
       problems     App\Http\Books\Problems: why the files chosen were not kept (optional)
       refused      the heading over them (optional: an expense's)
 --}}
@@ -36,6 +37,9 @@
         @if (($notice ?? null) !== null)
             <div class="notice warning" role="status"><strong>{{ $notice['title'] }}</strong><p>{{ $notice['words'] }} <a href="{{ $notice['href'] }}">{{ $notice['text'] }}</a></p></div>
         @endif
+        @foreach ($openBills ?? [] as $open)
+            @include('expenses.bills.partials.open-bills-notice', ['open' => $open])
+        @endforeach
         <section class="panel" aria-labelledby="cf-what">
             <h2 id="cf-what" class="visually-hidden">What it does</h2>
             <dl class="entry-facts">

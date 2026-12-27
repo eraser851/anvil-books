@@ -17,6 +17,7 @@ use App\Http\Banking\BankNews;
 use App\Http\Banking\BankPages;
 use App\Http\Banking\RecordForm;
 use App\Http\Banking\RecordWords;
+use App\Http\Bills\OpenBillWords;
 use App\Http\Books\Figures;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
@@ -34,8 +35,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * "Record as" (mockups/books-0.9, record-*): the form of one of the seven
- * kinds that have one, filled in from a bank line; one question that says what will be
+ * "Record as" (mockups/books-0.9, record-*): the form of one of the nine
+ * kinds, filled in from a bank line; one question that says what will be
  * recorded; and recording it, matched in the same step. What may be recorded
  * is App\Banking\BankRecordings' and each kind's own service's to say; the
  * request key is made of the line, the kind and the line's attempt, so a form
@@ -55,7 +56,6 @@ class RecordingsController extends Controller
     /** The form filled in from the line, or from a rule in use that suggests this kind for it (?rule=). */
     public function create(Request $request, BankLine $line, RecordAs $kind): Response|RedirectResponse
     {
-        abort_unless(RecordWords::hasPage($kind), 404);
         $elsewhere = $this->elsewhere($line, $kind);
 
         if ($elsewhere !== null) {
@@ -64,17 +64,19 @@ class RecordingsController extends Controller
 
         $account = $this->account($line);
         $rule = $request->query('rule');
+        // A notice of open bills leads here for its vendor.
+        $vendor = $request->query('vendor');
+        $for = in_array($kind, [RecordAs::BillPayment, RecordAs::VendorCreditRefund], true) && is_string($vendor) && ctype_digit($vendor) ? ['contact_id' => (int) $vendor] : [];
         $says = is_string($rule) && ctype_digit($rule) ? $this->suggested($line, $kind, (int) $rule) : null;
 
         return $this->page($says !== null
             ? RecordForm::start($line, $account, $kind, $says->attempt, $says->ruleId, $says->fields)
-            : RecordForm::start($line, $account, $kind, $this->attempt($line), null, $this->recordings->startingForm($line, $kind)), new Problems);
+            : RecordForm::start($line, $account, $kind, $this->attempt($line), null, $for + $this->recordings->startingForm($line, $kind)), new Problems);
     }
 
     /** The question for the form as typed, or the document recorded once the question is answered. */
     public function store(Request $request, BankLine $line, RecordAs $kind): Response|RedirectResponse
     {
-        abort_unless(RecordWords::hasPage($kind), 404);
 
         if (! $kind->fits($line->amount_minor)) {
             return $this->wrongWay($line, $kind);
@@ -104,7 +106,7 @@ class RecordingsController extends Controller
             $asked = $request->input('step') === 'confirm' ? null : $this->recordings->preview($line, $kind, $fields, $form->attempt, $form->rule);
 
             if ($asked !== null) {
-                return $asked['refusals'] === [] ? $this->question($form, $asked['lines']) : throw new Refused($asked['refusals']);
+                return $asked['refusals'] === [] ? $this->question($form, $asked['lines'], $asked['notices']) : throw new Refused($asked['refusals']);
             }
 
             // The question was answered; or the form was sent and answered before, and recording it again only finds what it made.
@@ -117,21 +119,26 @@ class RecordingsController extends Controller
         }
     }
 
-    /** @param  list<LineInput>  $posts  the lines the entry would hold */
-    private function question(RecordForm $form, array $posts): Response
+    /**
+     * @param  list<LineInput>  $posts  the lines the entry would hold
+     * @param  list<string>  $notices  what the person should know first; an expense's are the open bills it may be paying
+     */
+    private function question(RecordForm $form, array $posts, array $notices): Response
     {
         [$line, $account, $kind] = [$form->line, $form->account, $form->kind];
         $noun = RecordWords::noun($kind);
         $near = $this->near($line);
+        $toTheBill = $kind !== RecordAs::Expense ? null : route('bank.record', array_filter([$line, RecordAs::BillPayment->value, 'vendor' => $form->hidden()['vendor'] ?? '']));
 
         return response()->view('invoicing.settle.confirm', [
-            'title' => 'Record '.($form->kind === RecordAs::Expense ? 'this expense' : "this {$noun}").' and match it?',
+            'title' => "Record this {$noun} and match it?",
             'eyebrow' => 'Bank, '.BankPages::account($account),
             'notice' => $near === null ? null : [
                 'title' => 'Is it in the books already?',
                 'words' => ucfirst($near).' '.(str_contains($near, ' and ') ? 'agree' : 'agrees').' with this line. If that is what the bank shows, go back and match it: recording it here would put it in the books twice.',
                 'text' => 'See it beside the bank\'s line', 'href' => route('bank.match', [$account, 'line' => $line->id]),
             ],
+            'openBills' => $toTheBill === null ? [] : array_map(static fn (string $notice): array => OpenBillWords::notice($notice, $toTheBill), $notices),
             'facts' => array_values(array_filter([
                 ['Date', Figures::words($form->date()), $form->date()],
                 [RecordWords::side($kind, $line->amount_minor), BankPages::account($account), null],
@@ -140,6 +147,7 @@ class RecordingsController extends Controller
             ])),
             'points' => [
                 ...$form->about($posts),
+                ...($toTheBill === null ? $notices : []),
                 'It is matched to '.BankNews::line($line).', in the same step.',
                 'It is recorded once and never edited: a mistake is corrected by taking the match off, then voiding it.',
             ],

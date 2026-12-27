@@ -3,16 +3,16 @@
 namespace App\Bills;
 
 use Anvil\Core\Money;
-use App\Expenses\ExpenseFilter;
-use App\Expenses\ExpenseList;
 use App\Expenses\VendorReading;
 use App\Ledger\Dates;
+use App\Models\BillApplication;
 use App\Models\BillPayment;
 use App\Models\Contact;
 use App\Models\LedgerAccount;
 use App\Models\VendorBill;
 use App\Models\VendorCredit;
 use App\Models\VendorCreditRefund;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The figures behind a vendor's page once bills are kept (the bills plan's
@@ -25,6 +25,14 @@ use App\Models\VendorCreditRefund;
  *  - overdue: the part of it on bills past their due date, and how many;
  *  - held: the credits it holds, each with what is left of it, by date;
  *  - open_bills: the bills owed something, the earliest due first;
+ *  - bills: its bills dated between the dates, and any other still owed
+ *    something on the day, the newest first;
+ *  - settlements: its payments of bills, its credits and what it paid back of
+ *    them, dated between the dates, and any other with something left as
+ *    credit on the day, the oldest first. What it paid back is a minus: it
+ *    lowers what was paid;
+ *  - expenses: its expenses, refunds and sales tax payments between the dates,
+ *    as the expenses list has them;
  *  - documents: every document that names it between the dates, of every kind,
  *    in date order, void ones among them.
  *
@@ -47,7 +55,6 @@ final class VendorPage
         private readonly Payables $payables,
         private readonly BillSettlements $settlements,
         private readonly VendorReading $vendor,
-        private readonly ExpenseList $money,
     ) {}
 
     /** Whether anything of bills names a contact: it has a vendor's page then, also when it is no longer marked a vendor. */
@@ -71,7 +78,11 @@ final class VendorPage
      *     held: list<array{type: string, id: int, label: string, date: string, left_minor: int}>,
      *     by_account: list<array{account: LedgerAccount, amount: Money}>, total: Money,
      *     documents: list<array{type: string, id: int, label: string, date: string, reference: string|null, amount_minor: int, status: string|null, void_date: string|null}>,
-     * } open_bills as Payables::billsOn() gives them; reference is the vendor's own number or the method and number a document was paid by; status, a bill's on the day
+     *     bills: list<array<string, mixed>>,
+     *     settlements: list<array{type: string, id: int, label: string, date: string, carried_in: bool, number: string|null, method: string|null, reference: string|null, account: LedgerAccount|null, amount_minor: int, left_minor: int|null, void_date: string|null}>,
+     *     expenses: list<array<string, mixed>>,
+     *     default_account: LedgerAccount|null,
+     * } bills as open_bills, a void one's status void; settlements: account is null where no money moved, left_minor where nothing can be left; expenses as VendorReading::page()'s documents; open_bills as Payables::billsOn() gives them; reference is the vendor's own number or the method and number a document was paid by; status, a bill's on the day
      */
     public function on(Contact $vendor, string $from, string $to, string $date): array
     {
@@ -79,6 +90,10 @@ final class VendorPage
         $open = array_values(array_filter($this->payables->billsOn($date, $vendor->id), static fn (array $bill): bool => $bill['owed_minor'] !== 0));
         $overdue = array_filter($open, static fn (array $bill): bool => $bill['days_late'] > 0);
         $held = $this->heldBy($vendor->id, $date);
+        $range = static fn (string $model, string $column): Builder => $model::query()->where('contact_id', $vendor->id)->where($column, '>=', $from)->where($column, '<=', $to)->orderBy('id');
+        $bills = $this->bills($range(VendorBill::class, 'bill_date')->get()->all(), $date);
+        $credits = $range(VendorCredit::class, 'credit_date')->get()->all();
+        $payments = array_values(array_filter($page['documents'], static fn (array $row): bool => BillMoney::isKind($row['kind'])));
         [$owedMinor, $heldMinor] = [array_sum(array_column($open, 'owed_minor')), array_sum(array_column($held, 'left_minor'))];
 
         return [
@@ -98,7 +113,11 @@ final class VendorPage
             'held' => $held,
             'by_account' => $page['by_account'],
             'total' => $page['total'],
-            'documents' => $this->documents($vendor->id, $from, $to, $date),
+            'documents' => self::documents($bills, $credits, $page['documents']),
+            'bills' => self::newestFirst([...$bills, ...array_filter($open, static fn (array $bill): bool => ! in_array($bill['bill_id'], array_column($bills, 'bill_id'), true))]),
+            'settlements' => self::settlements($credits, $payments, $held),
+            'expenses' => array_values(array_filter($page['documents'], static fn (array $row): bool => ! BillMoney::isKind($row['kind']))),
+            'default_account' => $page['default_account'],
         ];
     }
 
@@ -117,31 +136,117 @@ final class VendorPage
         return $held;
     }
 
-    /** @return list<array{type: string, id: int, label: string, date: string, reference: string|null, amount_minor: int, status: string|null, void_date: string|null}> */
-    private function documents(int $contactId, string $from, string $to, string $date): array
+    /**
+     * Bills as Payables reads them on the day; a void is one whatever its date, as the rest of what is listed here.
+     *
+     * @param  list<VendorBill>  $bills
+     * @return list<array<string, mixed>>
+     */
+    private function bills(array $bills, string $date): array
+    {
+        $voids = BillSettlements::voidDates(VendorBill::DOCUMENT_TYPE, array_column($bills, 'id'));
+
+        return array_map(static function (array $bill) use ($voids): array {
+            $void = $voids[$bill['bill_id']] ?? null;
+
+            return $void === null ? $bill : ['status' => Payables::STATUS_VOID, 'status_label' => Payables::STATUS_LABELS[Payables::STATUS_VOID], 'owed_minor' => 0, 'void_date' => $void] + $bill;
+        }, $this->payables->read($bills, $date));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $bills
+     * @return list<array<string, mixed>>
+     */
+    private static function newestFirst(array $bills): array
+    {
+        usort($bills, static fn (array $a, array $b): int => [$b['bill_date'], $b['bill_id']] <=> [$a['bill_date'], $a['bill_id']]);
+
+        return $bills;
+    }
+
+    /**
+     * @param  list<VendorCredit>  $credits  dated between the dates
+     * @param  list<array<string, mixed>>  $payments  payments of bills and refunds of credits between the dates, as the expenses list has them
+     * @param  list<array{type: string, id: int, label: string, date: string, left_minor: int}>  $held  what is left on the day, dated whenever
+     * @return list<array{type: string, id: int, label: string, date: string, carried_in: bool, number: string|null, method: string|null, reference: string|null, account: LedgerAccount|null, amount_minor: int, left_minor: int|null, void_date: string|null}>
+     */
+    private static function settlements(array $credits, array $payments, array $held): array
+    {
+        $left = [];
+
+        foreach ($held as $of) {
+            $left[$of['type'] === BillApplication::FROM_CREDIT ? VendorCredit::DOCUMENT_TYPE : BillPayment::DOCUMENT_TYPE][$of['id']] = $of['left_minor'];
+        }
+
+        // What still has something left is listed too, whenever it is dated.
+        $creditIds = array_diff(array_keys($left[VendorCredit::DOCUMENT_TYPE] ?? []), array_column($credits, 'id'));
+        $paymentIds = array_diff(array_keys($left[BillPayment::DOCUMENT_TYPE] ?? []), array_column(array_filter($payments, static fn (array $row): bool => $row['kind'] === BillPayment::DOCUMENT_TYPE), 'id'));
+        $credits = [...$credits, ...($creditIds === [] ? [] : VendorCredit::query()->whereIn('id', $creditIds)->orderBy('id')->get()->all())];
+        $payments = [...$payments, ...($paymentIds === [] ? [] : BillPayment::query()->with('account')->whereIn('id', $paymentIds)->orderBy('id')->get()->map(static fn (BillPayment $payment): array => [
+            'kind' => BillPayment::DOCUMENT_TYPE, 'id' => $payment->id, 'label' => $payment->label(), 'date' => Dates::plain((string) $payment->payment_date), 'method' => $payment->method,
+            'reference' => $payment->reference, 'money_account' => $payment->account, 'amount' => $payment->amount(), 'void_date' => null,
+        ])->all())];
+        $voids = BillSettlements::voidDates(VendorCredit::DOCUMENT_TYPE, array_column($credits, 'id'));
+        $rows = [];
+
+        foreach ($credits as $credit) {
+            $rows[] = [
+                'type' => VendorCredit::DOCUMENT_TYPE, 'id' => $credit->id, 'label' => $credit->label(), 'date' => Dates::plain((string) $credit->credit_date),
+                'carried_in' => $credit->isCarriedIn(), 'number' => $credit->number, 'method' => null, 'reference' => null, 'account' => null,
+                'amount_minor' => $credit->total_minor, 'left_minor' => $left[VendorCredit::DOCUMENT_TYPE][$credit->id] ?? 0, 'void_date' => $voids[$credit->id] ?? null,
+            ];
+        }
+
+        foreach ($payments as $row) {
+            $rows[] = [
+                'type' => $row['kind'], 'id' => $row['id'], 'label' => $row['label'], 'date' => $row['date'],
+                'carried_in' => false, 'number' => null, 'method' => $row['method'], 'reference' => $row['reference'], 'account' => $row['money_account'],
+                'amount_minor' => $row['amount']->minor(), 'left_minor' => $row['kind'] === BillPayment::DOCUMENT_TYPE ? $left[BillPayment::DOCUMENT_TYPE][$row['id']] ?? 0 : null, 'void_date' => $row['void_date'],
+            ];
+        }
+
+        return self::inOrder($rows);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $bills  as bills() gives them
+     * @param  list<VendorCredit>  $credits
+     * @param  list<array<string, mixed>>  $money  the rest, as VendorReading::page() gives them
+     * @return list<array{type: string, id: int, label: string, date: string, reference: string|null, amount_minor: int, status: string|null, void_date: string|null}>
+     */
+    private static function documents(array $bills, array $credits, array $money): array
     {
         $documents = [];
-        $bills = VendorBill::query()->where('contact_id', $contactId)->where('bill_date', '>=', $from)->where('bill_date', '<=', $to)->orderBy('id')->get();
-        $credits = VendorCredit::query()->where('contact_id', $contactId)->where('credit_date', '>=', $from)->where('credit_date', '<=', $to)->orderBy('id')->get();
-        // A void is shown whatever its date, as the rest of these are.
-        $voids = [VendorBill::DOCUMENT_TYPE => BillSettlements::voidDates(VendorBill::DOCUMENT_TYPE, $bills->modelKeys()), VendorCredit::DOCUMENT_TYPE => BillSettlements::voidDates(VendorCredit::DOCUMENT_TYPE, $credits->modelKeys())];
+        $voids = BillSettlements::voidDates(VendorCredit::DOCUMENT_TYPE, array_column($credits, 'id'));
 
-        foreach ($this->payables->read($bills->all(), $date) as $bill) {
-            $void = $voids[VendorBill::DOCUMENT_TYPE][$bill['bill_id']] ?? null;
-            $documents[] = ['type' => VendorBill::DOCUMENT_TYPE, 'id' => $bill['bill_id'], 'label' => $bill['label'], 'date' => $bill['bill_date'], 'reference' => $bill['number'], 'amount_minor' => $bill['total_minor'], 'status' => $void === null ? $bill['status'] : Payables::STATUS_VOID, 'void_date' => $void];
+        foreach ($bills as $bill) {
+            $documents[] = ['type' => VendorBill::DOCUMENT_TYPE, 'id' => $bill['bill_id'], 'label' => $bill['label'], 'date' => $bill['bill_date'], 'reference' => $bill['number'], 'amount_minor' => $bill['total_minor'], 'status' => $bill['status'], 'void_date' => $bill['status'] === Payables::STATUS_VOID ? $bill['void_date'] : null];
         }
 
         foreach ($credits as $credit) {
-            $documents[] = ['type' => VendorCredit::DOCUMENT_TYPE, 'id' => $credit->id, 'label' => $credit->label(), 'date' => Dates::plain((string) $credit->credit_date), 'reference' => $credit->number, 'amount_minor' => $credit->total_minor, 'status' => null, 'void_date' => $voids[VendorCredit::DOCUMENT_TYPE][$credit->id] ?? null];
+            $documents[] = ['type' => VendorCredit::DOCUMENT_TYPE, 'id' => $credit->id, 'label' => $credit->label(), 'date' => Dates::plain((string) $credit->credit_date), 'reference' => $credit->number, 'amount_minor' => $credit->total_minor, 'status' => null, 'void_date' => $voids[$credit->id] ?? null];
         }
 
-        foreach ($this->money->documents(new ExpenseFilter($from, $to, $contactId, showVoids: true)) as $row) {
+        foreach ($money as $row) {
             $documents[] = ['type' => $row['kind'], 'id' => $row['id'], 'label' => $row['label'], 'date' => $row['date'], 'reference' => trim("{$row['method']} {$row['reference']}") ?: null, 'amount_minor' => abs($row['amount']->minor()), 'status' => null, 'void_date' => $row['void_date']];
         }
 
-        $order = array_flip(self::ORDER);
-        usort($documents, static fn (array $a, array $b): int => [$a['date'], $order[$a['type']], $a['id']] <=> [$b['date'], $order[$b['type']], $b['id']]);
+        return self::inOrder($documents);
+    }
 
-        return $documents;
+    /**
+     * By date, then by kind, then as recorded.
+     *
+     * @template T of array{type: string, id: int, date: string, ...}
+     *
+     * @param  list<T>  $rows
+     * @return list<T>
+     */
+    private static function inOrder(array $rows): array
+    {
+        $order = array_flip(self::ORDER);
+        usort($rows, static fn (array $a, array $b): int => [$a['date'], $order[$a['type']], $a['id']] <=> [$b['date'], $order[$b['type']], $b['id']]);
+
+        return $rows;
     }
 }

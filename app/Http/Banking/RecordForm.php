@@ -69,6 +69,8 @@ abstract class RecordForm
             RecordAs::CustomerPayment => new PaymentRecord($line, $account, $kind, $attempt, $rule),
             RecordAs::CustomerRefund => new RefundRecord($line, $account, $kind, $attempt, $rule),
             RecordAs::Deposit => new DepositRecord($line, $account, $kind, $attempt, $rule),
+            RecordAs::BillPayment => new BillPaymentRecord($line, $account, $kind, $attempt, $rule),
+            RecordAs::VendorCreditRefund => new VendorCreditRefundRecord($line, $account, $kind, $attempt, $rule),
         };
     }
 

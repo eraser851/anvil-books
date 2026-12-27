@@ -52,7 +52,8 @@
  *   php tests/browser/helper.php replay-bills
  *       The bills fixture (tests/Support/LarkspurBills) on all of that: October and November
  *       2027, its bills, payments, credits and voids; then one more bill and one more credit,
- *       both open, for the forms. The same rules and the same refusals.
+ *       both open, for the forms, and three bank lines that wait: one that may pay the bill,
+ *       one that may pay the credit back, and one that returns a payment. The same rules and the same refusals.
  *
  *   php tests/browser/helper.php receipt-pdf
  *       A small PDF to choose as a receipt (tests/Support/MakesReceiptFiles.php), in
@@ -62,6 +63,8 @@
 use Anvil\Core\Clock;
 use Anvil\Platform\Backup\BackupRuns;
 use Anvil\Platform\InstallState;
+use App\Banking\BankImports;
+use App\Banking\ImportTicks;
 use App\Bills\Bills;
 use App\Bills\VendorCredits;
 use Illuminate\Contracts\Console\Kernel;
@@ -265,6 +268,8 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills'], 
                 $of = ['contact_id' => $this->customerIds['keyline'], 'lines' => [['account_id' => $this->accountId('5010'), 'amount_minor' => 9625, 'memo' => 'Key bushings']]];
                 app(Bills::class)->record($of + ['number' => 'K-30960', 'bill_date' => '2027-11-22', 'total_minor' => 9625], md5('one more bill'));
                 app(VendorCredits::class)->record($of + ['number' => 'KC-0611', 'credit_date' => '2027-11-22', 'total_minor' => 9625, 'memo' => 'Key bushings sent back'], md5('one more credit'));
+                // And for the bank's pages of bills, three lines nothing in the books agrees with.
+                app(BankImports::class)->type($this->accountId('1010'), array_map(static fn (string $words, int $amount): array => ['date' => '2027-11-22', 'description' => $words, 'check_number' => null, 'amount_minor' => $amount], ['KEYLINE PARTS SUPPLY 1122', 'KEYLINE PARTS SUPPLY REFUND', 'RETURNED ITEM'], [-9625, 9625, 16800]), new ImportTicks, md5('three more lines'));
                 $this->travelBack();
             }
         }
@@ -302,9 +307,10 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills'], 
         'accounts' => DB::table('ledger_accounts')->orderBy('id')->pluck('id', 'code')->map(fn ($id): int => (int) $id)->all(),
         // The bills fixture's run of October 8, 2027, by its form's key.
         'run' => md5('run-oct'),
-    ] + ($stage === null ? [] : [
-        // The newest line of each wording, and the matches that stand, with what each recorded.
+        // The newest line of each wording.
         'bankLines' => DB::table('bank_lines')->orderBy('id')->pluck('id', 'description')->map(fn ($id): int => (int) $id)->all(),
+    ] + ($stage === null ? [] : [
+        // The matches that stand, with what each recorded.
         'matches' => DB::table('bank_matches')->whereNotIn('id', DB::table('bank_match_removals')->select('bank_match_id'))->orderBy('id')->get(['id', 'made', 'document_type', 'document_id'])->all(),
         'deposits' => $ids('deposits'),
         // Each account's first statement, by the account's code.

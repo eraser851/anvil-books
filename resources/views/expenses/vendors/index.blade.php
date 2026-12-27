@@ -6,6 +6,7 @@
       vendors  App\Expenses\VendorReading::all()
       today    the date the list is read on
       year     its year
+      withBills  whether bills have a start date
 --}}
 
 @use('App\Http\Books\Figures')
@@ -21,7 +22,7 @@
 @endsection
 
 @section('content')
-    <p class="page-lead">The contacts marked as vendors, with what was paid to each by expense, refund and tax payment documents, and what each is owed on payables, on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
+    <p class="page-lead">The contacts marked as vendors, with what was paid to each by {{ $withBills ? 'expenses, payments of bills, refunds and tax payments' : 'expense, refund and tax payment documents' }}, and what each is owed on payables, on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
     @include('expenses.partials.tabs', ['current' => 'expenses.vendors'])
     <div class="stack-lg">
         @if ($vendors === [])
@@ -48,7 +49,7 @@
                         @endforeach
                     </tbody>
                 </table>
-                <p class="sign-rule">Paid is from documents only: expenses and tax payments, less refunds, voids left out, each by its own date in the calendar year. {{ \App\Expenses\PaidToVendors::NOT_COUNTED }} Payables owed is from the ledger.</p>
+                <p class="sign-rule">Paid is from documents only: expenses{{ $withBills ? ', payments of bills' : '' }} and tax payments, less refunds, voids left out, each by its own date in the calendar year. {{ \App\Expenses\PaidToVendors::NOT_COUNTED }} Payables owed is from the ledger.@if ($withBills) What of it is due, and when, is under <a href="{{ route('expenses.owed') }}">What you owe</a>.@endif</p>
             </section>
         @endif
     </div>

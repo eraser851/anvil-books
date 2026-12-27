@@ -242,7 +242,7 @@ class ContactsController extends Controller
 
     /**
      * The default account field: the one chosen, the accounts an expense's line may name, and the chosen one when it is
-     * not among them (retired since, or refused).
+     * not among them (retired since, refused, or payables once bills have a start date).
      *
      * @return array{account: string, accounts: list<array{label: string, options: list<array{0: int, 1: string}>}>, accountNotOffered: LedgerAccount|null}
      */
@@ -251,7 +251,7 @@ class ContactsController extends Controller
         $chart = ExpenseChoices::chart();
         $account = ctype_digit($chosen) ? $chart->get((int) $chosen) : null;
 
-        return ['account' => $chosen, 'accounts' => ExpenseChoices::lineAccounts($chart), 'accountNotOffered' => $account !== null && ExpenseAccounts::refusals($account) !== [] ? $account : null];
+        return ['account' => $chosen, 'accounts' => ExpenseChoices::lineAccounts($chart), 'accountNotOffered' => $account !== null && (ExpenseAccounts::refusals($account) !== [] || app(PayablesSettings::class)->keeps($account)) ? $account : null];
     }
 
     /**

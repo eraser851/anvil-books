@@ -14,6 +14,7 @@
       backupReminder for the owner, while backups need something
       sales          App\Invoicing\SalesHome::on(today) once invoicing is in use, or null
       issued         whether any invoice has been issued (carried-in ones aside)
+      bills          App\Bills\BillsHome::on(today) once bills have a start date, or null
       bankPanel      for bank.partials.home
       moneyOut       App\Expenses\MoneyOut::on(today) once an expense or a payment of bills is recorded, or null
       cards          every card account and what it is owed (MoneyOut's)
@@ -39,6 +40,7 @@
 @section('actions')
     @can('record-expenses')
         <a class="button primary" href="{{ route('expenses.create') }}">New expense</a>
+        @if ($bills !== null)<a class="button secondary" href="{{ route('expenses.bills.create') }}">New bill</a>@endif
     @endcan
     @if ($sales !== null)
         @can('manage-sales')
@@ -89,7 +91,16 @@
                 @endif
                 <span class="stat-note no-print"><a href="{{ $sales === null ? route('reports.by-contact').'#bc-rec' : route('sales.receivables') }}">Who owes you</a></span>
             </div>
-            <div role="listitem"><p>{{ Icon::svg('contacts', 'stat-icon') }}You owe</p><strong>{{ Figures::money($byContact->payables['total']) }}</strong><span class="stat-note no-print"><a href="{{ route('expenses.vendors') }}">What each vendor is owed</a></span></div>
+            <div role="listitem"><p>{{ Icon::svg('contacts', 'stat-icon') }}You owe</p><strong>{{ Figures::money($bills === null ? $byContact->payables['total'] : Money::ofMinor($bills['owed_minor'])) }}</strong>
+                @if ($bills === null)
+                    <span class="stat-note no-print"><a href="{{ route('expenses.vendors') }}">What each vendor is owed</a></span>
+                @else
+                    <span class="stat-note">{{ $bills['overdue_count'] === 0 ? 'Nothing overdue' : Figures::money(Money::ofMinor($bills['overdue_minor'])).' overdue' }}</span>
+                    @if ($bills['credits_minor'] !== 0)<span class="stat-note">After {{ Figures::money(Money::ofMinor($bills['credits_minor'])) }} of credits</span>@endif
+                    @if ($bills['difference_minor'] !== 0)<span class="stat-note">Payables hold {{ Figures::money(Money::ofMinor($bills['payables_minor'])) }}</span>@endif
+                    <span class="stat-note no-print"><a href="{{ route('expenses.owed') }}">What you owe</a></span>
+                @endif
+            </div>
             @if ($moneyOut !== null)
                 <div role="listitem"><p>{{ BooksIcons::svg('expenses', 'stat-icon') }}Money out this month</p><strong>{{ Figures::money($moneyOut['this_month']['total']) }}</strong><span class="stat-note">Last month {{ Figures::money($moneyOut['last_month']['total']) }}</span></div>
             @endif
@@ -164,7 +175,7 @@
         </section>
 
         @if ($moneyOut !== null)
-            <p class="sign-rule"><span class="term">Money out</span> is what the expenses list totals for the month: expenses and tax payments, less refunds, voids left out, by each document's date. Transfers and journal entries are not money out. A missing receipt is found with the list's "No receipt" filter.</p>
+            <p class="sign-rule"><span class="term">Money out</span> is what the expenses list totals for the month: @if ($bills === null)expenses and tax payments,@else{{ 'expenses, payments of bills and tax payments,' }}@endif less refunds, voids left out, by each document's date.@if ($bills !== null) A bill is not money out until it is paid.@endif Transfers and journal entries are not money out. A missing receipt is found with the list's "No receipt" filter.</p>
         @endif
     </div>
 @endsection

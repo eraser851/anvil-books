@@ -40,6 +40,7 @@ class BillRoutesTest extends TestCase
         'expenses.bills.store' => 'can:record-expenses',
         'expenses.bills.void' => 'can:record-expenses',
         'expenses.bills.void.store' => 'can:record-expenses',
+        'expenses.owed' => 'can:view-books',
         'expenses.bills.receipts.store' => 'can:record-expenses',
         'expenses.bills.receipt.remove' => 'can:record-expenses',
         'expenses.bills.receipt.remove.store' => 'can:record-expenses',

@@ -12,6 +12,8 @@ use InvalidArgumentException;
  *  - from, to: the bill's own date, both days included;
  *  - contactId: its vendor;
  *  - status: one of Payables' statuses, on the day the list is read on;
+ *  - dueSoon: only those Home counts as due soon on the day the list is read
+ *    on (BillsHome::isDueSoon());
  *  - showVoids: void bills too. They are left out otherwise, unless the status
  *    asked for is void.
  */
@@ -24,6 +26,7 @@ final readonly class BillFilter
         public ?int $contactId = null,
         public ?string $status = null,
         public bool $showVoids = false,
+        public bool $dueSoon = false,
     ) {
         foreach (array_filter([$from, $to], static fn (?string $date): bool => $date !== null) as $date) {
             Dates::require($date);
@@ -38,8 +41,17 @@ final readonly class BillFilter
         }
     }
 
-    /** Whether it takes a bill of this status. */
-    public function takes(string $status): bool
+    /**
+     * Whether it takes a bill, as Payables gives it on a day.
+     *
+     * @param  array{status: string, bill_date: string, due_date: string, owed_minor: int, ...}  $bill
+     */
+    public function takes(array $bill, string $date): bool
+    {
+        return $this->takesStatus($bill['status']) && (! $this->dueSoon || BillsHome::isDueSoon($bill, $date));
+    }
+
+    private function takesStatus(string $status): bool
     {
         return $this->status === null ? $this->showVoids || $status !== Payables::STATUS_VOID : $this->status === $status;
     }

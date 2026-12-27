@@ -113,6 +113,13 @@ final class BankPages
         return $number === null || str_contains($words, $number) ? null : "Check {$number}";
     }
 
+    /** Whether the bank's own number for a line, or its words, name a check or a reference: said, never chosen for the person. */
+    public static function namesTheNumber(BankLine $line, ?string $reference): bool
+    {
+        return $reference !== null && strlen($reference) > 2
+            && ($line->check_number === $reference || preg_match('/(?<!\d)'.preg_quote($reference, '/').'(?!\d)/', (string) $line->description) === 1);
+    }
+
     /** "checking-aug-a.csv", or "Typed by hand" for lines no file held. */
     public static function importName(BankImport $import): string
     {

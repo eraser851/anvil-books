@@ -24,6 +24,7 @@ use App\Http\Controllers\Bills\CarriedInBillsController;
 use App\Http\Controllers\Bills\CreditRefundsController;
 use App\Http\Controllers\Bills\CreditUsesController;
 use App\Http\Controllers\Bills\VendorCreditsController;
+use App\Http\Controllers\Bills\WhatYouOweController;
 use App\Http\Controllers\Books\AccountsController;
 use App\Http\Controllers\Books\ChartImportController;
 use App\Http\Controllers\Books\CloseController;
@@ -216,6 +217,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/expenses/bills/payments/runs/{run}', [BillPaymentRunsController::class, 'show'])->name('expenses.bills.payments.runs.show')->where('run', '[0-9a-f]{32}');
         Route::get('/expenses/bills/credits/{credit}', [VendorCreditsController::class, 'show'])->name('expenses.bills.credits.show')->whereNumber('credit');
         Route::get('/expenses/bills/credits/{document}/receipts/{receipt}', [ReceiptsController::class, 'show'])->defaults('type', 'vendor_credit')->name('expenses.bills.credits.receipt')->whereNumber(['document', 'receipt']);
+        Route::get('/expenses/owed', [WhatYouOweController::class, 'index'])->name('expenses.owed');
         Route::get('/expenses/bills/credit-refunds/{refund}', [CreditRefundsController::class, 'show'])->name('expenses.bills.refunds.show')->whereNumber('refund');
     });
 

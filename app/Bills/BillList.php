@@ -41,7 +41,7 @@ final class BillList
     public function read(BillFilter $filter, string $date, int $page = 1): BillListReport
     {
         $all = $this->matching($filter, $date);
-        $listed = self::listed($filter, $all);
+        $listed = self::listed($filter, $all, $date);
         $standing = array_filter($listed, static fn (array $bill): bool => $bill['status'] !== Payables::STATUS_VOID);
         $lastPage = max(1, (int) ceil(count($listed) / self::PER_PAGE));
         $page = min(max(1, $page), $lastPage);
@@ -64,7 +64,7 @@ final class BillList
     {
         $csv = new CsvWriter(self::CSV_HEADER);
 
-        foreach (array_chunk(self::named(self::listed($filter, $this->matching($filter, $date))), 500) as $bills) {
+        foreach (array_chunk(self::named(self::listed($filter, $this->matching($filter, $date), $date)), 500) as $bills) {
             $lines = VendorBillLine::query()->with('account')->whereIn('vendor_bill_id', array_column($bills, 'bill_id'))->orderBy('line_no')->get()->groupBy('vendor_bill_id');
 
             foreach ($bills as $bill) {
@@ -115,14 +115,14 @@ final class BillList
     }
 
     /**
-     * @template T of array{status: string, ...}
+     * @template T of array{status: string, bill_date: string, due_date: string, owed_minor: int, ...}
      *
      * @param  list<T>  $bills
      * @return list<T>
      */
-    private static function listed(BillFilter $filter, array $bills): array
+    private static function listed(BillFilter $filter, array $bills, string $date): array
     {
-        return array_values(array_filter($bills, static fn (array $bill): bool => $filter->takes($bill['status'])));
+        return array_values(array_filter($bills, static fn (array $bill): bool => $filter->takes($bill, $date)));
     }
 
     /**

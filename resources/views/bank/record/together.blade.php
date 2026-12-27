@@ -7,6 +7,7 @@
       count     how many there are in all; fewer, how many of those the list offered are not here now
       what      "expenses", or "lines" when they are of several kinds
       chart, contacts  by id (contacts: names)
+      openBills  notices that a line may have paid a bill (App\Http\Bills\OpenBillWords), none twice
       total     what the bank's lines come to; posts, what is posted (invoicing.partials.posts)
       problems  App\Http\Books\Problems
 --}}
@@ -36,6 +37,9 @@
         @if ($fewer > 0)
             <div class="notice info" role="status"><strong>{{ ucfirst(ToMatch::number($fewer)) }} of those the list offered {{ $fewer === 1 ? 'is' : 'are' }} not here.</strong> {{ $fewer === 1 ? 'It is' : 'They are' }} matched since, or something recorded since agrees with {{ $fewer === 1 ? 'it' : 'them' }}. <a href="{{ route('bank.account', $account) }}">See the lines to match</a></div>
         @endif
+        @foreach ($openBills as $open)
+            @include('expenses.bills.partials.open-bills-notice', ['open' => $open])
+        @endforeach
         <form method="post" action="{{ route('bank.record-each.store', $account) }}" class="panel" aria-label="{{ rtrim($title, '?') }}">
             @csrf
             <ul class="defs">

@@ -11,6 +11,7 @@
       hasPayments  whether any bill payment was recorded: their CSV, of the same dates, is offered
 --}}
 
+@use('App\Bills\BillsHome')
 @use('App\Bills\Payables')
 @use('App\Http\Bills\BillWords')
 @use('App\Http\Books\Figures')
@@ -42,6 +43,7 @@
                 @foreach (BillsController::STATUSES as $status)
                     <option value="{{ $status }}" @selected($typed['status'] === $status)>{{ Payables::STATUS_LABELS[$status] }}</option>
                 @endforeach
+                <option value="{{ BillsController::DUE_SOON }}" @selected($typed['status'] === BillsController::DUE_SOON)>Due in the next {{ BillsHome::DUE_SOON }} days</option>
             </select></div>
             <div class="field wide"><label for="b-vendor">Vendor</label><select id="b-vendor" name="vendor">
                 <option value="">Every vendor</option>

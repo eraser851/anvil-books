@@ -39,7 +39,7 @@ abstract class MoneyOutController extends Controller
 
     /**
      * @param  array<string, mixed>  $fields
-     * @return array{refusals: list<Refusal>, lines: list<LineInput>}
+     * @return array{refusals: list<Refusal>, lines: list<LineInput>, notices?: list<string>}
      */
     abstract protected function preview(array $fields): array;
 
@@ -103,7 +103,7 @@ abstract class MoneyOutController extends Controller
             return $this->refused($form, $preview['refusals'], $problems);
         }
 
-        return ExpenseQuestion::ask($form, $preview['lines'], route((string) request()->route()?->getName()), static::TAKES_RECEIPTS, $receipts);
+        return ExpenseQuestion::ask($form, $preview['lines'], $preview['notices'] ?? [], route((string) request()->route()?->getName()), static::TAKES_RECEIPTS, $receipts);
     }
 
     private function record(Request $request, ExpenseForm $form): Response|RedirectResponse

@@ -7,6 +7,7 @@ use Anvil\Core\Money;
 use Anvil\Platform\Backup\KeyCopy;
 use App\Banking\AccountsAtTheBank;
 use App\Banking\UndepositedFunds;
+use App\Bills\BillsHome;
 use App\Expenses\ExpenseRows;
 use App\Expenses\MoneyOut;
 use App\Http\Books\ToDo;
@@ -39,7 +40,8 @@ use Illuminate\Support\Facades\Gate;
  * lists. The owner approved that order on December 26, 2026, in place of the
  * mockups' (books-0.6 to 0.9, home); what each part says is still theirs. The
  * figures: the first bank account's balance, what is owed to the business and
- * by it, and, with expenses, the money out this month and last. Under them,
+ * by it (with bills, what is owed on them and what of it is overdue), and,
+ * with expenses, the money out this month and last. Under them,
  * the lock date and the ledger check's last result. Then how far each bank
  * account is reconciled, once one has a bank start, the most overdue invoices,
  * once invoicing is in use, and the latest entries. Every figure is read from
@@ -127,6 +129,8 @@ class HomeController extends Controller
             'byContact' => app(ByContact::class)->on($today),
             'latest' => $latest,
             'totals' => $totals,
+            // Null while bills have no start date: then Home says nothing of them (mockups/books-0.11, home).
+            'bills' => app(BillsHome::class)->on($today),
         ] + $this->sales($today) + $this->moneyOut($today) + $this->bank();
 
         return $figures + ['toDo' => ToDo::lines($figures)];

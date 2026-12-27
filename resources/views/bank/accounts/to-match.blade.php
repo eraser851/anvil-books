@@ -4,6 +4,7 @@
     An account's lines to match, each beside what it may be (AccountLinesController@toMatch; mockups/books-0.9:
     match, match-two-possible, bank-no-suggestion, bank-all-matched).
       list     App\Http\Banking\ToMatch::read(): the page's lines in their panels
+      withBills  whether bills have a start date
       chart, contacts  what the rules' suggestions name, by id
       account, start, toMatchCount, balance, latest
 --}}
@@ -78,10 +79,10 @@
                     @foreach ($list['none'] as $row)
                         <li id="line-{{ $row['line']->id }}">
                             @include('bank.partials.side', ['label' => 'The bank\'s line', 'lines' => BankPages::side([$row['line']])])
-                            <div class="m-side m-books"><p>Nothing agrees: no unmatched line of {{ Settling::plain($row['line']->amount_minor) }} within 7 days.@if ($row['tooMany']) So many lines are near it that Anvil Books did not look for several that add up to it.@endif</p></div>
+                            <div class="m-side m-books">@if ($row['openBills'] !== null)<p class="m-label">In the books</p><p><strong>{{ $row['openBills']['title'] }}</strong></p><p class="m-why">{{ $row['openBills']['words'] }}</p>@endif<p>Nothing agrees: no unmatched line of {{ Settling::plain($row['line']->amount_minor) }} within 7 days.@if ($row['tooMany']) So many lines are near it that Anvil Books did not look for several that add up to it.@endif</p></div>
                             @can('reconcile-bank')
                                 <div class="m-act"><a class="button secondary small" href="{{ route('bank.match', [$account, 'line' => $row['line']->id]) }}">Choose by hand<span class="visually-hidden">{{ BankPages::which($row['line']) }}</span></a></div>
-                                <div class="m-act m-wide">@include('bank.match.record-as', ['line' => $row['line']])</div>
+                                <div class="m-act m-wide">@include('bank.match.record-as', ['line' => $row['line'], 'withBills' => $withBills])</div>
                             @endcan
                         </li>
                     @endforeach
@@ -109,14 +110,14 @@
             <section class="panel" aria-labelledby="m-rule">
                 <div class="panel-heading"><div><h2 id="m-rule">{{ $one ? 'A rule suggests '.App\Http\Banking\RecordWords::a($list['ruled'][0]['says']->kind) : 'Rules suggest what '.ToMatch::number(count($list['ruled'])).' lines are' }}</h2><p class="muted small">Nothing in the books agrees with {{ $one ? 'this line. It is' : 'these lines. They are' }} recorded when you say so.</p></div>@can('reconcile-bank')@if ($list['record'] > 1)<a class="button primary" href="{{ route('bank.record-each', [$account, 'seen' => min($list['record'], ToMatch::TOGETHER)]) }}">Record these {{ number_format(min($list['record'], ToMatch::TOGETHER)) }}</a>@endif @endcan</div>
                 <ul class="match-list">
-                    @foreach ($list['ruled'] as ['line' => $line, 'says' => $says])
+                    @foreach ($list['ruled'] as ['line' => $line, 'says' => $says, 'openBills' => $openBills])
                         @php($what = App\Http\Banking\RuleWords::suggestion($says, $chart, $contacts))
                         <li id="line-{{ $line->id }}">
                             @include('bank.partials.side', ['label' => 'The bank\'s line', 'lines' => BankPages::side([$line])])
-                            <div class="m-side m-books"><p class="m-label">Rule {{ $says->place }} suggests</p><ul class="m-lines"><li><span class="m-what"><strong>{{ $what['name'] }}</strong><span class="m-sub">{{ $what['words'] }}</span></span><span class="m-amt num">{{ Settling::plain($line->amount_minor) }}<span class="m-dir">{{ BankPages::direction($account, $line->amount_minor) }}</span></span></li></ul><p class="m-why">{{ ucfirst($says->why) }}.</p>@foreach ($says->refusals as $refusal)<p class="m-why"><strong>It can't be recorded so:</strong> {{ $refusal->sentence }}</p>@endforeach</div>
+                            <div class="m-side m-books"><p class="m-label">Rule {{ $says->place }} suggests</p><ul class="m-lines"><li><span class="m-what"><strong>{{ $what['name'] }}</strong><span class="m-sub">{{ $what['words'] }}</span></span><span class="m-amt num">{{ Settling::plain($line->amount_minor) }}<span class="m-dir">{{ BankPages::direction($account, $line->amount_minor) }}</span></span></li></ul><p class="m-why">{{ ucfirst($says->why) }}.</p>@if ($openBills !== null)<p class="m-why"><strong>{{ $openBills['title'] }}</strong> {{ $openBills['words'] }}</p>@endif @foreach ($says->refusals as $refusal)<p class="m-why"><strong>It can't be recorded so:</strong> {{ $refusal->sentence }}</p>@endforeach</div>
                             @can('reconcile-bank')
                                 <div class="m-act">@if ($says->refusals === [])@include('bank.record.as-suggested', ['line' => $line, 'says' => $says])@endif<a class="button secondary small" href="{{ route('bank.record', [$line, $says->kind->value, 'rule' => $says->ruleId]) }}">Change it first<span class="visually-hidden">{{ BankPages::which($line) }}</span></a></div>
-                                <div class="m-act m-wide">@include('bank.match.record-as', ['line' => $line])</div>
+                                <div class="m-act m-wide">@include('bank.match.record-as', ['line' => $line, 'withBills' => $withBills])</div>
                             @endcan
                         </li>
                     @endforeach

@@ -10,6 +10,7 @@
       ended              whether the year's last day has passed
       totals             the trial balance's totals at the year's end
       drafts             unposted drafts dated in the year
+      openBills          the bills still open at the year's end: count, owed_minor; or null while bills have no start date
       opening            the opening entry, or null
       entries, first, last  the ledger's entries, for the check's line
       netIncome          the year's net income
@@ -20,6 +21,7 @@
 @use('Anvil\Core\Money')
 @use('Anvil\Ui\Icon')
 @use('App\Http\Books\Figures')
+@use('App\Http\Sales\Settling')
 
 @php
     $passes = collect($checklist)->every(fn ($result) => $result->passes);
@@ -63,6 +65,9 @@
                     </li>
                 @endforeach
             </ul>
+            @if ($openBills !== null)
+                <p class="sign-rule">@if ($openBills['count'] === 0)No bill is open on <time datetime="{{ $end }}">{{ Figures::words($end) }}</time>.@else{{ Figures::count($openBills['count'], 'bill is', 'bills are') }} open on <time datetime="{{ $end }}">{{ Figures::words($end) }}</time>, {{ Settling::words($openBills['owed_minor']) }} in all: <a href="{{ route('expenses.owed', ['date' => $end]) }}">What you owe</a>. That stops nothing: a bill counts in the year of its own date, and can be paid in the next.@endif</p>
+            @endif
         </section>
         @if ($alreadyClosed)
             <section class="panel" aria-labelledby="yc-done">

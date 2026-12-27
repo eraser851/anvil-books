@@ -7,6 +7,7 @@
       totals    PaidToVendors::in(), or null when the year can't be read
       today     the date it is read on; thisYear, that date's
       years     the years offered, newest first
+      withBills  whether bills have a start date: their payments count too
       problems  App\Http\Books\Problems: the year
 --}}
 
@@ -18,7 +19,7 @@
 @section('heading', 'Expenses')
 
 @section('content')
-    <p class="page-lead">Each vendor's total paid in a calendar year, by bank and by card, from your expense, refund and tax payment documents.</p>
+    <p class="page-lead">Each vendor's total paid in a calendar year, by bank and by card, from your {{ $withBills ? 'expenses, payments of bills, refunds and tax payments' : 'expense, refund and tax payment documents' }}.</p>
     @include('expenses.partials.tabs', ['current' => 'expenses.totals'])
     <div class="stack-lg">
         @include('books.partials.problems', ['title' => 'The totals can\'t be shown for that year.'])
@@ -38,7 +39,7 @@
             <section class="panel" aria-labelledby="py-h">
                 <div class="panel-heading"><div><p class="eyebrow"><time datetime="{{ $totals['from'] }}">{{ Figures::words($totals['from']) }}</time> to <time datetime="{{ $totals['to'] }}">{{ Figures::words($totals['to']) }}</time>, as it stands on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time></p><h2 id="py-h">Paid to vendors in {{ $totals['year'] }}</h2></div></div>
                 @if ($totals['rows'] === [])
-                    <p>No expense, refund or tax payment that counts is dated in {{ $totals['year'] }}. Spending recorded by journal entry is not counted here.</p>
+                    <p>No expense, {{ $withBills ? 'payment of bills, ' : '' }}refund or tax payment that counts is dated in {{ $totals['year'] }}. Spending recorded by journal entry is not counted here.</p>
                 @else
                     <table class="amount-table rtable">
                         <caption class="visually-hidden">Paid to each vendor in {{ $totals['year'] }}, by bank and by card</caption>
@@ -52,7 +53,7 @@
                     </table>
                 @endif
                 <p class="after-text">{{ PaidToVendors::SENTENCE }}</p>
-                <p class="sign-rule">A refund lowers its vendor's total; a void document counts nothing. By bank is paid from or into a bank account, by card a card account. {{ PaidToVendors::NOT_COUNTED }}</p>
+                <p class="sign-rule">A refund lowers its vendor's total; a void document counts nothing.@if ($withBills) A bill counts in the year it is paid, not the year it is dated.@endif By bank is paid from or into a bank account, by card a card account. {{ PaidToVendors::NOT_COUNTED }}</p>
                 <p class="sign-rule">A year's total can still change: voiding one of its documents lowers it, even when the void is dated in a later year. If you gave a total to someone, look at it again after such a void.</p>
             </section>
         @endif

@@ -14,6 +14,7 @@
       vendors        list of [id, name]
       accounts       groups of the accounts a line may be on
       moneyAccounts  groups of the bank and card accounts
+      kinds          the kinds offered: value => words
       billsStart     the start date for bills, or null
 --}}
 
@@ -61,7 +62,7 @@
             </select></div>
             <div class="field"><label for="x-kind">Kind</label><select id="x-kind" name="kind">
                 <option value="">Every kind</option>
-                @foreach (ExpensesController::KINDS as $value => $label)
+                @foreach ($kinds as $value => $label)
                     <option value="{{ $value }}" @selected($typed['kind'] === $value)>{{ $label }}</option>
                 @endforeach
             </select></div>
@@ -92,7 +93,7 @@
                     <p>Nothing is recorded that matches. Choose other dates, or another vendor, account or kind.</p>
                 @else
                     <table class="amount-table rtable">
-                        <caption class="visually-hidden">Expenses, refunds and tax payments from {{ Figures::words($filter->from) }} to {{ Figures::words($filter->to) }}, newest first</caption>
+                        <caption class="visually-hidden">{{ $billsStart === null ? 'Expenses, refunds and tax payments' : 'Money out' }} from {{ Figures::words($filter->from) }} to {{ Figures::words($filter->to) }}, newest first</caption>
                         <thead><tr><th scope="col">Date</th><th scope="col">Document</th><th scope="col">Vendor</th><th scope="col">Paid from or into</th><th scope="col">Account</th><th scope="col">Receipt</th><th scope="col" class="num">Amount</th></tr></thead>
                         <tbody>
                             @foreach ($report->rows as $row)
@@ -142,7 +143,7 @@
                 @if ($onAccount !== null)
                     <p class="sign-rule">A split document is listed whole when any of its lines is on the account, so the two totals can differ. The second total is what the account moved by these documents.</p>
                 @endif
-                <p class="sign-rule">A refund is a minus: money a vendor paid back. "Split" is one payment across several accounts; its lines are on its page. @if ($filter->showVoids)A void document keeps its number; its row is struck through and counts nothing. Hide voids to see only what stands.@else{{ 'A void document is left out unless voids are shown.' }}@endif The CSV has a row for every line of every document the filters take.@if ($filter->showVoids) A void document's lines keep their amounts there, with the void's date beside them.@endif</p>
+                <p class="sign-rule">A refund is a minus: money a vendor paid back. "Split" is one payment across several accounts; its lines are on its page. @if ($billsStart !== null)A bill is not listed here: it is not money out until it is paid. A payment of bills has no account of its own; the accounts are on the bills it paid. @endif @if ($filter->showVoids)A void document keeps its number; its row is struck through and counts nothing. Hide voids to see only what stands.@else{{ 'A void document is left out unless voids are shown.' }}@endif The CSV has a row for every line of every document the filters take.@if ($filter->showVoids) A void document's lines keep their amounts there, with the void's date beside them.@endif</p>
             </section>
         @endif
     </div>

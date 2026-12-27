@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Books;
 
 use Anvil\Core\Clock;
 use Anvil\Platform\SettingsStore;
+use App\Bills\PayablesSettings;
 use App\Http\Banking\AccountStanding;
 use App\Http\Books\Choices;
 use App\Http\Controllers\Controller;
@@ -115,7 +116,7 @@ class ReportsController extends Controller
             return JournalController::csv($report->csv(), "by-contact-{$date}.csv");
         }
 
-        return $this->page('by-contact', ['report' => $report, 'date' => $date]);
+        return $this->page('by-contact', ['report' => $report, 'date' => $date, 'withBills' => app(PayablesSettings::class)->startDate() !== null]);
     }
 
     /** @param array<string, mixed> $data */

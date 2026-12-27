@@ -2,6 +2,7 @@
 
 namespace App\Http\Expenses;
 
+use App\Bills\PayablesSettings;
 use App\Expenses\ExpenseAccounts;
 use App\Expenses\ExpenseForms;
 use App\Expenses\VendorRefunds;
@@ -112,9 +113,12 @@ final class ExpenseChoices
      */
     public static function lineAccounts(Collection $chart, ?\Closure $refusals = null): array
     {
-        $refusals ??= ExpenseAccounts::refusals(...);
+        // Once bills have a start date, payables move only through them: an expense's line would be refused.
+        $offered = $refusals !== null
+            ? static fn (LedgerAccount $account): bool => $refusals($account) === []
+            : static fn (LedgerAccount $account): bool => ExpenseAccounts::refusals($account) === [] && ! app(PayablesSettings::class)->keeps($account);
 
-        return self::grouped($chart->filter(static fn (LedgerAccount $account): bool => $refusals($account) === []), self::PICKER, self::kindOfAccount(...));
+        return self::grouped($chart->filter($offered), self::PICKER, self::kindOfAccount(...));
     }
 
     /**

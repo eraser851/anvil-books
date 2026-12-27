@@ -553,6 +553,7 @@ async function worker(w, sync, app) {
   await each(w, 'expenses empty: a vendor credit, no start date', cells, at('/expenses/bills/credits/new'));
   await each(w, 'expenses empty: use a credit, no start date', cells, at('/expenses/bills/credits/use'));
   await each(w, 'expenses empty: a refund of a credit, no start date', cells, at('/expenses/bills/credit-refunds/new'));
+  await each(w, 'expenses empty: what you owe, no start date', cells, at('/expenses/owed'));
   await each(w, 'expenses empty: settings, bills', cells, at('/settings/bills'));
   await each(w, 'expenses empty: carried-in bills, no start date', cells, at('/settings/bills/carried-in'));
   await each(w, 'sales empty: settings, invoicing', cells, at('/settings/invoicing'));
@@ -871,7 +872,9 @@ async function expensesWorker(w, ids) {
  * bills, and the terms on a vendor's form. Then the pages that pay and credit bills: the form
  * for one payment, the run's and what it recorded, the credit's, the form that uses a credit
  * and the refund's, each empty, refused and at its question; a payment, a credit and a refund
- * in each state they can be in there; and their voids. Nothing here is saved, as above.
+ * in each state they can be in there; and their voids. Then what bills change elsewhere: what
+ * you owe, a vendor's page, Home, the lists that count what was paid, the notice of an open
+ * bill, and the bank's three lines that wait (helper.php). Nothing here is saved, as above.
  */
 const BILLS_TODAY = '2027-11-22';
 const BILLS_PREFIX = 'bills, fixture: ';
@@ -959,6 +962,37 @@ async function billsWorker(w, ids) {
   await each(w, name('void a payment, the question'), cells, form('/expenses/bills/payments/7/void', 'Void and copy', { reason: 'Wrong account' }));
   await each(w, name('void a credit, the question'), cells, form('/expenses/bills/credits/3/void', 'Void Vendor credit 3', { reason: 'Entered twice' }));
   await each(w, name('void a refund of a credit, the question'), cells, form('/expenses/bills/credit-refunds/1/void', 'Void Credit refund 1', { reason: 'Entered twice' }));
+
+  // What bills change elsewhere. Of the lines that wait at the bank, one may pay Bill 10, one may pay Vendor credit 3 back, and one returns a payment.
+  const line = (words) => `/bank/lines/${ids.bankLines[words]}`;
+  const [paid, back, returned] = [`${line('KEYLINE PARTS SUPPLY 1122')}/record/bill_payment`, `${line('KEYLINE PARTS SUPPLY REFUND')}/record/vendor_credit_refund`, `${line('RETURNED ITEM')}/returned`];
+  await each(w, name('what you owe'), cells, at('/expenses/owed'));
+  await each(w, name('what you owe, a day when some was late'), cells, at('/expenses/owed?date=2027-10-31'));
+  await each(w, name('what you owe, nothing owed'), cells, at('/expenses/owed?date=2027-09-30'));
+  await each(w, name('what you owe, a date that cannot be read'), cells, at('/expenses/owed?date=soon'));
+  await each(w, name('a vendor'), cells, at(`/expenses/vendors/${keyline}`));
+  await each(w, name('a vendor, voids shown'), cells, at(`/expenses/vendors/${ids.contacts['Pellbrook Hosting']}?void=1`));
+  await each(w, name('the vendors'), cells, at('/expenses/vendors'));
+  await each(w, name('home'), cells, at('/'));
+  await each(w, name('money out'), cells, at('/expenses?from=2027-10-01&to=2027-11-30'));
+  await each(w, name('year totals'), cells, at('/expenses/totals'));
+  await each(w, name('owed by contact'), cells, at('/reports/by-contact'));
+  await each(w, name('close the year'), cells, at('/close/year/2027'));
+  await each(w, name('a new expense, a bill is open'), cells, at(`/expenses/new?vendor=${keyline}`));
+  await each(w, name('a new expense, a bill is open, the question'), cells, form(`/expenses/new?vendor=${keyline}`, 'Record the expense', { account: account('1010'), method: 'other', amount: '12.00', 'lines[1][amount]': '12.00' }));
+  await each(w, name('bank lines to match, a bill is open'), cells, at(`/bank/accounts/${account('1010')}`));
+  await each(w, name('match by hand, a bill is open'), cells, at(`/bank/accounts/${account('1010')}/match?line=${ids.bankLines['KEYLINE PARTS SUPPLY 1122']}`));
+  await each(w, name('an expense from the bank, a bill is open, the question'), cells, form(`${line('KEYLINE PARTS SUPPLY 1122')}/record/expense`, 'Record and match', { 'lines[1][account]': account('5010') }));
+  await each(w, name('a bill payment from the bank'), cells, at(paid));
+  await each(w, name('a bill payment from the bank, refused'), cells, form(paid, 'Record and match', { date: '2027-11-23', 'apply[10]': '1.00' }));
+  await each(w, name('a bill payment from the bank, the question'), cells, form(paid, 'Record and match', {}));
+  await each(w, name('a credit refunded from the bank'), cells, at(back));
+  await each(w, name('a credit refunded from the bank, refused'), cells, form(back, 'Record and match', { date: '2027-11-23' }));
+  await each(w, name('a credit refunded from the bank, the question'), cells, form(back, 'Record and match', {}));
+  await each(w, name('a bill payment returned'), cells, at(returned));
+  await each(w, name('a bill payment returned, none chosen'), cells, form(returned, 'Continue', {}));
+  await each(w, name('a bill payment returned, the question'), cells, form(returned, 'Continue', { payment: '7' }));
+  await each(w, name('a vendor not retired'), cells, async (pg) => { await go(pg, `/contacts/${keyline}`); return submit(pg, 'Retire Keyline Parts Supply', {}); });
 }
 
 /**

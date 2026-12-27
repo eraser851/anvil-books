@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Expenses;
 
 use Anvil\Core\Clock;
+use App\Bills\BillMoney;
+use App\Bills\OpenBillNotices;
 use App\Bills\PayablesSettings;
 use App\Expenses\DocumentReading;
 use App\Expenses\ExpenseFilter;
@@ -12,6 +14,7 @@ use App\Expenses\Expenses;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
 use App\Expenses\Vendors;
+use App\Http\Bills\OpenBillWords;
 use App\Http\Books\Figures;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Books\JournalController;
@@ -23,14 +26,17 @@ use App\Http\Expenses\LaterVoids;
 use App\Http\Sales\ReadingDates;
 use App\Ledger\Dates;
 use App\Ledger\Lock;
+use App\Models\BillPayment;
 use App\Models\Contact;
 use App\Models\Expense;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\Receipt;
+use App\Models\VendorCreditRefund;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\HtmlString;
 
 /**
  * Expenses (the expenses plan's sections C, G and K; mockups/books-0.8): the
@@ -46,8 +52,11 @@ class ExpensesController extends MoneyOutController
 
     protected const TAKES_RECEIPTS = true;
 
-    /** The kinds the list can be asked for: value => words. */
-    public const KINDS = [Expense::KIND_EXPENSE => 'Expenses', Expense::KIND_VENDOR_REFUND => 'Refunds', Expense::KIND_SALES_TAX_PAYMENT => 'Tax payments'];
+    /** The kinds the list can be asked for: value => words. The two of bills are offered once bills have a start date. */
+    public const KINDS = [
+        Expense::KIND_EXPENSE => 'Expenses', BillPayment::DOCUMENT_TYPE => 'Payments of bills', Expense::KIND_VENDOR_REFUND => 'Refunds',
+        VendorCreditRefund::DOCUMENT_TYPE => 'Vendor credits refunded', Expense::KIND_SALES_TAX_PAYMENT => 'Tax payments',
+    ];
 
     public function __construct(
         private readonly Expenses $expenses,
@@ -79,11 +88,13 @@ class ExpensesController extends MoneyOutController
             return JournalController::csv($list->csv($filter), "expenses-{$from}-to-{$to}.csv");
         }
 
+        $billsStart = $this->payables->startDate();
         $report = $filter === null ? null : $list->read($filter, max(1, (int) $request->query('page', '1')));
 
         return response()->view('expenses.index', [
             'report' => $report,
-            'billsStart' => $this->payables->startDate(),
+            'billsStart' => $billsStart,
+            'kinds' => array_filter(self::KINDS, static fn (string $kind): bool => $billsStart !== null || ! BillMoney::isKind($kind), ARRAY_FILTER_USE_KEY),
             'laterVoids' => $filter === null || ! $filter->showVoids ? null : $laterVoids->for($filter),
             'today' => $today,
             'problems' => $problems,
@@ -154,7 +165,17 @@ class ExpensesController extends MoneyOutController
             'closedThrough' => $this->lock->closedThrough(),
             'copied' => $form->copiedFrom === null ? null : $this->copiedFrom($form->copiedFrom),
             'refundable' => null,
+            'openBills' => $this->openBillsOf($form),
         ], $code);
+    }
+
+    /** The notice that the vendor chosen has open bills on the form's date (mockups/books-0.11, BM310), or null. @return array{title: string, words: HtmlString}|null */
+    private function openBillsOf(ExpenseForm $form): ?array
+    {
+        $vendor = ctype_digit($form->vendor) && Dates::isDate($form->date) ? Contact::query()->find((int) $form->vendor) : null;
+        $open = $vendor === null ? null : app(OpenBillNotices::class)->of($vendor, $form->date);
+
+        return $open === null ? null : OpenBillWords::ofAnExpense($open);
     }
 
     /** @return array{label: string, id: int, void_date: string, entry: LedgerEntry, note: string, receipts: list<Receipt>}|null the void expense a copy corrects */

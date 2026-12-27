@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Books;
 
 use Anvil\Core\Clock;
 use App\Banking\StatementReading;
+use App\Bills\BillsHome;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Ledger\Balances;
@@ -95,6 +96,7 @@ class CloseController extends Controller
             'ended' => $end < Clock::date(),
             'totals' => app(Balances::class)->trialBalanceTotals($end),
             'drafts' => $drafts,
+            'openBills' => app(BillsHome::class)->openAt($end),
             'opening' => LedgerEntry::query()->where('kind', 'opening')->first(),
             'entries' => LedgerEntry::query()->count(),
             'first' => LedgerEntry::query()->where('kind', '!=', 'opening')->orderBy('id')->value('number'),

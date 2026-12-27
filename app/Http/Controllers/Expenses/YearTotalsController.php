@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Expenses;
 
 use Anvil\Core\Clock;
 use App\Bills\BillMoney;
+use App\Bills\PayablesSettings;
 use App\Expenses\PaidToVendors;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Books\JournalController;
@@ -24,7 +25,7 @@ use Illuminate\Http\Response;
 class YearTotalsController extends Controller
 {
     /** This year, or the year asked for. ?format=csv is its totals as a CSV. */
-    public function show(Request $request, PaidToVendors $paid): Response
+    public function show(Request $request, PaidToVendors $paid, PayablesSettings $payables): Response
     {
         $today = Clock::date();
         $thisYear = (int) substr($today, 0, 4);
@@ -46,6 +47,7 @@ class YearTotalsController extends Controller
             'totals' => $totals,
             'today' => $today,
             'thisYear' => $thisYear,
+            'withBills' => $payables->startDate() !== null,
             'years' => self::years($thisYear, $year),
             'problems' => $problems,
         ], $problems->any() ? 422 : 200);

@@ -4,7 +4,10 @@ namespace App\Http\Books;
 
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
+use App\Bills\BillsHome;
+use App\Bills\Payables;
 use App\Http\Banking\BankPages;
+use App\Http\Controllers\Bills\BillsController;
 use App\Http\Expenses\ExpenseWords;
 use App\Ledger\Dates;
 use App\Models\InvoiceDraft;
@@ -32,6 +35,8 @@ final class ToDo
             self::bankLines($figures['bankPanel']),
             self::notPaidIn($figures['waitingLong']),
             self::overdue($figures['sales']),
+            self::billsOverdue($figures['bills']),
+            self::billsDueSoon($figures['bills']),
             ...array_map(self::card(...), $figures['cards']),
             self::invoiceDrafts(),
             self::journalDrafts(),
@@ -89,6 +94,26 @@ final class ToDo
             Figures::count($sales['overdue_count'], 'invoice', 'invoices').' overdue, '.Figures::money(Money::ofMinor($sales['overdue_minor'])),
             null,
             route('sales', ['status' => 'overdue']), $sales['overdue_count'] === 1 ? 'See it' : 'See them', ', overdue',
+        );
+    }
+
+    /** @param array<string, mixed>|null $bills BillsHome::on() */
+    private static function billsOverdue(?array $bills): ?array
+    {
+        return $bills === null || $bills['overdue_count'] === 0 ? null : self::line(
+            Figures::count($bills['overdue_count'], 'bill', 'bills').' overdue, '.Figures::money(Money::ofMinor($bills['overdue_minor'])),
+            null,
+            route('expenses.bills', ['status' => Payables::STATUS_OVERDUE]), $bills['overdue_count'] === 1 ? 'See it' : 'See them', $bills['overdue_count'] === 1 ? ', the overdue bill' : ', the overdue bills',
+        );
+    }
+
+    /** @param array<string, mixed>|null $bills BillsHome::on() */
+    private static function billsDueSoon(?array $bills): ?array
+    {
+        return $bills === null || $bills['due_soon_count'] === 0 ? null : self::line(
+            Figures::count($bills['due_soon_count'], 'bill', 'bills').' due in the next '.BillsHome::DUE_SOON.' days, '.Figures::money(Money::ofMinor($bills['due_soon_minor'])),
+            null,
+            route('expenses.bills', ['status' => BillsController::DUE_SOON]), $bills['due_soon_count'] === 1 ? 'See it' : 'See them', ', due soon',
         );
     }
 

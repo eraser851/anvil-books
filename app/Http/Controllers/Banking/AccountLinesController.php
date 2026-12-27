@@ -8,6 +8,7 @@ use App\Banking\AccountsAtTheBank;
 use App\Banking\BankLineReading;
 use App\Banking\BankStartReading;
 use App\Banking\StatementReading;
+use App\Bills\PayablesSettings;
 use App\Expenses\ExpenseAccounts;
 use App\Http\Banking\BankPages;
 use App\Http\Banking\ToMatch;
@@ -49,6 +50,7 @@ class AccountLinesController extends Controller
         return $start instanceof BankStart
             ? $this->page('to-match', $account, $start, [
                 'list' => $toMatch->read($account, self::pageOf($request)),
+                'withBills' => app(PayablesSettings::class)->startDate() !== null,
                 'chart' => ExpenseChoices::chart(),
                 'contacts' => Contact::query()->whereIn('id', BankRule::query()->whereNotNull('contact_id')->select('contact_id'))->get()->keyBy('id'),
             ])

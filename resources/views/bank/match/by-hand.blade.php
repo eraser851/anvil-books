@@ -8,6 +8,8 @@
       bank      the bank's lines (rows, more), with attempts by id
       books     what is in the books (rows, more), named by the same places (BankPages::inTheBooks())
       sums      the amounts chosen on each side
+      only      the bank's line, when one is chosen: it may be recorded instead; openBills, that it may have paid a bill, or null
+      withBills whether bills have a start date
       problems  App\Http\Books\Problems
 --}}
 
@@ -27,7 +29,6 @@
     [$banks, $inBooks] = [count($sums['bank']), count($sums['books'])];
     $nothing = $banks + $inBooks === 0;
     $equal = ! $nothing && $apart->isZero() && ($banks > 0 ? $inBooks > 0 || $banks > 1 : $inBooks > 1);
-    $only = $banks === 1 ? collect($bank['rows'])->first(static fn ($line): bool => array_key_exists($line->id, $form->bank)) : null;
 @endphp
 
 @section('title', "Choose lines to match, {$name}")
@@ -80,7 +81,7 @@
             <div class="cluster"><a class="button secondary" href="{{ route('bank.account', $account) }}">Cancel, nothing matched</a></div>
         </form>
         @if ($only !== null)
-            <section class="panel" aria-labelledby="ph-rec"><div class="panel-heading"><div><h2 id="ph-rec">Is it not in the books yet?</h2><p class="muted small">Record what {{ BankPages::words($only) }} is, and it is matched in the same step.</p></div></div>@include('bank.match.record-as', ['line' => $only])</section>
+            <section class="panel" aria-labelledby="ph-rec"><div class="panel-heading"><div><h2 id="ph-rec">Is it not in the books yet?</h2><p class="muted small">Record what {{ BankPages::words($only) }} is, and it is matched in the same step.</p></div></div>@if ($openBills !== null)@include('expenses.bills.partials.open-bills-notice', ['open' => $openBills])@endif @include('bank.match.record-as', ['line' => $only, 'withBills' => $withBills])</section>
         @endif
         <p class="sign-rule">The sums are worked out by Anvil Books when you choose Update the sums or Match these. Matching posts nothing.</p>
     </div>

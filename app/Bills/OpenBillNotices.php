@@ -24,7 +24,10 @@ use App\Models\Contact;
  */
 final class OpenBillNotices
 {
-    public function __construct(private readonly BillSettlements $settlements) {}
+    public function __construct(
+        private readonly BillSettlements $settlements,
+        private readonly PayablesSettings $settings,
+    ) {}
 
     /** What a vendor is owed on a day, or null when no bill of its is open. */
     public function of(Contact $vendor, string $date): ?OpenBills
@@ -40,6 +43,35 @@ final class OpenBillNotices
         $vendor = $this->named([$words])[0];
 
         return $vendor === null ? null : $this->of($vendor, $date);
+    }
+
+    /**
+     * The same of many lines of the bank at once, for a list of them: each of the vendor chosen for it, or, with none,
+     * of the one its words name. The vendors are read once, and nothing is while bills have no start date.
+     *
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, array{words: string, date: string, vendor: int|null}>  $lines
+     * @return array<TKey, OpenBills|null>
+     */
+    public function ofEach(array $lines): array
+    {
+        if ($lines === [] || $this->settings->startDate() === null) {
+            return array_map(static fn (): null => null, $lines);
+        }
+
+        $chosen = Contact::query()->whereIn('id', array_filter(array_column($lines, 'vendor')))->get()->keyBy('id');
+        $named = $this->named(array_map(static fn (array $line): string => $line['words'], $lines));
+        $read = [];
+
+        foreach ($lines as $key => $line) {
+            $vendor = $line['vendor'] === null ? $named[$key] : $chosen->get($line['vendor']);
+            $of = $vendor === null ? '' : "{$vendor->id} {$line['date']}";
+            $read[$of] ??= [$vendor === null ? null : $this->of($vendor, $line['date'])];
+            $lines[$key] = $read[$of][0];
+        }
+
+        return $lines;
     }
 
     /**
