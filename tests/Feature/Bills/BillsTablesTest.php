@@ -32,7 +32,7 @@ use Tests\TestCase;
  * (a request key or an entry named twice, an application released twice, a
  * delete of anything a row names), the models read the rows back, no name is a
  * word MySQL or MariaDB reserves, and the migrations go onto books that
- * already hold rows. None of them has a service yet but the start date.
+ * already hold rows. What the services write is tested with each service.
  */
 class BillsTablesTest extends TestCase
 {

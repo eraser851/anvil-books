@@ -6,6 +6,8 @@ use App\Ledger\LedgerFault;
 use App\Models\Expense;
 use App\Models\Receipt;
 use App\Models\Transfer;
+use App\Models\VendorBill;
+use App\Models\VendorCredit;
 
 /**
  * The receipts' part of `php artisan anvil:documents:check` (the expenses
@@ -29,7 +31,13 @@ final class ReceiptsCheck
             $fault = StoredReceipts::fault($receipt->sha256);
 
             if ($fault !== null) {
-                $document = $receipt->document_type === Transfer::DOCUMENT_TYPE ? Transfer::query()->find($receipt->document_id) : Expense::query()->find($receipt->document_id);
+                $document = match ($receipt->document_type) {
+                    Expense::DOCUMENT_TYPE => Expense::query()->find($receipt->document_id),
+                    Transfer::DOCUMENT_TYPE => Transfer::query()->find($receipt->document_id),
+                    VendorBill::DOCUMENT_TYPE => VendorBill::query()->find($receipt->document_id),
+                    VendorCredit::DOCUMENT_TYPE => VendorCredit::query()->find($receipt->document_id),
+                    default => null,
+                };
                 $what = "Receipt {$receipt->id}, {$receipt->name}, of ".($document?->label() ?? "{$receipt->document_type} {$receipt->document_id}");
 
                 $faults[] = new LedgerFault($fault, $fault === ReceiptFault::MISSING

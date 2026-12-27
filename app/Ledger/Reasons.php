@@ -754,6 +754,26 @@ final class Reasons
     /** The payables start date must be after every line already on payables that is not the opening entry's. */
     public const START_DATE_BEFORE_PAYABLES = 'start_date_before_payables';
 
+    // Bills themselves (the bills plan's order step 4).
+
+    /** A bill, or a carried-in item, while no payables start date is set. */
+    public const NO_PAYABLES_START_DATE = 'no_payables_start_date';
+
+    /** A bill is dated before the payables start date: what was owed then is carried in. */
+    public const BEFORE_PAYABLES_START = 'before_payables_start';
+
+    /** No account has the payables role. */
+    public const NO_PAYABLES_ACCOUNT = 'no_payables_account';
+
+    /** A bill's line names an account it may not: payables, or one an expense's line may not name either. (The fixture's name.) */
+    public const ACCOUNT_NOT_ALLOWED_ON_BILL = 'account_not_allowed_on_bill';
+
+    /** Another bill of the vendor that is not void has the number, and "This is another bill" is not ticked (G12). (The fixture's name.) */
+    public const DUPLICATE_BILL_NUMBER = 'duplicate_bill_number';
+
+    /** A bill is voided while a payment or a credit is applied to it. The sentence names each. (The fixture's name.) */
+    public const BILL_HAS_APPLICATIONS = 'bill_has_applications';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -992,6 +1012,12 @@ final class Reasons
         self::NOT_THE_LATEST_STATEMENT => 'A later statement of this account is finished. Undo that one first: statements are undone from the latest back.',
         self::PAYABLES_ONLY_THROUGH_BILLS => 'Payables move only through bills, bill payments, vendor credits and their refunds.',
         self::START_DATE_BEFORE_PAYABLES => 'An entry on payables is dated on or after that date. From the payables start date payables move only through bills, bill payments, vendor credits and their refunds, so start after it.',
+        self::NO_PAYABLES_START_DATE => 'Set the start date for bills first.',
+        self::BEFORE_PAYABLES_START => 'A bill is dated on or after the start date for bills. What was owed before is entered as a carried-in bill.',
+        self::NO_PAYABLES_ACCOUNT => 'No account holds the payables role, so the bill has nowhere to post what is owed.',
+        self::ACCOUNT_NOT_ALLOWED_ON_BILL => 'A line names an account a bill can\'t go to.',
+        self::DUPLICATE_BILL_NUMBER => 'Another bill from this vendor has that number. Check the number, or tick that this is another bill.',
+        self::BILL_HAS_APPLICATIONS => 'A payment or a credit is applied to the bill. Take it off or void it first, then void the bill.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

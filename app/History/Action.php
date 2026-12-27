@@ -211,7 +211,7 @@ final class Action
     /** A transfer was voided. The values are as an expense's void. */
     public const TRANSFER_VOIDED = 'transfer.voided';
 
-    /** A receipt was added to an expense or a transfer, which is the subject. The values hold the receipt, its name, kind, size and SHA-256; one given with the document's own form shares its batch. */
+    /** A receipt was added to an expense, a transfer or a bill, which is the subject. The values hold the receipt, its name, kind, size and SHA-256; one given with the document's own form shares its batch. */
     public const RECEIPT_ATTACHED = 'receipt.attached';
 
     /** A receipt was taken off its document, which is the subject. The values hold the receipt, its name and the reason. */
@@ -304,4 +304,24 @@ final class Action
 
     /** The payables start date changed; the values hold it before and after. */
     public const PAYABLES_SETTINGS_CHANGED = 'payables_settings.changed';
+
+    // Bills themselves (the bills plan's order step 4).
+
+    /** A row of vendor_bills, carried in or not. */
+    public const SUBJECT_VENDOR_BILL = 'vendor_bill';
+
+    /** A row of vendor_credits, carried in or not. */
+    public const SUBJECT_VENDOR_CREDIT = 'vendor_credit';
+
+    /** A bill was recorded. The values hold its vendor, number, dates, total, lines and entry, and the vendor's earlier bill with the same number when it was ticked as another. Its entry's own line shares the batch, and so does the contact's when the bill made it a vendor. */
+    public const VENDOR_BILL_RECORDED = 'vendor_bill.recorded';
+
+    /** A bill was voided. The values are as an expense's void. */
+    public const VENDOR_BILL_VOIDED = 'vendor_bill.voided';
+
+    /** A bill from before the payables start date was entered. The values hold its vendor, number, dates and amount. Nothing posts. */
+    public const CARRIED_IN_BILL_ADDED = 'vendor_bill.carried_in';
+
+    /** A vendor's credit from before the payables start date was entered. The values hold its vendor, number, date and amount. Nothing posts. */
+    public const CARRIED_IN_VENDOR_CREDIT_ADDED = 'vendor_credit.carried_in';
 }

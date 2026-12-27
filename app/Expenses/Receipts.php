@@ -15,6 +15,7 @@ use App\Models\Expense;
 use App\Models\Receipt;
 use App\Models\ReceiptRemoval;
 use App\Models\Transfer;
+use App\Models\VendorBill;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -23,8 +24,8 @@ use InvalidArgumentException;
 
 /**
  * Receipts (the expenses plan's section H): the PDF or picture kept with an
- * expense, a vendor refund, a sales tax payment or a transfer. They are added
- * when the document is recorded, with its form, or later (attach()), and taken
+ * expense, a vendor refund, a sales tax payment, a transfer or a vendor's
+ * bill, carried in or not (the bills plan's section I). They are added when the document is recorded, with its form, or later (attach()), and taken
  * off by a row of their own (remove()); a receipt's row and its file stay.
  * Nothing posts. A void document takes and loses receipts as any other: its
  * papers still say why it was entered and why it was voided.
@@ -58,6 +59,12 @@ final class Receipts
     /** The longest reason for taking one off. */
     public const REASON_LIMIT = 200;
 
+    /** The documents this service keeps receipts of, by document_type. */
+    private const DOCUMENTS = [Expense::DOCUMENT_TYPE => Expense::class, Transfer::DOCUMENT_TYPE => Transfer::class, VendorBill::DOCUMENT_TYPE => VendorBill::class];
+
+    /** What the history calls each. */
+    private const SUBJECTS = [Expense::DOCUMENT_TYPE => Action::SUBJECT_EXPENSE, Transfer::DOCUMENT_TYPE => Action::SUBJECT_TRANSFER, VendorBill::DOCUMENT_TYPE => Action::SUBJECT_VENDOR_BILL];
+
     public function __construct(private readonly ReceiptFiles $files, private readonly StoredReceipts $stored) {}
 
     /**
@@ -66,7 +73,7 @@ final class Receipts
      *
      * @throws Refused nothing was written
      */
-    public function attach(Expense|Transfer $document, string $name, string $bytes, string $requestKey): Receipt
+    public function attach(Expense|Transfer|VendorBill $document, string $name, string $bytes, string $requestKey): Receipt
     {
         RequestKeys::require($requestKey);
         $file = $this->files->check($name, $bytes);
@@ -119,7 +126,7 @@ final class Receipts
         RequestKeys::require($requestKey);
         $reason = SettlementForms::text($reason);
         // Read before the locks, to know which contact to lock: neither ever changes.
-        $contactId = $receipt->document_type === Expense::DOCUMENT_TYPE ? Expense::query()->whereKey($receipt->document_id)->value('contact_id') : null;
+        $contactId = $receipt->document_type === Transfer::DOCUMENT_TYPE ? null : self::DOCUMENTS[$receipt->document_type]::query()->whereKey($receipt->document_id)->value('contact_id');
 
         return $this->once(
             static function () use ($receipt, $reason, $requestKey, $contactId): ReceiptRemoval {
@@ -138,7 +145,7 @@ final class Receipts
                     'receipt_id' => $receipt->id, 'reason' => $reason, 'request_key' => $requestKey, 'removed_at' => Clock::utc(), 'removed_by' => auth()->id(),
                 ]);
 
-                History::record(Action::RECEIPT_REMOVED, self::subject($receipt->document_type), $receipt->document_id, null, [
+                History::record(Action::RECEIPT_REMOVED, self::SUBJECTS[$receipt->document_type], $receipt->document_id, null, [
                     'receipt_id' => $receipt->id, 'name' => $receipt->name, 'reason' => $reason,
                 ]);
 
@@ -153,7 +160,7 @@ final class Receipts
      *
      * @return Collection<int, Receipt>
      */
-    public static function of(Expense|Transfer $document): Collection
+    public static function of(Expense|Transfer|VendorBill $document): Collection
     {
         return Receipt::query()->where('document_type', $document::DOCUMENT_TYPE)->where('document_id', $document->id)->whereDoesntHave('removal')->orderBy('id')->get();
     }
@@ -194,8 +201,8 @@ final class Receipts
     }
 
     /**
-     * The receipts of a voided expense its copy keeps too ("Void and copy"), as they are stored: not drawn again, since
-     * each was checked when it was first added. Only those that are the expense's own and were not taken off; a stored
+     * The receipts of a voided expense or bill its copy keeps too ("Void and copy"), as they are stored: not drawn again, since
+     * each was checked when it was first added. Only those that are the voided document's own and were not taken off; a stored
      * file that is missing or changed is refused, never copied. The same files may be given with the form: together they
      * are at most LIMIT, each file once.
      *
@@ -203,7 +210,7 @@ final class Receipts
      * @param  list<ReceiptFile>  $files  the files given with the form, as given() gives them
      * @return array{0: list<ReceiptFile>, 1: list<Refusal>} those kept then those given, and every refusal
      */
-    public function withKept(mixed $ids, ?Expense $copied, array $files): array
+    public function withKept(mixed $ids, Expense|VendorBill|null $copied, array $files): array
     {
         $ids = is_array($ids) ? array_values(array_unique(array_map(static fn (mixed $id): int => SettlementForms::integer($id) ?? 0, $ids))) : [];
         $standing = $ids === [] || $copied === null ? [] : self::of($copied)->keyBy('id')->all();
@@ -213,7 +220,7 @@ final class Receipts
             $receipt = $standing[$id] ?? null;
 
             if ($receipt === null) {
-                $refusals[] = Refusal::of(Reasons::RECEIPT_NOT_AVAILABLE, $copied === null ? 'Only a copy of a voided expense can keep its receipts.' : "A receipt chosen for the copy is not kept with {$copied->label()} any more.");
+                $refusals[] = Refusal::of(Reasons::RECEIPT_NOT_AVAILABLE, $copied === null ? 'Only a copy of a voided document can keep its receipts.' : "A receipt chosen for the copy is not kept with {$copied->label()} any more.");
 
                 continue;
             }
@@ -230,7 +237,7 @@ final class Receipts
         }
 
         if (count($kept) > self::LIMIT) {
-            $refusals[] = Refusal::of(Reasons::RECEIPT_LIMIT, count($kept).' receipts were chosen, those of the voided expense included. A document keeps at most '.self::LIMIT.' receipts.');
+            $refusals[] = Refusal::of(Reasons::RECEIPT_LIMIT, count($kept).' receipts were chosen, those of the voided document included. A document keeps at most '.self::LIMIT.' receipts.');
         }
 
         return [array_values($kept), array_values(array_unique($refusals, SORT_REGULAR))];
@@ -243,7 +250,7 @@ final class Receipts
      *
      * @param  list<ReceiptFile>  $files  as given() gives them
      */
-    public function keepWith(Expense|Transfer $document, array $files, string $requestKey, string $batch): void
+    public function keepWith(Expense|Transfer|VendorBill $document, array $files, string $requestKey, string $batch): void
     {
         foreach ($files as $index => $file) {
             $this->write($document, $file, md5("{$requestKey} receipt ".($index + 1)), $batch);
@@ -267,19 +274,19 @@ final class Receipts
         }
     }
 
-    private static function contactOf(Expense|Transfer $document): ?int
+    private static function contactOf(Expense|Transfer|VendorBill $document): ?int
     {
-        return $document instanceof Expense ? $document->contact_id : null;
+        return $document instanceof Transfer ? null : $document->contact_id;
     }
 
     /** Locks the contact's row, if any, then the document's, and gives the document. */
-    private static function lock(string $type, int $id, ?int $contactId): Expense|Transfer|null
+    private static function lock(string $type, int $id, ?int $contactId): Expense|Transfer|VendorBill|null
     {
         if ($contactId !== null) {
             Contact::query()->whereKey($contactId)->lockForUpdate()->first();
         }
 
-        return ($type === Transfer::DOCUMENT_TYPE ? Transfer::query() : Expense::query())->whereKey($id)->lockForUpdate()->first();
+        return self::DOCUMENTS[$type]::query()->whereKey($id)->lockForUpdate()->first();
     }
 
     private static function byRequestKey(string $requestKey, string $type, int $id): ?Receipt
@@ -311,12 +318,7 @@ final class Receipts
         return $first;
     }
 
-    private static function subject(string $type): string
-    {
-        return $type === Transfer::DOCUMENT_TYPE ? Action::SUBJECT_TRANSFER : Action::SUBJECT_EXPENSE;
-    }
-
-    private function write(Expense|Transfer $document, ReceiptFile $file, string $requestKey, ?string $batch): Receipt
+    private function write(Expense|Transfer|VendorBill $document, ReceiptFile $file, string $requestKey, ?string $batch): Receipt
     {
         ReceiptStore::store()->put($file->bytes);
 
@@ -332,7 +334,7 @@ final class Receipts
             'attached_by' => auth()->id(),
         ]);
 
-        History::record(Action::RECEIPT_ATTACHED, self::subject($document::DOCUMENT_TYPE), $document->id, null, [
+        History::record(Action::RECEIPT_ATTACHED, self::SUBJECTS[$document::DOCUMENT_TYPE], $document->id, null, [
             'receipt_id' => $receipt->id, 'name' => $file->name, 'media_type' => $file->mediaType, 'size_bytes' => $receipt->size_bytes, 'sha256' => $file->sha256,
         ], $batch);
 

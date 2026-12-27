@@ -38,6 +38,9 @@ use App\Banking\ImportTicks;
 use App\Banking\Reconciliations;
 use App\Banking\RecordAs;
 use App\Banking\ReturnedPayments;
+use App\Bills\Bills;
+use App\Bills\BillVoids;
+use App\Bills\CarriedIn;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
 use App\Expenses\Transfers;
@@ -70,6 +73,7 @@ use App\Models\Reconciliation;
 use App\Models\ReconciliationUndo;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Models\VendorBill;
 use App\Opening\OpeningBalances;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
@@ -136,6 +140,13 @@ $transfer = static fn (Transfer $transfer): array => [
     'created' => $transfer->wasRecentlyCreated,
 ];
 
+$bill = static fn (VendorBill $bill): array => [
+    'id' => $bill->id,
+    'kind' => $bill->kind,
+    'entry' => $bill->entry_id,
+    'created' => $bill->wasRecentlyCreated,
+];
+
 $deposit = static fn (Deposit $deposit): array => [
     'id' => $deposit->id,
     'entry' => $deposit->entry_id,
@@ -200,6 +211,9 @@ try {
         'transfer' => $transfer(app(Transfers::class)->record($order['fields'], (string) $order['key'])),
         'void_transfer' => $void(app(ExpenseVoids::class)->voidTransfer((int) $order['transfer'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'attach_receipt' => $receipt(app(Receipts::class)->attach(Expense::query()->findOrFail((int) $order['expense']), (string) $order['name'], (string) file_get_contents((string) $order['file']), (string) $order['key'])),
+        'record_bill' => $bill(app(Bills::class)->record($order['fields'], (string) $order['key'])),
+        'carry_in_bill' => $bill(app(CarriedIn::class)->bill($order['fields'], (string) $order['key'])),
+        'void_bill' => $void(app(BillVoids::class)->voidBill((int) $order['bill'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'vendor_refund' => $expense(app(VendorRefunds::class)->record($order['fields'], (string) $order['key'])),
         'bank_start' => $bank(app(BankStarts::class)->give($order['fields'], (string) $order['key'])),
         'take_off_bank_start' => $bank(app(BankStarts::class)->takeOff((int) $order['start'], $order['reason'] ?? null)),

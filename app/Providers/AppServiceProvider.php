@@ -7,6 +7,7 @@ use App\Banking\DepositSources;
 use App\Banking\EntriesAtTheBank;
 use App\Banking\PaymentsInDeposits;
 use App\Banking\ReversalsAtTheBank;
+use App\Bills\BillSources;
 use App\Bills\PayablesOnlyThroughBills;
 use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
@@ -78,6 +79,8 @@ class AppServiceProvider extends ServiceProvider
             ExpenseSources::register($sources);
             // The bank's own: an entry posted by a deposit.
             DepositSources::register($sources);
+            // Bills' own: an entry posted by a vendor's bill.
+            BillSources::register($sources);
 
             return $sources;
         });

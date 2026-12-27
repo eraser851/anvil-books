@@ -3,9 +3,11 @@
 namespace Tests\Feature\Bills;
 
 use App\Bills\BillsCheck;
+use App\Bills\BillSources;
 use App\Bills\PayablesSettings;
 use App\Journal\JournalDrafts;
 use App\Ledger\EntryInput;
+use App\Ledger\EntrySources;
 use App\Ledger\LineInput;
 use App\Ledger\Posting;
 use App\Ledger\Reasons;
@@ -37,7 +39,8 @@ use Tests\TestCase;
  * ones, replayed through the services, know nothing of bills: the documents
  * check says of each what it said before, and passes. Then the bills
  * fixture's two months (tests/Support/LarkspurBills) are put on them from its
- * expected rows, because bills have no service yet (the customer's payment,
+ * expected rows, not through the services, which BillsFixtureReplayTest
+ * does for those there are (the customer's payment,
  * the expense and the journal entry go through theirs): each entry through
  * Posting, with the numbers the fixture gives, and each row into its table as
  * the fixture says it. Every row fits its table, the check passes with nothing
@@ -95,6 +98,9 @@ class BillsCheckFixturesTest extends TestCase
         $events = array_column($fixture['events'], null, 'key');
         [$ids, $drafts] = [[], []];
 
+        // Only a bill's own void reverses its entry (BillVoidsTest). The rows here are written by hand, so that rule is set aside while they are.
+        app(EntrySources::class)->register(VendorBill::DOCUMENT_TYPE, static fn (array $ids): array => [], null, 'bill', 'by a void', 'Void of', static fn (int $entryId): bool => true);
+
         foreach ($expected['entries'] as $entry) {
             // The start date comes after the entry of October 1 that kept September's bill the old way.
             if ($entry['date'] >= $expected['payables_settings']['start_date'] && app(PayablesSettings::class)->startDate() === null) {
@@ -116,6 +122,7 @@ class BillsCheckFixturesTest extends TestCase
             $ids[$entry['number']] = $posted->id;
         }
 
+        BillSources::register(app(EntrySources::class));
         $this->writeTheRows($expected, $ids);
         $check = app(BillsCheck::class);
         $this->assertSame([], $check->run());

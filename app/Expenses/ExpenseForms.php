@@ -10,6 +10,7 @@ use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Models\Expense;
 use App\Models\LedgerAccount;
+use Closure;
 
 /**
  * What the forms of an expense, a vendor refund, a sales tax payment and a
@@ -156,15 +157,17 @@ final class ExpenseForms
      * (ExpenseAccounts), with an amount that is not zero (below zero is a
      * discount or a credit on the same payment) and a memo not too long; a
      * line on payables only with a vendor; and, once every amount can be read,
-     * adding up to the whole amount exactly.
+     * adding up to the whole amount exactly. A bill's lines are refused here
+     * too, with its own rule for the accounts (App\Bills\BillAccounts).
      *
      * @param  list<array{account_id: int|null, amount_minor: int|null, memo: string|null}>  $rows
      * @param  bool  $needsVendorForPayables  whether the form names no vendor and may go without one
-     * @param  string  $what  "payment", "refund"
+     * @param  string  $what  "payment", "refund", "bill"
      * @param  bool  $inTaxPayment  whether they are a sales tax payment's other lines, whose amount is worked out from them (then $amount is null)
+     * @param  (Closure(LedgerAccount|null, int): list<Refusal>)|null  $accountRefusals  why a line may not name an account, when it is not ExpenseAccounts that says
      * @return list<Refusal>
      */
-    public function lines(array $rows, ?int $amount, bool $needsVendorForPayables, string $what, bool $inTaxPayment = false): array
+    public function lines(array $rows, ?int $amount, bool $needsVendorForPayables, string $what, bool $inTaxPayment = false, ?Closure $accountRefusals = null): array
     {
         if ($rows === []) {
             return [Refusal::of(Reasons::NO_LINES, "The {$what} has no line. Add at least one.")];
@@ -181,7 +184,7 @@ final class ExpenseForms
         foreach ($rows as $index => $row) {
             $line = $index + 1;
             $account = $row['account_id'] === null ? null : $accounts->get($row['account_id']);
-            array_push($refusals, ...ExpenseAccounts::refusals($account, $line, $inTaxPayment));
+            array_push($refusals, ...($accountRefusals === null ? ExpenseAccounts::refusals($account, $line, $inTaxPayment) : $accountRefusals($account, $line)));
 
             if ($needsVendorForPayables && $account?->role === 'payables') {
                 $refusals[] = Refusal::of(Reasons::PAYABLES_NEEDS_VENDOR, null, $line);
