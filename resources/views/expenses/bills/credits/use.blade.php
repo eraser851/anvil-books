@@ -48,7 +48,7 @@
             <div class="cluster"><a class="button primary" href="{{ route('expenses.bills.refunds.create', ['vendor' => $contact->id]) }}">Record a refund of it</a><a class="button secondary" href="{{ route('expenses.vendors.show', $contact) }}">Back to the vendor</a></div>
         </section>
     @else
-        <p class="page-lead">Use what a vendor holds of yours to pay open bills. Nothing posts: the money lowered payables when you paid it.</p>
+        <p class="page-lead">Use what a vendor holds of yours to pay open bills. Nothing posts: payables went down when the payment or the credit was recorded.</p>
         <div class="stack-lg">
             @include('books.partials.problems', ['title' => 'The credit wasn\'t used.'])
             @include('expenses.bills.start-note')

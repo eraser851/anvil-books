@@ -228,4 +228,17 @@ class CarriedInBillsTest extends TestCase
         $this->assertSame([null, [], false], [$check->on(), $check->byVendor(), $check->matches()]);
         $this->assertSame(0, VendorBill::query()->count());
     }
+
+    /** What docs/bills.md tells an owner to do, since neither can be voided: the opposite, of the same amount, used on it. */
+    public function test_a_carried_in_bill_entered_by_mistake_is_cancelled_by_a_carried_in_credit_used_on_it(): void
+    {
+        $bill = $this->carryInABill();
+        $credit = $this->carryInACredit(['total_minor' => 8000]);
+        $before = $this->rowsWritten();
+        $this->useOn($credit, $bill, 8000, 'cancel');
+
+        $this->assertSame([0, 0], [$this->owed($bill), $this->left($credit)]);
+        $this->assertSame(['bill_applications' => 1], array_diff_key(array_diff_assoc($this->rowsWritten(), $before), ['activity_history' => true]), 'nothing posts');
+        $this->assertTheBooksCheck();
+    }
 }

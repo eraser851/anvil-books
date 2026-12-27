@@ -50,7 +50,7 @@
             @if ($copies || ($closedThrough !== null && $dated <= $closedThrough))
             <div class="void-notes stack">
                 @if ($closedThrough !== null && $dated <= $closedThrough)
-                    <div class="notice info" role="status"><strong>{{ $name }} is dated {{ Figures::words($dated) }}, in closed books.</strong> Its void is dated in open books, so the closed months keep their figures and the void counts in the month it is dated.@if ($copies) "Void and copy" dates the copy today for the same reason.@endif</div>
+                    <div class="notice info" role="status"><strong>{{ $name }} is dated {{ Figures::words($dated) }}, in closed books.</strong> Its void is dated in open books, so the closed months keep their figures and the void counts in the month it is dated.@if ($copies) "Void and copy" dates the copy {{ in_array($noun, ['payment', 'credit'], true) ? 'in open books' : 'today' }} for the same reason.@endif</div>
                 @endif
                 @if ($copies)
                     <p>"Void and copy" does both in one step: the void, then the {{ $noun }} form filled from {{ $name }}, ready to correct. The copy is a new {{ $noun }} with a new number.</p>

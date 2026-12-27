@@ -14,7 +14,7 @@ use Tests\TestCase;
 
 /**
  * The pages about paying and crediting bills (mockups/books-0.11, BM285 to
- * BM302 and BM317), drawn at the moments the approved sheets show, on the
+ * BM302 and BM316), drawn at the moments the approved sheets show, on the
  * bills fixture replayed through its services. Each figure is the fixture's
  * own (expected.json). What the forms refuse is SettlementFormPagesTest's.
  */
@@ -104,7 +104,7 @@ class SettlementPagesTest extends TestCase
 
     private function theRunsForm(): void
     {
-        // BM285 and BM317, record-payments; BM286, record-payments-question.
+        // BM285 and BM316, record-payments; BM286, record-payments-question.
         $url = route('expenses.bills.payments.run.store');
         $form = $this->openForm($url);
         $html = (string) $this->post($url, ['action' => 'update', 'pay' => [1 => '1', 2 => '1']] + $form)->assertOk()->getContent();

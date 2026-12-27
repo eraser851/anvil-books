@@ -27,7 +27,7 @@ use Illuminate\Http\Response;
 
 /**
  * "Record bill payments": the bills of several vendors, one payment for each
- * vendor (mockups/books-0.11, BM285 to BM288 and BM317). The form ticks bills,
+ * vendor (mockups/books-0.11, BM285 to BM288 and BM316). The form ticks bills,
  * the question gives each payment its check number, and the run ends on a page
  * of its own that names every payment, and every vendor whose payment was
  * refused. Every rule is App\Bills\BillPaymentRuns'.

@@ -74,7 +74,7 @@ class BillSettingsPagesTest extends TestCase
         // From the first bill it is fixed: no field, and a form from before is refused.
         $this->recordBill($this->billForm(), 'the first');
         $fixed = $this->read($url);
-        $this->assertPageSays($fixed, 'May 1, 2027', 'Fixed: a bill or a credit is entered, so the start date can\'t change.');
+        $this->assertPageSays($fixed, 'May 1, 2027', 'Fixed: a bill, a credit or a payment is entered, so the start date can\'t change.');
         $this->assertStringNotContainsString('id="s-start"', $fixed);
         $late = (string) $this->post($url, ['start_date' => '2027-05-02'])->assertStatus(422)->getContent();
         $this->assertStrictMarkup($late, 'fixed');

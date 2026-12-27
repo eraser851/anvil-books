@@ -15,7 +15,7 @@
 
 @php
     $account = $payables === null ? 'accounts payable' : ExpenseWords::account($payables);
-    $means = "From this day payables move only through bills, vendor credits and payments: a journal entry, an expense or a refund can't post to {$account}.";
+    $means = "From this day payables move only through bills, vendor credits and payments: a journal entry, an expense or a vendor refund can't post to {$account}.";
 @endphp
 
 @section('title', 'Bills')
@@ -36,14 +36,14 @@
             <section class="panel" aria-labelledby="s-start-title">
                 <h2 class="field-label settings-part" id="s-start-title">Start date for bills</h2>
                 <p class="readonly-value"><time datetime="{{ $startDate }}">{{ Figures::words($startDate) }}</time></p>
-                <p class="help">Fixed: a bill or a credit is entered, so the start date can't change. {{ $means }}</p>
+                <p class="help">Fixed: a bill, a credit or a payment is entered, so the start date can't change. {{ $means }}</p>
             </section>
         @else
             <form method="post" action="{{ route('bills-settings.update') }}" class="panel" novalidate aria-label="Bills settings">
                 @csrf
                 <h2 class="field-label settings-part">Start date for bills</h2>
                 <div class="form-grid">
-                    <div class="field"><label for="s-start">Start date for bills</label><input type="date" id="s-start" name="start_date" value="{{ $typed }}" {!! $problems->attributesWithHelp('s-start') !!}><p class="help" id="s-start-help">@if ($suggested !== null && $startDate === null)Offered as the day your books start. @endif Set once: it can change until the first bill or credit is entered, and is fixed from then on. {{ $means }}</p>@include('books.partials.field-error', ['id' => 's-start'])</div>
+                    <div class="field"><label for="s-start">Start date for bills</label><input type="date" id="s-start" name="start_date" value="{{ $typed }}" {!! $problems->attributesWithHelp('s-start') !!}><p class="help" id="s-start-help">@if ($suggested !== null && $startDate === null)Offered as the day your books start. @endif Set once: it can change until the first bill, credit or payment is entered, and is fixed from then on. {{ $means }}</p>@include('books.partials.field-error', ['id' => 's-start'])</div>
                 </div>
                 <div class="cluster form-actions"><button type="submit" class="button primary">Save</button></div>
             </form>

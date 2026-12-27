@@ -118,7 +118,7 @@ class BillPagesTest extends TestCase
                 }
 
                 $this->get(route('expenses.bills.void', 1))->assertNotFound();
-                $this->assertPageSays($this->read(route('bills-settings.edit')), 'Fixed: a bill or a credit is entered, so the start date can\'t change.', 'October 2, 2027', 'Carried-in bills');
+                $this->assertPageSays($this->read(route('bills-settings.edit')), 'Fixed: a bill, a credit or a payment is entered, so the start date can\'t change.', 'October 2, 2027', 'Carried-in bills');
             },
             'bill-4' => function (): void {
                 // BM280, bill-open.

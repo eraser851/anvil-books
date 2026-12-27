@@ -25,7 +25,7 @@ use Tests\TestCase;
 
 /**
  * The pages bills are paid and credited through (the bills plan's sections B
- * and C; mockups/books-0.11, BM285 to BM302 and BM317), on small books: what
+ * and C; mockups/books-0.11, BM285 to BM302 and BM316), on small books: what
  * the server fills in each form, every refusal at its field with nothing
  * written, the one question before anything is recorded, a form sent twice,
  * and the voids with their copies.

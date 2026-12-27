@@ -1,6 +1,6 @@
 # Accounting
 
-Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), and money paid out in [expenses](expenses.md), which also has expenses' refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Bank statements are built with their pages, under [Bank](#bank), and tested as a whole on SQLite only ([databases](databases.md#what-only-a-server-shows) says what has run on MySQL and MariaDB): the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines), [matching](#matching), [recording from a bank line](#recording-from-a-bank-line) (a payment the bank returned included), [bank rules](#bank-rules), [reconciling a statement](#reconciling-a-statement) and [deposits](#undeposited-funds-and-deposits). Bills and tax returns are not built.
+Status: partly built. The ledger, invoicing, expenses and their pages are built in the repository and unreleased. Invoicing is described for an owner in [invoicing](invoicing.md), its sales tax in [sales tax](sales-tax.md), money paid out in [expenses](expenses.md) and vendors' bills in [bills](bills.md), which also have their refusals; this page describes each page, and the refusals of the ledger and invoicing. They have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub, where the ledger's and invoicing's tests first passed on December 21, 2026; what of expenses has been tested there is in [databases](databases.md). Bank statements are built with their pages, under [Bank](#bank), ([databases](databases.md#what-only-a-server-shows) says what has run on MySQL and MariaDB): the [bank start](#the-bank-start), [bringing in the bank's lines](#bringing-in-the-banks-lines), [matching](#matching), [recording from a bank line](#recording-from-a-bank-line) (a payment the bank returned included), [bank rules](#bank-rules), [reconciling a statement](#reconciling-a-statement) and [deposits](#undeposited-funds-and-deposits). Vendor bills are built with their pages, under [Expenses](#expenses); those pages are tested on SQLite only. Tax returns are not built.
 
 This page says what the ledger does, what each of its pages is for, each rule it keeps and each thing it refuses, in plain words, and what it does not do. It is not tax or accounting advice: ask your accountant how your own books should be kept.
 
@@ -23,7 +23,7 @@ The ledger's pages are the owner's: the first account made at setup. Anyone else
 
 ### Home
 
-Before anything is posted, Home shows where the books stand (entries, accounts, the lock date) and three first steps: opening balances, contacts, and the first journal entry. Once entries are posted, it goes from what waits, to the figures, to the lists. At the top it offers New expense and New journal entry and, once invoicing is in use (its start date is set, or an invoice exists), New invoice and Record a payment.
+Before anything is posted, Home shows where the books stand (entries, accounts, the lock date) and three first steps: opening balances, contacts, and the first journal entry. Once entries are posted, it goes from what waits, to the figures, to the lists. At the top it offers New expense and New journal entry and, once invoicing is in use (its start date is set, or an invoice exists), New invoice and Record a payment; and, once bills have a start date, New bill.
 
 **To do** lists what waits for you, each line saying what and how much, with one link to the place that deals with it:
 
@@ -31,12 +31,13 @@ Before anything is posted, Home shows where the books stand (entries, accounts, 
 - the bank's lines that are not matched yet, once an account has a [bank start](#the-bank-start);
 - payments not paid in, once one has waited more than 14 days, with a link to [what waits](#undeposited-funds-and-deposits);
 - the invoices overdue, how many and how much;
+- the bills overdue, and the bills due in the next 7 days, how many and how much, once bills have a start date;
 - each card with something owed on it, with Pay this card;
 - invoice drafts not issued, and journal drafts not posted.
 
 A line is there only while there is something to do. When nothing is, one line says so. While the owner is reminded about backups, that reminder stands above the list.
 
-**The figures**, on today's date: the first bank account's balance; **Owed to you** (once invoicing is in use, with how much is overdue and any credits taken off), which leads to Receivables; **You owe**, what is owed on payables, which leads to Vendors; and, once an expense is recorded, the money out this month and last. A line under them gives the lock date, a card with nothing owed on it, and the ledger check's last result (left out when there is exactly one card account).
+**The figures**, on today's date: the first bank account's balance; **Owed to you** (once invoicing is in use, with how much is overdue and any credits taken off), which leads to Receivables; **You owe**, what is owed on payables, which leads to Vendors (once bills have a start date, what is owed on them, with how much is overdue and any credits taken off, which leads to What you owe); and, once an expense is recorded, the money out this month and last. A line under them gives the lock date, a card with nothing owed on it, and the ledger check's last result (left out when there is exactly one card account).
 
 **The lists**: the day each bank account is reconciled through, once one has a bank start; the five invoices most overdue, the longest overdue first, each linked to its invoice and its customer; and the three entries posted last. Until the first invoice is issued, Home also says "No invoices yet" and how to write one. Someone who may not read the books sees none of this, only the first steps without their buttons.
 
@@ -67,14 +68,17 @@ Sales is second in the rail. Its tabs are Invoices, Customers, Receivables, Item
 
 ### Expenses
 
-Expenses is under Sales in the rail. Its tabs are Expenses, Bills, What you owe, Vendors, Transfers and Year totals. Bills and What you owe are new; they need a start date in Settings, Bills (see [a bill you pay later](expenses.md#a-bill-you-pay-later)). How to use them, and what each record puts in the books, is in [expenses](expenses.md); this is what each page shows.
+Expenses is under Sales in the rail. Its tabs are Expenses, Bills, What you owe, Vendors, Transfers and Year totals. Bills and What you owe need a start date in Settings › Bills. How to use these pages, and what each record puts in the books, is in [expenses](expenses.md) and [bills](bills.md); this is what each page shows.
 
-- **Expenses** lists expenses, vendor refunds and sales tax payments, newest first, 50 to a page, for this month unless you choose other dates: date, document, vendor, the account it was paid from or into, the account or accounts of its lines, its receipts and its amount. Filter by vendor, account, bank or card account, kind and No receipt; Show voids adds the void documents, which count for nothing. Under the list are the total of every page and the total from or into each bank and card account. When a document of these dates was voided after them, a note says why the income statement differs. **Download CSV** gives the list as filtered, a row for each line. Before the first expense the page says "No expenses yet" and how to record one.
+- **Expenses** lists expenses, vendor refunds and sales tax payments, newest first, 50 to a page, for this month unless you choose other dates: date, document, vendor, the account it was paid from or into, the account or accounts of its lines, its receipts and its amount. Filter by vendor, account, bank or card account, kind (payments of bills and vendor credits refunded among them, once bills have a start date) and No receipt; Show voids adds the void documents, which count for nothing. Under the list are the total of every page and the total from or into each bank and card account. When a document of these dates was voided after them, a note says why the income statement differs. **Download CSV** gives the list as filtered, a row for each line. Before the first expense the page says "No expenses yet" and how to record one.
 - **New expense**: the date, the account it was paid from, the vendor (optional), how it was paid, a reference, the amount, a memo and the lines. Choosing a vendor starts the first line on its default account. A line on an account that is not an expense says so. "Add a line", "Remove line" and "Update totals" draw the form again; nothing needs JavaScript. After a line is added or removed the focus is on the line that is there now. One question then shows the entry it will post and offers a place for receipts, and nothing is recorded before you say yes.
 - **A document's page** (an expense, a refund, a sales tax payment or a transfer) shows it as recorded, the entry that posted it, its receipts and those taken off, and its void. An expense also shows the refunds linked to it and what is left to refund, and the expense it is a copy of, or that copies it. It offers Void, on an expense also Record a refund and Void and copy, and a field to add a receipt; one that can't be used says why.
 - **Record a refund**: a vendor's refund, linked to one of that vendor's expenses or to none.
 - **Void** (and **Void and copy**, for an expense): the date and the reason, then one question. A void is final.
-- **Vendors** lists the vendors with their default account, what each was paid this calendar year and last, and what each is owed on payables, with a CSV file. A vendor's own page has its documents for the dates you choose, void ones marked, and their totals by account.
+- **Bills** lists the bills, newest first, 50 to a page: the vendor and its number, the bill date, the due date, the total, what is owed today and one status. Filter by status, vendor and dates; Show void bills adds the void ones. **Download CSV** gives a row for each line, and **Download payments** what each bill payment settled. It offers New bill, Record bill payments and Record a vendor credit. Without a start date it says so and links to Settings › Bills.
+- **A bill's page** shows it as recorded, the entry that posted it, what has paid or credited it, what is owed, its receipts and its void. It offers Record a payment, Record a vendor credit, taking an amount off, Void and Void and copy; one that can't be used says why. **A bill payment, a vendor credit** and **a refund of a credit** each have a page of the same kind, with what they were used on and what is left as credit.
+- **What you owe** shows, for today or any date, what each vendor is owed by days past due, the credit it holds, and each open bill, with a CSV file. A line under the table says the total equals accounts payable, or names the difference and what it comes from.
+- **Vendors** lists the vendors with their default account, what each was paid this calendar year and last, and what each is owed on payables, with a CSV file. A vendor's own page has its documents for the dates you choose, void ones marked, and their totals by account; once bills have a start date, also what it is owed, the credit it holds, and its bills, payments and credits.
 - **Transfers** lists the money moved between your own accounts. **Transfer** records one; **Pay this card** is a transfer to a card, filled in with what the card was owed on the date you choose.
 - **A card's page** (from the chart of accounts, from Home, and from a transfer to it) shows what the card is owed today and was owed at the last month end, when it was last paid, and its lines with the balance after each.
 - **Year totals** gives what each vendor was paid in a calendar year, by bank and by card, from the documents only, with a CSV file. It makes no tax form and does not say which vendors need one.
@@ -140,7 +144,7 @@ All the reports have the same controls (a date, or a range), a CSV download, and
 - **General ledger**: every line on one account between two dates, with the balance before, after each line, and at the end. An income or expense account starts again at zero in a new fiscal year.
 - **Balance sheet**: assets, liabilities and equity on a date, grouped by subtype, with retained earnings and this year's net income worked out; assets equal liabilities plus equity.
 - **Income statement**: income, cost of sales (and gross profit), expenses, other income and other expenses between two dates, and the net income.
-- **By contact**: receivables and payables by contact on a date; each total equals its account on the trial balance. A customer's credit (an overpayment) is in brackets.
+- **By contact**: receivables and payables by contact on a date (what is due, and when, is on Receivables and on What you owe); each total equals its account on the trial balance. A customer's credit (an overpayment) is in brackets.
 
 If the last ledger check found a problem, every report says so first, names the entry, and links to the check.
 
@@ -153,6 +157,8 @@ The lock date, every close and reopen with its reason, closing through a month e
 3. the opening entry exists;
 4. the ledger check passes.
 
+Once bills have a start date, the page also says how many are open at the year's end. That stops nothing.
+
 If a check fails the page says which and why, and links to what to fix. **Reopen** lowers the lock date to an earlier month end, or to nothing closed, with a reason that is kept with the change. Nothing in the ledger changes when you close or reopen.
 
 ### Settings
@@ -160,6 +166,7 @@ If a check fails the page says which and why, and links to what to fix. **Reopen
 - **General** shows the currency, the fiscal year's first month (fixed once anything is posted), and the books' start date.
 - **Invoicing** has the payment terms and the note for new invoices, the next number of invoices (INV-), credit notes (CN-) and carried-in credits (CI-), and the **invoicing start date**. A number only moves forward: to continue the numbers of your old books, set it once before the first invoice. The start date is offered as the books' start date; it can change until the first invoice, credit or payment is entered, and is fixed, and shown as fixed, from then on. From that date receivables move only through invoices, credit notes, payments, refunds and write-offs.
 - **Carried-in items** (from Settings › Invoicing): the invoices and credits from before the start date that are still open, entered one by one with their old number, dates and what is still owed, so they can be paid and aged. They post nothing (the opening balances already hold them) and are never changed. The page checks, customer by customer, that the carried-in invoices less the carried-in credits equal what receivables hold for them on the day before the start, and shows the difference until it is zero.
+- **Bills** has the **payables start date**, for whoever records expenses. It can change until the first bill, credit or payment is entered, and is fixed from then on. From that date payables move only through bills, bill payments, vendor credits and their refunds. **Carried-in bills**, from there, are the bills and credits still open from before it; they post nothing, and the page checks them against payables, vendor by vendor. See [bills](bills.md#starting).
 - **About** has the ledger check: its last result, the entries and the whole ledger's debits and credits it read, and "Check the ledger now". The button keeps each result as a line of the activity history, and About and the reports show the newest one. Home puts one that found a problem first under To do, and shows one that passed unless there is exactly one card account. On a server, `php artisan anvil:ledger:check` runs the same check; the command only reads and keeps nothing, so its result is not shown on the pages. Run one or the other after restoring a backup: see [backup and restore](backup-restore.md#checking-the-ledger-after-a-restore).
 
 ## The bank start
@@ -240,7 +247,7 @@ The same form sent twice makes one match. While a match stands, the import and t
 
 Often the bank shows something that is not in your books yet: a fee, a parking charge, a customer who paid by transfer. You record it from the bank's line, and the line is matched to it in the same step.
 
-**What a line can be recorded as.** Money out: an expense, a transfer, a sales tax payment or a refund to a customer. Money in: a vendor's refund, a transfer, a customer's payment with the invoices it pays, or a deposit. Each is the same document as when you record it on its own page, with the same rules and the same entry.
+**What a line can be recorded as.** Money out: an expense, a transfer, a sales tax payment or a refund to a customer. Money in: a vendor's refund, a transfer, a customer's payment with the invoices it pays, or a deposit. Once bills have a start date, money out can also be a [bill payment](bills.md#at-the-bank), with the bills it pays, and money in a vendor's credit refunded. Each is the same document as when you record it on its own page, with the same rules and the same entry.
 
 - **The amount and the account are the bank's** and can't be changed on the way. A form that says another amount is refused: "The bank's line is for $42.00, and the form says another amount. Record what the bank shows; a difference, such as a fee, is a line of its own."
 - **The date starts as the bank's.** You may give an earlier one, such as the day you wrote the check, never a later one: "The bank's line is of May 6, 2027. Give that date or an earlier one." When the bank's date is in closed books, the date is the first open one.
@@ -255,10 +262,10 @@ A document or a journal entry that is matched to the bank's line is something th
 | What you see | What to do |
 |---|---|
 | "This is matched to the bank's line of August 20, 2027. Take the match off first." | If the match is wrong, take it off; then void. |
-| "This is on the statement reconciled through August 31, 2027. It cannot be voided." | If that statement is the latest, it can be [undone](#undoing-a-statement) first. If only the account was wrong, record a journal entry that moves the amount from the one account to the other: the bank is not touched. If the bank returned a customer's payment, record that from the bank's own line, below. |
+| "This is on the statement reconciled through August 31, 2027. It cannot be voided." | If that statement is the latest, it can be [undone](#undoing-a-statement) first. If only the account was wrong, record a journal entry that moves the amount from the one account to the other: the bank is not touched. If the bank returned a customer's payment or a bill payment, record that from the bank's own line, below. |
 | "This was already at the bank when the bank start of July 31, 2027 was given. It cannot be voided while that start stands." | Record a journal entry that puts it right, or take the bank start off, void, and give the start again. |
 
-This holds for expenses, vendor refunds, sales tax payments, transfers, customers' payments, refunds, deposits and plain journal entries alike, and for the opening entry once a bank start counts on it. A payment that waits in undeposited funds has no line at the bank; its deposit holds it.
+This holds for expenses, vendor refunds, sales tax payments, transfers, bill payments, vendors' refunds of a credit, customers' payments, refunds, deposits and plain journal entries alike, and for the opening entry once a bank start counts on it. A payment that waits in undeposited funds has no line at the bank; its deposit holds it.
 
 ### A payment the bank returned
 
@@ -271,6 +278,8 @@ A customer's check was paid in, and days later the bank takes the money back bec
 The day the payment came in stays true: its match, and a statement finished since, are not touched. The bank's fee for it is a line of its own: record it as an expense. If the customer pays again, that is a new payment.
 
 It is refused for a payment that is void already, one that is in no deposit that stands ("by the books it never reached the bank"), one that went into another account, and a line dated before the deposit; and whenever the payment's void would be: in closed books, or when its credit was refunded since. **A return is not voided,** and while there is one its deposit can't be voided either. If you picked the wrong line, take the match off, with a reason: the void and the return stand, and the right line can be matched to them.
+
+**A bill payment the bank sent back** is recorded the same way, from a line of money in: a check to a vendor that did not clear, for example. The bill payment is voided on the bank's date, its bills are owed again from that day, and the line is matched to the void: see [bills](bills.md#a-payment-that-came-back).
 
 ## Bank rules
 
@@ -360,6 +369,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | An amount or a date that can't be read | The line and its field are named, and nothing is saved. |
 | A line on accounts receivable or payable with no contact | "Line 2 is on 2100 Accounts payable and names no vendor. Choose the vendor." (the opening entry and the CSV trial balance included) |
 | A line on accounts receivable dated on or after the invoicing start date, once one is set | "Receivables move only through invoices, credit notes, payments, refunds and write-offs. From February 1, 2027 a journal entry can't post to 1200 Accounts receivable: write an invoice for Westbrook Community Choir instead." Before that date, and the opening entry, post as before; reversing an entry dated before it is allowed. |
+| A line on accounts payable dated on or after the payables start date, once one is set | "Payables move only through bills, bill payments, vendor credits and their refunds. From October 2, 2027 a journal entry can't post to 2100 Accounts payable: record a bill of Keyline Parts Supply instead." The same exceptions hold. |
 | A retired account | "6110 Trade show fees was retired on February 1, 2026. Choose another account." |
 | A date on or before the lock date | "The books are closed through March 31, 2026. Date the entry after March 31, 2026, or reopen the books first." with a link to reopen them ("reopen the year" when the lock date is the last day of a fiscal year). |
 | A date before the books' start date | "The books start on January 1, 2026. Only the opening entry can be dated before then. Date the entry on or after it." |
@@ -414,14 +424,14 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 
 ## What it does not do
 
-- No payments of bills and no aging of payables (see [a bill you pay later](expenses.md#a-bill-you-pay-later)), no bank feeds, no tax returns, payroll, budgets, or more than one currency. These are later versions.
+- No bank feeds, no tax returns, payroll, budgets, or more than one currency. These are later versions.
 - No sales tax return: the summary shows what the invoices charged and checks it against the account, and that is all. Anvil Books does not know which of your sales are taxable, does not look up rates, and handles one rate at a time (not tax by the customer's location, several jurisdictions, prices that include tax, use tax, tax on shipping, or tax recovered on bad debts). Paying the tax over is recorded with Record a payment; Anvil does not prepare, file or check a return.
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.
 - No editing or deleting a posted entry, ever; and no closing entries.
 - No automatic posting: nothing is posted except by the owner choosing Post (or the opening entry and a reversal, each on its own page).
 - It does not decide how your transactions should be recorded, which accounts you need, or what your taxes are. It is not tax or accounting advice.
-- It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment first passed on December 21, 2026, for the ledger and for invoicing, in a CI run on GitHub; they run nowhere else. Expenses passed there on December 22, 2026. It is not released.
+- It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment first passed on December 21, 2026, for the ledger and for invoicing, in a CI run on GitHub; they run nowhere else. Expenses passed there on December 22, 2026, and the services for bills on December 27, 2026; the pages for bills have not run there. It is not released.
 
 ## An install from an earlier version
 

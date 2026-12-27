@@ -94,7 +94,7 @@
                     @else
                         @include('expenses.owed.differs')
                     @endif
-                    <p class="sign-rule">Days past due are counted from the due date; due today is not due yet. What a vendor holds of yours is its own column, in brackets, so the total equals {{ $accountName }}.</p>
+                    <p class="sign-rule">Days past due are counted from the due date; due today is not due yet. What a vendor holds of yours is its own column, in brackets, so the total should equal {{ $accountName }}.</p>
                 </section>
 
                 <section class="panel" aria-labelledby="wo-open">

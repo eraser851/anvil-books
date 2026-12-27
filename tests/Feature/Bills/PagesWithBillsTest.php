@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Bills;
 
+use App\Contacts\Contacts;
 use App\Ledger\FiscalYear;
 use Carbon\CarbonImmutable;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\RecordsBills;
 use Tests\Support\ReplaysLarkspurBills;
 use Tests\Support\SendsBillForms;
 use Tests\TestCase;
@@ -17,6 +19,7 @@ use Tests\TestCase;
  */
 class PagesWithBillsTest extends TestCase
 {
+    use RecordsBills;
     use ReplaysLarkspurBills;
     use RunsOnEngines;
     use SendsBillForms;
@@ -242,5 +245,34 @@ class PagesWithBillsTest extends TestCase
         $this->assertPageSays($page, "open on December 31, 2027, \${$owed} in all: What you owe. That stops nothing");
         $this->assertStringContainsString('href="'.route('expenses.owed', ['date' => '2027-12-31']).'"', $page);
         $this->assertPageSays($this->read(route('reports.by-contact')), 'What you owe has it bill by bill, with when each is due.');
+    }
+
+    /** A retired vendor's page offers nothing new to owe or to buy; what is owed can still be paid, and credited. */
+    public function test_a_retired_vendors_page_offers_no_new_bill_and_no_new_expense_and_still_a_payment_and_a_credit(): void
+    {
+        $this->startBillBooks();
+        $vendor = $this->vendor();
+        $url = route('expenses.vendors.show', $vendor);
+        $of = static fn (string $name, string $words, string $page): int => preg_match('/<a class="button (?:primary|secondary)" href="'.preg_quote(route($name, ['vendor' => $vendor->id]), '/').'">'.$words.'<\/a>/', $page);
+        $new = ['expenses.bills.create' => 'New bill', 'expenses.create' => 'New expense'];
+        $still = ['expenses.bills.payments.create' => 'Record a payment', 'expenses.bills.credits.create' => 'Record a vendor credit'];
+        $before = $this->read($url);
+
+        foreach ($new + $still as $name => $words) {
+            $this->assertSame(1, $of($name, $words, $before), "{$words}, before it is retired");
+        }
+
+        app(Contacts::class)->retire($vendor);
+        $after = $this->read($url);
+        $this->assertPageSays($after, 'Retired');
+
+        foreach ($new as $name => $words) {
+            $this->assertStringNotContainsString($words, $after);
+            $this->assertStringNotContainsString(route($name), $after, $words);
+        }
+
+        foreach ($still as $name => $words) {
+            $this->assertSame(1, $of($name, $words, $after), "{$words}, once it is retired");
+        }
     }
 }

@@ -2,7 +2,7 @@
 
 {{--
     Record bill payments (BillPaymentRunsController@create and @store; mockups/books-0.11: BM285
-    record-payments, BM317 on a phone).
+    record-payments, BM316 on a phone).
       form           App\Http\Bills\RunForm: what is drawn in the fields
       problems       App\Http\Books\Problems
       open           the open bills on the date, by vendor, then the oldest due first: bill,

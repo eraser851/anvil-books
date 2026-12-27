@@ -1,6 +1,6 @@
 # Expenses
 
-Status: built, unreleased. Expenses and their pages are built in the repository. Recording and voiding expenses, vendor refunds, sales tax payments and transfers, their receipts and their pages have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub (December 22, 2026).
+Status: built, unreleased. Expenses and their pages are built in the repository. Recording and voiding expenses, vendor refunds, sales tax payments and transfers, their receipts and their pages have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub (December 22, 2026). What bills add to these pages has been tested on SQLite only; [bills](bills.md) has a page of its own.
 
 This page is for the owner of a small business who keeps the books and is not an accountant. It says how money paid out is recorded in Anvil Books, what each record puts in the books, what Anvil Books refuses and what to do then, and what it does not do. Paying sales tax over is part of [sales tax](sales-tax.md). This page is not accounting advice: ask your accountant how your own books should be kept. Nothing here is tax advice.
 
@@ -10,7 +10,7 @@ The examples are from the invented business the tests use, Larkspur Piano Servic
 
 An **expense** is money that left one of your bank or card accounts: who was paid, on what date, from which account, and one or more lines that say what it was for. Recording it posts one journal entry at once. Money a vendor gives back is a **refund**. Money moved between two of your own accounts is a **transfer**, and paying the card from the bank is one. Sales tax paid over to the state is a **sales tax payment**. Nothing recorded is ever edited: a mistake is put right by a **void**, and an expense can be voided and copied in one step, so you correct the copy. A **receipt** can be kept with any of them.
 
-There is no draft of an expense, and no bill waiting to be paid: you record money when it is paid.
+There is no draft of an expense: you record money when it is paid. What you are asked to pay later is a [bill](bills.md).
 
 ## Recording an expense
 
@@ -53,26 +53,20 @@ Expenses, refunds and sales tax payments share one run of numbers, so Larkspur h
 
 ## A bill you pay later
 
-There are two ways to keep what you owe. One is Bills, which lists each bill with its due date and what is owed on it. The other is to go on without it, as described after it here.
+There are two ways to keep what you owe.
 
 ### With Bills
 
-Set the start date in Settings, Bills. From that date on, payables move only through bills: an expense can't pay what is on 2100 Accounts payable. Enter there what was already owed on that date, each bill as "carried in". Then, under Expenses, Bills:
+**Set a start date in Settings › Bills, and record what you owe as a bill.** From that date Anvil Books keeps each bill with its due date, records what you pay on it, and shows what you owe each vendor. The cost counts from the bill's date, not from the day you pay. [Bills](bills.md) is the guide to all of it.
 
-- **Record a bill** when it comes. The cost counts from the bill's date, not from the day you pay it.
-- **Record a bill payment** when you pay one vendor, from the bill's page. It can pay several bills, part of one, or more than is owed; the rest is kept as a credit with the vendor only when you tick it. **Record bill payments** records payments to several vendors at once, one for each: tick the bills, each is paid in full, and the next page asks for the check numbers. Anvil Books pays nobody and sends nothing: you record what you pay yourself.
-- **Record a vendor credit** when a vendor takes something off: parts returned, a price lowered. For a bill, it lowers what is owed on it at once, and what is over is left as credit. A credit is used on another bill with **Use the credit**, or paid back to you with **Record a refund of it**.
-- **Put right a mistake.** An amount put on the wrong bill is taken off with "Take ... off": the bill is owed it again, it is left as credit, and nothing posts. A wrong payment, credit or refund is voided, as [below](#void); what a payment or a credit had paid is owed again from the day of the void.
+What that changes for expenses:
 
-**What you owe**, the tab beside Bills, adds up every open bill for today or any date, by vendor and by how late it is, with what each vendor holds of yours as a minus, and says whether the total equals 2100 Accounts payable. A vendor's page and Home show the same for one vendor and for today.
-
-When the payment is on your bank's statement first, record it from there: **Record as**, **Bill payment** on the bank's line. If you record an expense for a vendor with an open bill, a notice asks whether it pays that bill, so that the cost is not counted twice. It stops nothing.
-
-These pages are new, and have had no release yet.
+- **An expense is money for something you had no bill for.** From the start date, no expense, refund or sales tax payment can be put on 2100 Accounts payable: what you owe moves only through bills. To pay a bill, [record a bill payment](bills.md#paying), not an expense.
+- **A notice when the vendor has an open bill.** Recording the payment of a bill as an expense would count its cost twice, so the expense form says what is open and leads to the bill payment. It stops nothing.
 
 ### Without Bills
 
-Leave the start date empty, and nothing here changes: Anvil Books does not list what you must pay or when. What you owe can still be in the books, on 2100 Accounts payable, which is kept by vendor. There are three cases.
+Leave the start date empty and keep it the older way. Anvil Books then does not list what you must pay or when. What you owe can still be in the books, on 2100 Accounts payable, which is kept by vendor. There are three cases.
 
 **The bill was already in your opening balances.** When you pay it, put a line of the expense on 2100 and choose the vendor. The expense was counted in the year the bill was for, so paying it is not an expense again. On May 3, 2027 Larkspur wrote check 1201 to Cedar Lane Properties for $1,087.75: May's rent of $850.00 on 6010, and December's utilities bill of $237.75 on 2100. After it Cedar Lane was owed nothing.
 
@@ -157,13 +151,15 @@ A vendor is a contact marked as one. A contact can be both a customer and a vend
 
 **The default account** is on the contact's form. When you choose that vendor on a new expense, the first line starts on that account, if the line has none yet; you can always change it. Larkspur's Cedar Lane Properties has 6010 Workshop rent, and Keyline Parts Supply 5010 Parts used.
 
-Expenses › **Vendors** lists each vendor with its default account, what it was paid this calendar year and last, and what it is owed on payables. A vendor's name opens its page: its documents for the dates you choose, void ones marked, and their totals by account.
+Expenses › **Vendors** lists each vendor with its default account, what it was paid this calendar year and last, and what it is owed on payables. A vendor's name opens its page: its documents for the dates you choose, void ones marked, and their totals by account. Once bills have a start date, the page also has the vendor's bills, their payments and credits, and what is owed; and the contact's form asks for [its payment terms](bills.md#a-vendors-terms).
 
-A vendor you no longer use can be retired. It takes no new expense, but it can still give a refund, and its history stays.
+A vendor you no longer use can be retired. It takes no new expense and no new bill, but it can still give a refund, and its history stays. A vendor you owe on a bill, or that holds credit for you, can't be retired until that is settled.
 
 ## The list and its total
 
 **Expenses** lists expenses, refunds and sales tax payments, newest first, 50 to a page, for this month unless you choose other dates. You can also choose a vendor, an account, the bank or card account, a kind, or only those with **No receipt**. A refund counts as a minus. Void documents are hidden unless you tick **Show voids**, and never count.
+
+Once bills have a start date, a bill payment is in the list too, as "Payment of bills", and a credit a vendor paid back is a minus. A bill is not, until it is paid. Neither has an account of its own, since the accounts are on the bills, and neither takes a receipt, so both are left out when you choose an account or **No receipt**.
 
 The total is of every page, by the account the money left or went into as well. With an account chosen, a split document is still listed whole, so the list also says what its lines on that account come to.
 
@@ -171,7 +167,7 @@ The total is of every page, by the account the money left or went into as well. 
 
 Three things are in one and not in the other:
 
-- **Lines that are not expenses.** Paying off a loan, an old bill or the owner's draw is money out, so it is in the list; it is not on the income statement.
+- **Lines that are not expenses.** Paying off a loan, a bill or the owner's draw is money out, so it is in the list; it is not on the income statement. A bill's cost is there on the bill's own date, which may be another month.
 - **Journal entries.** One that records an expense is on the income statement and not in the list.
 - **A document voided later.** The list leaves it out of its own month. The income statement keeps it in that month and lowers the month the void is dated.
 
@@ -196,7 +192,7 @@ Expenses › **Year totals** gives what you paid each vendor in a calendar year,
 | No vendor | 2,000.00 | 48.00 | 2,048.00 |
 | Total | 6,978.99 | 879.75 | 7,858.74 |
 
-**Counted:** expenses and sales tax payments, by the date they were paid, whatever their lines are on. So a bill from last year paid this year is in this year: Cedar Lane's $2,787.75 has December's $237.75 in it. A refund lowers its vendor's total in the year of the refund.
+**Counted:** expenses and sales tax payments, by the date they were paid, whatever their lines are on. So a bill from last year paid this year is in this year: Cedar Lane's $2,787.75 has December's $237.75 in it. A refund lowers its vendor's total in the year of the refund. Bill payments count in the same way: in the year they were paid, not the year of the bill, less what a vendor paid back of its credit.
 
 **Not counted:** void documents, transfers, and anything recorded by journal entry. Larkspur paid January's rent by journal entry, before it recorded expenses here, so that rent is not in Cedar Lane's total. The page says: "Payments made by journal entry are not counted, because the documents are the record."
 
@@ -206,13 +202,13 @@ The page also says: "These are totals of what you recorded as paid. Some busines
 
 ## The CSV files
 
-Three pages have **Download CSV**. Each file opens in a spreadsheet, and text that a spreadsheet could take for a formula is written so that it stays text.
+Three pages have **Download CSV**; Bills and What you owe have theirs, described in [bills](bills.md#the-csv-files). Each file opens in a spreadsheet, and text that a spreadsheet could take for a formula is written so that it stays text.
 
 - **Expenses,** as filtered on the page, oldest first, one row for each line of each document: `Date, Id, Kind, Reference, Vendor, Paid from, Account code, Account name, Line amount, Line memo, Receipt count, Void date`. A refund's lines are a minus. With voids shown, their rows keep their amounts, so leave out the rows with a void date to get the list's total.
 - **Vendors:** `Vendor, Default account, Paid in 2027, Paid in 2026, Payables owed`, with the years of the day you download it.
 - **Year totals:** `Year, Vendor, By bank, By card, Total`, with a last row of totals.
 
-Transfers and a single vendor's page have no CSV file.
+The expenses file has bill payments and credits refunded too, one row each. Transfers and a single vendor's page have no CSV file.
 
 ## Dates and closed books
 
@@ -254,9 +250,8 @@ Two permissions cover expenses. **Reading the books** opens the lists, every doc
 
 ## What expenses does not do
 
-- **Bills are not finished:** they can be recorded, listed with their due dates and voided, and not paid or credited; no reminders, no aging of payables. See [a bill you pay later](#a-bill-you-pay-later).
 - **No purchase orders.**
-- **No bank or card import, rules or matching to a statement.** You enter each payment.
+- **No connection to your bank or card.** You enter each payment, or record it from a statement file you bring in: see [the bank](accounting.md#bank).
 - **No payments.** Anvil Books records a payment you made; it moves no money and prints no checks.
 - **No recurring expenses.** Rent is entered each month.
 - **No mileage.**
@@ -274,4 +269,4 @@ Two permissions cover expenses. **Reading the books** opens the lists, every doc
 
 ## See also
 
-[Sales tax](sales-tax.md), [accounting](accounting.md#expenses) (each Expenses page), [invoicing](invoicing.md), [backup and restore](backup-restore.md), [security model](security-model.md), [databases](databases.md#expenses-tables).
+[Bills](bills.md), [sales tax](sales-tax.md), [accounting](accounting.md#expenses) (each Expenses page), [invoicing](invoicing.md), [backup and restore](backup-restore.md), [security model](security-model.md), [databases](databases.md#expenses-tables).
