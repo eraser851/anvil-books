@@ -4,39 +4,42 @@ namespace App\Bills;
 
 use App\Ledger\Dates;
 use App\Models\Contact;
-use App\Models\LedgerAccount;
 use App\Models\VendorBill;
 use App\Models\VendorCredit;
-use Illuminate\Support\Facades\DB;
 use UnexpectedValueException;
 
 /**
- * The moving-in check (the bills plan's section E): on the day before the
- * payables start date, for every vendor, the carried-in bills less the
- * carried-in credits are what the payables account holds for it in the
- * ledger. Until they are, what the bills say is owed and what payables say
- * differ from the first day, so the moving-in screen will show each vendor's
- * difference until it is zero. It warns; it stops nothing, and it is no fault
- * in anvil:documents:check, which says it in a note.
+ * The moving-in check (the bills plan's section E): for every vendor, the
+ * carried-in bills less the carried-in credits are what the payables account
+ * holds for it from before the payables start date. Until they are, what the
+ * bills say is owed and what payables say differ, so the moving-in screen will
+ * show each vendor's difference until it is zero. It warns; it stops nothing,
+ * and it is no fault in anvil:documents:check, which says it in a note.
  *
  * Amounts are what is owed, so above zero when payables are in credit, as they
  * are when something is owed. Each row: the vendor, its carried-in bills and
- * credits as entered, the net of the two, payables for it on that day (every
- * line on the payables account dated on or before it that names the contact),
- * and the difference, payables less the net: above zero when payables hold
- * more than was carried in (a bill not entered yet), below zero when less.
- * Every vendor has a row, in id order, and so does any other contact with a
- * carried-in item or payables on that day.
+ * credits as entered, the net of the two, what payables hold for it from
+ * before that date, and the difference, payables less the net: above zero when
+ * payables hold more than was carried in (a bill not entered yet), below zero
+ * when less. Every vendor has a row, in id order, and so does any other
+ * contact with a carried-in item or payables of that time.
  *
- * It reads payables as they stood on that day. An entry of that time reversed
- * by one dated later still counts here, and does not in the note of
- * anvil:documents:check (BillsCheck), which follows a reversal to its entry.
+ * "From before" is PayablesLedger's, the reading of the documents check's note
+ * (BillsCheck) too: payables as they stood the day before the start date, less
+ * any entry of that time reversed since, and with the opening entry when the
+ * books start on that date. An old entry reversed later leaves a carried-in
+ * bill with nothing behind it, which this then shows, and which a carried-in
+ * credit of the same amount puts right; so whenever every vendor matches, what
+ * the bills say is owed today is what payables hold.
  */
 final class CarriedInCheck
 {
-    public function __construct(private readonly PayablesSettings $settings) {}
+    public function __construct(
+        private readonly PayablesSettings $settings,
+        private readonly PayablesLedger $payables,
+    ) {}
 
-    /** The day the check is made on: the day before the payables start date, or null while none is set. */
+    /** The day the carried-in items are of: the day before the payables start date, or null while none is set. */
     public function on(): ?string
     {
         $start = $this->settings->startDate();
@@ -52,22 +55,16 @@ final class CarriedInCheck
      */
     public function byVendor(): array
     {
-        $on = $this->on();
+        $start = $this->settings->startDate();
 
-        if ($on === null) {
+        if ($start === null) {
             return [];
         }
 
         $bills = self::sums(VendorBill::query()->where('kind', VendorBill::KIND_CARRIED_IN)->toBase()->groupBy('contact_id')->selectRaw('contact_id, sum(total_minor) as total')->get());
         $credits = self::sums(VendorCredit::query()->where('kind', VendorCredit::KIND_CARRIED_IN)->toBase()->groupBy('contact_id')->selectRaw('contact_id, sum(total_minor) as total')->get());
-        $account = LedgerAccount::query()->where('role', 'payables')->value('id');
-        $payables = $account === null ? [] : self::sums(DB::table('ledger_lines')
-            ->where('account_id', $account)
-            ->whereNotNull('contact_id')
-            ->where('entry_date', '<=', $on)
-            ->groupBy('contact_id')
-            ->selectRaw('contact_id, sum(amount_minor) as total')
-            ->get());
+        // A line of no contact is under 0, and is no vendor's.
+        $payables = array_filter(array_diff_key($this->payables->read($start)['before'], [0 => 0]));
 
         $rows = [];
 

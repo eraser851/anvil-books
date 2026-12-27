@@ -3,6 +3,7 @@
 namespace App\Expenses;
 
 use Anvil\Core\Money;
+use App\Bills\BillCosts;
 use App\Ledger\Dates;
 use App\Ledger\Reports\ByContact;
 use App\Ledger\Reports\Earnings;
@@ -23,6 +24,12 @@ use App\Models\LedgerAccount;
  *  - A page's totals by account and its documents: those dated in the dates
  *    chosen. Void documents are listed, with the void's date, and left out of
  *    the totals. An account that comes to zero is left out.
+ *  - With bills (the bills plan's section G) the totals by account hold the
+ *    lines of its bills less those of its credits too, by their own dates
+ *    (App\Bills\BillCosts), and the documents its payments of bills and what it
+ *    paid back of its credits; those have no lines, so nothing counts twice.
+ *    So the total by account is what was bought, and what was paid is the
+ *    years' figures.
  */
 final class VendorReading
 {
@@ -72,7 +79,14 @@ final class VendorReading
     public function page(Contact $vendor, string $from, string $to, string $on): array
     {
         $filter = new ExpenseFilter($from, $to, $vendor->id, showVoids: true);
-        $totals = array_filter(ExpenseRows::lineTotals($filter), static fn (Money $total): bool => ! $total->isZero());
+        $totals = ExpenseRows::lineTotals($filter);
+
+        // What was bought, paid or not. For only what is paid, this is the call to change (BillCosts).
+        foreach (BillCosts::byAccount($vendor->id, $from, $to) as $account => $amount) {
+            $totals[$account] = ($totals[$account] ?? Money::zero())->plus($amount);
+        }
+
+        $totals = array_filter($totals, static fn (Money $total): bool => ! $total->isZero());
 
         return [
             'contact' => $vendor,

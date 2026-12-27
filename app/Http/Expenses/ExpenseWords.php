@@ -3,6 +3,7 @@
 namespace App\Http\Expenses;
 
 use Anvil\Core\Clock;
+use App\Bills\BillMoney;
 use App\Expenses\ExpenseAccounts;
 use App\Expenses\ExpenseForms;
 use App\Expenses\SalesTaxPayments;
@@ -256,6 +257,12 @@ final class ExpenseWords
     public static function method(?string $method, ?string $reference): string
     {
         return ucfirst(mb_substr(ExpenseForms::methodAndReference($method, $reference), 2));
+    }
+
+    /** Whether a kind of the expenses list has a page of its own to link to: a payment of bills and a refund of a vendor's credit have none yet. */
+    public static function hasPage(string $kind): bool
+    {
+        return ! BillMoney::isKind($kind);
     }
 
     /** "expense", "refund", "sales tax payment", "transfer": a document in a sentence. */

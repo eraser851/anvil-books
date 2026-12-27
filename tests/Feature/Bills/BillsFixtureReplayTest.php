@@ -30,13 +30,14 @@ use App\Models\VendorCreditRefund;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\ComparesLarkspurBillsReadings;
 use Tests\Support\ReplaysLarkspurBills;
 use Tests\TestCase;
 
 /**
  * The bills fixture (tests/Support/LarkspurBills) replayed
  * (ReplaysLarkspurBills) and compared with expected.json, as far as the bills
- * plan's order step 7 goes.
+ * plan's order step 8 goes.
  *
  * Replayed through the services: every event and every attempt.
  *
@@ -44,15 +45,17 @@ use Tests\TestCase;
  * vendor; every bill, vendor credit, payment, application, refund, draw and
  * void, whole; all 24 entries, line by line; what is owed on each bill and
  * held with each vendor after every event, and on every day the fixture gives;
- * payables by vendor and the trial balances at each month end, and payables on
- * every day; what the run's question said, and the check numbers proposed; the
- * notices of open bills; and the bank's import, line and match.
- * After each event the bills' check and the bank's find nothing. NOT compared,
- * for a later step: what you owe with its ages and days late, paid to vendors,
- * money out and Home.
+ * payables by vendor and the trial balances at each month end; what the run's question said, and the check numbers proposed; the
+ * notices of open bills; and the bank's import, line and match. Every reading
+ * is compared too, through the class a page will draw it from
+ * (ComparesLarkspurBillsReadings). NOT compared: what the fixture says of
+ * itself (about, plan_figures, earlier_figures, checks and the rest of counts).
+ * After each event the bills' check, the bank's and anvil:documents:check find
+ * nothing.
  */
 class BillsFixtureReplayTest extends TestCase
 {
+    use ComparesLarkspurBillsReadings;
     use ReplaysLarkspurBills;
     use RunsOnEngines;
 
@@ -84,6 +87,8 @@ class BillsFixtureReplayTest extends TestCase
 
             $this->assertSame([[], []], [app(BillsCheck::class)->run(), $after === 'start-payables' ? [] : app(BillsCheck::class)->notes()], "the bills' check after {$after}");
             $this->assertSame([], app(BankCheck::class)->run(), "the bank's check after {$after}");
+            [$exit, $output] = $this->artisanRun('anvil:documents:check');
+            $this->assertSame(0, $exit, "after {$after}: {$output}");
 
             if ($after === 'bill-1') {
                 $this->assertTheCarriedInCheck($expected['carried_in_check']);
@@ -115,6 +120,7 @@ class BillsFixtureReplayTest extends TestCase
         $this->assertTheBank($expected['bank']);
         $this->assertTheEntries($expected);
         $this->assertTheBalances($expected);
+        $this->assertTheReadings($expected);
 
         foreach (['anvil:ledger:check', 'anvil:documents:check'] as $check) {
             [$exit, $output] = $this->artisanRun($check);
@@ -506,7 +512,7 @@ class BillsFixtureReplayTest extends TestCase
         }
     }
 
-    /** Payables by vendor and the trial balance at each month end, and payables on every day. @param array<string, mixed> $expected */
+    /** Payables by vendor and the trial balance at each month end. @param array<string, mixed> $expected */
     private function assertTheBalances(array $expected): void
     {
         $codes = LedgerAccount::query()->pluck('code', 'id')->all();
@@ -526,13 +532,6 @@ class BillsFixtureReplayTest extends TestCase
             $payables = app(ByContact::class)->on($date)->payables;
             $this->assertEquals($expected['payables'][$date]['by_contact'], collect($payables['rows'])->mapWithKeys(static fn (array $row): array => [$row['contact'] => $row['amount']->minor()])->all(), $date);
             $this->assertSame($expected['payables'][$date]['total'], $payables['total']->minor(), $date);
-        }
-
-        $column = array_search('payables', $expected['balances_by_day']['columns'], true);
-        $account = $this->accountId('2100');
-
-        foreach ($expected['balances_by_day']['days'] as $day => $balances) {
-            $this->assertSame($balances[$column], -(int) DB::table('ledger_lines')->where('account_id', $account)->where('entry_date', '<=', $day)->sum('amount_minor'), "payables on {$day}");
         }
     }
 }

@@ -15,6 +15,7 @@ use App\Models\VendorBill;
 use App\Models\VendorCredit;
 use App\Models\VendorCreditDraw;
 use App\Models\VendorCreditRefund;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -31,6 +32,9 @@ use InvalidArgumentException;
  *  - what is left of a source, a payment or a credit: its amount less what it
  *    has applied and less what the vendor's refunds not void by then drew from
  *    it, from its own date until its void's date.
+ *
+ * owedOnEach() and leftOfEach() give the first two for many at once, by the same
+ * rules, in a fixed number of queries, for the readings (Payables, VendorPage).
  *
  * "More than is owed" and "more than is left" are measured on the date of the
  * change and on every later date on which anything is already recorded, so
@@ -75,6 +79,79 @@ final class BillSettlements
         }
 
         return $bill->total_minor - self::sumTo($this->applicationsTo($bill->id), $date);
+    }
+
+    /**
+     * What is owed on many bills on a date, by id, as owedOn() gives it for one.
+     *
+     * @param  iterable<VendorBill>  $bills
+     * @return array<int, int>
+     */
+    public function owedOnEach(iterable $bills, string $date): array
+    {
+        Dates::require($date);
+        [$totals, $owed] = [[], []];
+
+        foreach ($bills as $bill) {
+            $totals[$bill->id] = Dates::plain((string) $bill->bill_date) > $date ? 0 : $bill->total_minor;
+        }
+
+        foreach (array_chunk(array_keys($totals), 500) as $ids) {
+            $applied = BillApplication::query()->toBase()->whereIn('vendor_bill_id', $ids)->where('applied_date', '<=', $date)
+                ->groupBy('vendor_bill_id')->select('vendor_bill_id', DB::raw('SUM(amount_minor) AS total'))->pluck('total', 'vendor_bill_id')->all();
+            $voids = self::voidDates(VendorBill::DOCUMENT_TYPE, $ids, $date);
+
+            foreach ($ids as $id) {
+                $owed[$id] = isset($voids[$id]) || $totals[$id] === 0 ? 0 : $totals[$id] - Money::ofMinor((string) ($applied[$id] ?? 0))->minor();
+            }
+        }
+
+        return $owed;
+    }
+
+    /**
+     * What is left of every payment and credit on a date, of every vendor or one, as leftOn() gives it for one; those with nothing left are left out.
+     *
+     * @return list<array{type: string, id: int, contact_id: int, left: int}> the credits by id, then the payments
+     */
+    public function leftOfEach(string $date, ?int $contactId = null): array
+    {
+        Dates::require($date);
+        $taken = [];
+        $applied = DB::table('bill_applications')->where('applied_date', '<=', $date)
+            ->groupBy('from_type', 'from_id')->select('from_type', 'from_id', DB::raw('SUM(amount_minor) AS total'))->get();
+        // A void refund gives back what it drew, from its void's date.
+        $drawn = DB::table('vendor_credit_draws')
+            ->join('vendor_credit_refunds', 'vendor_credit_refunds.id', '=', 'vendor_credit_draws.refund_id')
+            ->where('vendor_credit_refunds.refund_date', '<=', $date)
+            ->whereNotIn('vendor_credit_refunds.id', DB::table('voids')->select('document_id')->where('document_type', VendorCreditRefund::DOCUMENT_TYPE)->where('void_date', '<=', $date))
+            ->groupBy('vendor_credit_draws.from_type', 'vendor_credit_draws.from_id')
+            ->select('vendor_credit_draws.from_type', 'vendor_credit_draws.from_id', DB::raw('SUM(vendor_credit_draws.amount_minor) AS total'))->get();
+
+        foreach ([...$applied, ...$drawn] as $row) {
+            $taken[$row->from_type][(int) $row->from_id] = ($taken[$row->from_type][(int) $row->from_id] ?? 0) + Money::ofMinor((string) $row->total)->minor();
+        }
+
+        $left = [];
+
+        foreach ([BillApplication::FROM_CREDIT => 'credit_date', BillApplication::FROM_PAYMENT => 'payment_date'] as $type => $column) {
+            $sources = self::SOURCES[$type]::query()->where($column, '<=', $date)
+                ->whereNotIn('id', DB::table('voids')->select('document_id')->where('document_type', self::SOURCES[$type]::DOCUMENT_TYPE)->where('void_date', '<=', $date));
+
+            if ($contactId !== null) {
+                $sources->where('contact_id', $contactId);
+            }
+
+            foreach ($sources->orderBy('id')->get() as $source) {
+                $rest = self::amountOf($source) - ($taken[$type][$source->id] ?? 0);
+
+                if ($rest !== 0) {
+                    $left[] = ['type' => $type, 'id' => $source->id, 'contact_id' => $source->contact_id, 'left' => $rest];
+                }
+            }
+        }
+
+        return $left;
     }
 
     /** The least owed on a bill on a date, or its own when that is later, and on any later date. */
@@ -328,6 +405,27 @@ final class BillSettlements
         $void = DocumentVoid::query()->where('document_type', $documentType)->where('document_id', $documentId)->value('void_date');
 
         return $void === null ? null : Dates::plain((string) $void);
+    }
+
+    /**
+     * The days documents were voided, by id: those voided on or before a date, or whenever.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, string>
+     */
+    public static function voidDates(string $documentType, array $ids, ?string $through = null): array
+    {
+        $dates = [];
+
+        foreach (array_chunk($ids, 500) as $some) {
+            $voids = DocumentVoid::query()->where('document_type', $documentType)->whereIn('document_id', $some);
+
+            foreach (($through === null ? $voids : $voids->where('void_date', '<=', $through))->get(['document_id', 'void_date']) as $void) {
+                $dates[$void->document_id] = Dates::plain((string) $void->void_date);
+            }
+        }
+
+        return $dates;
     }
 
     /** A payment's or a credit's own date. */

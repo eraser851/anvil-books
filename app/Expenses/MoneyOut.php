@@ -11,8 +11,9 @@ use App\Models\LedgerAccount;
  *
  *  - money out this month and last month: the calendar month of the day and
  *    the one before, each whole, and each the expenses list's total for the
- *    same dates (refunds lower it, void documents count nothing; transfers and
- *    journal entries are not money out);
+ *    same dates (refunds lower it, void documents count nothing; payments of
+ *    bills are in it, and a vendor's credit refunded lowers it; bills,
+ *    transfers and journal entries are not money out);
  *  - what each card is owed on the day (CardAccounts).
  *
  * Nothing counts missing receipts here: the list's filter finds them.

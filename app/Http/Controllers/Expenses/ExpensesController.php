@@ -6,6 +6,7 @@ use Anvil\Core\Clock;
 use App\Expenses\DocumentReading;
 use App\Expenses\ExpenseFilter;
 use App\Expenses\ExpenseList;
+use App\Expenses\ExpenseRows;
 use App\Expenses\Expenses;
 use App\Expenses\ExpenseVoids;
 use App\Expenses\Receipts;
@@ -58,7 +59,7 @@ class ExpensesController extends MoneyOutController
     /** The list: this month's documents unless other dates are asked for. ?format=csv is every line of them as a CSV (ExpenseList::csv()). Dates that can't be read are said at their fields (422). */
     public function index(Request $request, ExpenseList $list, LaterVoids $laterVoids): Response
     {
-        if (Expense::query()->doesntExist()) {
+        if (! ExpenseRows::exist()) {
             return response()->view('expenses.empty', ['payables' => LedgerAccount::query()->where('role', 'payables')->first()]);
         }
 

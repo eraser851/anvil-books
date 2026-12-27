@@ -15,7 +15,7 @@
       sales          App\Invoicing\SalesHome::on(today) once invoicing is in use, or null
       issued         whether any invoice has been issued (carried-in ones aside)
       bankPanel      for bank.partials.home
-      moneyOut       App\Expenses\MoneyOut::on(today) once an expense is recorded, or null
+      moneyOut       App\Expenses\MoneyOut::on(today) once an expense or a payment of bills is recorded, or null
       cards          every card account and what it is owed (MoneyOut's)
 --}}
 

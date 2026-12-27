@@ -6,7 +6,9 @@ use App\Bills\Bills;
 use App\Bills\BillVoids;
 use App\Bills\CarriedIn;
 use App\Bills\CarriedInCheck;
+use App\Bills\Payables;
 use App\Bills\PayablesSettings;
+use App\Bills\WhatYouOweReport;
 use App\Contacts\Contacts;
 use App\History\Action;
 use App\Ledger\Lock;
@@ -189,15 +191,34 @@ class CarriedInBillsTest extends TestCase
         $this->assertTrue($check->matches());
     }
 
-    public function test_an_old_entry_reversed_after_the_start_date_still_counts_on_the_day_before_it(): void
+    public function test_an_old_entry_reversed_after_the_start_date_counts_no_longer_and_a_credit_puts_its_carried_in_bill_right(): void
     {
         $check = app(CarriedInCheck::class);
         $cedar = $this->vendor('Cedar Lane Properties')->id;
+
+        foreach (array_column($check->byVendor(), 'difference', 'contact_id') as $contact => $difference) {
+            $difference === 0 ?: $this->carryInABill(['contact_id' => $contact, 'number' => null, 'total_minor' => $difference], "all {$contact}");
+        }
+
+        $this->assertTrue($check->matches());
         $before = $check->byVendor()[$cedar]['payables'];
         $entry = DB::table('ledger_lines')->join('ledger_entries', 'ledger_entries.id', '=', 'ledger_lines.entry_id')->where('account_id', $this->accountId('2100'))->where('contact_id', $cedar)
             ->where('kind', 'journal')->whereNotIn('ledger_entries.id', DB::table('ledger_entries')->whereNotNull('reverses_entry_id')->select('reverses_entry_id'))->orderByDesc('ledger_entries.id')->value('ledger_entries.id');
         app(Reversal::class)->reverse((int) $entry, '2027-05-10');
-        $this->assertSame($before, $check->byVendor()[$cedar]['payables']);
+        $gone = $before - $check->byVendor()[$cedar]['payables'];
+        $this->assertGreaterThan(0, $gone);
+        $this->assertSame(-$gone, $check->byVendor()[$cedar]['difference'], 'the bill is carried in, and what it was for is owed no longer');
+
+        // The check, its note and what you owe say the same: what is carried in is more than payables hold.
+        $this->assertStringContainsString('NOTE (carried_in_differs): Cedar Lane Properties', $this->assertTheBooksCheck());
+        $owed = app(Payables::class)->owedOn('2027-05-10');
+        $this->assertSame([$gone, WhatYouOweReport::CARRIED_IN, [$cedar]], [$owed->differenceMinor, $owed->from, array_column($owed->apart(), 'contact_id')]);
+        $this->assertTrue(app(Payables::class)->owedOn('2027-05-09')->matchesTheLedger(), 'the day before the reversal nothing differs');
+
+        $this->carryInACredit(['contact_id' => $cedar, 'number' => null, 'total_minor' => $gone]);
+        $this->assertTrue($check->matches());
+        $this->assertStringNotContainsString('carried_in_differs', $this->assertTheBooksCheck());
+        $this->assertTrue(app(Payables::class)->owedOn('2027-05-10')->matchesTheLedger());
     }
 
     public function test_with_no_start_date_there_is_nothing_to_check(): void

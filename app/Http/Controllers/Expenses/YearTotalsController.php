@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Expenses;
 
 use Anvil\Core\Clock;
+use App\Bills\BillMoney;
 use App\Expenses\PaidToVendors;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Books\JournalController;
@@ -53,7 +54,7 @@ class YearTotalsController extends Controller
     /** @return list<int> the years the books have anything in, this year and last, and the year shown, newest first */
     private static function years(int $thisYear, ?int $shown): array
     {
-        $dates = array_filter([LedgerEntry::query()->min('entry_date'), Expense::query()->max('expense_date')]);
+        $dates = array_filter([LedgerEntry::query()->min('entry_date'), Expense::query()->max('expense_date'), BillMoney::lastDate()]);
         $years = array_map(static fn (string $date): int => (int) substr($date, 0, 4), $dates);
         // max() and min() of the list, never of this year alone: books with nothing posted have no other year.
         $offered = range(max([$thisYear, ...$years]), min([$thisYear - 1, ...$years]));

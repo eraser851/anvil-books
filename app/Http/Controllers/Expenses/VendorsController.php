@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Expenses;
 
 use Anvil\Core\Clock;
+use App\Bills\VendorPage;
 use App\Expenses\VendorReading;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Books\JournalController;
@@ -41,7 +42,7 @@ class VendorsController extends Controller
     /** One vendor, for this calendar year unless other dates are asked for. A contact that is no vendor and that no document names has no such page. */
     public function show(Request $request, Contact $contact, VendorReading $reading): Response
     {
-        abort_unless($contact->is_vendor || Expense::query()->where('contact_id', $contact->id)->exists(), 404);
+        abort_unless($contact->is_vendor || Expense::query()->where('contact_id', $contact->id)->exists() || VendorPage::names($contact->id), 404);
 
         $today = Clock::date();
         $year = substr($today, 0, 4);

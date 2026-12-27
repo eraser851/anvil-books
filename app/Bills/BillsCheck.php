@@ -5,14 +5,11 @@ namespace App\Bills;
 use Anvil\Core\Money;
 use App\Ledger\Dates;
 use App\Ledger\LedgerFault;
-use App\Ledger\Reversal;
 use App\Models\BillApplication;
 use App\Models\BillPayment;
-use App\Models\LedgerAccount;
 use App\Models\VendorBill;
 use App\Models\VendorCredit;
 use App\Models\VendorCreditRefund;
-use App\Opening\OpeningEntry;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  *  - every document that is not carried in has its own entry, of its date,
  *    that moves payables by its amount for its vendor and for no one else, and
  *    a carried-in one has none (entry_differs);
+ *  - a void one's entry is turned around by the reversal its void names, dated
+ *    the void's date, and an entry turned around is a void one's
+ *    (void_differs), so what is owed and payables change on the same day;
  *  - an application is of a payment or a credit of its bill's vendor, above
  *    zero, and dated on or after both; a release turns around exactly the
  *    application it names, on or after its day (application_differs);
@@ -41,9 +41,9 @@ use Illuminate\Support\Facades\DB;
  *    what the documents say (payables_differ).
  *
  * notes() names each vendor whose carried-in bills less carried-in credits are
- * not what payables held for it before the start date. That is not a fault: an
- * item may not be entered yet, and a journal entry of that time may be
- * reversed later.
+ * not what payables hold for it from before the start date, as CarriedInCheck
+ * reads it (PayablesLedger gives both): an entry of that time reversed later
+ * counts no longer. That is not a fault: an item may not be entered yet.
  *
  * With no start date and no document there is nothing to check (covers() is
  * false), so books that keep bills with journal entries pass as they did. It
@@ -54,6 +54,8 @@ final class BillsCheck
     public const TOTALS_DIFFER = 'totals_differ';
 
     public const ENTRY_DIFFERS = 'entry_differs';
+
+    public const VOID_DIFFERS = 'void_differs';
 
     public const APPLICATION_DIFFERS = 'application_differs';
 
@@ -91,7 +93,10 @@ final class BillsCheck
     /** @var array<int, string> contact id => name */
     private array $names = [];
 
-    public function __construct(private readonly PayablesSettings $settings) {}
+    public function __construct(
+        private readonly PayablesSettings $settings,
+        private readonly PayablesLedger $payables,
+    ) {}
 
     /** @return list<LedgerFault> every fault found; none when bills are whole, or there are none */
     public function run(): array
@@ -106,12 +111,12 @@ final class BillsCheck
         }
 
         $this->names = DB::table('contacts')->pluck('name', 'id')->all();
-        $payables = LedgerAccount::query()->where('role', 'payables')->value('id');
-        [$ownMoves, $before, $since] = $this->payables($payables === null ? 0 : (int) $payables, $start);
+        ['moves' => $ownMoves, 'before' => $before, 'since' => $since] = $this->payables->read($start);
 
         return [
             ...$this->totals(),
             ...$this->entries($ownMoves),
+            ...$this->voids(),
             ...$this->applications(),
             ...$this->draws(),
             ...$this->credits(),
@@ -162,41 +167,6 @@ final class BillsCheck
                 ];
             }
         }
-    }
-
-    /**
-     * Every entry's lines on payables: what each moved for each vendor, and the sums before the documents took over and
-     * since. An entry is of before when it is the opening entry, or is no document's and dated before the start date;
-     * a reversal goes with the entry it turns around, whatever its own date.
-     *
-     * @return array{0: array<int, array<int, int>>, 1: array<int, int>, 2: array<int, int>} entry => contact => moved; contact => before; contact => since
-     */
-    private function payables(int $account, ?string $start): array
-    {
-        [$moves, $isBefore, $before, $since] = [[], [], [], []];
-        $entries = DB::table('ledger_entries')
-            ->whereIn('id', DB::table('ledger_lines')->select('entry_id')->where('account_id', $account))
-            ->orderBy('id')->get(['id', 'kind', 'entry_date', 'source_type', 'reverses_entry_id']);
-
-        // A reversal is posted after its original, so the original's answer is there already.
-        foreach ($entries as $entry) {
-            $isBefore[(int) $entry->id] = $entry->source_type === Reversal::SOURCE_TYPE && $entry->reverses_entry_id !== null
-                ? $isBefore[(int) $entry->reverses_entry_id] ?? false
-                : $entry->kind === OpeningEntry::KIND || (! isset(self::DOCUMENTS[$entry->source_type]) && ($start === null || Dates::plain((string) $entry->entry_date) < $start));
-        }
-
-        foreach (DB::table('ledger_lines')->where('account_id', $account)->orderBy('id')->get(['entry_id', 'contact_id', 'amount_minor']) as $line) {
-            [$entry, $contact, $amount] = [(int) $line->entry_id, (int) $line->contact_id, (int) $line->amount_minor];
-            $moves[$entry][$contact] = ($moves[$entry][$contact] ?? 0) + $amount;
-
-            if ($isBefore[$entry]) {
-                $before[$contact] = ($before[$contact] ?? 0) + $amount;
-            } else {
-                $since[$contact] = ($since[$contact] ?? 0) + $amount;
-            }
-        }
-
-        return [$moves, $before, $since];
     }
 
     /** @return list<LedgerFault> */
@@ -258,6 +228,38 @@ final class BillsCheck
 
                 if (($moves[$document['entry']] ?? []) !== [$document['contact'] => $should]) {
                     $faults[] = new LedgerFault(self::ENTRY_DIFFERS, sprintf('%s: its entry %s does not move payables by its %s for %s alone.', $document['label'], $entry->number, self::money($document['amount']), $this->name($document['contact'])));
+                }
+            }
+        }
+
+        return $faults;
+    }
+
+    /** @return list<LedgerFault> each void beside the reversal of its document's entry, and each reversal beside its void */
+    private function voids(): array
+    {
+        $faults = [];
+        $reversals = DB::table('ledger_entries')->whereIn('reverses_entry_id', DB::table('ledger_entries')->select('id')->whereIn('source_type', array_keys(self::DOCUMENTS)))
+            ->get(['id', 'number', 'entry_date', 'reverses_entry_id'])->keyBy('reverses_entry_id');
+        $named = DB::table('voids')->whereIn('document_type', array_keys(self::DOCUMENTS))->get(['document_type', 'document_id', 'reversal_entry_id'])
+            ->keyBy(static fn (object $void): string => "{$void->document_type} {$void->document_id}");
+
+        foreach ($this->documents as $type => $documents) {
+            foreach ($documents as $id => $document) {
+                $reversal = $document['entry'] === null ? null : $reversals->get($document['entry']);
+
+                if ($document['void'] === null) {
+                    if ($reversal !== null) {
+                        $faults[] = new LedgerFault(self::VOID_DIFFERS, "{$document['label']}: its entry is turned around by {$reversal->number}, but it is not void.");
+                    }
+
+                    continue;
+                }
+
+                if ($reversal === null || (int) $named->get("{$type} {$id}")->reversal_entry_id !== (int) $reversal->id) {
+                    $faults[] = new LedgerFault(self::VOID_DIFFERS, "{$document['label']}: it is void, but the entry its void names does not turn its own around.");
+                } elseif (Dates::plain((string) $reversal->entry_date) !== $document['void']) {
+                    $faults[] = new LedgerFault(self::VOID_DIFFERS, sprintf('%s: it is void from %s, but its reversal %s is dated %s.', $document['label'], Dates::words($document['void']), $reversal->number, Dates::words(Dates::plain((string) $reversal->entry_date))));
                 }
             }
         }
@@ -470,7 +472,7 @@ final class BillsCheck
                 [$ledger, $entered] = [-($before[$contact] ?? 0), -($carriedIn[$contact] ?? 0)];
 
                 if ($ledger !== $entered) {
-                    $this->notes[] = sprintf('%s: before the payables start date, %s, payables held %s, but what was carried in comes to %s.', $this->name($contact), Dates::words($start), self::money($ledger), self::money($entered));
+                    $this->notes[] = sprintf('%s: from before the payables start date, %s, payables hold %s, but what was carried in comes to %s.', $this->name($contact), Dates::words($start), self::money($ledger), self::money($entered));
                 }
             }
         }

@@ -12,6 +12,10 @@ use App\Models\LedgerAccount;
  * document counts nothing, also when it is voided in a later year. By card is
  * paid from, or refunded to, a card account; by bank, a bank account.
  *
+ * With bills (the bills plan's section G) its payments of bills count too, each
+ * whole on the day it was paid, less what it paid back of its credits. A bill
+ * itself is never counted, nor is putting a credit on one.
+ *
  * Every vendor with a document that counts is a row, also one that comes to
  * zero; the documents with no vendor are the last row (contact_id and vendor
  * null: NO_VENDOR). A contact no longer marked a vendor keeps its row.

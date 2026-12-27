@@ -3,6 +3,7 @@
 namespace App\Expenses;
 
 use Anvil\Core\Money;
+use App\Bills\BillMoney;
 use App\Models\Expense;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -15,14 +16,26 @@ use Illuminate\Support\Facades\DB;
  *    a minus (money a vendor paid back);
  *  - a void document counts nothing, whatever the date of its void: these are
  *    totals of documents, not of the ledger, which keeps the document in its
- *    own month and the void in the void's.
+ *    own month and the void in the void's;
+ *  - payments of bills, and refunds of vendors' credits as a minus, count
+ *    beside them in totals() and total() (App\Bills\BillMoney). They have no
+ *    lines, so lineTotals() is of the expenses table alone.
+ *
+ * matching() and listed() are of the expenses table alone too: BillMoney has
+ * its own.
  *
  * Sums are grouped by kind and turned around here, so they are plain sums on
  * every engine, and are read through Money.
  */
 final class ExpenseRows
 {
-    /** The documents a filter takes, void ones included, each with its void ("voids", empty for one that stands). */
+    /** Whether anything here is recorded: an expense, a refund, a tax payment, a payment of bills or a refund of a vendor's credit. */
+    public static function exist(): bool
+    {
+        return Expense::query()->exists() || BillMoney::exists();
+    }
+
+    /** The expenses, refunds and tax payments a filter takes, void ones included, each with its void ("voids", empty for one that stands). */
     public static function matching(ExpenseFilter $filter): Builder
     {
         return DB::table('expenses')
@@ -40,7 +53,7 @@ final class ExpenseRows
             ->when($filter->noReceipt, static fn (Builder $query) => $query->whereNotExists(self::standingReceipts()->whereColumn('receipts.document_id', 'expenses.id')));
     }
 
-    /** The documents a filter lists: those it takes, void ones only when it shows them. */
+    /** The expenses, refunds and tax payments a filter lists: those it takes, void ones only when it shows them. */
     public static function listed(ExpenseFilter $filter): Builder
     {
         return self::matching($filter)->when(! $filter->showVoids, static fn (Builder $query) => $query->whereNull('voids.id'));
@@ -75,6 +88,11 @@ final class ExpenseRows
             $key = ($contactId ?? 'none')." {$sum->account_id}";
             $totals[$key] ??= ['contact_id' => $contactId, 'account_id' => (int) $sum->account_id, 'amount' => Money::zero()];
             $totals[$key]['amount'] = $totals[$key]['amount']->plus(self::counted((string) $sum->kind, $sum->total));
+        }
+
+        foreach (BillMoney::totals($filter) as ['contact_id' => $contactId, 'account_id' => $accountId, 'amount' => $amount]) {
+            $totals["{$contactId} {$accountId}"] ??= ['contact_id' => $contactId, 'account_id' => $accountId, 'amount' => Money::zero()];
+            $totals["{$contactId} {$accountId}"]['amount'] = $totals["{$contactId} {$accountId}"]['amount']->plus($amount);
         }
 
         return array_values($totals);

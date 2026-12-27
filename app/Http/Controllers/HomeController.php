@@ -7,6 +7,7 @@ use Anvil\Core\Money;
 use Anvil\Platform\Backup\KeyCopy;
 use App\Banking\AccountsAtTheBank;
 use App\Banking\UndepositedFunds;
+use App\Expenses\ExpenseRows;
 use App\Expenses\MoneyOut;
 use App\Http\Books\ToDo;
 use App\Invoicing\InvoicingSettings;
@@ -16,7 +17,6 @@ use App\Ledger\FiscalYear;
 use App\Ledger\LedgerCheckRecord;
 use App\Ledger\Lock;
 use App\Ledger\Reports\ByContact;
-use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
@@ -163,7 +163,7 @@ class HomeController extends Controller
     {
         $out = app(MoneyOut::class)->on($today);
 
-        return ['moneyOut' => Expense::query()->exists() ? $out : null, 'cards' => $out['cards'], 'showCheck' => count($out['cards']) !== 1];
+        return ['moneyOut' => ExpenseRows::exist() ? $out : null, 'cards' => $out['cards'], 'showCheck' => count($out['cards']) !== 1];
     }
 
     /**

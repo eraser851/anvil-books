@@ -53,7 +53,7 @@ class BillsCheckTest extends TestCase
         $this->assertSame(0, $exit, $output);
         $this->assertStringContainsString('PASS: 0 bills, bill payments, vendor credits and refunds checked; every total matches its lines, nothing is applied twice over, and payables by vendor match them.', $output);
         // The fixture's own bills of December 2026, kept by journal entry, are still owed.
-        $this->assertStringContainsString('NOTE (carried_in_differs): Cedar Lane Properties: before the payables start date, May 1, 2027, payables held $', $output);
+        $this->assertStringContainsString('NOTE (carried_in_differs): Cedar Lane Properties: from before the payables start date, May 1, 2027, payables hold $', $output);
         $this->assertStringContainsString(', but what was carried in comes to $0.00. It is not a fault.', $output);
     }
 
@@ -107,7 +107,9 @@ class BillsCheckTest extends TestCase
             'a credit used twice' => [$apply(['from_type' => 'credit', 'from_id' => 2]), ['applied_over_source'], 'Vendor credit 2: on May 18, 2027, $31.00 of it is used, but it is of $30.00.'],
             'credits above their bill' => [$set('vendor_credits', 2, ['vendor_bill_id' => 1, 'total_minor' => 5001]), ['credits_over_bill'], 'Bill 1: it is of $50.00, but the credits for it come to $50.01.'],
             'a credit for another vendor\'s bill' => [$set('vendor_credits', 4, ['vendor_bill_id' => 4]), ['credits_over_bill'], 'Vendor credit 4: it is for Bill 4, a bill of'],
-            'a void lost' => [static fn (): int => DB::table('voids')->where('document_type', 'vendor_credit')->delete(), ['payables_differ'], 'from the payables start date, May 1, 2027, payables moved by '],
+            'a void lost' => [static fn (): int => DB::table('voids')->where('document_type', 'vendor_credit')->delete(), ['void_differs', 'payables_differ'], 'Vendor credit 3: its entry is turned around by J-97'],
+            'a void\'s date changed' => [static fn (): int => DB::table('voids')->where('document_type', 'vendor_credit')->update(['void_date' => '2027-05-19']), ['void_differs'], 'Vendor credit 3: it is void from May 19, 2027, but its reversal J-97'],
+            'a void that names another entry' => [static fn (): int => DB::table('voids')->where('document_type', 'vendor_credit')->update(['reversal_entry_id' => DB::table('ledger_entries')->min('id')]), ['void_differs'], 'Vendor credit 3: it is void, but the entry its void names does not turn its own around.'],
             'a ledger line changed' => [static fn (): int => DB::table('ledger_lines')->where('entry_id', $entryOf('vendor_bills', 2))->where('line_no', 1)->update(['amount_minor' => -31241]), ['entry_differs', 'payables_differ'], 'Bill 2: its entry J-9701 does not move payables by its $312.40 for '],
             'a posting to payables past the check' => [static function (): void {
                 $entry = DB::table('ledger_entries')->insertGetId([

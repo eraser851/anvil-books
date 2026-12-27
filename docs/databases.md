@@ -16,7 +16,7 @@ This page describes what exists today in the repository, and what has and has no
 | Invoicing tables | The tables of invoicing (items, sales tax rates, invoices, drafts, credit notes, payments, refunds, write-offs, applications, voids, applied credit, refund draws, and the invoicing settings), with tests of their keys, of quantities read exactly, and of a backup and an export carrying them and the stored PDFs | Yes | Yes, in CI only: first passed December 21, 2026 |
 | Expenses tables | The tables of expenses (expenses and their lines, transfers, receipts and their removals) and a vendor's default account, with tests of their columns and keys, of the migrations going onto books that hold rows, and of a backup and an export carrying them and the stored receipts | Yes | Yes, in CI only: first passed on both engines on December 22, 2026 |
 | Bank tables | The tables for bank starts, imported bank lines, matches, finished statements, deposits and bank rules, with tests of their columns and keys, of the migrations going onto books that hold rows, and of a backup and an export carrying them. The bank start, the import of bank lines, matching, recording from a bank line, statements, deposits and bank rules write to them, as services, each with its pages | Yes | The services: in CI only, on December 24, 2026, with one test failing, corrected since. The pages: not run there yet |
-| Bills' tables | The tables for vendor bills, vendor credits, bill payments, what is applied and refunds of credits, the payables start date and a vendor's terms, with tests of their columns and keys, of the migrations going onto books that hold rows, and of a backup and an export carrying them. The services that record, carry in, pay (one at a time, in a run, and from a bank line), credit and void bills, with tests of their refusals, their locks and the bills fixture replayed; no page uses them | Yes | No |
+| Bills' tables | The tables for vendor bills, vendor credits, bill payments, what is applied and refunds of credits, the payables start date and a vendor's terms, with tests of their columns and keys, of the migrations going onto books that hold rows, and of a backup and an export carrying them. The services that record, carry in, pay (one at a time, in a run, and from a bank line), credit and void bills, with tests of their refusals, their locks and the bills fixture replayed. What reads them back: what is owed and its ages, the bills, a vendor, what was paid, and the CSV files, compared with the fixture; no page of bills uses them | Yes | No |
 | Guard packs | Folders for optional MySQL-only and MariaDB-only SQL, and a command to apply them. Each holds the triggers and CHECK constraints of the ledger, invoicing, expenses, the bank tables and bills' tables. | The command does nothing, as designed | The ledger's and invoicing's five files: yes, in CI only; their tests first passed on both engines on December 21, 2026, and skip until a server is configured. Expenses' two files (`0006`, `0007`): yes, in CI only; their tests first passed on both engines on December 22, 2026. The bank tables' two files (`0008`, `0009`): yes, in CI only; their tests passed on both engines on December 24, 2026, in a run that failed on another test. Bills' two files (`0010`, `0011`): no. Not applied on a real host yet |
 | Three-engine test switch | `ANVIL_TEST_DB` chooses SQLite, MySQL or MariaDB for the test suite | Yes | No: those legs skip until a server is configured |
 | Local CI script | `scripts/ci-local.ps1` and `scripts/ci-local.sh` run every check in order | Yes | The MySQL and MariaDB legs skip until a server is configured |
@@ -423,7 +423,7 @@ The run of December 24, 2026 had the bank's services and not its pages. The run 
 
 ## Bills' tables
 
-These tables are for bills from vendors: what is owed, what was paid against it, and what a vendor credited or gave back. **Bills cannot be used yet (December 2026, unreleased): there is no page.** What exists is the tables, the payables start date, a vendor's terms, the checks, and the services that record a bill, carry in what was owed from before, record a payment, a vendor's credit and its refund, use a credit, and void each of them. Nothing pays several vendors in one run, records a payment from a bank line, or lists what is owed. All of it has been tested on SQLite only.
+These tables are for bills from vendors: what is owed, what was paid against it, and what a vendor credited or gave back. **Bills cannot be used yet (December 2026, unreleased): there is no page.** What exists is the tables, the payables start date, a vendor's terms, the checks, the services that record a bill, carry in what was owed from before, pay one bill, several, or several vendors in one run, record a payment from a bank line, record a vendor's credit and its refund, use a credit, and void each of them, and the classes that read it all back for the pages to come. All of it has been tested on SQLite only.
 
 | Table | Holds | Rules |
 |---|---|---|
@@ -453,7 +453,7 @@ Its refusals, all named at once:
 - The number of another bill of that vendor that is not void (`duplicate_bill_number`), carried-in ones included and capitals ignored, unless the form says it is another bill.
 - A copy that names a bill that is not void (`copy_link_not_allowed`).
 
-**What is carried in** (`App\Bills\CarriedIn`): `bill()` and `credit()` record what a vendor was still owed, or still owed back, when payables started. Each is a row and a history line with no entry and no lines, since the books hold the amount already, and is dated before the start date (`carried_in_not_before_start`). It may be dated in closed books and may name a retired vendor. `App\Bills\CarriedInCheck` sets it beside what payables held on the day before the start date, vendor by vendor; a difference is for the person to look at, not a fault.
+**What is carried in** (`App\Bills\CarriedIn`): `bill()` and `credit()` record what a vendor was still owed, or still owed back, when payables started. Each is a row and a history line with no entry and no lines, since the books hold the amount already, and is dated before the start date (`carried_in_not_before_start`). It may be dated in closed books and may name a retired vendor. `App\Bills\CarriedInCheck` sets it beside what payables hold from before the start date, vendor by vendor; a difference is for the person to look at, not a fault. A reversal goes with the entry it turns around, whatever its date: when an old entry is reversed after the start date, what was carried in for it is owed no longer, the check shows it, and a carried-in credit of the same amount puts it right. The documents check's note reads the same figures (`App\Bills\PayablesLedger`).
 
 **Voiding a bill** (`App\Bills\BillVoids::voidBill()`): a date (today unless given) and a reason. The bill's entry is reversed by the ledger's reversal, one row of `voids` is written, and the bill's own row stays as it was. A bill in closed books is voided by a reversal in open books. It is refused:
 
@@ -465,6 +465,21 @@ Its refusals, all named at once:
 It is voided once. `voidAndCopy()` also gives the bill form filled from the void bill; recording that form makes a new bill that names it (`copied_from_vendor_bill_id`). The copy may keep the void bill's files.
 
 **What is owed and what is left** (`App\Bills\BillSettlements`) is always read from the rows, for any date: a bill is owed its total less what is applied to it by then, and a payment or a credit has left what is neither applied nor refunded by then. A new row is measured on its own date and on every later date on which something is recorded, so an earlier date never takes what a later one already has.
+
+**What you owe** (`App\Bills\Payables::owedOn()`), on any date, as it stood that day: each vendor's open bills by age (not due, 1 to 30 days late, 31 to 60, 61 to 90, over 90; due today is not late), the credit it holds as a minus, and the total; the open bills in the order they were due, each with its days late; and the payables account's balance on the date with the difference, for each vendor and in all. When they differ it says what the difference is from:
+
+- `not_started`: there is no payables start date, so there are no bills, and payables are kept by journal entry;
+- `before_the_start`: the date is before the start date, when the ledger alone is the record;
+- `carried_in`: what was carried in is not what payables hold from before the start date;
+- `in_the_documents`: none of these, so the documents and the ledger have come apart, and the documents check names where.
+
+**The bills, and one bill.** `App\Bills\BillList` lists them newest first, by status, vendor and date. A bill has one status, the first that applies of void, paid, overdue, part paid and open; void ones are left out unless asked for. `App\Bills\BillReading` gives one bill with its lines, everything put on it or taken off by the day, the credits for it, its files, and what can be done with it: when something can't, the reasons are those its service would give.
+
+**A vendor** (`App\Bills\VendorPage`): its open bills, what it is owed and holds, every document that names it, in date order, and its totals by account. Those are of what was bought, paid or not: the lines of its expenses and refunds, and of its bills less its credits. A payment of a bill is in what was paid, not in them, so nothing counts twice.
+
+**Money out** counts a payment of bills whole, on the day it was paid, and a vendor's credit refunded as a minus (`App\Bills\BillMoney`); a void one counts nothing. A bill is not money out until it is paid. The expenses list and its CSV, Home's money out, the vendors' paid figures and Year totals all count it so. `App\Bills\PaymentsByVendor` gives the payments of bills alone, by vendor, less what was refunded. `App\Bills\BillsHome` gives the bills late and the bills due from today to seven days on.
+
+**CSV files** of what you owe, the bills with a row for each line, and the payments with what each settled are written by the same classes. No address gives them yet.
 
 **Paying bills** (`App\Bills\BillPayments::record()`): the vendor, the date, the bank or card account it was paid from, the amount, the method, a reference and a memo, and what it pays of which bills. It writes the payment, its entry (the account it was paid from down, payables up, both under the vendor), one application for each bill and one history line (`bill_payment.recorded`). What is more than the bills is kept as a credit with the vendor when the form says so (`leftover_not_kept_as_credit` when it does not), so a payment that names no bill is one in advance. `proposeFill()` gives the vendor's open bills, oldest due first, with the amount filled into them. Besides what a form can get wrong and the dates, as for a bill, it is refused for:
 
@@ -506,13 +521,14 @@ It is voided once. `voidAndCopy()` also gives the bill form filled from the void
 
 - `totals_differ`: a bill's or credit's total is not what its lines add up to, or a carried-in one has lines.
 - `entry_differs`: a document has no entry of its own, a carried-in one names an entry, or the entry has another date or does not move payables by the document's amount for its vendor.
+- `void_differs`: a void document's entry is not turned around by the reversal its void names, or that reversal has another date; or an entry is turned around and its document is not void.
 - `application_differs`: an application's payment or credit is not there or is another vendor's, its amount is not above zero, a release does not turn its row around, or a row is dated before what it names.
 - `applied_over_bill`, `applied_over_source`: on some date more is applied to a bill than it is, or more of a payment or credit is used than it has. A void one counts as $0.00 from its void's date.
 - `draws_differ`: a refund's draws do not add up to it, or draw from another vendor's credit or one dated after it.
 - `credits_over_bill`: the credits for a bill come to more than the bill, or one is for another vendor's bill.
 - `payables_differ`: from the start date, a vendor's payables moved by another amount than the documents say.
 
-What payables held before the start date may differ from what was carried in, while carrying in is not done: that is `NOTE (carried_in_differs)`, not a fault.
+What payables hold from before the start date may differ from what was carried in, while carrying in is not done: that is `NOTE (carried_in_differs)`, not a fault.
 
 **In the guard pack.** `0010_bills_insert_only.sql` refuses a change or delete of a row of the eight insert-only tables. `0011_bills_checks.sql` adds ten CHECK constraints: totals and amounts above zero, lines never zero, an entry on every bill and credit but a carried-in one, and an application below zero only when it is a release.
 
