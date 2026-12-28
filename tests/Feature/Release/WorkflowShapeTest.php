@@ -134,7 +134,7 @@ class WorkflowShapeTest extends TestCase
 
         $this->assertMatchesRegularExpression('/if: \$\{\{ !inputs\.whole_browser_matrix \}\}\n\s+env:\n\s+ANVIL_PHP: php\n\s+run: npm run test:browser -- --sample /', $browser);
         $this->assertStringContainsString('run: npm run test:behaviours', $browser);
-        $this->assertStringContainsString('timeout-minutes: 45', $browser);
+        $this->assertStringContainsString('timeout-minutes: 90', $browser);
         $this->assertStringNotContainsString('npm run test:browser -- --shard', $browser);
     }
 

@@ -473,7 +473,9 @@ jobs:
   # artifact for 14 days.
   #
   # The sample is 196 page states x 16 cells = 3,136 renders: 21.8 minutes on GitHub on
-  # December 23, 2026 (144 renders a minute).
+  # December 23, 2026 (144 renders a minute). With the pages of bills in it, the run by hand of
+  # December 28, 2026 was stopped at the old limit of 45 minutes, and Recurring adds a sixth
+  # install to replay: the limit is 90 minutes.
   #
   # In a run called by the release workflow, github.event_name is the release's own event
   # (workflow_dispatch), and inputs.whole_browser_matrix is true. On a pull request the inputs
@@ -482,7 +484,7 @@ jobs:
     name: Browser test (behaviours, and the accessibility sample)
     if: ${{ !cancelled() && github.event_name != 'push' && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
 
     steps:
       - name: Check out the repository
