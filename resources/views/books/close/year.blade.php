@@ -14,6 +14,7 @@
       opening            the opening entry, or null
       entries, first, last  the ledger's entries, for the check's line
       netIncome          the year's net income
+      retainedEarnings   retained earnings on nextStart: the net income of every year up to and including this one
       nextStart          the first day of the next year
       refused            what the last attempt refused
 --}}
@@ -82,7 +83,7 @@
         @elseif ($passes)
             <section class="panel" aria-labelledby="yc-do">
                 <div class="panel-heading"><div><h2 id="yc-do">Close the year</h2></div></div>
-                <dl class="figure-rows"><div><dt>Net income of {{ $year }}</dt><dd>{{ Figures::bracketed($netIncome) }}</dd></div><div><dt>Retained earnings from {{ Figures::words($nextStart) }}</dt><dd>{{ Figures::bracketed($netIncome) }}, worked out</dd></div></dl>
+                <dl class="figure-rows"><div><dt>Net income of {{ $year }}</dt><dd>{{ Figures::bracketed($netIncome) }}</dd></div><div><dt>Retained earnings from {{ Figures::words($nextStart) }}</dt><dd>{{ Figures::bracketed($retainedEarnings) }}, worked out</dd></div></dl>
                 <p class="card-foot">Reopening later is possible, with a reason; it changes nothing in the ledger.</p>
                 @can('close-books')
                     <form method="post" action="{{ route('close.year.store', $year) }}" class="cluster">@csrf<button type="submit" class="button primary">Close {{ $year }} through {{ Figures::words($end) }}</button></form>

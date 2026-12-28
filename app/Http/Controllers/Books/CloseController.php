@@ -14,6 +14,7 @@ use App\Ledger\LedgerCheckRecord;
 use App\Ledger\Lock;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
+use App\Ledger\Reports\Earnings;
 use App\Ledger\YearClose;
 use App\Models\JournalDraft;
 use App\Models\LedgerEntry;
@@ -102,6 +103,8 @@ class CloseController extends Controller
             'first' => LedgerEntry::query()->where('kind', '!=', 'opening')->orderBy('id')->value('number'),
             'last' => LedgerEntry::query()->where('kind', '!=', 'opening')->orderByDesc('id')->first(),
             'netIncome' => app(Balances::class)->netIncome($start, $end),
+            // As the balance sheet of the next year's first day has it: every year before that day.
+            'retainedEarnings' => app(Earnings::class)->on(Dates::addDays($end, 1))['total'],
             'nextStart' => Dates::addDays($end, 1),
             'refused' => session('refused', []),
         ]);
