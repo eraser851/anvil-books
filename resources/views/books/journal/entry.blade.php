@@ -9,6 +9,9 @@
       inClosedBooks  whether the entry is dated on or before it
       postedBy       the name of who posted it, or null
       copiedFrom     the entry its draft was copied from, or null
+      together       whether it and its reversal were posted at once, by "Reverse on"
+                     (mockups/books-0.12, entry-reversed and entry-reversal)
+      repeats        whether "Repeat this" is offered (App\Http\Recurring\Repeats)
       source         the document that posted it (App\Ledger\EntrySources): before, name, url,
                      kind, correctedBy, reversal; or null
 --}}
@@ -48,11 +51,11 @@
 
         @if ($entry->reversedBy !== null)
             @php($reversedOn = Dates::plain($entry->reversedBy->entry_date))
-            <div class="notice warning" role="status"><strong>Reversed by <a class="entry-no" href="{{ route('journal.entry', $entry->reversedBy) }}">{{ $entry->reversedBy->number }}</a> on <time datetime="{{ $reversedOn }}">{{ Figures::words($reversedOn) }}</time>.</strong> This entry stays exactly as posted, so the reports for its date still show it; <a class="entry-no" href="{{ route('journal.entry', $entry->reversedBy) }}">{{ $entry->reversedBy->number }}</a> turned every line around on its own date.</div>
+            <div class="notice warning" role="status"><strong>Reversed by <a class="entry-no" href="{{ route('journal.entry', $entry->reversedBy) }}">{{ $entry->reversedBy->number }}</a> on <time datetime="{{ $reversedOn }}">{{ Figures::words($reversedOn) }}</time>.</strong> This entry stays exactly as posted, so the reports for its date still show it; <a class="entry-no" href="{{ route('journal.entry', $entry->reversedBy) }}">{{ $entry->reversedBy->number }}</a> turned every line around on its own date.@if ($together) The two were posted together, by "Reverse on".@endif</div>
         @endif
 
         @if ($entry->reverses !== null)
-            <div class="notice info" role="status"><strong>A reversal.</strong> Every line of <a class="entry-no" href="{{ route('journal.entry', $entry->reverses) }}">{{ $entry->reverses->number }}</a> turned around, dated <time datetime="{{ $date }}">{{ Figures::words($date) }}</time>. It cancels <a class="entry-no" href="{{ route('journal.entry', $entry->reverses) }}">{{ $entry->reverses->number }}</a> without changing it.</div>
+            <div class="notice info" role="status"><strong>A reversal.</strong> Every line of <a class="entry-no" href="{{ route('journal.entry', $entry->reverses) }}">{{ $entry->reverses->number }}</a> turned around, dated <time datetime="{{ $date }}">{{ Figures::words($date) }}</time>. It cancels <a class="entry-no" href="{{ route('journal.entry', $entry->reverses) }}">{{ $entry->reverses->number }}</a> without changing it.@if ($together) The two were posted together, by "Reverse on".@endif</div>
         @endif
 
         <section class="panel" aria-labelledby="facts-{{ $entry->id }}">
@@ -86,7 +89,7 @@
             <section class="panel" aria-labelledby="rev-actions">
                 <div class="panel-heading"><div><h2 id="rev-actions">{{ $entry->reversedBy === null && $source === null && $entry->kind !== 'opening' ? 'Reverse this entry' : 'Correcting this entry' }}</h2></div></div>
                 @if ($entry->reversedBy !== null)
-                    <p class="disabled-note">{{ $entry->number }} has been reversed already. An entry is reversed once.</p>
+                    <p class="disabled-note">{{ $entry->number }} has been reversed already. An entry is reversed once.@if ($together) A correction is a new journal entry.@endif</p>
                 @elseif ($source !== null)
                     <p class="disabled-note">This entry was posted by {{ lcfirst(trim($source['before'].' '.$source['name'])) }}. It is corrected from the {{ $source['kind'] }}, {{ $source['correctedBy'] }}, not reversed here.</p>
                     @if ($source['url'] !== null)
@@ -102,6 +105,16 @@
                     @endcan
                 @endif
             </section>
+        @endif
+
+        @if ($repeats)
+            @can('post-entries')
+                <section class="panel" aria-labelledby="rep-actions">
+                    <div class="panel-heading"><div><h2 id="rep-actions">Repeat this entry</h2></div></div>
+                    <p>For an entry that comes again. It opens a new schedule filled from {{ $entry->number }}: you say how often and from when. {{ $entry->number }} does not change.</p>
+                    <div class="cluster"><a class="button secondary" href="{{ route('recurring.schedules.create', ['kind' => 'journal', 'from' => $entry->id]) }}">Repeat this</a></div>
+                </section>
+            @endcan
         @endif
     </div>
 @endsection

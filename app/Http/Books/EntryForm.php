@@ -13,8 +13,10 @@ use Illuminate\Support\Str;
 
 /**
  * The journal entry form as typed (mockups/books-0.6, entry-draft): a date, a
- * memo, and rows of account, debit, credit, contact and line memo, numbered
- * from 1 as the page names them (lines[1][account] ...). It works without
+ * memo, a date to reverse on (mockups/books-0.12, journal-reverse-on), and rows
+ * of account, debit, credit, contact and line memo, numbered from 1 as the page
+ * names them (lines[1][account] ...). A line's memo is one line of text: a line
+ * break typed in its box becomes a space. It works without
  * JavaScript: "Add a line", "Remove line n" and "Update totals" send the form
  * back and it is drawn again, with nothing saved.
  *
@@ -29,6 +31,7 @@ final class EntryForm
 
     /**
      * @param  list<array{account: string, debit: string, credit: string, contact: string, memo: string}>  $rows
+     * @param  string|null  $reverseOn  "Reverse on"; null when the form that was sent does not ask for it
      */
     public function __construct(
         public readonly string $date,
@@ -36,6 +39,7 @@ final class EntryForm
         public readonly array $rows,
         public readonly ?int $version = null,
         public readonly string $key = '',
+        public readonly ?string $reverseOn = null,
     ) {}
 
     /** A new entry: two empty lines, dated as given. */
@@ -55,7 +59,7 @@ final class EntryForm
                 'debit' => self::text($row['debit'] ?? ''),
                 'credit' => self::text($row['credit'] ?? ''),
                 'contact' => self::text($row['contact'] ?? ''),
-                'memo' => self::text($row['memo'] ?? ''),
+                'memo' => (string) preg_replace('/\s*\R\s*/u', ' ', self::text($row['memo'] ?? '')),
             ];
         }
 
@@ -68,6 +72,7 @@ final class EntryForm
             $rows === [] ? [self::emptyRow(), self::emptyRow()] : $rows,
             is_numeric($version) ? (int) $version : null,
             RequestKeys::postedFormKey($key) ?? (string) Str::uuid(),
+            $request->has('reverse_on') ? self::text($request->input('reverse_on')) : null,
         );
     }
 
@@ -90,7 +95,13 @@ final class EntryForm
             $rows[] = self::emptyRow();
         }
 
-        return new self((string) $draft->entry_date, (string) $draft->memo, $rows, $draft->version, '');
+        return new self((string) $draft->entry_date, (string) $draft->memo, $rows, $draft->version, '', (string) $draft->reverse_on);
+    }
+
+    /** The same form at another version of its draft. */
+    public function atVersion(int $version): self
+    {
+        return new self($this->date, $this->memo, $this->rows, $version, $this->key, $this->reverseOn);
     }
 
     /** The same form with one more empty row. */
@@ -154,6 +165,10 @@ final class EntryForm
             $problems->add('Enter the date as a whole date, such as 2026-04-21.', 'entry-date');
         }
 
+        if ((string) $this->reverseOn !== '' && ! Dates::isDate((string) $this->reverseOn)) {
+            $problems->add('Enter the date to reverse on as a whole date, such as 2026-05-01, or leave it empty.', 'entry-reverse');
+        }
+
         foreach ($this->rows as $index => $row) {
             $number = $index + 1;
             $debit = $this->amount($row['debit'], $number, 'debit', $problems);
@@ -207,7 +222,7 @@ final class EntryForm
     /** @param list<array{account: string, debit: string, credit: string, contact: string, memo: string}> $rows */
     private function with(array $rows): self
     {
-        return new self($this->date, $this->memo, $rows, $this->version, $this->key);
+        return new self($this->date, $this->memo, $rows, $this->version, $this->key, $this->reverseOn);
     }
 
     private function amount(string $text, int $number, string $side, Problems $problems): ?Money

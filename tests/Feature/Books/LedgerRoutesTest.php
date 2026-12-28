@@ -47,7 +47,7 @@ class LedgerRoutesTest extends TestCase
     use RunsOnEngines;
 
     /** The routes that may add to the ledger's tables, and only add. */
-    private const POSTING_ROUTES = ['journal.store', 'journal.update', 'journal.reverse.store', 'opening.store', 'opening.import.confirm', 'close.store', 'close.year.store', 'close.reopen.store'];
+    private const POSTING_ROUTES = ['journal.store', 'journal.update', 'journal.post', 'journal.reverse.store', 'opening.store', 'opening.import.confirm', 'close.store', 'close.year.store', 'close.reopen.store'];
 
     private function on(string $moment): void
     {
@@ -203,6 +203,7 @@ class LedgerRoutesTest extends TestCase
             'a new entry on the lock date' => ['journal.store', [], ['form_key' => (string) Str::uuid(), 'date' => '2026-01-31', 'memo' => 'Paper', 'lines' => $this->lines('6050', '1010', '12.00'), 'action' => 'post'], 422, false],
             'a draft changed elsewhere' => ['journal.update', ['draft' => $draft->id], ['version' => $draft->version + 1, 'date' => '2026-03-02', 'memo' => 'Stale', 'lines' => $this->lines('6050', '1010', '6.00'), 'action' => 'post'], 409, true],
             'a draft posted into closed books' => ['journal.update', ['draft' => $draft->id], ['version' => $draft->version, 'date' => '2026-01-31', 'memo' => 'Stamps', 'lines' => $this->lines('6050', '1010', '5.00'), 'action' => 'post'], 422, false],
+            'the question answered for a draft changed since' => ['journal.post', ['draft' => $draft->id], ['version' => $draft->version + 5], 409, true],
             'a reversal on the lock date' => ['journal.reverse.store', ['entry' => $entry->id], ['date' => '2026-01-31', 'memo' => ''], 422, true],
             'a reversal with no date' => ['journal.reverse.store', ['entry' => $entry->id], ['date' => '', 'memo' => '', 'copy' => '1'], 422, true],
             'the opening entry corrected in closed books' => ['opening.store', [], ['date' => '2026-01-01', 'lines' => $this->lines('1010', '3900', '10.00'), 'action' => 'post'], 302, true],
@@ -267,6 +268,7 @@ class LedgerRoutesTest extends TestCase
         $forms = [
             'journal.store' => [[], ['form_key' => (string) Str::uuid(), 'date' => '2026-03-02', 'memo' => 'Paper', 'lines' => $this->lines('6050', '1010', '12.00'), 'action' => 'post']],
             'journal.update' => [['draft' => $draft->id], ['version' => $draft->version, 'date' => '2026-03-02', 'memo' => 'Stamps', 'lines' => $this->lines('6050', '1010', '5.00'), 'action' => 'post']],
+            'journal.post' => [['draft' => $draft->id], ['version' => $draft->version]],
             'journal.reverse.store' => [['entry' => $entry->id], ['date' => '2026-03-02', 'memo' => '', 'copy' => '1']],
             'opening.store' => [[], ['date' => '2026-01-01', 'lines' => $this->lines('1010', '3900', '10.00'), 'action' => 'post']],
             'opening.import.preview' => [[], ['date' => '2026-01-01', 'file' => $csv('tb.csv', "account,debit,credit\n1010,10.00,\n3900,,10.00\n")]],

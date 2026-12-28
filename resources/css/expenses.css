@@ -228,3 +228,10 @@
     font-size: 0.9375rem;
   }
 }
+
+@media screen and (max-width: 430px) {
+  /* A retired account's name ends in "(retired)": on a phone its line's picker, and no other, is set smaller, so that is read too. */
+  .app-shell .exp-lines select.of-retired {
+    font-size: 0.8125rem;
+  }
+}

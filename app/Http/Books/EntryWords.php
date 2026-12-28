@@ -3,6 +3,7 @@
 namespace App\Http\Books;
 
 use Anvil\Core\Clock;
+use App\Ledger\Dates;
 use App\Ledger\FiscalYear;
 use App\Ledger\Lock;
 use App\Ledger\Reasons;
@@ -16,7 +17,8 @@ use App\Models\LedgerAccount;
  * the field's own wording. The services give the reason and the line; this
  * class only words it, from what the form holds and the books' dates.
  *
- * Fields are named as the entry form names them: entry-date, and l<n>-account,
+ * Fields are named as the entry form names them: entry-date, entry-reverse
+ * ("Reverse on", on the form that has it), and l<n>-account,
  * l<n>-debit, l<n>-credit, l<n>-contact for line n.
  */
 final class EntryWords
@@ -31,7 +33,16 @@ final class EntryWords
      */
     public function entry(Refused $refused, EntryForm $form, Problems $problems, string $what = 'entry'): Problems
     {
+        $closed = 0;
+
         foreach ($refused->refusals() as $refusal) {
+            // An entry with "Reverse on" is asked of the ledger twice, for its own date and then for the later one: the second is about that field.
+            if ($refusal->reason === Reasons::DATE_IN_CLOSED_BOOKS && (string) $form->reverseOn !== '' && ++$closed === 2) {
+                $this->reversalInClosedBooks($problems);
+
+                continue;
+            }
+
             $this->one($refusal, $form, $problems, $what);
         }
 
@@ -130,6 +141,10 @@ final class EntryWords
                 $problems->add(sprintf('The books start on %s. Only the opening entry can be dated before then. Date the entry on or after it.', Figures::words($start)), 'entry-date');
                 break;
 
+            case Reasons::REVERSE_ON_NOT_AFTER_ENTRY:
+                $problems->add($refusal->sentence, 'entry-reverse', Dates::isDate($form->date) ? 'Give a date after '.Figures::words($form->date).', or leave it empty.' : null);
+                break;
+
             case Reasons::DRAFT_CHANGED_ELSEWHERE:
                 $problems->add('This draft was changed somewhere else after you opened it, so nothing was saved. It is shown below as it is now: make your changes again.');
                 break;
@@ -137,6 +152,19 @@ final class EntryWords
             default:
                 $problems->add($refusal->sentence, $n !== null ? "l{$n}-account" : null, null, null, $n);
         }
+    }
+
+    private function reversalInClosedBooks(Problems $problems): void
+    {
+        $through = (string) $this->lock->closedThrough();
+        $words = Figures::words($through);
+        $reopen = $this->reopenWhat($through);
+        $problems->add(
+            "The date in \"Reverse on\" is in closed books too. Give one after {$words}, or reopen {$reopen} first.",
+            'entry-reverse',
+            "The books are closed through {$words}.",
+            ['text' => 'Reopen '.$reopen, 'href' => route('close.reopen'), 'after' => ' to reverse it on this date.'],
+        );
     }
 
     /** The last line with an amount on this side (the side that is short), or the last line. */

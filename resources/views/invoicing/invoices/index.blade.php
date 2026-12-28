@@ -36,6 +36,7 @@
     <p class="page-lead">Invoices from the newest. An <span class="term">open balance</span> is what is still owed on an invoice: its total less what has been paid, credited or written off. Balances on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
     @include('invoicing.partials.tabs', ['current' => 'sales'])
     <div class="stack-lg">
+        @include('recurring.partials.due-line', ['kind' => 'invoice'])
         @include('invoicing.partials.start-note', ['startDate' => $startDate])
         @if (session('status'))
             <div class="notice success" role="status"><strong>{{ session('status') }}</strong></div>

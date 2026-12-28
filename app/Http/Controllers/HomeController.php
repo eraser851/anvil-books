@@ -22,6 +22,7 @@ use App\Models\Invoice;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\LockChange;
+use App\Recurring\DueList;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
@@ -131,6 +132,7 @@ class HomeController extends Controller
             'totals' => $totals,
             // Null while bills have no start date: then Home says nothing of them (mockups/books-0.11, home).
             'bills' => app(BillsHome::class)->on($today),
+            'recurringDue' => count(app(DueList::class)->on($today)),
         ] + $this->sales($today) + $this->moneyOut($today) + $this->bank();
 
         return $figures + ['toDo' => ToDo::lines($figures)];

@@ -2,7 +2,8 @@
 
 {{--
     A journal entry being written (DraftsController; mockups/books-0.6, entry-draft and
-    the refused states entry-unbalanced, entry-retired, entry-closed, entry-no-contact).
+    the refused states entry-unbalanced, entry-retired, entry-closed, entry-no-contact;
+    mockups/books-0.12, journal-reverse-on).
       form           App\Http\Books\EntryForm
       draft          the saved draft, or null for a new entry
       problems       App\Http\Books\Problems
@@ -58,6 +59,8 @@
             <div class="entry-head">
                 <div class="field"><label for="entry-date">Date</label><input type="date" id="entry-date" name="date" value="{{ $form->date }}" {!! $problems->attributes('entry-date') !!}>@include('books.partials.field-error', ['id' => 'entry-date'])</div>
                 <div class="field"><label for="entry-memo">Memo</label><textarea id="entry-memo" name="memo" rows="2" maxlength="500">{{ $form->memo }}</textarea></div>
+                <div class="field"><label for="entry-reverse">Reverse on</label><input type="date" id="entry-reverse" name="reverse_on" value="{{ $form->reverseOn ?? $draft?->reverse_on }}" {!! $problems->attributesWithHelp('entry-reverse') !!}><p class="help" id="entry-reverse-help">Optional, and after the entry's date.</p>@include('books.partials.field-error', ['id' => 'entry-reverse'])</div>
+                <p class="help">For a cost that belongs in this month while its bill comes in the next. Posting then writes two entries: this one, and one on the later day with every line turned around.</p>
             </div>
 
             @include('books.partials.entry-lines')
@@ -74,6 +77,7 @@
                 <button type="submit" class="button secondary" name="action" value="save">Save draft</button>
                 <button type="submit" class="button secondary" name="action" value="discard">Discard draft</button>
             </div>
+            <p class="help">With a date in "Reverse on", one question shows both entries before anything is posted.</p>
         </form>
 
         <section class="panel" aria-labelledby="entry-help">

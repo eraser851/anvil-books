@@ -60,7 +60,9 @@
  *       the morning of January 31, 2028, when the owner's draw, a schedule to repair (its account
  *       is retired) and the insurance are due; then, of schedules set up that day, a date in
  *       closed books, an expense that may be the one, an amount left empty, one that is retired,
- *       and an invoice and an entry with one date made into a draft and the next one due. The same rules and the same refusals.
+ *       and an invoice and an entry with one date made into a draft and the next one due; and two
+ *       journal drafts with a date to reverse on, one right and one not after its entry's. The
+ *       same rules and the same refusals.
  *
  *   php tests/browser/helper.php receipt-pdf
  *       A small PDF to choose as a receipt (tests/Support/MakesReceiptFiles.php), in
@@ -75,6 +77,7 @@ use App\Banking\ImportTicks;
 use App\Bills\Bills;
 use App\Bills\VendorCredits;
 use App\Expenses\Expenses;
+use App\Journal\JournalDrafts;
 use App\Models\Schedule;
 use App\Recurring\DueDates;
 use App\Recurring\Schedules;
@@ -322,6 +325,12 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills', '
                     app(DueDates::class)->make($weekly, '2028-01-23', 1);
                     $used = $schedules->create(Schedule::KIND_JOURNAL, ['name' => 'Supplies used', 'every' => 1, 'unit' => 'week', 'first_date' => '2028-01-24', 'memo' => 'Supplies used', 'lines' => [['account_id' => $this->accountId('5010'), 'amount_minor' => 1200, 'memo' => null], ['account_id' => $this->accountId('6040'), 'amount_minor' => -1200, 'memo' => null]]]);
                     app(DueDates::class)->make($used, '2028-01-24', 1);
+
+                    // A cost of January whose bill comes in February, to be reversed on the 1st; and one whose date to reverse on is not after its own.
+                    foreach (['2028-02-01', '2028-01-31'] as $reverseOn) {
+                        app(JournalDrafts::class)->create('2028-01-31', 'Bookkeeping, not yet billed', [['account_id' => $this->accountId('6100'), 'amount_minor' => 15000, 'memo' => 'Bookkeeping, January 2028, by the hours'], ['account_id' => $this->accountId('2300'), 'amount_minor' => -15000]], null, $reverseOn);
+                    }
+
                     $this->travelBack();
                 }
             }
@@ -363,6 +372,9 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills', '
         'schedules' => DB::table('schedules')->orderBy('id')->pluck('id', 'name')->map(fn ($id): int => (int) $id)->all(),
         'bills' => $ids('vendor_bills'),
         'expenses' => $ids('expenses'),
+        // Journal drafts with a date to reverse on; and the newest entry posted with one, with its reversal.
+        'reverseOn' => DB::table('journal_drafts')->whereNotNull('reverse_on')->whereNull('posted_entry_id')->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+        'together' => DB::table('ledger_entries')->where('reverses_entry_id', $posted = DB::table('journal_drafts')->whereNotNull('reverse_on')->max('posted_entry_id'))->pluck('id')->prepend($posted)->map(fn ($id): int => (int) $id)->all(),
         // The newest line of each wording.
         'bankLines' => DB::table('bank_lines')->orderBy('id')->pluck('id', 'description')->map(fn ($id): int => (int) $id)->all(),
     ] + ($stage === null ? [] : [

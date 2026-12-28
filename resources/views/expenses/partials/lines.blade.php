@@ -28,7 +28,7 @@
             @endphp
             <tr @if ($problems->lineIsBad($n)) class="bad" @endif>
                 <td class="line-no"><span aria-hidden="true">{{ $n }}</span><span class="visually-hidden">Line {{ $n }}</span></td>
-                <td class="c-account"><label class="cell-label" for="l{{ $n }}-account">Account<span class="visually-hidden">, line {{ $n }}</span></label><select id="l{{ $n }}-account" name="lines[{{ $n }}][account]" @if ($problems->field("l{$n}-account") !== null) aria-invalid="true" @endif @if ($described !== '') aria-describedby="{{ $described }}" @endif @if ($form->startAt === $n) autofocus @endif>
+                <td class="c-account"><label class="cell-label" for="l{{ $n }}-account">Account<span class="visually-hidden">, line {{ $n }}</span></label><select id="l{{ $n }}-account" name="lines[{{ $n }}][account]" @if ($account?->isRetired()) class="of-retired" @endif @if ($problems->field("l{$n}-account") !== null) aria-invalid="true" @endif @if ($described !== '') aria-describedby="{{ $described }}" @endif @if ($form->startAt === $n) autofocus @endif>
                     <option value="">Choose an account</option>
                     @include('expenses.partials.options', ['groups' => $lineAccounts, 'chosen' => $row['account']])
                     @if ($account !== null && ! in_array($row['account'], $offered, true))

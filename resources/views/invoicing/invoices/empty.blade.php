@@ -13,6 +13,7 @@
 @section('content')
     @include('invoicing.partials.tabs', ['current' => 'sales'])
     <div class="stack-lg">
+        @include('recurring.partials.due-line', ['kind' => 'invoice'])
         @include('invoicing.partials.start-note', ['startDate' => $startDate])
         <section class="panel empty-state" aria-label="No invoices yet">
             {{ BooksIcons::svg('sales') }}

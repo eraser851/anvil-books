@@ -1006,8 +1006,10 @@ async function billsWorker(w, ids) {
  * 2027. What is due, with every kind of line it can have; the page that makes a bill and an
  * expense (filled in, refused and at its question), the skip and "This is the one"; the list of
  * schedules; a new schedule of each kind, empty, refused and filled from a document; a
- * schedule in each state, its change and its retiring; and what a document made from one says.
- * Nothing here is saved, as above.
+ * schedule in each state, its change and its retiring; what a document made from one says; and
+ * what Home, Sales, Expenses and the year close say of them. Then a journal entry with a date in
+ * "Reverse on": its draft, the question, the two entries, and refused.
+ * Nothing here is saved, as above, but for the refused entry's draft, one for each look (the last state).
  */
 const RECURRING_TODAY = '2028-01-31';
 const RECURRING_PREFIX = 'recurring, fixture: ';
@@ -1046,7 +1048,7 @@ async function recurringWorker(w, ids) {
   await each(w, name('repeat an expense'), cells, at(`/recurring/schedules/new/expense?from=${last(ids.expenses)}`));
   await each(w, name('repeat an invoice'), cells, at(`/recurring/schedules/new/invoice?from=${last(Object.values(ids.invoices))}`));
   for (const called of ['Rent', 'Hosting', 'Insurance used', 'Monthly tuning', "Owner's draw", 'Weekly tuning', 'Old storage']) await each(w, name(`a schedule, ${called.toLowerCase()}`), cells, at(schedule(called)));
-  await each(w, name('change a schedule'), cells, at(schedule('Heating', '/change')));
+  await each(w, name('change a schedule'), cells, at(schedule('Hosting', '/change')));
   await each(w, name('change a schedule, refused'), cells, form(schedule('Rent', '/change'), 'Save the change', { name: '', first_date: '2027-12-02' }));
   await each(w, name('retire a schedule'), cells, at(schedule('Hosting', '/retire')));
   await each(w, name('a bill made from a schedule'), cells, at(`/expenses/bills/${last(ids.bills)}`));
@@ -1057,6 +1059,23 @@ async function recurringWorker(w, ids) {
   await each(w, name('a journal draft made from a schedule'), cells, from('Supplies used', '/journal/drafts/'));
   await each(w, name('an entry made from a schedule'), cells, from('Insurance used', '/journal/entries/'));
   await each(w, name('home'), cells, at('/'));
+  await each(w, name('invoices, one is due'), cells, at('/sales'));
+  await each(w, name('expenses, some are due'), cells, at('/expenses'));
+  await each(w, name('bills, some are due'), cells, at('/expenses/bills'));
+  await each(w, name('the year close, one date still due'), cells, at('/close/year/2027'));
+  await each(w, name('the year close, drafts made from schedules'), cells, at('/close/year/2028'));
+  const [right, wrong] = ids.reverseOn;
+  await each(w, name('a journal draft with reverse on'), cells, at(`/journal/drafts/${right}`));
+  await each(w, name('a journal draft with reverse on, the question'), cells, at(`/journal/drafts/${right}/post`));
+  await each(w, name('a journal draft with reverse on, the question refused'), cells, at(`/journal/drafts/${wrong}/post`));
+  await each(w, name('an entry posted with its reversal'), cells, at(`/journal/entries/${ids.together[0]}`));
+  await each(w, name('the reversal posted with its entry'), cells, at(`/journal/entries/${ids.together[1]}`));
+  await each(w, name('repeat an entry'), cells, at(`/recurring/schedules/new/journal?from=${ids.together[0]}`));
+  await each(w, name('a journal entry with reverse on, refused'), cells, async (pg) => {
+    await go(pg, '/journal/new');
+    await fillLines(pg, ['25.00', '-25.00']);
+    return submit(pg, 'Post', { date: '2027-12-30', reverse_on: '2027-12-31', memo: 'Both dates in closed books' });
+  });
 }
 
 /**

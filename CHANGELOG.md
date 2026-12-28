@@ -46,6 +46,12 @@ What is built now: the ledger, invoicing, expenses, the bank, vendor bills and s
 
 ### Added
 
+- **"Reverse on" on the journal's pages, and recurring dates on the other pages (December 28, 2026).** See "Journal" in `docs/accounting.md` and `docs/recurring.md`. Tested on SQLite only.
+  - A journal draft has the field "Reverse on". With a date in it, Post asks one question that shows both entries, line by line, before anything is posted; without one a draft posts at once, as before. A draft changed in another window after the question was opened is not posted, and is shown as it is now. Each refusal stands at its own field, also when both dates are in closed books.
+  - The entry and its reversal say on their pages that they were posted together.
+  - "Repeat this" on a journal entry opens a schedule filled from it.
+  - Home says how many recurring dates are due. The lists of invoices, bills and expenses name those of their own kind. The year close names the ones still due at the year's end, which stop nothing, and names a draft made from a schedule as such. It also names invoice drafts dated in the year, which it only counted before ("0 drafts are dated in 2027").
+  - A journal entry's lines have more room for a long account and contact, and a line's memo wraps. On a phone a retired account's name is read whole in the lines of a bill and an expense.
 - **Recurring's own pages: what is due, its answers, and the schedules (December 28, 2026).** An owner can use schedules now. Recurring is in the rail after Journal. `docs/recurring.md` (new) is the owner's guide. Tested on SQLite only.
   - **Due** lists every date up to today that has no answer, the earliest first, with what may be the one, a date in closed books, and what is wrong with a schedule that can't be made, which offers "Change the schedule" in place of "Make it".
   - **Make it** opens the bill's or the expense's own form filled from the schedule, to be typed over and recorded after its question; an invoice or a journal entry becomes a draft. **This is the one** sets the date and the expense side by side, and **Skip** says that it is final. A page left open from before makes nothing, and shows the list as it is now. Sent twice, each is recorded once.
@@ -53,7 +59,7 @@ What is built now: the ledger, invoicing, expenses, the bank, vendor bills and s
   - A bill, an expense, an invoice, a draft and a journal entry made from a schedule, or linked to one, say which schedule and date, and the page that voids one says what happens to the date.
   - Reading asks for the permission to read the books; each write asks for the permission of the document the schedule fills in.
   - The browser test has a sixth install, with the recurring documents fixture, for these pages.
-- **"Reverse on": a journal entry and its reversal posted together (December 27, 2026).** Services only: the draft's page has no field for it yet. See "Journal" in `docs/accounting.md` and "What posts" in `docs/databases.md`. Tested on SQLite only; the tests of two people at once need a server and have not run on one yet.
+- **"Reverse on": a journal entry and its reversal posted together (December 27, 2026).** Services only: the draft's page had no field for it at this step (see above). See "Journal" in `docs/accounting.md` and "What posts" in `docs/databases.md`. Tested on SQLite only; the tests of two people at once need a server and have not run on one yet.
   - A journal draft can have a later date on which its entry is turned around, for a cost of one month whose bill comes in the next. Posting it writes the entry and its reversal at once, with two numbers in a row, or neither. Each names the other, as after a reversal by hand, and the reversal may be dated after today. Posting again gives the same two.
   - Refused when posted, with nothing written: a date that is not after the entry's, and either date in closed books. The draft itself can be saved with a wrong date. The entry can't be reversed a second time.
   - To be read for the page to come: both entries and every reason against them, before anything is posted.

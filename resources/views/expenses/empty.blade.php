@@ -16,6 +16,7 @@
 @section('content')
     @include('expenses.partials.tabs', ['current' => 'expenses'])
     <div class="stack-lg">
+        @include('recurring.partials.due-line', ['kind' => 'expense'])
         <section class="panel empty-state" aria-label="No expenses yet">
             {{ BooksIcons::svg('expenses') }}
             <p><strong>No expenses yet</strong></p>

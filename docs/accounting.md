@@ -31,7 +31,9 @@ Before anything is posted, Home shows where the books stand (entries, accounts, 
 - the bank's lines that are not matched yet, once an account has a [bank start](#the-bank-start);
 - payments not paid in, once one has waited more than 14 days, with a link to [what waits](#undeposited-funds-and-deposits);
 - the invoices overdue, how many and how much;
-- the bills overdue, and the bills due in the next 7 days, how many and how much, once bills have a start date;
+- the bills overdue, how many and how much, once bills have a start date;
+- the [recurring dates due](recurring.md#what-is-due), how many;
+- the bills due in the next 7 days, how many and how much;
 - each card with something owed on it, with Pay this card;
 - invoice drafts not issued, and journal drafts not posted.
 
@@ -112,11 +114,12 @@ A run of 12 to 19 digits in the bank's words, such as a card's number, is shown 
 
 - **Entries** lists the entries posted between two dates (the month of the newest entry, unless you choose others), in date order, with a CSV download.
 - **Drafts** lists the entries being written. A draft is not in the books until it is posted. A draft dated in a fiscal year stops that year from being closed, and the list says so.
-- **New journal entry**: the date, a memo, and the lines (account, debit or credit, contact, line memo). The totals under the lines say whether they balance. **Post** posts it; **Save draft** keeps it as a draft; **Discard draft** deletes a draft (never a posted entry). With JavaScript the lines are added and removed in the page and the totals follow your typing; without it, "Add a line", "Remove line" and "Update totals" send the form back and it is drawn again, and nothing is saved until you choose Save draft or Post. Each new-entry form carries a key of its own, and the draft it makes keeps that key, so the same form sent twice (a double click, or two requests at the same moment) makes one draft and posts once.
-- **A posted entry** shows its number, date, memo, who posted it and when, its lines, and what reversed it, what it reverses, or which entry it was copied from.
+- **New journal entry**: the date, a memo, and the lines (account, debit or credit, contact, line memo). The totals under the lines say whether they balance. **Post** posts it (with a date in "Reverse on", after one question: see below); **Save draft** keeps it as a draft; **Discard draft** deletes a draft (never a posted entry). With JavaScript the lines are added and removed in the page and the totals follow your typing; without it, "Add a line", "Remove line" and "Update totals" send the form back and it is drawn again, and nothing is saved until you choose Save draft or Post. Each new-entry form carries a key of its own, and the draft it makes keeps that key, so the same form sent twice (a double click, or two requests at the same moment) makes one draft and posts once.
+- **A posted entry** shows its number, date, memo, who posted it and when, its lines, and what reversed it, what it reverses, or which entry it was copied from. **Repeat this** opens a new [schedule](recurring.md) filled from it. It is offered on an entry you wrote yourself, and not on a reversal, an entry reversed by hand, the opening entry, or an entry a document posted.
 - **Reverse**: choose the reversal's date and memo, and post it. **Reverse and copy** also copies the original lines into a new draft, so you can post the corrected entry.
-- **Reverse on**, for a draft: a later date on which the entry is turned around again. It is for a cost that belongs in this month while its bill comes in the next. December's bookkeeping is $150.00 and its bill comes in January: a draft dated December 31 debits the expense and credits Accrued expenses, with January 1 in "Reverse on". The entry puts the cost in December, the reversal takes it out of January, and the bill puts it back when it comes, so it counts once. (The ledger does this now. The field is not on the draft's page yet.)
-  - **What posts:** Post writes two entries at once, or neither: yours, and its reversal with every line turned around, dated the day in "Reverse on". They have two numbers in a row, and each one's page names the other. The second is in the books from the moment you post, though its date may still be to come: a report up to a day before it does not count it. Nothing is left to remember and nothing runs later.
+- **Reverse on**, beside the memo on a draft: a later date on which the entry is turned around again. Leave it empty for an ordinary entry. It is for a cost that belongs in this month while its bill comes in the next. December's bookkeeping is $150.00 and its bill comes in January: a draft dated December 31 debits the expense and credits Accrued expenses, with January 1 in "Reverse on". The entry puts the cost in December, the reversal takes it out of January, and the bill puts it back when it comes, so it counts once.
+  - **One question comes first.** With a date in "Reverse on", Post saves the draft and shows both entries, line by line, each under its own date. **Post both** posts them; **Back to the draft** posts nothing. A draft without the date posts at once. When something stops the two, the page says what in place of the button.
+  - **What posts:** two entries at once, or neither: yours, and its reversal with every line turned around, dated the day in "Reverse on". They have two numbers in a row, and each one's page names the other and says that they were posted together. The second is in the books from the moment you post, though its date may still be to come: a report up to a day before it does not count it. Nothing is left to remember and nothing runs later.
   - **Both are final.** The entry counts as reversed from the start, so it can't be reversed again, before that date or after it. If the cost turns out different, post a new entry for the difference.
   - The books can be closed between the two dates once both are posted. Until then the draft stops the year it is dated in from closing, like any draft.
 
@@ -161,7 +164,11 @@ The lock date, every close and reopen with its reason, closing through a month e
 3. the opening entry exists;
 4. the ledger check passes.
 
-Once bills have a start date, the page also says how many are open at the year's end. That stops nothing.
+A draft made from a [schedule](recurring.md) is a draft like any other: the page names it, and the schedule it was made from.
+
+Once bills have a start date, the page also says how many are open at the year's end. Once there is a schedule, it says which recurring dates up to the year's end are still due. Neither stops anything, and neither is kept with the close.
+
+Over the button that closes the year stand its net income and the retained earnings from the next year's first day: the net income of every year up to and including this one, as the balance sheet of that day shows them.
 
 If a check fails the page says which and why, and links to what to fix. **Reopen** lowers the lock date to an earlier month end, or to nothing closed, with a reason that is kept with the change. Nothing in the ledger changes when you close or reopen.
 
@@ -378,11 +385,12 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | A date on or before the lock date | "The books are closed through March 31, 2026. Date the entry after March 31, 2026, or reopen the books first." with a link to reopen them ("reopen the year" when the lock date is the last day of a fiscal year). |
 | A date before the books' start date | "The books start on January 1, 2026. Only the opening entry can be dated before then. Date the entry on or after it." |
 | A draft changed in another window since you opened it | "This draft was changed somewhere else after you opened it, so nothing was saved." The draft is shown as it is now. |
+| Posting a draft that was changed in another window after its question was opened | "This draft was changed somewhere else meanwhile, so nothing was posted. It is shown below as it is now: check it, then choose Post again." |
 | The same form sent twice (a double click) | It posts once; the second says "This was posted already, as J-0001. Nothing new was posted." |
 | A reversal dated in closed books | "The books are closed through March 31, 2026. Date the reversal after March 31, 2026." |
 | A reversal dated before its original | "A reversal can't be dated before the entry it reverses (dated March 12, 2026)." |
-| Posting a draft whose "Reverse on" is the entry's own date or before it | "The entry is dated December 31, 2027, so it can't be reversed on December 30, 2027. Give a later date in "Reverse on", or leave it empty." Neither entry is posted. The draft can be saved that way. |
-| Posting a draft with "Reverse on" when either date is in closed books | It is refused as an entry dated in closed books is, and neither entry is posted. |
+| Posting a draft whose "Reverse on" is the entry's own date or before it | "The entry is dated December 31, 2027, so it can't be reversed on December 30, 2027. Give a later date in "Reverse on", or leave it empty." It stands at "Reverse on". Neither entry is posted. The draft can be saved that way. |
+| Posting a draft with "Reverse on" when either date is in closed books | It is refused as an entry dated in closed books is, and neither entry is posted. When both dates are, the second is said at "Reverse on": "The date in "Reverse on" is in closed books too. Give one after December 31, 2027, or reopen the year first." |
 | Reversing an entry twice | "J-0014 has been reversed already. An entry is reversed once." |
 | Reversing the opening entry once its date is closed | The page says the opening entry can't be reversed now, and to correct an opening balance with an ordinary journal entry dated in open books. |
 | An account code already used | "Code 6050 is already 6050 Office supplies. Each code is used once." |

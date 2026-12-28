@@ -8,6 +8,7 @@ use App\Http\Banking\AtTheBank;
 use App\Http\Books\Figures;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
+use App\Http\Recurring\Repeats;
 use App\Journal\JournalDrafts;
 use App\Ledger\Dates;
 use App\Ledger\EntrySources;
@@ -45,10 +46,18 @@ class EntryController extends Controller
         $entry->load(['lines.account', 'lines.contact', 'reversedBy', 'reverses']);
         $closedThrough = $this->lock->closedThrough();
         $copiedFrom = null;
+        $together = false;
 
         if ($entry->source_type === 'journal_draft') {
-            $copiedFromId = JournalDraft::query()->whereKey($entry->source_id)->value('copied_from_entry_id');
-            $copiedFrom = $copiedFromId === null ? null : LedgerEntry::query()->find($copiedFromId);
+            $draft = JournalDraft::query()->find($entry->source_id);
+            $copiedFrom = $draft?->copied_from_entry_id === null ? null : LedgerEntry::query()->find($draft->copied_from_entry_id);
+        }
+
+        // The pair's one draft says whether "Reverse on" posted the two, or a person reversed the first by hand.
+        $first = $entry->reverses ?? ($entry->reversedBy === null ? null : $entry);
+
+        if ($first?->source_type === 'journal_draft') {
+            $together = JournalDraft::query()->whereKey($first->source_id)->whereNotNull('reverse_on')->exists();
         }
 
         return response()->view('books.journal.entry', [
@@ -57,6 +66,8 @@ class EntryController extends Controller
             'inClosedBooks' => $closedThrough !== null && Dates::plain($entry->entry_date) <= $closedThrough,
             'postedBy' => $entry->posted_by === null ? null : DB::table('users')->where('id', $entry->posted_by)->value('name'),
             'copiedFrom' => $copiedFrom,
+            'together' => $together,
+            'repeats' => Repeats::entryAsks($entry),
             'source' => $sources->describe([$entry])[$entry->id] ?? null,
             'lines' => self::lines($entry),
             'atTheBank' => app(AtTheBank::class)->of($entry->id, $entry->reversedBy === null),

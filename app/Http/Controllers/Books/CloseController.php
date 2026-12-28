@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Books;
 
 use Anvil\Core\Clock;
+use Anvil\Core\Money;
 use App\Banking\StatementReading;
 use App\Bills\BillsHome;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
+use App\Invoicing\InvoiceDrafts;
 use App\Ledger\Balances;
 use App\Ledger\Dates;
 use App\Ledger\FiscalYear;
@@ -16,9 +18,14 @@ use App\Ledger\Reasons;
 use App\Ledger\Refused;
 use App\Ledger\Reports\Earnings;
 use App\Ledger\YearClose;
+use App\Models\InvoiceDraft;
 use App\Models\JournalDraft;
 use App\Models\LedgerEntry;
 use App\Models\LockChange;
+use App\Models\Schedule;
+use App\Recurring\Answers;
+use App\Recurring\DueLine;
+use App\Recurring\DueList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -85,7 +92,6 @@ class CloseController extends Controller
         $checklist = $yearClose->checklist($year);
         $start = $this->fiscalYear->start($year);
         $end = $this->fiscalYear->end($year);
-        $drafts = JournalDraft::query()->whereNull('posted_entry_id')->whereBetween('entry_date', [$start, $end])->with('lines')->orderBy('entry_date')->get();
 
         return response()->view('books.close.year', [
             'year' => $year,
@@ -96,8 +102,9 @@ class CloseController extends Controller
             'alreadyClosed' => ($closed = $this->lock->closedThrough()) !== null && $closed >= $end,
             'ended' => $end < Clock::date(),
             'totals' => app(Balances::class)->trialBalanceTotals($end),
-            'drafts' => $drafts,
+            'drafts' => $this->draftsDatedIn($start, $end),
             'openBills' => app(BillsHome::class)->openAt($end),
+            'recurringDue' => $this->recurringDue($start, $end),
             'opening' => LedgerEntry::query()->where('kind', 'opening')->first(),
             'entries' => LedgerEntry::query()->count(),
             'first' => LedgerEntry::query()->where('kind', '!=', 'opening')->orderBy('id')->value('number'),
@@ -108,6 +115,63 @@ class CloseController extends Controller
             'nextStart' => Dates::addDays($end, 1),
             'refused' => session('refused', []),
         ]);
+    }
+
+    /**
+     * The drafts that keep the year from closing, as its check counts them (NoDraftDatedInYear): journal drafts not
+     * posted and invoice drafts not issued, by date, each with the schedule it was made from when it was.
+     *
+     * @return list<array{url: string, name: string, date: string, amount: Money|null, invoice: bool, schedule: Schedule|null}>
+     */
+    private function draftsDatedIn(string $start, string $end): array
+    {
+        $answers = app(Answers::class);
+        $rows = [];
+
+        foreach (JournalDraft::query()->whereNull('posted_entry_id')->whereBetween('entry_date', [$start, $end])->with('lines')->orderBy('id')->get() as $draft) {
+            $rows[] = [
+                'url' => route('journal.edit', $draft),
+                'name' => (string) $draft->memo === '' ? 'a draft with no memo' : $draft->memo,
+                'date' => Dates::plain((string) $draft->entry_date),
+                'amount' => Money::ofMinor((int) $draft->lines->sum(static fn ($line): int => max(0, (int) $line->amount_minor))),
+                'invoice' => false,
+                'schedule' => $answers->naming($draft)?->schedule,
+            ];
+        }
+
+        foreach (InvoiceDraft::query()->whereNull('issued_invoice_id')->whereBetween('issue_date', [$start, $end])->orderBy('id')->get() as $draft) {
+            $view = app(InvoiceDrafts::class)->view($draft);
+            $rows[] = [
+                'url' => route('sales.drafts.edit', $draft),
+                'name' => $view->contact === null ? 'an invoice draft with no customer' : "the invoice draft for {$view->contact->name}",
+                'date' => Dates::plain((string) $draft->issue_date),
+                // As the list of invoices has it: none while a line is not filled in or a rate is missing.
+                'amount' => $view->figures->complete && ! $view->figures->rateMissing && $view->figures->totalMinor !== 0 ? Money::ofMinor($view->figures->totalMinor) : null,
+                'invoice' => true,
+                'schedule' => $answers->naming($draft)?->schedule,
+            ];
+        }
+
+        usort($rows, static fn (array $a, array $b): int => $a['date'] <=> $b['date']);
+
+        return $rows;
+    }
+
+    /**
+     * What was still due under Recurring on the year's last day, or is today in a year that has not ended (App\Recurring\DueList):
+     * read each time and kept nowhere, and it stops nothing. Null while there is no schedule.
+     *
+     * @return array{lines: list<DueLine>, earlier: bool}|null earlier: whether a date is of a year before
+     */
+    private function recurringDue(string $start, string $end): ?array
+    {
+        if (! Schedule::query()->exists()) {
+            return null;
+        }
+
+        $lines = app(DueList::class)->on(min($end, Clock::date()));
+
+        return ['lines' => $lines, 'earlier' => $lines !== [] && $lines[0]->dueDate < $start];
     }
 
     public function closeYear(int $year, YearClose $yearClose): RedirectResponse

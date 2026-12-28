@@ -36,6 +36,7 @@ final class ToDo
             self::notPaidIn($figures['waitingLong']),
             self::overdue($figures['sales']),
             self::billsOverdue($figures['bills']),
+            self::recurringDue($figures['recurringDue']),
             self::billsDueSoon($figures['bills']),
             ...array_map(self::card(...), $figures['cards']),
             self::invoiceDrafts(),
@@ -104,6 +105,16 @@ final class ToDo
             Figures::count($bills['overdue_count'], 'bill', 'bills').' overdue, '.Figures::money(Money::ofMinor($bills['overdue_minor'])),
             null,
             route('expenses.bills', ['status' => Payables::STATUS_OVERDUE]), $bills['overdue_count'] === 1 ? 'See it' : 'See them', $bills['overdue_count'] === 1 ? ', the overdue bill' : ', the overdue bills',
+        );
+    }
+
+    /** What is due under Recurring (mockups/books-0.12, home): how many dates, and no amount, which a schedule may leave open. */
+    private static function recurringDue(int $count): ?array
+    {
+        return $count === 0 ? null : self::line(
+            Figures::count($count, 'recurring date', 'recurring dates').' due',
+            null,
+            route('recurring'), $count === 1 ? 'See it' : 'See them', ', recurring',
         );
     }
 

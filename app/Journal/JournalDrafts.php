@@ -237,17 +237,23 @@ final class JournalDrafts
      * two numbers one after the other, or neither.
      *
      * Returns the entry. Its reversedBy is the reversal that was posted with
-     * it. Posting the draft again returns the same and writes nothing.
+     * it. Posting the draft again returns the same and writes nothing. With
+     * $version, the version the person was shown, a draft changed since is
+     * refused: what is posted is what the question showed.
      *
      * @throws Refused nothing was written, and the draft is unchanged
      */
-    public function post(JournalDraft|int $draft): LedgerEntry
+    public function post(JournalDraft|int $draft, ?int $version = null): LedgerEntry
     {
-        return DB::transaction(function () use ($draft): LedgerEntry {
+        return DB::transaction(function () use ($draft, $version): LedgerEntry {
             $draft = $this->lockedDraft($draft);
 
             if ($draft->isPosted()) {
                 return LedgerEntry::query()->findOrFail($draft->posted_entry_id);
+            }
+
+            if ($version !== null && $draft->version !== $version) {
+                throw Refused::because(Reasons::DRAFT_CHANGED_ELSEWHERE);
             }
 
             [$lines, $refusals] = $this->read($draft);

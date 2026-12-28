@@ -5,6 +5,7 @@
  *   .money-line       a .lock-line of several figures: each keeps its words, and they stand apart by space alone
  *   .todo-list        Home's "To do": each line's words, then its one button
  *   .home-figures     Home's row of figures: four stand four across, or two by two when there is less room
+ *   .entry-lines      a journal entry's lines (figures.css): more room for the account and the contact, and a memo that wraps
  */
 
 @media screen {
@@ -157,6 +158,33 @@
   .app-shell .empty-state > .cluster {
     justify-content: center;
     margin-top: 16px;
+  }
+
+  /* ===== A journal entry's lines (mockups/books-0.12, journal-reverse-on) ===== */
+  /* A long account and a contact are read whole at 1280 px, and a line's memo wraps, as a bill's does. */
+  @media (min-width: 1101px) {
+    .app-shell .entry-lines thead th:nth-child(2) {
+      width: 28.5%;
+    }
+
+    .app-shell .entry-lines thead th:nth-child(5) {
+      width: 21.5%;
+    }
+  }
+
+  .app-shell .entry-lines textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding-inline: 10px;
+    resize: vertical;
+    field-sizing: content;
+  }
+
+  @media (max-width: 340px) {
+    .app-shell .entry-lines tbody select {
+      padding-inline: 6px;
+    }
   }
 
   /* A date's box is as tall as a list's or a figure's, so the labels of a row line up. */

@@ -35,6 +35,7 @@
     <p class="page-lead">Bills from the newest. What is <span class="term">owed</span> on a bill is its total less what has been paid or credited. Amounts on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
     @include('expenses.partials.tabs', ['current' => 'expenses.bills'])
     <div class="stack-lg">
+        @include('recurring.partials.due-line', ['kind' => 'bill'])
         @include('books.partials.problems', ['title' => 'The list can\'t be shown for those dates.'])
 
         <form class="report-controls panel-inset" method="get" action="{{ route('expenses.bills') }}" aria-label="Which bills" novalidate>

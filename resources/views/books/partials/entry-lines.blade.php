@@ -32,7 +32,7 @@
                         <option value="{{ $id }}" @selected((string) $id === $row['contact'])>{{ $label }}</option>
                     @endforeach
                 </select>@include('books.partials.field-error', ['id' => "l{$n}-contact", 'class' => 'cell-error'])</td>
-                <td class="c-memo"><label class="cell-label" for="l{{ $n }}-memo">Line memo<span class="visually-hidden">, line {{ $n }}</span></label><input id="l{{ $n }}-memo" name="lines[{{ $n }}][memo]" value="{{ $row['memo'] }}" maxlength="255" data-field="memo"></td>
+                <td class="c-memo"><label class="cell-label" for="l{{ $n }}-memo">Line memo<span class="visually-hidden">, line {{ $n }}</span></label><textarea id="l{{ $n }}-memo" name="lines[{{ $n }}][memo]" rows="1" maxlength="255" data-field="memo">{{ $row['memo'] }}</textarea></td>
                 <td class="c-remove"><button type="submit" class="remove-line" name="remove" value="{{ $n }}" formnovalidate data-remove-line>{{ Icon::svg('remove') }}<span class="visually-hidden" data-remove-name>Remove line {{ $n }}</span></button></td>
             </tr>
         @endforeach

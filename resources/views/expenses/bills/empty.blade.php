@@ -14,6 +14,7 @@
     <p class="page-lead">Bills are what vendors ask you to pay later. Each is recorded when it comes, and paid when you pay it.</p>
     @include('expenses.partials.tabs', ['current' => 'expenses.bills'])
     <div class="stack-lg">
+        @include('recurring.partials.due-line', ['kind' => 'bill'])
         @include('expenses.bills.start-note')
         <section class="panel empty-state" aria-label="No bills yet">
             {{ BooksIcons::svg('expenses') }}

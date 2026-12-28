@@ -14,8 +14,8 @@ A **schedule** says what is wanted again and how often: a bill, an expense, an i
 
 There are two ways:
 
-- **Repeat this**, on the page of a bill, an expense or an invoice. The new schedule is filled in from it. Give it a name, say how often and from when, and check the rest.
-- **New schedule**, under Recurring › Schedules, from an empty form. A journal entry's schedule starts here.
+- **Repeat this**, on the page of a bill, an expense, an invoice or a journal entry you wrote yourself. The new schedule is filled in from it. Give it a name, say how often and from when, and check the rest.
+- **New schedule**, under Recurring › Schedules, from an empty form.
 
 The form asks:
 
@@ -30,6 +30,8 @@ What differs each time is not kept on a schedule: a vendor's number on the bill,
 
 A first date may be in the past. Each date up to today is then listed as due.
 
+**A date in "Reverse on" is not kept** on a journal entry's schedule. Each draft it makes can be given one by hand before you post it: see [accounting](accounting.md#journal).
+
 **An insurance premium paid for a year** is a good use of a journal entry's schedule. Larkspur paid $642.00 for twelve months and put it on 1300 Prepaid insurance. A schedule for 12 times, at each month's end, moves $53.50 to 6020 Insurance, and the form says that 12 times $53.50 is $642.00 in all.
 
 ## What is due
@@ -42,6 +44,8 @@ Each line has the date, the schedule, what it makes and for whom, the amount, an
 - **An expense may be the one.** See [This is the one](#this-is-the-one).
 - **It can't be made:** an account, the vendor or the customer in the schedule was retired. The line says which, and has "Change the schedule" where "Make it" would be. Choose another one in the schedule, or bring the retired one back.
 - **Due for the second time.** What the date was made into was voided or discarded.
+
+**Other pages say it too.** Home has a line under To do, "3 recurring dates due". Over the list of invoices, of bills and of expenses, one line names what is due of that kind. Each leads to this list, and is not there when nothing is due.
 
 ### Make it
 
@@ -84,6 +88,12 @@ You put a document right on its own page, as always. What happens to the date de
 A date that is due again can be made, linked or skipped like any other. When the schedule was retired meanwhile, no date of it comes back.
 
 On January 4, 2028 Larkspur voided January's rent, which had the wrong amount, and made it once more. The schedule's page lists the date twice: the void bill, and the one that stands.
+
+## When you close a year
+
+The [year close](accounting.md#close-the-books) names the dates up to the year's end that are still due. **They don't stop the close.** If one belongs in the year, make it first. After the close it is still due, and is offered dated the first open date.
+
+**A draft does stop it.** An invoice or a journal entry made from a schedule and dated in the year must be issued, posted or discarded first. The page names the draft and its schedule.
 
 ## A schedule's page
 

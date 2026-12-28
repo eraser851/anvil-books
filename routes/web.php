@@ -136,6 +136,8 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/journal/new', [DraftsController::class, 'store'])->name('journal.store');
         Route::get('/journal/drafts/{draft}', [DraftsController::class, 'edit'])->name('journal.edit')->whereNumber('draft');
         Route::post('/journal/drafts/{draft}', [DraftsController::class, 'update'])->name('journal.update')->whereNumber('draft');
+        Route::get('/journal/drafts/{draft}/post', [DraftsController::class, 'confirm'])->name('journal.confirm')->whereNumber('draft');
+        Route::post('/journal/drafts/{draft}/post', [DraftsController::class, 'post'])->name('journal.post')->whereNumber('draft');
         Route::get('/journal/entries/{entry}/reverse', [EntryController::class, 'reverseForm'])->name('journal.reverse')->whereNumber('entry');
         Route::post('/journal/entries/{entry}/reverse', [EntryController::class, 'reverse'])->name('journal.reverse.store')->whereNumber('entry');
 

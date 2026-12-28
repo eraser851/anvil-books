@@ -9,6 +9,7 @@
     <div class="field"><span class="field-label">Date</span><div class="readonly-value">The date due</div></div>
     <div class="field"><label for="entry-memo">Memo</label><textarea id="entry-memo" name="memo" rows="2" maxlength="500" {!! $problems->attributes('entry-memo') !!}>{{ $form->memo }}</textarea>@include('books.partials.field-error', ['id' => 'entry-memo'])</div>
 </div>
+<p class="help">Not kept here: a date in "Reverse on". You can give each draft one by hand, before you post it.</p>
 @include('books.partials.entry-lines')
 <div class="lines-actions">
     <button type="submit" class="button secondary small" name="action" value="add" data-add-line>{{ Icon::svg('plus') }}<span>Add a line</span></button>

@@ -138,7 +138,7 @@ function renumber(table) {
 function clear(row) {
   row.classList.remove('bad');
   row.querySelectorAll('.cell-error').forEach((node) => node.remove());
-  row.querySelectorAll('input').forEach((node) => {
+  row.querySelectorAll('input, textarea').forEach((node) => {
     node.value = '';
   });
   row.querySelectorAll('select').forEach((node) => {
