@@ -123,7 +123,7 @@ class SchedulesTablesTest extends TestCase
         }
 
         $this->assertRefused(fn () => DB::table('items')->delete(), 'an item a schedule names');
-        $this->assertRefused(fn () => DB::table('contacts')->where('id', DB::table('schedules')->value('contact_id'))->delete(), 'a contact a schedule names');
+        $this->assertRefused(fn () => DB::table('contacts')->where('id', DB::table('schedules')->whereNotNull('contact_id')->orderBy('id')->value('contact_id'))->delete(), 'a contact a schedule names');
         DB::table('schedule_lines')->delete();
         $this->assertRefused(fn () => DB::table('schedules')->delete(), 'a schedule with an answer');
     }
