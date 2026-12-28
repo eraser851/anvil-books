@@ -9,7 +9,6 @@ use App\Invoicing\Invoices;
 use App\Invoicing\RequestKeys;
 use App\Journal\JournalDrafts;
 use App\Ledger\ChartOfAccounts;
-use App\Ledger\Reversal;
 use App\Ledger\YearClose;
 use App\Models\BankLine;
 use App\Models\JournalDraft;
@@ -25,13 +24,8 @@ use Closure;
  * The recurring documents fixture's events (tests/Support/LarkspurRecurring),
  * replayed through the services after the whole of the earlier fixtures, in the
  * fixture's order and on its days, with its year close. Its dates are answered by
- * App\Recurring\DueDates, so what each makes has the key the fixture works out.
- *
- * STAND-IN for step 5 of the plan. The one event of type "reversing_entry", an
- * entry with "Reverse on", has no service yet: accrual() posts the entry and its
- * reversal by the services there are, one after the other, so their numbers and
- * dates are the fixture's. It does not write reverse_on, it is not one
- * transaction, and it refuses nothing of its own.
+ * App\Recurring\DueDates, so what each makes has the key the fixture works out,
+ * and its accrual is a journal draft with "Reverse on".
  */
 trait ReplaysLarkspurRecurring
 {
@@ -179,20 +173,26 @@ trait ReplaysLarkspurRecurring
         return app(DueDates::class)->skip($this->replayedSchedules[$skip['schedule']], $skip['due_date'], $skip['attempt'], $skip['reason']);
     }
 
+    /** A journal draft with "Reverse on", an event's or an attempt's. @param array<string, mixed> $entry */
+    protected function draftToReverse(array $entry, ?string $formKey = null): JournalDraft
+    {
+        return app(JournalDrafts::class)->create($entry['date'], $entry['memo'], array_map(fn (array $line): array => [
+            'account_id' => $this->accountId($line['account']), 'amount_minor' => $line['amount'], 'contact_id' => $this->customerIds[$line['contact']], 'memo' => $line['memo'],
+        ], $entry['lines']), $formKey, $entry['reverse_on']);
+    }
+
     /**
-     * The stand-in of the trait's own words: the draft, its entry and the entry's reversal, or the same again.
+     * The accrual's draft posted, or the same form sent again: its entry, and the reversal that entry names.
      *
      * @param  array<string, mixed>  $event
-     * @return array{JournalDraft, LedgerEntry, LedgerEntry}
+     * @return array{JournalDraft, LedgerEntry, LedgerEntry|null}
      */
     protected function accrual(array $event): array
     {
-        $draft = app(JournalDrafts::class)->create($event['date'], $event['memo'], array_map(fn (array $line): array => [
-            'account_id' => $this->accountId($line['account']), 'amount_minor' => $line['amount'], 'contact_id' => $this->customerIds[$line['contact']], 'memo' => $line['memo'],
-        ], $event['lines']), RequestKeys::asFormKey(md5($event['key'])));
+        $draft = $this->draftToReverse($event, RequestKeys::asFormKey(md5($event['key'])));
         $entry = app(JournalDrafts::class)->post($draft);
 
-        return [$draft, $entry, app(Reversal::class)->reverse($entry, $event['reverse_on'])];
+        return [$draft, $entry, $entry->reversedBy];
     }
 
     /** "Record as" an expense, from the bank's typed line. @param array<string, mixed> $event */

@@ -4,12 +4,14 @@ namespace App\Journal;
 
 use App\History\Action;
 use App\History\History;
+use App\Ledger\Dates;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\Posting;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
+use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Models\JournalDraft;
 use App\Models\JournalDraftLine;
@@ -25,9 +27,17 @@ use Illuminate\Support\Facades\DB;
  * entry (posted_entry_id, its last change) and stays as the entry's source,
  * read-only. A draft that is discarded is deleted, with its lines.
  *
+ * "Reverse on" (reverse_on; the recurring documents plan's section M): a draft
+ * may name a later date on which its entry is turned around again, for a cost
+ * of one month whose bill comes in the next. Posting it then writes the entry
+ * and its reversal (App\Ledger\Reversal, as one made by hand) in one
+ * transaction, or neither. The date must be after the entry's, which is asked
+ * when the draft is posted: until then it may be wrong, like the rest of it.
+ *
  * Every change writes one history line; posting writes two in one batch, one
- * for the entry (Posting's) and one for the draft. Each method joins the
- * caller's transaction when one is open and never commits on its own.
+ * for the entry (Posting's) and one for the draft, and with "Reverse on" one
+ * more for the reversal. Each method joins the caller's transaction when one is
+ * open and never commits on its own.
  *
  * A draft started from the new-entry form keeps the form's key (form_key,
  * unique): the same form sent twice, even by two requests at once, makes one
@@ -46,14 +56,14 @@ final class JournalDrafts
 
     public const KIND = 'journal';
 
-    public function __construct(private readonly Posting $posting) {}
+    public function __construct(private readonly Posting $posting, private readonly Reversal $reversal) {}
 
     /**
      * Start a draft; with a form key, or return the draft that form already made.
      *
      * @param  list<array{account_id?: int|null, amount_minor?: int|null, contact_id?: int|null, memo?: string|null}>  $lines
      */
-    public function create(?string $date, ?string $memo, array $lines, ?string $formKey = null): JournalDraft
+    public function create(?string $date, ?string $memo, array $lines, ?string $formKey = null, ?string $reverseOn = null): JournalDraft
     {
         // The same form sent again (a double click, a retried request): the draft it made already.
         if ($formKey !== null && ($existing = $this->byFormKey($formKey)) !== null) {
@@ -63,7 +73,7 @@ final class JournalDrafts
         try {
             // Its own transaction, or a savepoint inside the caller's: a refused insert is rolled
             // back on its own, so the caller's transaction stays usable on every engine.
-            return DB::transaction(function () use ($date, $memo, $lines, $formKey): JournalDraft {
+            return DB::transaction(function () use ($date, $memo, $lines, $formKey, $reverseOn): JournalDraft {
                 $draft = JournalDraft::query()->create([
                     'entry_date' => $date,
                     'memo' => $memo,
@@ -71,6 +81,7 @@ final class JournalDrafts
                     'posted_entry_id' => null,
                     'created_by' => auth()->id(),
                     'form_key' => $formKey,
+                    'reverse_on' => $reverseOn,
                 ]);
 
                 $this->writeLines($draft, $lines);
@@ -97,8 +108,8 @@ final class JournalDrafts
 
     /**
      * Copy a posted entry to a new draft: the same lines (accounts, amounts,
-     * contacts, line memos) and memo, no date (the caller sets one), and the
-     * draft names the entry it was copied from. With a reversal this is
+     * contacts, line memos) and memo, no date and no date to reverse on (the
+     * caller sets them), and the draft names the entry it was copied from. With a reversal this is
      * "Reverse and copy to a new draft": correcting an entry is reversing it
      * and posting a corrected copy. Nothing in the ledger changes.
      */
@@ -134,13 +145,17 @@ final class JournalDrafts
      * version the person started from; if the draft has changed since (in
      * another tab), the change is refused.
      *
+     * $reverseOn is the date to reverse on, or null for none. A caller whose
+     * form does not ask for it leaves it out (false), and the draft keeps the
+     * date it has: a reversal somebody asked for is not lost without a word.
+     *
      * @param  list<array{account_id?: int|null, amount_minor?: int|null, contact_id?: int|null, memo?: string|null}>  $lines
      *
      * @throws Refused the draft is posted, or changed elsewhere
      */
-    public function update(JournalDraft|int $draft, int $version, ?string $date, ?string $memo, array $lines): JournalDraft
+    public function update(JournalDraft|int $draft, int $version, ?string $date, ?string $memo, array $lines, string|false|null $reverseOn = false): JournalDraft
     {
-        return DB::transaction(function () use ($draft, $version, $date, $memo, $lines): JournalDraft {
+        return DB::transaction(function () use ($draft, $version, $date, $memo, $lines, $reverseOn): JournalDraft {
             $draft = $this->lockedDraft($draft);
 
             if ($draft->isPosted()) {
@@ -155,6 +170,7 @@ final class JournalDrafts
 
             $draft->entry_date = $date;
             $draft->memo = $memo;
+            $draft->reverse_on = $reverseOn === false ? $draft->reverse_on : $reverseOn;
             $draft->version = $version + 1;
             $draft->save();
 
@@ -187,7 +203,41 @@ final class JournalDrafts
     }
 
     /**
-     * Post a draft. Posting it again returns the entry it posted.
+     * What posting a draft would do now, writing nothing, for the question a
+     * page asks first; post() asks everything again.
+     *
+     *  - refusals: every one post() would give;
+     *  - entry: the entry's date, memo and lines, as the draft has them;
+     *  - reversal: with "Reverse on", the second entry's date and lines, or
+     *    null. Its memo names the entry's number, which is not given before the
+     *    entry is posted, so it is not here.
+     *
+     * @return array{refusals: list<Refusal>, entry: array{date: string|null, memo: string, lines: list<LineInput>}, reversal: array{date: string, lines: list<LineInput>}|null}
+     */
+    public function preview(JournalDraft|int $draft): array
+    {
+        $draft = JournalDraft::query()->findOrFail($draft instanceof JournalDraft ? $draft->id : $draft);
+        [$lines, $refusals] = $this->read($draft);
+
+        if ($draft->isPosted()) {
+            $refusals = [Refusal::of(Reasons::DRAFT_POSTED)];
+        } elseif ($refusals === []) {
+            $refusals = $this->refusals($draft, $this->input($draft, $lines));
+        }
+
+        return [
+            'refusals' => $refusals,
+            'entry' => ['date' => $draft->entry_date === null ? null : Dates::plain($draft->entry_date), 'memo' => (string) $draft->memo, 'lines' => $lines],
+            'reversal' => $draft->reverse_on === null ? null : ['date' => Dates::plain($draft->reverse_on), 'lines' => self::turned($lines)],
+        ];
+    }
+
+    /**
+     * Post a draft; with "Reverse on", its entry and then the entry's reversal,
+     * two numbers one after the other, or neither.
+     *
+     * Returns the entry. Its reversedBy is the reversal that was posted with
+     * it. Posting the draft again returns the same and writes nothing.
      *
      * @throws Refused nothing was written, and the draft is unchanged
      */
@@ -200,47 +250,123 @@ final class JournalDrafts
                 return LedgerEntry::query()->findOrFail($draft->posted_entry_id);
             }
 
-            $refusals = [];
-
-            if ($draft->entry_date === null) {
-                $refusals[] = Refusal::of(Reasons::DATE_REQUIRED);
-            }
-
-            $lines = [];
-
-            foreach ($draft->lines()->get() as $index => $line) {
-                if ($line->account_id === null) {
-                    $refusals[] = Refusal::of(Reasons::UNKNOWN_ACCOUNT, sprintf('Line %d names no account.', $index + 1), $index + 1);
-                }
-
-                if ($line->amount_minor === null) {
-                    $refusals[] = Refusal::of(Reasons::ZERO_AMOUNT, sprintf('Line %d has no amount.', $index + 1), $index + 1);
-                }
-
-                $lines[] = new LineInput($line->account_id ?? 0, $line->amount_minor ?? 0, $line->contact_id, $line->memo);
-            }
+            [$lines, $refusals] = $this->read($draft);
 
             if ($refusals !== []) {
                 throw new Refused($refusals);
             }
 
+            $input = $this->input($draft, $lines);
+
+            if ($draft->reverse_on !== null) {
+                // Both are asked before either is written, so a refusal names what is wrong with each. The lock date
+                // is read for it, so the contacts and the ledger are held first, as post() would hold them.
+                $this->posting->hold(array_map(static fn (LineInput $line): ?int => $line->contactId, $lines));
+
+                if (($refusals = $this->refusals($draft, $input)) !== []) {
+                    throw new Refused($refusals);
+                }
+            }
+
             $batch = History::batch();
-            $entry = $this->posting->post(new EntryInput(
-                new Source(self::SOURCE_TYPE, $draft->id, self::EVENT),
-                (string) $draft->entry_date,
-                (string) ($draft->memo ?? ''),
-                self::KIND,
-                $lines,
-            ), [], $batch);
+            $entry = $this->posting->post($input, [], $batch);
+            $reversal = $draft->reverse_on === null ? null : $this->reversal->reverse($entry, Dates::plain($draft->reverse_on), null, $batch);
 
             // The draft's last change: it names its entry, and from now on is read-only.
             $draft->posted_entry_id = $entry->id;
             $draft->save();
 
-            History::record(Action::DRAFT_POSTED, Action::SUBJECT_DRAFT, $draft->id, null, ['posted_entry_id' => $entry->id, 'number' => $entry->number], $batch);
+            History::record(Action::DRAFT_POSTED, Action::SUBJECT_DRAFT, $draft->id, null, [
+                'posted_entry_id' => $entry->id,
+                'number' => $entry->number,
+            ] + ($reversal === null ? [] : ['reversed_by' => $reversal->number]), $batch);
 
             return $entry;
         });
+    }
+
+    /**
+     * A draft's lines as they would post, and what keeps it from being asked of
+     * the ledger at all: what is missing, and a date to reverse on that is not
+     * after the entry's.
+     *
+     * @return array{list<LineInput>, list<Refusal>}
+     */
+    private function read(JournalDraft $draft): array
+    {
+        $refusals = [];
+
+        if ($draft->entry_date === null) {
+            $refusals[] = Refusal::of(Reasons::DATE_REQUIRED);
+        } elseif ($draft->reverse_on !== null && Dates::plain($draft->reverse_on) <= Dates::plain($draft->entry_date)) {
+            $refusals[] = Refusal::of(Reasons::REVERSE_ON_NOT_AFTER_ENTRY, sprintf(
+                'The entry is dated %s, so it can\'t be reversed on %s. Give a later date in "Reverse on", or leave it empty.',
+                Dates::words(Dates::plain($draft->entry_date)),
+                Dates::words(Dates::plain($draft->reverse_on)),
+            ));
+        }
+
+        $lines = [];
+
+        foreach ($draft->lines()->get() as $index => $line) {
+            if ($line->account_id === null) {
+                $refusals[] = Refusal::of(Reasons::UNKNOWN_ACCOUNT, sprintf('Line %d names no account.', $index + 1), $index + 1);
+            }
+
+            if ($line->amount_minor === null) {
+                $refusals[] = Refusal::of(Reasons::ZERO_AMOUNT, sprintf('Line %d has no amount.', $index + 1), $index + 1);
+            }
+
+            $lines[] = new LineInput($line->account_id ?? 0, $line->amount_minor ?? 0, $line->contact_id, $line->memo);
+        }
+
+        return [$lines, $refusals];
+    }
+
+    /** @param list<LineInput> $lines */
+    private function input(JournalDraft $draft, array $lines): EntryInput
+    {
+        return new EntryInput(
+            new Source(self::SOURCE_TYPE, $draft->id, self::EVENT),
+            (string) $draft->entry_date,
+            (string) ($draft->memo ?? ''),
+            self::KIND,
+            $lines,
+        );
+    }
+
+    /**
+     * What the ledger would refuse of the entry and, with "Reverse on", of its
+     * reversal. The two have the same lines, so what is wrong with a line is
+     * said once; a date in closed books is said of each.
+     *
+     * @return list<Refusal>
+     */
+    private function refusals(JournalDraft $draft, EntryInput $entry): array
+    {
+        $refusals = $this->posting->refusals($entry);
+
+        if ($draft->reverse_on === null) {
+            return $refusals;
+        }
+
+        // The entry it reverses has no id yet: 0 is none, so the rules that look that entry up find nothing to say.
+        $reversal = new EntryInput(new Source(Reversal::SOURCE_TYPE, 0, Reversal::EVENT), Dates::plain($draft->reverse_on), '', Reversal::KIND, self::turned($entry->lines), 0);
+        $said = array_diff(array_map(static fn (Refusal $refusal): string => $refusal->reason, $refusals), [Reasons::DATE_IN_CLOSED_BOOKS]);
+
+        return [...$refusals, ...array_values(array_filter(
+            $this->posting->refusals($reversal),
+            static fn (Refusal $refusal): bool => ! in_array($refusal->reason, $said, true),
+        ))];
+    }
+
+    /**
+     * @param  list<LineInput>  $lines
+     * @return list<LineInput> the lines turned around, as Reversal::lines() does with a posted entry's
+     */
+    private static function turned(array $lines): array
+    {
+        return array_map(static fn (LineInput $line): LineInput => new LineInput($line->account, -$line->amountMinor, $line->contactId, $line->memo), $lines);
     }
 
     private function lockedDraft(JournalDraft|int $draft): JournalDraft
@@ -271,6 +397,7 @@ final class JournalDrafts
         return [
             'entry_date' => $draft->entry_date,
             'memo' => $draft->memo,
+            'reverse_on' => $draft->reverse_on,
             'version' => $draft->version,
             'lines' => JournalDraftLine::query()->where('draft_id', $draft->id)->orderBy('line_no')
                 ->get(['account_id', 'amount_minor', 'contact_id', 'memo'])

@@ -115,6 +115,10 @@ A run of 12 to 19 digits in the bank's words, such as a card's number, is shown 
 - **New journal entry**: the date, a memo, and the lines (account, debit or credit, contact, line memo). The totals under the lines say whether they balance. **Post** posts it; **Save draft** keeps it as a draft; **Discard draft** deletes a draft (never a posted entry). With JavaScript the lines are added and removed in the page and the totals follow your typing; without it, "Add a line", "Remove line" and "Update totals" send the form back and it is drawn again, and nothing is saved until you choose Save draft or Post. Each new-entry form carries a key of its own, and the draft it makes keeps that key, so the same form sent twice (a double click, or two requests at the same moment) makes one draft and posts once.
 - **A posted entry** shows its number, date, memo, who posted it and when, its lines, and what reversed it, what it reverses, or which entry it was copied from.
 - **Reverse**: choose the reversal's date and memo, and post it. **Reverse and copy** also copies the original lines into a new draft, so you can post the corrected entry.
+- **Reverse on**, for a draft: a later date on which the entry is turned around again. It is for a cost that belongs in this month while its bill comes in the next. December's bookkeeping is $150.00 and its bill comes in January: a draft dated December 31 debits the expense and credits Accrued expenses, with January 1 in "Reverse on". The entry puts the cost in December, the reversal takes it out of January, and the bill puts it back when it comes, so it counts once. (The ledger does this now. The field is not on the draft's page yet.)
+  - **What posts:** Post writes two entries at once, or neither: yours, and its reversal with every line turned around, dated the day in "Reverse on". They have two numbers in a row, and each one's page names the other. The second is in the books from the moment you post, though its date may still be to come: a report up to a day before it does not count it. Nothing is left to remember and nothing runs later.
+  - **Both are final.** The entry counts as reversed from the start, so it can't be reversed again, before that date or after it. If the cost turns out different, post a new entry for the difference.
+  - The books can be closed between the two dates once both are posted. Until then the draft stops the year it is dated in from closing, like any draft.
 
 ### Accounts
 
@@ -377,6 +381,8 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | The same form sent twice (a double click) | It posts once; the second says "This was posted already, as J-0001. Nothing new was posted." |
 | A reversal dated in closed books | "The books are closed through March 31, 2026. Date the reversal after March 31, 2026." |
 | A reversal dated before its original | "A reversal can't be dated before the entry it reverses (dated March 12, 2026)." |
+| Posting a draft whose "Reverse on" is the entry's own date or before it | "The entry is dated December 31, 2027, so it can't be reversed on December 30, 2027. Give a later date in "Reverse on", or leave it empty." Neither entry is posted. The draft can be saved that way. |
+| Posting a draft with "Reverse on" when either date is in closed books | It is refused as an entry dated in closed books is, and neither entry is posted. |
 | Reversing an entry twice | "J-0014 has been reversed already. An entry is reversed once." |
 | Reversing the opening entry once its date is closed | The page says the opening entry can't be reversed now, and to correct an opening balance with an ordinary journal entry dated in open books. |
 | An account code already used | "Code 6050 is already 6050 Office supplies. Each code is used once." |
@@ -429,7 +435,7 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 - No reminders or dunning, no interest or late fees, and no statements sent: a statement is a PDF you send yourself.
 - No emailing: an invoice's message is copied into your own email, with the PDF attached by you.
 - No editing or deleting a posted entry, ever; and no closing entries.
-- No automatic posting: nothing is posted except by the owner choosing Post (or the opening entry and a reversal, each on its own page).
+- No automatic posting: nothing is posted except by the owner choosing it: Post on a journal entry, the opening entry and a reversal each on its own page, and a document when it is issued, recorded or voided. One choice can write two entries: a journal entry with a date in "Reverse on" posts its reversal at the same moment, dated ahead. Nothing is posted later by itself when that date comes.
 - It does not decide how your transactions should be recorded, which accounts you need, or what your taxes are. It is not tax or accounting advice.
 - It has been tested on SQLite. Its tests for MySQL and MariaDB, the database guard pack (see [databases](databases.md#guard-packs)) and two requests at the same moment first passed on December 21, 2026, for the ledger and for invoicing, in a CI run on GitHub; they run nowhere else. Expenses passed there on December 22, 2026, and the services for bills on December 27, 2026; the pages for bills have not run there. It is not released.
 

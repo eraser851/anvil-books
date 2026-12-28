@@ -32,8 +32,10 @@ use Tests\TestCase;
  * Covered: a posting behind a posting (the next number); a reversal behind a
  * posting, which reads the entry it reverses before it waits for the
  * ledger's lock; the same reversal from both (one reversal); a different
- * reversal of the same entry (refused, already reversed); and a reversal
- * dated in a month the first writer is closing (refused, closed books).
+ * reversal of the same entry (refused, already reversed); a reversal dated in a
+ * month the first writer is closing (refused, closed books); and one draft with
+ * "Reverse on" posted from both (one entry and one reversal), or posted beside a
+ * close of its entry's month (neither).
  *
  * And two writers that could each wait for the other: a journal entry, a
  * reversal, the opening entry and its correction, each beside a document of a
@@ -197,6 +199,58 @@ class LedgerTwoProcessTest extends TestCase
         $this->assertSame(0, LedgerEntry::query()->where('reverses_entry_id', $rent->id)->count());
         $this->assertSame(2, LedgerEntry::query()->count(), 'the opening entry and the rent');
         $this->assertTheLedgerInvariantsHold(['2026-01-31', '2026-02-03']);
+    }
+
+    /** The rent of January as a draft that is turned around on February 1. */
+    private function draftToReverse(): int
+    {
+        return app(JournalDrafts::class)->create('2026-01-31', 'Workshop rent', array_map(
+            static fn (array $line): array => ['account_id' => $line[0], 'amount_minor' => $line[1], 'contact_id' => $line[2]], $this->rentLines(),
+        ), null, '2026-02-01')->id;
+    }
+
+    public function test_one_draft_with_a_date_to_reverse_on_posted_from_two_processes_gives_one_pair(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-31');
+        $draft = $this->draftToReverse();
+
+        DB::beginTransaction();
+        $first = app(JournalDrafts::class)->post($draft);
+        $this->assertSame(['J-0001', 'J-0002'], [$first->number, $first->reversedBy->number]);
+
+        $answer = $this->answerAfterCommitting(['do' => 'post_draft', 'draft' => $draft]);
+
+        $again = $this->assertTheSecondWriterWentThrough($answer, 'the same draft posted again');
+        $this->assertSame([$first->id, 'J-0001', false, 'J-0002'], [$again['id'], $again['number'], $again['created'], $again['reversed_by']]);
+        $this->assertSame(3, LedgerEntry::query()->count(), 'the opening entry and the pair');
+        $this->assertSame(3, (int) DB::table('sequences')->where('key', 'journal')->value('next_number'), 'no number taken by the second');
+        $this->assertTheLedgerInvariantsHold(['2026-01-31', '2026-02-01']);
+    }
+
+    public function test_a_draft_with_a_date_to_reverse_on_posts_neither_entry_behind_a_close_of_the_first_ones_month(): void
+    {
+        $this->books();
+        $this->stepOn('2026-02-03');
+        $draft = $this->draftToReverse();
+
+        DB::beginTransaction();
+        app(Lock::class)->close('2026-01-31');
+
+        $answer = $this->answerAfterCommitting(['do' => 'post_draft', 'draft' => $draft]);
+
+        $this->assertTheSecondWriterWasRefused([Reasons::DATE_IN_CLOSED_BOOKS], $answer, 'an entry dated in the month being closed');
+        $this->assertSame(1, LedgerEntry::query()->count(), 'the opening entry');
+        $this->assertTheLedgerInvariantsHold(['2026-01-31', '2026-02-03']);
+    }
+
+    public function test_an_entry_and_its_reversal_posted_together_go_through_beside_a_document_of_the_same_contact(): void
+    {
+        $this->books();
+        $this->stepOn('2026-01-31');
+        $draft = $this->draftToReverse();
+
+        $this->assertBothGoThrough('a pair beside a refund from the same vendor', 'cedar', fn () => app(JournalDrafts::class)->post($draft));
     }
 
     /** @return array<string, mixed> a vendor's refund of $50.00 with no entry of its own yet: it holds the vendor's row, then waits for the ledger */

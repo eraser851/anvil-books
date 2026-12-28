@@ -23,7 +23,7 @@ use LogicException;
  * @property int|null $posted_entry_id
  * @property int|null $created_by
  * @property int|null $copied_from_entry_id the posted entry this draft was copied from, if any
- * @property string|null $reverse_on the date the entry is turned around again, if it is; nothing reads or writes it yet
+ * @property string|null $reverse_on the date the entry is turned around again, if it is: posting then writes the entry and its reversal
  */
 #[Unguarded]
 #[Table(name: 'journal_drafts')]

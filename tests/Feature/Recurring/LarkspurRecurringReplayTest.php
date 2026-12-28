@@ -12,6 +12,7 @@ use App\History\Action;
 use App\Invoicing\Receivables;
 use App\Invoicing\RequestKeys;
 use App\Invoicing\Settlements;
+use App\Journal\JournalDrafts;
 use App\Ledger\Balances;
 use App\Ledger\Dates;
 use App\Ledger\Reasons;
@@ -63,10 +64,6 @@ use Tests\TestCase;
  * close on their days, each attempt with its outcome and reasons, and every
  * figure of expected.json that the app can be asked for.
  *
- * What waits for step 5 ("Reverse on") is WAITS below, and reverse_on itself:
- * the accrual is posted by the trait's stand-in, and its draft's reverse_on is
- * the one value not compared.
- *
  * Not compared, since they are no figures of the app's: about, plan_figures (the
  * plan's own, worked from sections that are), earlier_figures and checks (the
  * fixture's word about itself), and the counts of its events and attempts.
@@ -76,9 +73,6 @@ class LarkspurRecurringReplayTest extends TestCase
     use ComparesLarkspurBillsReadings;
     use ReplaysLarkspurRecurring;
     use RunsOnEngines;
-
-    /** The attempts that ask a rule of "Reverse on", which is not built: three of the twenty-one. */
-    private const WAITS = ['accrual-reversed-before-it', 'accrual-reversed-the-same-day', 'accrual-with-one-date-closed'];
 
     /** What the fixture calls each refusal => what the app does. */
     private const REASONS = [
@@ -93,6 +87,7 @@ class LarkspurRecurringReplayTest extends TestCase
         'date_in_closed_books' => [Reasons::DATE_IN_CLOSED_BOOKS],
         'schedule_changed_elsewhere' => [Reasons::SCHEDULE_CHANGED_ELSEWHERE],
         'retired_account' => [Reasons::RETIRED_ACCOUNT],
+        'reverse_on_not_after_entry' => [Reasons::REVERSE_ON_NOT_AFTER_ENTRY],
     ];
 
     /** @var array<string, mixed> expected.json */
@@ -154,7 +149,7 @@ class LarkspurRecurringReplayTest extends TestCase
             },
         );
 
-        $this->assertEqualsCanonicalizing([...array_column($attempts, 'key')], [...$this->attempted, ...self::WAITS]);
+        $this->assertEqualsCanonicalizing(array_column($attempts, 'key'), $this->attempted);
         $this->assertSame(array_keys($this->said['due_lists']), array_keys($this->dueOnDays));
         $this->assertTheSchedulesAndTheirAnswers();
         $this->assertTheDrafts();
@@ -269,10 +264,6 @@ class LarkspurRecurringReplayTest extends TestCase
     /** @param array<string, mixed> $attempt */
     private function attempt(array $attempt): void
     {
-        if (in_array($attempt['key'], self::WAITS, true)) {
-            return;
-        }
-
         $expected = array_column($this->said['not_posted'], null, 'key')[$attempt['key']];
         $this->travelTo("{$attempt['attempted_on']} 12:00:00");
         $this->attempted[] = $attempt['key'];
@@ -280,11 +271,25 @@ class LarkspurRecurringReplayTest extends TestCase
         $rows = static fn (): array => array_map(static fn (string $table): int => DB::table($table)->count(), [
             'schedules', 'schedule_lines', 'schedule_occurrences', 'vendor_bills', 'vendor_bill_lines', 'expenses', 'expense_lines', 'invoice_drafts', 'journal_drafts', 'voids', 'ledger_entries', 'ledger_lines', 'activity_history', 'lock_changes',
         ]);
+        $next = [];
+        $draft = null;
+
+        if ($attempt['action'] === 'reversing_entry') {
+            // The attempt is to post, so its draft is here before it, and is taken out again after it: the story has no such draft.
+            foreach (['journal_drafts', 'journal_draft_lines'] as $table) {
+                $next[$table] = (int) DB::table($table)->max('id') + 1;
+            }
+
+            DB::beginTransaction();
+            $draft = $this->draftToReverse($attempt['reversing_entry']);
+        }
+
         $try = fn (): string => match ($attempt['action']) {
             'make' => self::saidOf($this->makeFromTheFixture($attempt['make'])),
             'skip' => 'occurrence '.$this->skipFromTheFixture($attempt['skip'])->id,
             'change_schedule' => 'version '.$this->changeFromTheFixture($attempt['change_schedule'])->version,
             'reverse' => 'entry '.app(Reversal::class)->reverse(LedgerEntry::query()->where('memo', 'December\'s bookkeeping, not yet billed')->sole(), $attempt['reverse']['date'], $attempt['reverse']['memo'])->id,
+            'reversing_entry' => 'entry '.app(JournalDrafts::class)->post($draft)->id,
             'year_close' => 'close '.app(YearClose::class)->close($attempt['year_close']['fiscal_year'])->id,
             'repeat' => match ($of['type']) {
                 'make' => self::saidOf($this->makeFromTheFixture($of)),
@@ -310,6 +315,17 @@ class LarkspurRecurringReplayTest extends TestCase
         }
 
         $this->assertSame($before, $rows(), "{$attempt['key']} wrote nothing");
+
+        if ($draft !== null) {
+            $this->assertEquals([null, 1], [$draft->fresh()->posted_entry_id, $draft->fresh()->version], "{$attempt['key']} left its draft as it was");
+            $this->assertEquals($refused->refusals(), app(JournalDrafts::class)->preview($draft)['refusals'], "{$attempt['key']}, asked first");
+            DB::rollBack();
+
+            foreach ($this->onMysqlFamily() ? $next : [] as $table => $id) {
+                // A server does not give back the ids of rows that were rolled back.
+                DB::statement("alter table {$table} auto_increment = {$id}");
+            }
+        }
     }
 
     private function assertTheSchedulesAndTheirAnswers(): void
@@ -389,8 +405,10 @@ class LarkspurRecurringReplayTest extends TestCase
                 $this->assertSame([$want['date'], $want['contact'], $want['memo'], RequestKeys::asFormKey($key), $want['made_on'], $want['ends_as'], $want['entry']], [
                     self::day($isInvoice ? $draft->issue_date : $draft->entry_date), $isInvoice ? $draft->contact?->name : null, $draft->memo, $draft->form_key, $draft->created_at->toDateString(), $isInvoice ? 'issued' : 'posted', $entry?->number,
                 ], $want['key']);
-                // Step 5 writes the accrual's.
-                $this->assertSame($want['key'] === 'accrue-ashgrove-dec' ? '2028-01-01' : null, $want['reverse_on']);
+
+                if (! $isInvoice) {
+                    $this->assertSame($want['reverse_on'], self::day($draft->reverse_on), "{$want['key']}, reverse on");
+                }
             }
         }
     }

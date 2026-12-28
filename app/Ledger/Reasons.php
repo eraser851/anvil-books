@@ -857,6 +857,11 @@ final class Reasons
     /** The expense is the answer to a schedule's date already. */
     public const LINK_EXPENSE_NAMED = 'link_expense_named';
 
+    // An entry with a date to reverse on (the recurring documents plan's section M).
+
+    /** A draft's date to reverse on is not after its entry's date. (The fixture's name.) */
+    public const REVERSE_ON_NOT_AFTER_ENTRY = 'reverse_on_not_after_entry';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -1126,6 +1131,7 @@ final class Reasons
         self::LINK_NOT_OFFERED => 'This schedule can\'t be answered with an expense that is recorded already. Make its document, or skip the date.',
         self::LINK_DOES_NOT_FIT => 'That expense is not the one: it must have the schedule\'s contact and amount, be dated within 7 days of the date, and not be void.',
         self::LINK_EXPENSE_NAMED => 'That expense answers a schedule\'s date already.',
+        self::REVERSE_ON_NOT_AFTER_ENTRY => 'The date to reverse on is not after the entry\'s date. Give a later date in "Reverse on", or leave it empty.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

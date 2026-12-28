@@ -314,6 +314,22 @@ class DueDatesTest extends TestCase
         $this->assertTheBooksCheck();
     }
 
+    public function test_an_entrys_draft_may_be_given_a_date_to_reverse_on_and_its_date_stays_answered(): void
+    {
+        $schedule = $this->makeSchedule('journal');
+        $drafts = app(JournalDrafts::class);
+        $draft = $this->make($schedule)->document;
+        $this->assertNull($draft->reverse_on, 'a schedule has none to give');
+        $lines = $draft->lines()->get()->map(static fn ($line): array => $line->only(['account_id', 'amount_minor', 'contact_id', 'memo']))->all();
+        $drafts->update($draft->id, 1, self::DUE, $draft->memo, $lines, '2027-06-01');
+        $entry = $drafts->post($draft->id);
+
+        $this->assertSame('2027-06-01', $entry->reversedBy->entry_date);
+        $this->assertSame([$draft->id, []], [$this->make($schedule)->document->id, $this->due()]);
+        $this->assertRefusedFor([Reasons::DATE_ANSWERED], fn () => $this->make($schedule, 2));
+        $this->assertTheBooksCheck();
+    }
+
     public function test_an_expense_within_seven_days_is_offered_and_linked(): void
     {
         $schedule = $this->makeSchedule('expense', ['first_date' => '2027-05-03']);

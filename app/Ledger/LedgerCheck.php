@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  *    in force, by the history of lock changes (posted_into_closed_books);
  *  - every reversal mirrors its original, line for line, and is not dated
  *    before it (reversal_mismatch);
+ *  - every posted journal draft with a date to reverse on has its entry
+ *    reversed on that date, since the two were posted together
+ *    (reversal_missing);
  *  - every bank start that stands holds to the cent, every import of the
  *    bank's lines agrees with its lines, every match that stands has two equal
  *    sides, every deposit agrees with its entry, and every finished statement
@@ -47,6 +50,8 @@ final class LedgerCheck
 
     public const REVERSAL_MISMATCH = 'reversal_mismatch';
 
+    public const REVERSAL_MISSING = 'reversal_missing';
+
     public function __construct(private readonly Sequences $sequences, private readonly BankCheck $bank) {}
 
     /** @return list<LedgerFault> none when the ledger is whole */
@@ -65,6 +70,7 @@ final class LedgerCheck
         array_push($faults, ...$this->chain($entries, $lines));
         array_push($faults, ...$this->lockHistory($entries));
         array_push($faults, ...$this->reversals($entries, $lines));
+        array_push($faults, ...$this->reversedOn($entries));
         array_push($faults, ...$this->bank->run());
 
         return $faults;
@@ -307,6 +313,41 @@ final class LedgerCheck
                 if (! $same) {
                     $faults[] = new LedgerFault(self::REVERSAL_MISMATCH, sprintf('%s line %s does not turn around %s line %s (the same account and contact, the amount on the other side).', $entry['number'], $turned['line_no'], $original['number'], $line['line_no']));
                 }
+            }
+        }
+
+        return $faults;
+    }
+
+    /**
+     * A posted draft never changes, and neither does an entry; so what "Reverse
+     * on" asked for was posted with it and is still there. A date still to come
+     * is no fault.
+     *
+     * @param  array<int, array<string, mixed>>  $entries
+     * @return list<LedgerFault>
+     */
+    private function reversedOn(array $entries): array
+    {
+        $faults = [];
+        $reversals = [];
+
+        foreach ($entries as $entry) {
+            if ($entry['reverses_entry_id'] !== null) {
+                $reversals[(int) $entry['reverses_entry_id']] = $entry;
+            }
+        }
+
+        foreach (DB::table('journal_drafts')->whereNotNull('posted_entry_id')->whereNotNull('reverse_on')->orderBy('id')->get(['posted_entry_id', 'reverse_on']) as $draft) {
+            $id = (int) $draft->posted_entry_id;
+            $on = Dates::plain((string) $draft->reverse_on);
+            $number = $entries[$id]['number'] ?? "entry {$id}";
+            $reversal = $reversals[$id] ?? null;
+
+            if ($reversal === null) {
+                $faults[] = new LedgerFault(self::REVERSAL_MISSING, sprintf('%s was posted to be reversed on %s, but no entry reverses it.', $number, $on));
+            } elseif (Dates::plain((string) $reversal['entry_date']) !== $on) {
+                $faults[] = new LedgerFault(self::REVERSAL_MISSING, sprintf('%s was posted to be reversed on %s, but %s, which reverses it, is dated %s.', $number, $on, $reversal['number'], Dates::plain((string) $reversal['entry_date'])));
             }
         }
 

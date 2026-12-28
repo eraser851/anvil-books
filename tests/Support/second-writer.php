@@ -55,6 +55,7 @@ use App\Invoicing\CreditNotes;
 use App\Invoicing\CustomerPayments;
 use App\Invoicing\DocumentVoids;
 use App\Invoicing\Invoices;
+use App\Journal\JournalDrafts;
 use App\Ledger\EntryInput;
 use App\Ledger\LineInput;
 use App\Ledger\LockingReads;
@@ -226,6 +227,7 @@ try {
             array_map(static fn (array $line): LineInput => new LineInput((int) $line[0], (int) $line[1], $line[2] ?? null), $order['lines']),
         ))),
         'reverse' => $entry(app(Reversal::class)->reverse((int) $order['entry'], (string) $order['date'], $order['memo'] ?? null)),
+        'post_draft' => $entry($posted = app(JournalDrafts::class)->post((int) $order['draft'])) + ['reversed_by' => $posted->reversedBy?->number],
         'void_invoice' => $void(app(DocumentVoids::class)->voidInvoice((int) $order['invoice'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'void_credit_note' => $void(app(DocumentVoids::class)->voidCreditNote((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'void_payment' => $void(app(DocumentVoids::class)->voidPayment((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),

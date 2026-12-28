@@ -146,6 +146,7 @@ class LedgerInvariantsTest extends TestCase
         $call(Lock::class, 'write', static fn () => DB::transaction(static fn () => app(Lock::class)->write(LockChange::CLOSE, '2027-01-31', '2026-12-31', null, null, null, 'lock.closed', null)));
         $call(YearClose::class, 'checklist', static fn () => app(YearClose::class)->checklist(2026));
         $call(YearClose::class, 'close', static fn () => app(YearClose::class)->close(2026));
+        $call(JournalDrafts::class, 'preview', static fn () => $drafts->preview(1));
         $call(JournalDrafts::class, 'post', static fn () => $drafts->post(1));
         $call(JournalDrafts::class, 'update', static fn () => $drafts->update(1, 1, '2026-01-02', 'Changed', []));
         $call(JournalDrafts::class, 'discard', static fn () => $drafts->discard(1));
