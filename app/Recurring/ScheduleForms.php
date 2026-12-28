@@ -437,7 +437,7 @@ final class ScheduleForms
     }
 
     /** @param  list<array<string, mixed>>  $lines */
-    private static function total(string $kind, array $lines): ?int
+    public static function total(string $kind, array $lines): ?int
     {
         if ($kind === Schedule::KIND_INVOICE) {
             $figures = InvoiceArithmetic::figures($lines, false, null);

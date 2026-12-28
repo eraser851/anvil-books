@@ -42,6 +42,7 @@
                     <div><dt>{{ $term }}</dt><dd>{{ $words }}</dd></div>
                 @endforeach
                 <div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $document->entry) }}">{{ $document->entry->number }}</a></dd></div>
+                @includeWhen(in_array($noun, ['bill', 'expense'], true), 'recurring.partials.made-from')
             </dl>
             <div class="form-grid">
                 <div class="field"><label for="v-date">Void date</label><input type="date" id="v-date" name="date" value="{{ $date }}" {!! $problems->attributesWithHelp('v-date') !!}><p class="help" id="v-date-help">On or after the {{ $noun }}'s date, and after the books' closed date.</p>@include('books.partials.field-error', ['id' => 'v-date'])</div>
@@ -52,6 +53,7 @@
                 @if ($closedThrough !== null && $dated <= $closedThrough)
                     <div class="notice info" role="status"><strong>{{ $name }} is dated {{ Figures::words($dated) }}, in closed books.</strong> Its void is dated in open books, so the closed months keep their figures and the void counts in the month it is dated.@if ($copies) "Void and copy" dates the copy {{ in_array($noun, ['payment', 'credit'], true) ? 'in open books' : 'today' }} for the same reason.@endif</div>
                 @endif
+                @includeWhen(in_array($noun, ['bill', 'expense'], true), 'recurring.partials.void-note')
                 @if ($copies)
                     <p>"Void and copy" does both in one step: the void, then the {{ $noun }} form filled from {{ $name }}, ready to correct. The copy is a new {{ $noun }} with a new number.</p>
                 @endif

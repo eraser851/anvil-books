@@ -56,7 +56,9 @@
 // Expenses ("expenses, fixture: ..."); and a fourth has the bank fixture on that, in stages
 // (helper.php replay-bank), its clock held on September 1, 2027, for the pages of Bank
 // ("bank, fixture: ..."); and a fifth has the bills fixture on that (helper.php replay-bills),
-// its clock held on November 22, 2027, for the pages of bills ("bills, fixture: ..."). All
+// its clock held on November 22, 2027, for the pages of bills ("bills, fixture: ..."); and a
+// sixth has the recurring documents fixture on that (helper.php replay-recurring), its clock
+// held on January 31, 2028, for the pages of Recurring ("recurring, fixture: ..."). All
 // refuse any data folder but the one made for this run.
 
 'use strict';
@@ -546,6 +548,8 @@ async function worker(w, sync, app) {
   await each(w, 'sales empty: invoices, no start date', cells, at('/sales'));
   await each(w, 'expenses empty: expenses', cells, at('/expenses'));
   await each(w, 'expenses empty: new expense', cells, at('/expenses/new'));
+  await each(w, 'expenses empty: what is due, no schedule', cells, at('/recurring'));
+  await each(w, 'expenses empty: the schedules, none yet', cells, at('/recurring/schedules'));
   await each(w, 'expenses empty: bills, no start date', cells, at('/expenses/bills'));
   await each(w, 'expenses empty: new bill, no start date', cells, at('/expenses/bills/new'));
   await each(w, 'expenses empty: pay a bill, no start date', cells, at('/expenses/bills/payments/new'));
@@ -996,6 +1000,66 @@ async function billsWorker(w, ids) {
 }
 
 /**
+ * Recurring on the recurring documents fixture (tests/Support/LarkspurRecurring): a sixth
+ * throwaway app, replayed by tests/browser/helper.php replay-recurring to the morning of
+ * January 31, 2028, its servers holding the clock on that day, with the books closed through
+ * 2027. What is due, with every kind of line it can have; the page that makes a bill and an
+ * expense (filled in, refused and at its question), the skip and "This is the one"; the list of
+ * schedules; a new schedule of each kind, empty, refused and filled from a document; a
+ * schedule in each state, its change and its retiring; and what a document made from one says.
+ * Nothing here is saved, as above.
+ */
+const RECURRING_TODAY = '2028-01-31';
+const RECURRING_PREFIX = 'recurring, fixture: ';
+
+async function recurringWorker(w, ids) {
+  const cells = CELLS.filter((_, i) => i % WORKERS === w.index);
+  const at = (p) => async (pg) => go(pg, p);
+  const name = (s) => RECURRING_PREFIX + s;
+  const schedule = (called, rest = '') => `/recurring/schedules/${ids.schedules[called]}${rest}`;
+  const form = (url, button, fields) => async (pg) => { await go(pg, url); return submit(pg, button, fields); };
+  const last = (list) => list[list.length - 1];
+  // A page a schedule's own page leads to: the entry or the draft one of its dates became.
+  const from = (called, part) => async (pg) => { await go(pg, schedule(called)); return go(pg, await pg.locator(`main a[href*="${part}"]`).first().getAttribute('href')); };
+
+  await signIn(w.page, OWNER);
+  await each(w, name('what is due'), cells, at('/recurring'));
+  await each(w, name('what is due, a date that is not open'), cells, at(schedule('Rent', '/2028-01-01/2/skip')));
+  await each(w, name('make a bill'), cells, at(schedule('Heating', '/2028-01-30/1/make')));
+  await each(w, name('make a bill, no amount'), cells, form(schedule('Heating', '/2028-01-30/1/make'), 'Record the bill', {}));
+  await each(w, name('make a bill, the question'), cells, form(schedule('Heating', '/2028-01-30/1/make'), 'Record the bill', { amount: '61.40' }));
+  await each(w, name('make a bill, its date in closed books'), cells, at(schedule('Storage', '/2027-12-20/1/make')));
+  await each(w, name('make an expense'), cells, at(schedule("Owner's draw", '/2028-01-28/1/make')));
+  await each(w, name('make an expense, no amount'), cells, form(schedule("Owner's draw", '/2028-01-28/1/make'), 'Record the expense', {}));
+  await each(w, name('make an expense, the question'), cells, form(schedule("Owner's draw", '/2028-01-28/1/make'), 'Record the expense', { amount: '150.00' }));
+  await each(w, name('skip'), cells, at(schedule('Hosting', '/2028-01-29/1/skip')));
+  await each(w, name('skip, a reason too long'), cells, async (pg) => { await go(pg, schedule('Hosting', '/2028-01-29/1/skip')); await pg.locator('main [name="reason"]').evaluate((el) => el.removeAttribute('maxlength')); return submit(pg, 'Skip', { reason: 'x'.repeat(501) }); });
+  await each(w, name('this is the one'), cells, at(schedule('Window cleaning', `/2028-01-29/1/link/${last(ids.expenses)}`)));
+  await each(w, name('the schedules'), cells, at('/recurring/schedules'));
+  await each(w, name('the schedules, retired shown'), cells, at('/recurring/schedules?retired=1'));
+  await each(w, name('which kind of schedule'), cells, at('/recurring/schedules/new'));
+  for (const kind of ['bill', 'expense', 'invoice', 'journal']) {
+    await each(w, name(`new schedule, ${kind}`), cells, at(`/recurring/schedules/new/${kind}`));
+    await each(w, name(`new schedule, ${kind}, refused`), cells, async (pg) => { await go(pg, `/recurring/schedules/new/${kind}`); if (kind !== 'journal') await submit(pg, 'Add a line'); return submit(pg, 'Save the schedule', { every: '0', first_date: '', last_date: '2028-01-01', times: '3' }); });
+  }
+  await each(w, name('repeat a bill'), cells, at(`/recurring/schedules/new/bill?from=${last(ids.bills)}`));
+  await each(w, name('repeat an expense'), cells, at(`/recurring/schedules/new/expense?from=${last(ids.expenses)}`));
+  await each(w, name('repeat an invoice'), cells, at(`/recurring/schedules/new/invoice?from=${last(Object.values(ids.invoices))}`));
+  for (const called of ['Rent', 'Hosting', 'Insurance used', 'Monthly tuning', "Owner's draw", 'Weekly tuning', 'Old storage']) await each(w, name(`a schedule, ${called.toLowerCase()}`), cells, at(schedule(called)));
+  await each(w, name('change a schedule'), cells, at(schedule('Heating', '/change')));
+  await each(w, name('change a schedule, refused'), cells, form(schedule('Rent', '/change'), 'Save the change', { name: '', first_date: '2027-12-02' }));
+  await each(w, name('retire a schedule'), cells, at(schedule('Hosting', '/retire')));
+  await each(w, name('a bill made from a schedule'), cells, at(`/expenses/bills/${last(ids.bills)}`));
+  await each(w, name('void a bill made from a schedule'), cells, at(`/expenses/bills/${last(ids.bills)}/void`));
+  await each(w, name('an invoice made from a schedule'), cells, at(`/sales/invoices/${last(Object.values(ids.invoices))}`));
+  await each(w, name('void an invoice made from a schedule'), cells, at(`/sales/invoices/${last(Object.values(ids.invoices))}/void`));
+  await each(w, name('an invoice draft made from a schedule'), cells, from('Weekly tuning', '/sales/drafts/'));
+  await each(w, name('a journal draft made from a schedule'), cells, from('Supplies used', '/journal/drafts/'));
+  await each(w, name('an entry made from a schedule'), cells, from('Insurance used', '/journal/entries/'));
+  await each(w, name('home'), cells, at('/'));
+}
+
+/**
  * Bank on the bank fixture (tests/Support/LarkspurBank): a fourth throwaway app, its servers
  * holding the clock on September 1, 2027, the day the fixture's August statements were agreed.
  * tests/browser/helper.php replay-bank takes it through six stages, the workers waiting for
@@ -1318,6 +1382,7 @@ function summarise(meta) {
   const wantsInvoicing = !PAGES || PAGES.some((p) => p.startsWith(INVOICING_PREFIX) || INVOICING_PREFIX.startsWith(p));
   const wantsExpenses = !PAGES || PAGES.some((p) => p.startsWith(EXPENSES_PREFIX) || EXPENSES_PREFIX.startsWith(p));
   const wantsBills = !PAGES || PAGES.some((p) => p.startsWith(BILLS_PREFIX) || BILLS_PREFIX.startsWith(p));
+  const wantsRecurring = !PAGES || PAGES.some((p) => p.startsWith(RECURRING_PREFIX) || RECURRING_PREFIX.startsWith(p));
   const wantsBank = !PAGES || PAGES.some((p) => p.startsWith(BANK_PREFIX) || BANK_PREFIX.startsWith(p));
   let app = null;
   let browser;
@@ -1325,6 +1390,7 @@ function summarise(meta) {
   let expensesApp = null;
   let bankApp = null;
   let billsApp = null;
+  let recurringApp = null;
   let exitCode = 1;
   try {
     // Every install's servers start here, before the browser opens, so each port is taken while
@@ -1336,6 +1402,7 @@ function summarise(meta) {
     if (wantsExpenses) expensesApp = await App.start({ count: WORKERS, port: PORT + 2 * WORKERS, today: EXPENSES_TODAY });
     if (wantsBank) bankApp = await App.start({ count: WORKERS, port: PORT + 3 * WORKERS, today: BANK_TODAY });
     if (wantsBills) billsApp = await App.start({ count: WORKERS, port: PORT + 4 * WORKERS, today: BILLS_TODAY });
+    if (wantsRecurring) recurringApp = await App.start({ count: WORKERS, port: PORT + 5 * WORKERS, today: RECURRING_TODAY });
     const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
     browser = await chromium.launch(process.env.ANVIL_CHROME ? { executablePath: process.env.ANVIL_CHROME } : { channel: 'chrome' });
     const workers = [];
@@ -1378,6 +1445,15 @@ function summarise(meta) {
       for (let index = 0; index < WORKERS; index++) billsWorkers.push(await makeWorker(browser, index, billsApp.servers[index].base, billsCookie));
       await Promise.all(billsWorkers.map((w) => billsWorker(w, ids)));
     }
+
+    // Recurring on the recurring documents fixture, in a sixth, on the ports after the fifth's.
+    if (recurringApp) {
+      const ids = JSON.parse(App.helper(recurringApp.env, ['replay-recurring'], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
+      const recurringCookie = App.helper(recurringApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
+      const recurringWorkers = [];
+      for (let index = 0; index < WORKERS; index++) recurringWorkers.push(await makeWorker(browser, index, recurringApp.servers[index].base, recurringCookie));
+      await Promise.all(recurringWorkers.map((w) => recurringWorker(w, ids)));
+    }
     const finishedAt = new Date();
     const pageStates = new Set(findings.map((f) => f.page)).size;
     const run = (cmd) => { try { return require('node:child_process').execFileSync('git', cmd, { cwd: App.REPO }).toString().trim(); } catch { return ''; } };
@@ -1406,7 +1482,8 @@ function summarise(meta) {
     if (expensesApp) await App.stop({ ...expensesApp, keep: KEEP });
     if (bankApp) await App.stop({ ...bankApp, keep: KEEP });
     if (billsApp) await App.stop({ ...billsApp, keep: KEEP });
-    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp, bankApp, billsApp].filter(Boolean).map((a) => a.data).join(', ')}`);
+    if (recurringApp) await App.stop({ ...recurringApp, keep: KEEP });
+    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp, bankApp, billsApp, recurringApp].filter(Boolean).map((a) => a.data).join(', ')}`);
   }
   process.exit(exitCode);
 })().catch((error) => { console.error(error); process.exit(2); });

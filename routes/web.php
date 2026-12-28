@@ -50,6 +50,9 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Install\ChartController;
 use App\Http\Controllers\Install\CurrencyController;
 use App\Http\Controllers\Install\FiscalYearController;
+use App\Http\Controllers\Recurring\DueController;
+use App\Http\Controllers\Recurring\MakeController;
+use App\Http\Controllers\Recurring\SchedulesController;
 use App\Http\Controllers\Sales\CarryInController;
 use App\Http\Controllers\Sales\CreditController;
 use App\Http\Controllers\Sales\CreditNotesController;
@@ -64,6 +67,8 @@ use App\Http\Controllers\Sales\SalesTaxController;
 use App\Http\Controllers\Sales\StatementsController;
 use App\Http\Controllers\Sales\VoidsController;
 use App\Http\Controllers\Sales\WriteOffsController;
+use App\Http\Recurring\AsksTheKindsGate;
+use App\Models\Schedule;
 use Illuminate\Support\Facades\Route;
 
 // Books' own setup steps, in the shared wizard (see docs/shared-platform.md, "The setup
@@ -167,6 +172,37 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/close/year/{year}', [CloseController::class, 'closeYear'])->name('close.year.store')->whereNumber('year');
         Route::get('/close/reopen', [CloseController::class, 'reopenForm'])->name('close.reopen');
         Route::post('/close/reopen', [CloseController::class, 'reopen'])->name('close.reopen.store');
+    });
+
+    // Recurring (docs/recurring.md; the recurring documents plan's section L; mockups/books-0.12): what is due, making it,
+    // skipping it, "This is the one", and the schedules. Reading asks view-books; every form and change also asks the
+    // gate of the document the schedule fills in (AsksTheKindsGate): record-expenses, manage-sales or post-entries.
+    Route::middleware('can:view-books')->group(function (): void {
+        Route::get('/recurring', [DueController::class, 'index'])->name('recurring');
+        Route::get('/recurring/schedules', [SchedulesController::class, 'index'])->name('recurring.schedules');
+        Route::get('/recurring/schedules/new', [SchedulesController::class, 'kinds'])->name('recurring.schedules.new');
+        Route::get('/recurring/schedules/{schedule}', [SchedulesController::class, 'show'])->name('recurring.schedules.show')->whereNumber('schedule');
+
+        Route::middleware(AsksTheKindsGate::class)->group(function (): void {
+            Route::get('/recurring/schedules/new/{kind}', [SchedulesController::class, 'create'])->name('recurring.schedules.create')->whereIn('kind', Schedule::KINDS);
+            Route::post('/recurring/schedules/new/{kind}', [SchedulesController::class, 'store'])->name('recurring.schedules.store')->whereIn('kind', Schedule::KINDS);
+            Route::get('/recurring/schedules/{schedule}/change', [SchedulesController::class, 'edit'])->name('recurring.schedules.edit')->whereNumber('schedule');
+            Route::post('/recurring/schedules/{schedule}/change', [SchedulesController::class, 'update'])->name('recurring.schedules.update')->whereNumber('schedule');
+            Route::get('/recurring/schedules/{schedule}/retire', [SchedulesController::class, 'retireForm'])->name('recurring.schedules.retire')->whereNumber('schedule');
+            Route::post('/recurring/schedules/{schedule}/retire', [SchedulesController::class, 'retire'])->name('recurring.schedules.retire.store')->whereNumber('schedule');
+
+            // One date of a schedule, at the attempt the page was opened for.
+            Route::prefix('/recurring/schedules/{schedule}/{date}/{attempt}')
+                ->where(['schedule' => '[0-9]{1,18}', 'date' => '[0-9]{4}-[0-9]{2}-[0-9]{2}', 'attempt' => '[1-9][0-9]{0,8}', 'expense' => '[0-9]{1,18}'])
+                ->group(function (): void {
+                    Route::get('/make', [MakeController::class, 'create'])->name('recurring.make');
+                    Route::post('/make', [MakeController::class, 'store'])->name('recurring.make.store');
+                    Route::get('/skip', [DueController::class, 'skipForm'])->name('recurring.skip');
+                    Route::post('/skip', [DueController::class, 'skip'])->name('recurring.skip.store');
+                    Route::get('/link/{expense}', [DueController::class, 'linkForm'])->name('recurring.link');
+                    Route::post('/link/{expense}', [DueController::class, 'link'])->name('recurring.link.store');
+                });
+        });
     });
 
     // Sales (the invoicing plan's section M; the approved 0.7 mockups): the invoices, a

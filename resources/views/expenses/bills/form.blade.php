@@ -16,6 +16,7 @@
       startDate      the start date for bills, or null
       closedThrough  the lock date, or null
       copied         label, id, void_date, entry, note, receipts: the voided bill this one corrects, or null
+      made           schedule, date, action: the schedule's date it is made for (recurring.partials.filled-from); not given otherwise
 --}}
 
 @use('App\Http\Books\Figures')
@@ -34,9 +35,11 @@
             <div class="notice info" role="status"><strong>Copied from <a class="entry-no" href="{{ route('expenses.bills.show', $copied['id']) }}">{{ $copied['label'] }}</a>,</strong> which was voided on <time datetime="{{ $copied['void_date'] }}">{{ Figures::words($copied['void_date']) }}</time> by <a class="entry-no" href="{{ route('journal.entry', $copied['entry']) }}">{{ $copied['entry']->number }}</a>. {{ $copied['note'] }}Change what was wrong, then record it: the copy is a new bill with a new number.</div>
         @endif
 
+        @includeWhen(isset($made), 'recurring.partials.filled-from')
+
         @include('books.partials.lock-line', ['through' => $closedThrough, 'after' => 'Bills dated after it can be recorded.'])
 
-        <form method="post" action="{{ route('expenses.bills.store') }}" class="panel" novalidate aria-label="Bill">
+        <form method="post" action="{{ $made['action'] ?? route('expenses.bills.store') }}" class="panel" novalidate aria-label="Bill">
             @csrf
             {{-- Enter in a field updates the totals: the first button of a form is the one Enter presses. --}}
             <button type="submit" name="action" value="totals" hidden tabindex="-1">Update totals</button>
@@ -81,7 +84,7 @@
 
             <div class="cluster form-actions">
                 <button type="submit" class="button primary" name="action" value="record">Record the bill</button>
-                <a class="button secondary" href="{{ $copied !== null ? route('expenses.bills.show', $copied['id']) : route('expenses.bills') }}">Cancel</a>
+                <a class="button secondary" href="{{ $copied !== null ? route('expenses.bills.show', $copied['id']) : route(isset($made) ? 'recurring' : 'expenses.bills') }}">Cancel</a>
             </div>
             <p class="help">Next, one question says what will be recorded, before anything is. Its receipts are chosen there, on the last step.</p>
         </form>

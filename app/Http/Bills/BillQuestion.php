@@ -24,8 +24,9 @@ final class BillQuestion
      * @param  non-empty-list<LineInput>  $lines  what the service says the entry would hold, payables first
      * @param  list<string>  $notices  what the service says the person should know first
      * @param  Problems|null  $problems  why the files chosen were not kept, when the question is asked again
+     * @param  string|null  $action  where the answer is sent, when the bill is made from a schedule
      */
-    public static function ask(BillForm $form, array $lines, array $notices, ?string $dueDate, ?Problems $problems = null): Response
+    public static function ask(BillForm $form, array $lines, array $notices, ?string $dueDate, ?Problems $problems = null, ?string $action = null): Response
     {
         $typed = $form->typed;
         $payables = ExpenseChoices::chart()[$lines[0]->account];
@@ -54,7 +55,7 @@ final class BillQuestion
             'posts' => array_map(static fn (LineInput $line): array => Settling::line((int) $line->account, $line->contactId, $line->amountMinor), $lines),
             'postsTitle' => 'The entry, line by line',
             'postsNote' => null,
-            'action' => route('expenses.bills.store'),
+            'action' => $action ?? route('expenses.bills.store'),
             'hidden' => $form->hidden(),
             'button' => 'Record the bill',
             'back' => 'Back to the form, as typed',

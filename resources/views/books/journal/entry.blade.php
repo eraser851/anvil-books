@@ -72,6 +72,7 @@
                         A journal entry draft
                     @endif
                 </dd></div>
+                @include('recurring.partials.made-from', ['document' => $entry])
                 @include('bank.partials.at-the-bank')
                 @if ($copiedFrom !== null)
                     <div><dt>Copied from</dt><dd><a class="entry-no" href="{{ route('journal.entry', $copiedFrom) }}">{{ $copiedFrom->number }}</a></dd></div>

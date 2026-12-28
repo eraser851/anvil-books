@@ -52,7 +52,7 @@ All of this is planned. The ledger (the double-entry accounting below), invoicin
 - Payments, credits, expenses and vendor bills. (Customer payments, credit and refunds are built with invoicing. Expenses are built and unreleased: recording, listing and voiding them, their receipts, vendor refunds, transfers and card payments, sales tax payments, vendors and what each was paid in a year, with CSV files: see [expenses](docs/expenses.md). Vendor bills are built and unreleased too: see [bills](docs/bills.md).)
 - Importing bank statements and matching them to your records (reconciliation). (Built and unreleased, from files you choose and lines you type; there is no connection to a bank: see [accounting](docs/accounting.md#bank).)
 - Double-entry accounting: a chart of accounts, journal entries and the standard financial reports. (The ledger is built and unreleased: see [accounting](docs/accounting.md).)
-- Recurring invoices and payment reminders.
+- Recurring invoices and payment reminders. (Schedules that remind you of a bill, an expense, an invoice or a journal entry that comes round, and fill it in, are built and unreleased: see [recurring documents](docs/recurring.md). Payment reminders are not built.)
 - Time tracking, loans, equipment and year-end preparation.
 - Backups of your whole install. (Encrypted backups, a daily schedule with a catch-up for a missed day, saving a copy of the key, checking a backup and restoring one, on the command line or on the setup pages, already work, as do a full export and an import of it into another install of the same version: see [backup and restore](docs/backup-restore.md).)
 

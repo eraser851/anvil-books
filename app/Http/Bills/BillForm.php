@@ -43,6 +43,12 @@ final class BillForm
         return new self(ExpenseForm::blank($date, $vendor), '', '', '', '');
     }
 
+    /** A bill's form around the fields it shares with an expense's: what a schedule fills in (App\Http\Recurring). */
+    public static function of(ExpenseForm $typed): self
+    {
+        return new self($typed, '', '', '', '');
+    }
+
     /**
      * The form "Void and copy" gives (BillVoids::copyForm()): the voided bill as it was, each of its receipts kept.
      *

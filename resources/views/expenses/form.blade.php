@@ -43,9 +43,11 @@
             <div class="notice info" role="status"><strong>Copied from <a class="entry-no" href="{{ route('expenses.show', $copied['id']) }}">{{ $copied['label'] }}</a>,</strong> which was voided on <time datetime="{{ $copied['void_date'] }}">{{ Figures::words($copied['void_date']) }}</time> by <a class="entry-no" href="{{ route('journal.entry', $copied['entry']) }}">{{ $copied['entry']->number }}</a>. {{ $copied['note'] }}Change what was wrong, then record it: the copy is a new expense with a new number.</div>
         @endif
 
+        @includeWhen(isset($made), 'recurring.partials.filled-from')
+
         @include('books.partials.lock-line', ['through' => $closedThrough, 'after' => $words['lock']])
 
-        <form method="post" action="{{ route($words['store']) }}" class="panel" novalidate aria-label="{{ $words['form'] }}">
+        <form method="post" action="{{ $made['action'] ?? route($words['store']) }}" class="panel" novalidate aria-label="{{ $words['form'] }}">
             @csrf
             {{-- Enter in a field updates the totals: the first button of a form is the one Enter presses. --}}
             <button type="submit" name="action" value="totals" hidden tabindex="-1">Update totals</button>
@@ -106,7 +108,7 @@
 
             <div class="cluster form-actions">
                 <button type="submit" class="button primary" name="action" value="record">{{ $words['button'] }}</button>
-                <a class="button secondary" href="{{ $copied !== null ? route('expenses.show', $copied['id']) : route('expenses') }}">Cancel</a>
+                <a class="button secondary" href="{{ $copied !== null ? route('expenses.show', $copied['id']) : route(isset($made) ? 'recurring' : 'expenses') }}">Cancel</a>
             </div>
             <p class="help">Next, one question says what will be recorded, before anything is.@if ($refundable === null) Its receipts are chosen there, on the last step.@else A receipt can be added on its page once it is recorded.@endif</p>
         </form>

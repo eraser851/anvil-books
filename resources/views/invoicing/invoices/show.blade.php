@@ -114,6 +114,7 @@
                     @if ($entry !== null)
                         <div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry->id) }}">{{ $entry->number }}</a></dd></div>
                     @endif
+                    @include('recurring.partials.made-from', ['document' => $invoice])
                     <div><dt>Issued</dt><dd><time datetime="{{ $issuedOn }}">{{ Figures::words($issuedOn) }}</time>@if ($issuedBy !== null) by {{ $issuedBy }}@endif</dd></div>
                 @endif
             </dl>

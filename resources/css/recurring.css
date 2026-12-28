@@ -1,0 +1,18 @@
+/*
+ * The lists of a schedule's dates (Recurring; mockups/books-0.12). For the screen.
+ *
+ *   .due-table        what is due, and a schedule's past dates: a date stays on one line
+ *   .due-table .c-do  the column of a line's buttons, wide enough to keep them side by side
+ */
+
+@media screen and (min-width: 901px) {
+  .app-shell .due-table td > time {
+    white-space: nowrap;
+  }
+}
+
+@media screen and (min-width: 1101px) {
+  .app-shell .due-table .c-do {
+    width: 18.5rem;
+  }
+}

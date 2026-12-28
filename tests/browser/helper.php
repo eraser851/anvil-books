@@ -55,6 +55,13 @@
  *       both open, for the forms, and three bank lines that wait: one that may pay the bill,
  *       one that may pay the credit back, and one that returns a payment. The same rules and the same refusals.
  *
+ *   php tests/browser/helper.php replay-recurring
+ *       The recurring documents fixture (tests/Support/LarkspurRecurring) on all of that, up to
+ *       the morning of January 31, 2028, when the owner's draw, a schedule to repair (its account
+ *       is retired) and the insurance are due; then, of schedules set up that day, a date in
+ *       closed books, an expense that may be the one, an amount left empty, one that is retired,
+ *       and an invoice and an entry with one date made into a draft and the next one due. The same rules and the same refusals.
+ *
  *   php tests/browser/helper.php receipt-pdf
  *       A small PDF to choose as a receipt (tests/Support/MakesReceiptFiles.php), in
  *       base64. The browser test starts programs, so it holds no file's bytes itself.
@@ -67,6 +74,10 @@ use App\Banking\BankImports;
 use App\Banking\ImportTicks;
 use App\Bills\Bills;
 use App\Bills\VendorCredits;
+use App\Expenses\Expenses;
+use App\Models\Schedule;
+use App\Recurring\DueDates;
+use App\Recurring\Schedules;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithAuthentication;
@@ -77,6 +88,7 @@ use Tests\Support\MakesReceiptFiles;
 use Tests\Support\ReplaysLarkspurBills;
 use Tests\Support\ReplaysLarkspurExpenses;
 use Tests\Support\ReplaysLarkspurInvoicing;
+use Tests\Support\ReplaysLarkspurRecurring;
 use Tests\Support\ReplaysTheLarkspurYear;
 use Tests\Support\StagesLarkspurBank;
 
@@ -206,7 +218,7 @@ if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || pr
 
 $stage = $command === 'replay-bank' && in_array($argv[2] ?? '', ['none', 'imported', 'reconciled', 'typed', 'ruled', 'waiting'], true) ? $argv[2] : null;
 
-if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills'], true) || $stage !== null) {
+if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills', 'replay-recurring'], true) || $stage !== null) {
     if (! isTheTestsDataFolder()) {
         fwrite(STDERR, "{$command} runs only on a data folder the browser test made for this run (tests/browser/app.cjs): the folder's .anvil-browser-test file must hold this run's ANVIL_BROWSER_TOKEN, and the database must be SQLite in that folder.\n");
         exit(2);
@@ -273,20 +285,60 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills'], 
                 $this->travelBack();
             }
         }
-            : new class($app)
+            : ($command === 'replay-recurring' ? new class($app)
             {
                 use InteractsWithAuthentication;
                 use InteractsWithTime;
-                use ReplaysLarkspurInvoicing;
+                use ReplaysLarkspurRecurring;
 
                 public function __construct(public $app) {}
 
                 public function run(): void
                 {
-                    $this->replayLarkspurInvoicing();
+                    // January 31, 2028, before anything is answered that day.
+                    $morning = new RuntimeException('The morning of January 31.');
+
+                    try {
+                        $this->replayLarkspurRecurring(static fn (array $event) => $event['key'] === 'skip-draw-jan-28' ? throw $morning : null);
+                    } catch (RuntimeException $stopped) {
+                        if ($stopped !== $morning) {
+                            throw $stopped;
+                        }
+                    }
+
+                    $money = fn (string $name, string $first, ?int $amount, string $vendor = 'cedar'): array => [
+                        'name' => $name, 'every' => 1, 'unit' => 'month', 'first_date' => $first, 'contact_id' => $this->customerIds[$vendor], 'memo' => null,
+                        'account_id' => $this->accountId('1010'), 'method' => 'other', 'amount_minor' => $amount, 'lines' => [['account_id' => $this->accountId('6010'), 'amount_minor' => $amount, 'memo' => null]],
+                    ];
+                    $schedules = app(Schedules::class);
+                    // In closed books (2027 is closed); an expense that may be the one; an amount left empty; and one that has stopped.
+                    $bill = static fn (array $fields): array => array_diff_key($fields, ['account_id' => 0, 'method' => 0]);
+                    $schedules->create(Schedule::KIND_BILL, $bill($money('Storage', '2027-12-20', 4500)));
+                    $schedules->create(Schedule::KIND_EXPENSE, $money('Window cleaning', '2028-01-29', 3800));
+                    app(Expenses::class)->record(['expense_date' => '2028-01-28', 'memo' => 'Front windows'] + array_diff_key($money('', '', 3800), array_flip(['name', 'every', 'unit', 'first_date'])), md5('the windows'));
+                    $schedules->create(Schedule::KIND_BILL, $bill($money('Heating', '2028-01-30', null)));
+                    $schedules->retire($schedules->create(Schedule::KIND_EXPENSE, $money('Old storage', '2028-02-01', 4000)), 1);
+                    $weekly = $schedules->create(Schedule::KIND_INVOICE, ['name' => 'Weekly tuning', 'every' => 1, 'unit' => 'week', 'first_date' => '2028-01-23', 'contact_id' => $this->customerIds['pinecrest'], 'lines' => [['item_id' => null, 'description' => 'Piano tuning', 'quantity' => '1', 'unit_price_minor' => 16500, 'account_id' => $this->accountId('4010'), 'taxable' => false]]]);
+                    app(DueDates::class)->make($weekly, '2028-01-23', 1);
+                    $used = $schedules->create(Schedule::KIND_JOURNAL, ['name' => 'Supplies used', 'every' => 1, 'unit' => 'week', 'first_date' => '2028-01-24', 'memo' => 'Supplies used', 'lines' => [['account_id' => $this->accountId('5010'), 'amount_minor' => 1200, 'memo' => null], ['account_id' => $this->accountId('6040'), 'amount_minor' => -1200, 'memo' => null]]]);
+                    app(DueDates::class)->make($used, '2028-01-24', 1);
                     $this->travelBack();
                 }
-            }));
+            }
+                : new class($app)
+                {
+                    use InteractsWithAuthentication;
+                    use InteractsWithTime;
+                    use ReplaysLarkspurInvoicing;
+
+                    public function __construct(public $app) {}
+
+                    public function run(): void
+                    {
+                        $this->replayLarkspurInvoicing();
+                        $this->travelBack();
+                    }
+                })));
     $replay->run();
 
     // Once: a password changed under a signed-in browser would sign it out.
@@ -307,6 +359,10 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills'], 
         'accounts' => DB::table('ledger_accounts')->orderBy('id')->pluck('id', 'code')->map(fn ($id): int => (int) $id)->all(),
         // The bills fixture's run of October 8, 2027, by its form's key.
         'run' => md5('run-oct'),
+        // By what each is called: the schedules; and the bills and expenses, oldest first.
+        'schedules' => DB::table('schedules')->orderBy('id')->pluck('id', 'name')->map(fn ($id): int => (int) $id)->all(),
+        'bills' => $ids('vendor_bills'),
+        'expenses' => $ids('expenses'),
         // The newest line of each wording.
         'bankLines' => DB::table('bank_lines')->orderBy('id')->pluck('id', 'description')->map(fn ($id): int => (int) $id)->all(),
     ] + ($stage === null ? [] : [
@@ -319,5 +375,5 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills'], 
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | replay-bank <stage> | replay-bills | receipt-pdf\n");
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | replay-bank <stage> | replay-bills | replay-recurring | receipt-pdf\n");
 exit(2);

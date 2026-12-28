@@ -266,7 +266,8 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 ## What invoicing does not do
 
 - **No email.** Nothing is sent from Anvil Books; Copy message gives you text to paste into your own email, and you attach the PDF. No reminders, no "sent" record.
-- **No estimates or quotes, recurring invoices, reminders, late fees or interest, online payment links, card processing, or a portal for customers.**
+- **No invoice issued by itself.** For one that comes round, a [schedule](recurring.md) makes the draft when you ask it to; you issue it.
+- **No estimates or quotes, reminders, late fees or interest, online payment links, card processing, or a portal for customers.**
 - **No partial write-offs**, a returned (bounced) payment is [recorded from the bank's line](accounting.md#a-payment-the-bank-returned), or voided when the account has no bank start; no card processor fees or payouts.
 - **No deposits under Sales:** a payment can be received into undeposited funds, and its page then says that it waits, or which deposit it was paid in with. Paying several in together is under [Bank](accounting.md#undeposited-funds-and-deposits), and so is [matching](accounting.md#matching) to a bank statement.
 - **No cash-basis report.** The records needed for one are kept (what paid which invoice, and when); the report is not built.

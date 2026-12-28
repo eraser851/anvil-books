@@ -42,6 +42,8 @@
             </div>
         @endif
 
+        @includeWhen($draft !== null, 'recurring.partials.draft-note')
+
         @include('books.partials.lock-line', ['through' => $closedThrough, 'after' => 'Entries dated after it can be posted.'])
 
         <form method="post" action="{{ $draft === null ? route('journal.store') : route('journal.update', $draft) }}" class="panel" novalidate aria-label="Journal entry" data-entry-form>

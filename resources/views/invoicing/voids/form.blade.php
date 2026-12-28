@@ -50,6 +50,7 @@
             @if ($inClosedBooks)
                 <div class="notice info" role="status"><strong>{{ ucfirst($subject->name) }} is dated {{ Figures::words($subject->date) }}, in closed books.</strong> Its {{ $undo ? 'undo' : 'void' }} is dated in open books, so the closed months keep their figures and the {{ $undo ? 'undo' : 'void' }} counts in the month it is dated.</div>
             @endif
+            @includeWhen($subject->type === App\Invoicing\DocumentVoids::INVOICE, 'recurring.partials.void-note', ['document' => App\Models\Invoice::query()->find($subject->id)])
             <dl class="figure-rows doc-totals">
                 @foreach ($figures as [$term, $minor, $total])
                     <div @if ($total) class="total-fig" @endif><dt>{{ $term }}</dt><dd>{{ Settling::plain($minor) }}</dd></div>

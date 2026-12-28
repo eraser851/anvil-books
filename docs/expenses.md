@@ -253,7 +253,7 @@ Two permissions cover expenses. **Reading the books** opens the lists, every doc
 - **No purchase orders.**
 - **No connection to your bank or card.** You enter each payment, or record it from a statement file you bring in: see [the bank](accounting.md#bank).
 - **No payments.** Anvil Books records a payment you made; it moves no money and prints no checks.
-- **No recurring expenses.** Rent is entered each month.
+- **No expense recorded by itself.** For one that comes round, a [schedule](recurring.md) reminds you and fills in the form; you record it.
 - **No mileage.**
 - **No reading of receipts,** and none by email. No draft of an expense.
 - **No billing an expense on to a customer.** Put it on an invoice yourself.

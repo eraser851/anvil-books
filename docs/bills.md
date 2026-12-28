@@ -219,7 +219,7 @@ A date in closed books is refused as [an expense's](expenses.md#dates-and-closed
 - **No payment is made or sent.** Anvil Books moves no money, prints no checks, and makes no file for a bank.
 - **No bill is found for you.** There is no bank feed, no inbox for bills, and nothing reads a scanned one. You type it.
 - **No draft of a bill, and no approval step.** A bill is recorded or it is not.
-- **No recurring bills.** Record the rent's bill each month. "Void and copy" is for mistakes, not for next month's bill.
+- **No bill recorded by itself.** For one that comes round, such as the rent's, a [schedule](recurring.md) reminds you and fills in the form; you record it. "Void and copy" is for mistakes, not for next month's bill.
 - **No purchase orders,** and no count of stock.
 - **No reminders by email.** Home, Bills and What you owe say what is due.
 - **No early-payment discount and no late fee** worked out. If a vendor takes something off, record a vendor credit; a fee it charges is a bill, or a line of one.

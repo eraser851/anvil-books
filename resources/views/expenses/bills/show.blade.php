@@ -74,6 +74,7 @@
                 <div><dt>Due date</dt><dd><time datetime="{{ $due }}">{{ Figures::words($due) }}</time></dd></div>
                 @if ($document->memo !== null)<div><dt>Memo</dt><dd>{{ $document->memo }}</dd></div>@endif
                 @if ($entry !== null)<div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry) }}">{{ $entry->number }}</a></dd></div>@endif
+                @include('recurring.partials.made-from')
                 <div><dt>{{ $carriedIn ? 'Carried in' : 'Recorded' }}</dt><dd><time datetime="{{ $recordedOn }}">{{ Figures::words($recordedOn) }}</time>@if ($recordedBy !== null) by {{ $recordedBy }}@endif</dd></div>
                 @if ($copied_from !== null)<div><dt>Copied from</dt><dd><a class="entry-no" href="{{ route('expenses.bills.show', $copied_from) }}">{{ $copied_from->label() }}</a></dd></div>@endif
                 @if ($copies !== [])<div><dt>Copied to</dt><dd>@foreach ($copies as $copy)<a class="entry-no" href="{{ route('expenses.bills.show', $copy) }}">{{ $copy->label() }}</a>@if (! $loop->last), @endif @endforeach</dd></div>@endif
@@ -138,6 +139,7 @@
                         </div>
                         @include('expenses.bills.partials.take-off', ['words' => 'For an amount put on the wrong bill. This bill is owed it again, and it is left as credit with the vendor: nothing posts.'])
                         @if (! $carriedIn)
+                        @include('recurring.partials.repeat', ['kind' => 'bill', 'id' => $document->id, 'words' => "For a bill that comes again. It opens a new schedule filled from {$name}: you say how often and from when. {$name} does not change."])
                         @include('expenses.partials.void-action', [
                             'words' => 'For a mistake: a wrong account, amount, vendor or date. A void turns its entry around, dated in open books; the bill keeps its number. "Void and copy" then opens the form filled from it.',
                             'void' => route('expenses.bills.void', $document),

@@ -27,6 +27,14 @@
             'off' => $actions['credit_note'] !== [] ? ['Credit note is not available: '.$why($actions['credit_note'])] : [],
             'text' => 'For a change after the fact: a return, a price lowered, part of the work not done. It lowers what is owed on '.$number.'.',
         ];
+        if ($invoice->kind === 'invoice') {
+            $groups[] = [
+                'buttons' => [['Repeat this', route('recurring.schedules.create', ['kind' => 'invoice', 'from' => $invoice->id]), 'secondary']],
+                'off' => [],
+                'text' => "For work you bill again. It opens a new schedule filled from {$number}: you say how often and from when. {$number} does not change.",
+            ];
+        }
+
         $groups[] = [
             'buttons' => $actions['void'] === [] ? array_values(array_filter([['Void', route('sales.invoice.void', $invoice), 'secondary'], $invoice->kind === 'invoice' ? ['Void and copy to a new draft', route('sales.invoice.void', ['invoice' => $invoice->id, 'copy' => 1]), 'secondary'] : null])) : [],
             'off' => $actions['void'] !== [] ? ['Void is not available: '.$why($actions['void'])] : [],

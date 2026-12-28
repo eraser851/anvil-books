@@ -78,6 +78,7 @@
                 @if ($document->tax_from !== null && $document->tax_to !== null)<div><dt>Covers</dt><dd><time datetime="{{ Dates::plain((string) $document->tax_from) }}">{{ Figures::words(Dates::plain((string) $document->tax_from)) }}</time> to <time datetime="{{ Dates::plain((string) $document->tax_to) }}">{{ Figures::words(Dates::plain((string) $document->tax_to)) }}</time></dd></div>@endif
                 @if ($document->memo !== null)<div><dt>Memo</dt><dd>{{ $document->memo }}</dd></div>@endif
                 <div><dt>Posted as</dt><dd><a class="entry-no" href="{{ route('journal.entry', $entry) }}">{{ $entry->number }}</a></dd></div>
+                @includeWhen($isExpense, 'recurring.partials.made-from')
                 @include('bank.partials.at-the-bank')
                 <div><dt>Recorded</dt><dd><time datetime="{{ $recordedOn }}">{{ Figures::words($recordedOn) }}</time>@if ($recordedBy !== null) by {{ $recordedBy }}@endif</dd></div>
                 @if ($refunded !== null)<div><dt>Refunds</dt><dd><a class="entry-no" href="{{ route('expenses.show', $refunded['document']) }}">{{ $refunded['document']->label() }}</a></dd></div>@endif
@@ -133,6 +134,7 @@
                                 <p class="action-words">Money {{ $document->contact->name }} pays back on this expense: parts returned, a charge reversed.</p>
                             </div>
                         @endif
+                        @includeWhen($isExpense, 'recurring.partials.repeat', ['kind' => 'expense', 'id' => $document->id, 'words' => "For a payment that comes again. It opens a new schedule filled from {$name}: you say how often and from when. {$name} does not change."])
                         @include('expenses.partials.void-action', [
                             'words' => 'For a mistake: a wrong account, amount, vendor or date. A void turns its entry around, dated in open books; the '.ExpenseWords::noun($document).' keeps its number.'.($isExpense ? ' "Void and copy" then opens the form filled from it.' : ''),
                             'void' => route('expenses.void', $document),
