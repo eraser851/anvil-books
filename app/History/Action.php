@@ -370,4 +370,7 @@ final class Action
 
     /** A schedule was retired: nothing of it is due any more. */
     public const SCHEDULE_RETIRED = 'schedule.retired';
+
+    /** A schedule's date was answered (order step 4). The values hold the date, the attempt, the answer, the document it names and why it was skipped. The document's own line is beside it. */
+    public const SCHEDULE_DATE_ANSWERED = 'schedule.date_answered';
 }

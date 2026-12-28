@@ -590,9 +590,18 @@ $larkspurRecurring = (static function (string $supportDir): array {
                 }
                 $rows[] = ['date' => $l['date'], 'number' => $entries[$l['entry']]['number'], 'memo' => $entries[$l['entry']]['memo'], 'line_memo' => $l['memo'], 'contact' => $cname($l['contact']), 'debit' => max($l['amount'], 0), 'credit' => max(-$l['amount'], 0)];
             }
+            // An income or expense account starts again at zero in a new fiscal year, as the app's general ledger shows it.
             $run = $start;
+            $year = $yearStart($from);
             foreach ($rows as $i => $r) {
+                if ($isPl($code) && $yearStart($r['date']) !== $year) {
+                    $year = $yearStart($r['date']);
+                    $run = 0;
+                }
                 $rows[$i]['balance'] = $run += $r['debit'] - $r['credit'];
+            }
+            if ($isPl($code) && $yearStart($to) !== $year) {
+                $run = 0;
             }
             if ($rows !== [] || $start !== 0) {
                 $out[$code] = ['name' => $a['name'], 'balance_before' => $start, 'lines' => $rows, 'balance_after' => $run];

@@ -123,7 +123,10 @@ class BankRecordingsLockOrderTest extends TestCase
         $this->assertContains(['bank_matches', true, substr(hash('sha256', "bank-line|{$line->id}|{$kind->value}|0"), 0, 32)], array_map(static fn (array $read): array => array_slice($read, 0, 3), $then));
     }
 
-    /** An expense that copies another asks for both: the contact, the one copied, the ledger. */
+    /**
+     * An expense that copies another asks for both: the contact, the one copied, the ledger. Before them it asks whether
+     * the one copied answers a schedule's date (App\Recurring\CopyAnswers), with a lock since a transaction is open.
+     */
     public function test_an_expense_that_copies_one_asks_for_it_before_the_ledger(): void
     {
         $copied = $this->recordExpense($this->expenseForm(), 'copied');
@@ -132,7 +135,7 @@ class BankRecordingsLockOrderTest extends TestCase
         $fields = ['copied_from_expense_id' => $copied->id] + $this->fieldsOf(RecordAs::Expense, -4200);
         $this->showLocksInQueries();
         [$before, $after] = $this->readsAround(fn () => $this->recordFrom($line, RecordAs::Expense, $fields));
-        $this->assertSame([['contacts', true, $this->vendor()->id], ['expenses', true, $copied->id]], array_map(static fn (array $read): array => array_slice($read, 0, 3), $before));
+        $this->assertSame([['schedule_occurrences', true, 'expense'], ['contacts', true, $this->vendor()->id], ['expenses', true, $copied->id]], array_map(static fn (array $read): array => array_slice($read, 0, 3), $before));
         $this->assertAsksForNothingAnotherHolds($before, $after);
     }
 

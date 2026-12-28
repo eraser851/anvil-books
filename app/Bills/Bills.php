@@ -25,6 +25,7 @@ use App\Models\DocumentVoid;
 use App\Models\LedgerAccount;
 use App\Models\VendorBill;
 use App\Models\VendorBillLine;
+use App\Recurring\CopyAnswers;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -59,7 +60,9 @@ use LogicException;
  *
  * The vendor's number is kept as it was written and may be left out. A copy
  * ("Void and copy", BillVoids) is a bill like any other that names the voided
- * bill it corrects; only a void bill can be named, or both would count.
+ * bill it corrects; only a void bill can be named, or both would count. When
+ * the voided bill answers a schedule's date, the copy answers it from then on
+ * (App\Recurring\CopyAnswers), and the schedule's row is locked before the rest.
  */
 final class Bills
 {
@@ -72,6 +75,7 @@ final class Bills
         private readonly BillForms $forms,
         private readonly ExpenseForms $amounts,
         private readonly Receipts $receipts,
+        private readonly CopyAnswers $copies,
     ) {}
 
     /**
@@ -95,9 +99,11 @@ final class Bills
         $contactId = ExpenseForms::id($fields['contact_id'] ?? null);
         $copiedId = ExpenseForms::id($fields['copied_from_vendor_bill_id'] ?? null);
         [$files, $refusedFiles] = $this->receipts->given($fields['receipts'] ?? null);
+        $answered = $this->copies->named(VendorBill::DOCUMENT_TYPE, $copiedId);
 
         try {
-            return DB::transaction(function () use ($contactId, $copiedId, $fields, $requestKey, $files, $refusedFiles): VendorBill {
+            return DB::transaction(function () use ($contactId, $copiedId, $fields, $requestKey, $files, $refusedFiles, $answered): VendorBill {
+                $schedule = $this->copies->hold($answered);
                 $contact = $contactId === null ? null : Contact::query()->whereKey($contactId)->lockForUpdate()->first();
                 $copied = $copiedId === null ? null : VendorBill::query()->whereKey($copiedId)->lockForUpdate()->first();
                 $this->numbering->holdLedger();
@@ -116,7 +122,10 @@ final class Bills
                 }
 
                 /** @var Contact $contact */
-                return $this->write($contact, $read, $copied, $files, $requestKey);
+                $bill = $this->write($contact, $read, $copied, $files, $requestKey);
+                $this->copies->answer($answered, $schedule, $bill->id);
+
+                return $bill;
             });
         } catch (UniqueConstraintViolationException $collision) {
             return BillForms::byRequestKey($requestKey, VendorBill::KIND_BILL) ?? throw $collision;

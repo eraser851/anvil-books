@@ -48,20 +48,28 @@ class ExpensesLockOrderTest extends TestCase
 
     /**
      * The write's first reads, in order, are of these tables, the last by the request key; and the largest id, which
-     * its new row's follows, is read without a lock.
+     * its new row's follows, is read without a lock. A copy first asks, plainly and before its transaction, whether the
+     * voided expense answers a schedule's date (App\Recurring\CopyAnswers).
      *
      * @param  list<string>  $tables
      * @param  Closure(): (Expense|Transfer|DocumentVoid)  $write
      */
-    private function assertItReadsFirst(array $tables, string $key, Closure $write): void
+    private function assertItReadsFirst(array $tables, string $key, Closure $write, bool $isACopy = false): void
     {
         $queries = [];
         DB::listen(static function (QueryExecuted $query) use (&$queries): void {
-            $queries[] = [strtolower($query->sql), $query->bindings];
+            $queries[] = [strtolower($query->sql), $query->bindings, $query->connection->transactionLevel()];
         });
 
         $write();
         DB::getEventDispatcher()->forget(QueryExecuted::class);
+
+        if ($isACopy) {
+            [$sql, , $level] = array_shift($queries);
+            $this->assertStringContainsString('schedule_occurrences', $sql);
+            $this->assertSame([0, 0], [$level, preg_match(self::LOCKS, $sql)], 'read plainly, before the transaction');
+        }
+
         $first = array_slice($queries, 0, count($tables));
 
         foreach ($tables as $index => $table) {
@@ -114,8 +122,8 @@ class ExpensesLockOrderTest extends TestCase
         $tax = $this->taxForm();
         $transfer = $this->transferForm();
 
-        $this->assertItReadsFirst(['contacts', 'expenses', 'sequences', 'expenses'], 'copy', fn () => $this->recordExpense($copy, 'copy'));
-        $this->assertItReadsFirst(['expenses', 'sequences', 'expenses'], 'no vendor', fn () => $this->recordExpense($noVendor, 'no vendor'));
+        $this->assertItReadsFirst(['contacts', 'expenses', 'sequences', 'expenses'], 'copy', fn () => $this->recordExpense($copy, 'copy'), true);
+        $this->assertItReadsFirst(['expenses', 'sequences', 'expenses'], 'no vendor', fn () => $this->recordExpense($noVendor, 'no vendor'), true);
         $this->assertItReadsFirst(['contacts', 'sequences', 'expenses'], 'tax', fn () => $this->recordTaxPayment($tax, 'tax'));
         $this->assertItReadsFirst(['sequences', 'transfers'], 'transfer', fn () => $this->recordTransfer($transfer, 'transfer'));
     }

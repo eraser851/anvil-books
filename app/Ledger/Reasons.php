@@ -834,6 +834,29 @@ final class Reasons
     /** A change of a schedule's first date, or of how often, would leave out a date that is answered. */
     public const ANSWERED_DATE_LEFT_OUT = 'answered_date_left_out';
 
+    // Answering a schedule's date (the recurring documents plan's order step 4).
+
+    /** The date is not one of the schedule's. (The fixture's name.) */
+    public const NOT_A_SCHEDULE_DATE = 'not_a_schedule_date';
+
+    /** The date is one of the schedule's and has not come yet. (The fixture's name.) */
+    public const DATE_NOT_DUE_YET = 'date_not_due_yet';
+
+    /** The date has an answer that stands. (The fixture's name.) */
+    public const DATE_ANSWERED = 'date_answered';
+
+    /** The page was opened for another attempt than the one now open. (The fixture's name.) */
+    public const ATTEMPT_IS_OVER = 'attempt_is_over';
+
+    /** The schedule can't be answered with an expense recorded already: its kind, or no contact or no amount. */
+    public const LINK_NOT_OFFERED = 'link_not_offered';
+
+    /** The expense is not one the date could be: another kind, contact or amount, too far from the date, or void. */
+    public const LINK_DOES_NOT_FIT = 'link_does_not_fit';
+
+    /** The expense is the answer to a schedule's date already. */
+    public const LINK_EXPENSE_NAMED = 'link_expense_named';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -1096,6 +1119,13 @@ final class Reasons
         self::TIMES_INVALID => 'The number of times is a whole number from 1 to 999. Leave it empty for no end.',
         self::LAST_DATE_AND_TIMES => 'Give a last date or a number of times, not both.',
         self::ANSWERED_DATE_LEFT_OUT => 'A date that is answered already would no longer be a date of this schedule. Give a first date after the last one answered.',
+        self::NOT_A_SCHEDULE_DATE => 'That is not one of the schedule\'s dates. Choose a date from what is due.',
+        self::DATE_NOT_DUE_YET => 'That date is not due yet. It can be answered from its own day on.',
+        self::DATE_ANSWERED => 'That date is answered already.',
+        self::ATTEMPT_IS_OVER => 'What this page was opened for is over. Open what is due again, and start from there.',
+        self::LINK_NOT_OFFERED => 'This schedule can\'t be answered with an expense that is recorded already. Make its document, or skip the date.',
+        self::LINK_DOES_NOT_FIT => 'That expense is not the one: it must have the schedule\'s contact and amount, be dated within 7 days of the date, and not be void.',
+        self::LINK_EXPENSE_NAMED => 'That expense answers a schedule\'s date already.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

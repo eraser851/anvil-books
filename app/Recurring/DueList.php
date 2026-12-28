@@ -21,6 +21,8 @@ use App\Models\Schedule;
  * What a line shows is what the schedule says now, also for a date that was due
  * before it was changed. A schedule that names a retired account or contact is
  * still listed, with what to repair.
+ *
+ * What is still due when a year is closed is this list on the year's last day.
  */
 final class DueList
 {
@@ -28,6 +30,7 @@ final class DueList
         private readonly Answers $answers,
         private readonly ScheduleForms $forms,
         private readonly Lock $lock,
+        private readonly ExpensesThatFit $fit,
     ) {}
 
     /** @return list<DueLine> */
@@ -48,6 +51,7 @@ final class DueList
 
             $amount = $this->forms->amount($schedule);
             $toRepair = $this->forms->toRepair($schedule);
+            $mayBe = $this->fit->offered($schedule, $amount, array_values($due));
 
             foreach ($due as $date) {
                 $lines[] = new DueLine(
@@ -57,6 +61,7 @@ final class DueList
                     $open === null ? $date : max($date, $open),
                     $amount === null ? null : Money::ofMinor($amount),
                     $toRepair,
+                    $mayBe[$date] ?? [],
                 );
             }
         }

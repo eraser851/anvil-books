@@ -46,11 +46,12 @@ class BillsLockOrderTest extends TestCase
 
     /**
      * The write's first queries read these tables, each locked, in order; then this one by the request key; and no row
-     * of a bill or a credit is asked for once the ledger is held.
+     * of a bill or a credit is asked for once the ledger is held. A copy first asks, before its transaction, whether the
+     * voided bill answers a schedule's date (App\Recurring\CopyAnswers).
      *
      * @param  list<string>  $locked
      */
-    private function assertItLocks(array $locked, string $keyTable, bool $keyIsLocked, string $key, Closure $write): void
+    private function assertItLocks(array $locked, string $keyTable, bool $keyIsLocked, string $key, Closure $write, bool $isACopy = false): void
     {
         $queries = [];
         DB::listen(static function (QueryExecuted $query) use (&$queries): void {
@@ -59,6 +60,12 @@ class BillsLockOrderTest extends TestCase
 
         $write();
         DB::getEventDispatcher()->forget(QueryExecuted::class);
+
+        if ($isACopy) {
+            [$sql, , $level] = array_shift($queries);
+            $this->assertStringContainsString('schedule_occurrences', $sql);
+            $this->assertSame([0, 0], [$level, preg_match(self::LOCKS, $sql)], 'read plainly, before the transaction');
+        }
 
         foreach ([...$locked, $keyTable] as $index => $table) {
             [$sql, $bindings, $level] = $queries[$index];
@@ -101,7 +108,7 @@ class BillsLockOrderTest extends TestCase
         $wrong = $this->recordBill($this->billForm(), 'wrong');
         $this->assertItLocks(['contacts', 'vendor_bills', 'sequences'], 'voids', true, 'void', fn () => $this->voidBill($wrong, key: 'void'));
         $form = app(BillVoids::class)->copyForm($wrong);
-        $this->assertItLocks(['contacts', 'vendor_bills', 'sequences'], 'vendor_bills', false, 'copy', fn () => $this->recordBill($form, 'copy'));
+        $this->assertItLocks(['contacts', 'vendor_bills', 'sequences'], 'vendor_bills', false, 'copy', fn () => $this->recordBill($form, 'copy'), true);
     }
 
     public function test_what_settles_a_bill_takes_the_vendor_the_bills_what_it_draws_on_and_the_ledger(): void

@@ -26,6 +26,8 @@ use App\Models\InvoiceLine;
 use App\Models\LedgerEntry;
 use App\Models\RefundDraw;
 use App\Models\WriteOff;
+use App\Recurring\Answers;
+use App\Recurring\CopyAnswers;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -124,6 +126,8 @@ final class DocumentVoids
         private readonly InvoiceDrafts $drafts,
         private readonly Numbering $numbering,
         private readonly VoidChecks $checks,
+        private readonly CopyAnswers $copies,
+        private readonly Answers $answers,
     ) {}
 
     /**
@@ -178,6 +182,10 @@ final class DocumentVoids
      * so the same form sent again, or the same void asked for again with a
      * new key, returns the same void and the same draft.
      *
+     * When the invoice was issued from a schedule's draft, the new draft answers
+     * the schedule's date from then on (App\Recurring\CopyAnswers), and the
+     * schedule's row is locked before the customer's.
+     *
      * @throws Refused nothing was written
      */
     public function voidAndCopy(Invoice|int $invoice, string $date, string $reason, string $requestKey): VoidedAndCopied
@@ -185,8 +193,11 @@ final class DocumentVoids
         RequestKeys::require($requestKey);
         $invoiceId = $invoice instanceof Invoice ? $invoice->id : $invoice;
         $contactId = Invoice::query()->whereKey($invoiceId)->value('contact_id');
+        $issued = InvoiceDraft::query()->where('issued_invoice_id', $invoiceId)->first();
+        $answered = $issued === null ? null : $this->answers->naming($issued);
 
-        return DB::transaction(function () use ($invoiceId, $contactId, $date, $reason, $requestKey): VoidedAndCopied {
+        return DB::transaction(function () use ($invoiceId, $contactId, $date, $reason, $requestKey, $answered): VoidedAndCopied {
+            $schedule = $this->copies->hold($answered);
             $void = $this->voidInvoiceOf($invoiceId, $contactId, $date, $reason, $requestKey);
             $invoice = Invoice::query()->findOrFail($void->document_id);
             $formKey = RequestKeys::asFormKey($void->request_key);
@@ -207,6 +218,10 @@ final class DocumentVoids
                     'taxable' => (bool) $line->taxable,
                 ])->all(),
             ], $formKey);
+
+            if ($draft->wasRecentlyCreated) {
+                $this->copies->answer($answered, $schedule, $draft->id);
+            }
 
             return new VoidedAndCopied($void, $draft);
         });

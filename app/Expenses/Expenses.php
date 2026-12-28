@@ -14,6 +14,7 @@ use App\Ledger\Refused;
 use App\Models\Contact;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
+use App\Recurring\CopyAnswers;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -39,7 +40,9 @@ use Illuminate\Support\Facades\DB;
  *
  * A copy ("Void and copy", ExpenseVoids) is an expense like any other, with an
  * id and an entry of its own, that names the voided expense it corrects. Only
- * a void expense can be named: while it stands, both would count.
+ * a void expense can be named: while it stands, both would count. When the
+ * voided expense answers a schedule's date, the copy answers it from then on
+ * (App\Recurring\CopyAnswers), and the schedule's row is locked before the rest.
  *
  * A vendor may be left out (a bank fee, the owner's draw), but not when a line
  * is on payables, which are kept by vendor. A vendor's default account is not
@@ -55,6 +58,7 @@ final class Expenses
         private readonly ExpenseWriter $writer,
         private readonly Receipts $receipts,
         private readonly OpenBillNotices $openBills,
+        private readonly CopyAnswers $copies,
     ) {}
 
     /**
@@ -80,9 +84,11 @@ final class Expenses
         $contactId = ExpenseForms::id($fields['contact_id'] ?? null);
         $copiedId = ExpenseForms::id($fields['copied_from_expense_id'] ?? null);
         [$files, $refusedFiles] = $this->receipts->given($fields['receipts'] ?? null);
+        $answered = $this->copies->named(Expense::DOCUMENT_TYPE, $copiedId);
 
         try {
-            return DB::transaction(function () use ($contactId, $copiedId, $fields, $requestKey, $date, $files, $refusedFiles): Expense {
+            return DB::transaction(function () use ($contactId, $copiedId, $fields, $requestKey, $date, $files, $refusedFiles, $answered): Expense {
+                $schedule = $this->copies->hold($answered);
                 $contact = $contactId === null ? null : Contact::query()->whereKey($contactId)->lockForUpdate()->first();
                 $copied = $copiedId === null ? null : Expense::query()->whereKey($copiedId)->lockForUpdate()->first();
                 $this->numbering->holdLedger();
@@ -100,10 +106,13 @@ final class Expenses
                     throw new Refused($refusals);
                 }
 
-                return $this->writer->write(Expense::KIND_EXPENSE, $contact, [
+                $expense = $this->writer->write(Expense::KIND_EXPENSE, $contact, [
                     'expense_date' => $date, ...$values,
                     ...($copied === null ? [] : ['copied_from_expense_id' => $copied->id]),
                 ], $rows, $files, $requestKey);
+                $this->copies->answer($answered, $schedule, $expense->id);
+
+                return $expense;
             });
         } catch (UniqueConstraintViolationException $collision) {
             return $this->writer->byRequestKey($requestKey, Expense::KIND_EXPENSE) ?? throw $collision;

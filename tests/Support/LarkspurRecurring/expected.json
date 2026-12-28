@@ -5487,28 +5487,28 @@
                         "contact": null,
                         "debit": 0,
                         "credit": 16500,
-                        "balance": -505500
+                        "balance": -16500
                     }
                 ],
-                "balance_after": -505500
+                "balance_after": -16500
             },
             "4020": {
                 "name": "Repairs and regulation",
                 "balance_before": -36835,
                 "lines": [],
-                "balance_after": -36835
+                "balance_after": 0
             },
             "4030": {
                 "name": "Parts sold",
                 "balance_before": -25325,
                 "lines": [],
-                "balance_after": -25325
+                "balance_after": 0
             },
             "5010": {
                 "name": "Parts used",
                 "balance_before": 51955,
                 "lines": [],
-                "balance_after": 51955
+                "balance_after": 0
             },
             "6010": {
                 "name": "Workshop rent",
@@ -5532,7 +5532,7 @@
                         "contact": "Cedar Lane Properties",
                         "debit": 95000,
                         "credit": 0,
-                        "balance": 775000
+                        "balance": 95000
                     },
                     {
                         "date": "2028-01-01",
@@ -5542,7 +5542,7 @@
                         "contact": "Cedar Lane Properties",
                         "debit": 85000,
                         "credit": 0,
-                        "balance": 860000
+                        "balance": 180000
                     },
                     {
                         "date": "2028-01-04",
@@ -5552,10 +5552,10 @@
                         "contact": "Cedar Lane Properties",
                         "debit": 0,
                         "credit": 95000,
-                        "balance": 765000
+                        "balance": 85000
                     }
                 ],
-                "balance_after": 765000
+                "balance_after": 85000
             },
             "6020": {
                 "name": "Insurance",
@@ -5579,28 +5579,28 @@
                         "contact": null,
                         "debit": 5350,
                         "credit": 0,
-                        "balance": 10700
+                        "balance": 5350
                     }
                 ],
-                "balance_after": 10700
+                "balance_after": 5350
             },
             "6030": {
                 "name": "Van fuel and upkeep",
                 "balance_before": 42050,
                 "lines": [],
-                "balance_after": 42050
+                "balance_after": 0
             },
             "6040": {
                 "name": "Bank fees",
                 "balance_before": 5400,
                 "lines": [],
-                "balance_after": 5400
+                "balance_after": 0
             },
             "6090": {
                 "name": "Bad debts",
                 "balance_before": 19483,
                 "lines": [],
-                "balance_after": 19483
+                "balance_after": 0
             },
             "6100": {
                 "name": "Legal and accounting fees",
@@ -5624,7 +5624,7 @@
                         "contact": "Ashgrove Accounting",
                         "debit": 0,
                         "credit": 15000,
-                        "balance": 72000
+                        "balance": -15000
                     },
                     {
                         "date": "2028-01-08",
@@ -5634,10 +5634,10 @@
                         "contact": "Ashgrove Accounting",
                         "debit": 15000,
                         "credit": 0,
-                        "balance": 87000
+                        "balance": 0
                     }
                 ],
-                "balance_after": 87000
+                "balance_after": 0
             },
             "6120": {
                 "name": "Website and software",
@@ -5654,43 +5654,43 @@
                         "balance": 60000
                     }
                 ],
-                "balance_after": 60000
+                "balance_after": 0
             },
             "6200": {
                 "name": "Wages",
                 "balance_before": 180000,
                 "lines": [],
-                "balance_after": 180000
+                "balance_after": 0
             },
             "6210": {
                 "name": "Payroll taxes",
                 "balance_before": 13770,
                 "lines": [],
-                "balance_after": 13770
+                "balance_after": 0
             },
             "6220": {
                 "name": "Payroll service fees",
                 "balance_before": 8730,
                 "lines": [],
-                "balance_after": 8730
+                "balance_after": 0
             },
             "7010": {
                 "name": "Taxes and licenses",
                 "balance_before": 165,
                 "lines": [],
-                "balance_after": 165
+                "balance_after": 0
             },
             "8010": {
                 "name": "Interest earned",
                 "balance_before": -115,
                 "lines": [],
-                "balance_after": -115
+                "balance_after": 0
             },
             "8510": {
                 "name": "Interest paid",
                 "balance_before": 1823,
                 "lines": [],
-                "balance_after": 1823
+                "balance_after": 0
             }
         }
     },

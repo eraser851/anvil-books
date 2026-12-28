@@ -78,6 +78,7 @@ Ruling 8 is under "Schedules and their dates" (`retiring_a_schedule`). Ruling 9 
 |---|---|---|
 | `owed_and_aging` | The columns of the bills and the invoicing fixtures. | Those fixtures |
 | `money_out` | Schedules, skips and links count nothing. | Section N: nothing new posts |
+| (the general ledger) | The one range here runs from December into January, so an income or cost account starts again at zero on January 1, 2028, as the app's general ledger shows a new fiscal year. Corrected December 27, 2026, when the replay through the services showed the first working had run those balances on; 24 running balances changed and no amount. | `docs/accounting.md`: "starts again at zero in a new fiscal year" |
 | `accountants_questions` | Built as question 9 recommends. | The plan's question 9 |
 | `refusal_reasons` | The fixture's own names. | The earlier fixtures |
 | `refusal_reasons_when_several_apply` | Each attempt breaks one rule. | The earlier fixtures |

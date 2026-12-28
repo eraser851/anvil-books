@@ -79,12 +79,15 @@ use App\Models\LedgerEntry;
 use App\Models\Receipt;
 use App\Models\Reconciliation;
 use App\Models\ReconciliationUndo;
+use App\Models\ScheduleOccurrence;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Models\VendorBill;
 use App\Models\VendorCredit;
 use App\Models\VendorCreditRefund;
 use App\Opening\OpeningBalances;
+use App\Recurring\DueDates;
+use App\Recurring\MadeFromSchedule;
 use App\Recurring\Schedules;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
@@ -179,6 +182,18 @@ $bank = static fn (BankStart|BankStartRemoval|BankImportRemoval|BankMatch|BankMa
     'created' => $row->wasRecentlyCreated,
 ];
 
+$answered = static fn (ScheduleOccurrence $row): array => [
+    'id' => $row->id,
+    'answer' => $row->answer,
+    'created' => $row->wasRecentlyCreated,
+];
+
+$made = static fn (MadeFromSchedule $made): array => [
+    'id' => $made->document->id,
+    'occurrence' => $made->occurrence->id,
+    'created' => $made->document->wasRecentlyCreated,
+];
+
 $imported = static fn (ImportResult $result): array => [
     'id' => $result->import?->id,
     'created' => $result->import?->wasRecentlyCreated,
@@ -256,6 +271,9 @@ try {
         'void_deposit' => $void(app(Deposits::class)->void((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'change_schedule' => ['version' => app(Schedules::class)->change((int) $order['schedule'], (int) $order['version'], $order['fields'])->version],
         'make_schedule' => ['id' => app(Schedules::class)->create((string) $order['kind'], $order['fields'], (string) $order['form_key'])->id],
+        'make_date' => $made(app(DueDates::class)->make((int) $order['schedule'], (string) $order['due'], (int) $order['attempt'], $order['typed'] ?? [])),
+        'skip_date' => $answered(app(DueDates::class)->skip((int) $order['schedule'], (string) $order['due'], (int) $order['attempt'], $order['reason'] ?? null)),
+        'link_date' => $answered(app(DueDates::class)->link((int) $order['schedule'], (string) $order['due'], (int) $order['attempt'], (int) $order['expense'])),
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),
     };
 
