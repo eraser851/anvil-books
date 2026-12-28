@@ -31,7 +31,7 @@
         @if ($refused !== null)
             <div class="notice danger error-summary" role="alert"><strong>{{ $refused['title'] }}</strong> {{ implode(' ', $refused['sentences']) }}</div>
         @endif
-        @include('books.partials.lock-line', ['through' => $closedThrough, 'after' => 'A date due before then is offered with the first open date.'])
+        @include('books.partials.lock-line', ['through' => $closedThrough, 'after' => 'A date due by then is offered with the first open date.'])
 
         @if ($lines === [])
             <section class="panel" aria-labelledby="due-list">

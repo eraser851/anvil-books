@@ -70,11 +70,17 @@ trait ReplaysLarkspurRecurring
             foreach ($fixture['lock_changes'] as $change) {
                 if ($change['after_event'] === $event['key']) {
                     $this->travelTo("{$change['changed_on']} 12:00:00");
-                    app(YearClose::class)->close($change['fiscal_year']);
+                    $this->closeTheYearFromTheFixture($change);
                     $after === null ? null : $after($change + ['type' => null]);
                 }
             }
         }
+    }
+
+    /** @param array<string, mixed> $change */
+    protected function closeTheYearFromTheFixture(array $change): void
+    {
+        app(YearClose::class)->close($change['fiscal_year']);
     }
 
     /**
@@ -86,7 +92,7 @@ trait ReplaysLarkspurRecurring
         $key = $event['key'];
 
         match ($event['type']) {
-            'schedule' => $this->replayedSchedules[$key] = app(Schedules::class)->create($event['kind'], $this->scheduleFields($event)),
+            'schedule' => $this->replayedSchedules[$key] = app(Schedules::class)->create($event['kind'], $this->scheduleFields($event), RequestKeys::asFormKey(md5($key))),
             'change_schedule' => $this->changeFromTheFixture($event),
             'retire_schedule' => app(Schedules::class)->retire($this->replayedSchedules[$event['schedule']], 1),
             'retire_account' => app(ChartOfAccounts::class)->retire($this->accountId($event['account'])),

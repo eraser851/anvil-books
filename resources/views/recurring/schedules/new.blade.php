@@ -9,7 +9,7 @@
 @section('heading', 'New schedule')
 
 @section('content')
-    <p class="page-lead">The quickest way is to open a bill, an expense or an invoice you recorded before and choose "Repeat this".</p>
+    <p class="page-lead">The quickest way is to open a bill, an expense, an invoice or a journal entry you recorded before and choose "Repeat this".</p>
     <div class="stack-lg">
         @include('recurring.partials.kinds', ['title' => 'Start from an empty form'])
     </div>

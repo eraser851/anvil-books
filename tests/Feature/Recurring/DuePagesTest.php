@@ -102,7 +102,7 @@ class DuePagesTest extends TestCase
         $this->makeSchedule(Schedule::KIND_BILL, ['first_date' => '2027-04-05']);
         $html = $this->page(route('recurring'));
 
-        $this->assertPageSays($html, 'The books are closed through April 30, 2027. A date due before then is offered with the first open date.', 'April 5, 2027 is in closed books. It is offered dated May 1, 2027, the first open date.');
+        $this->assertPageSays($html, 'The books are closed through April 30, 2027. A date due by then is offered with the first open date.', 'April 5, 2027 is in closed books. It is offered dated May 1, 2027, the first open date.');
         $form = $this->openForm($this->at('recurring.make', Schedule::query()->sole(), '2027-04-05'));
         $this->assertSame('2027-05-01', $form['date']);
     }

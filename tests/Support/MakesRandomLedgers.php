@@ -14,6 +14,9 @@ use App\Ledger\Lock;
 use App\Ledger\Posting;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
+use App\Ledger\Reports\BalanceSheet;
+use App\Ledger\Reports\IncomeStatement;
+use App\Ledger\Reports\TrialBalance;
 use App\Ledger\Reversal;
 use App\Ledger\Source;
 use App\Ledger\YearClose;
@@ -26,6 +29,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
+use RuntimeException;
 
 /**
  * A seeded, deterministic generator of ledgers (the framework plan's order
@@ -34,7 +38,8 @@ use Random\Randomizer;
  * type), contacts, a fiscal year starting in a random month, an opening entry
  * on a random start date, and then random steps through the services only:
  * entries posted straight or through drafts, the same source posted again,
- * reversals and their retries, closes, year closes and reopens, accounts
+ * reversals and their retries, entries posted together with their reversal on a
+ * later date ("Reverse on"), closes, year closes and reopens, accounts
  * added, retired and restored, a role moved, contacts added, drafts made,
  * changed and discarded; mixed with attempts that must be refused.
  *
@@ -146,6 +151,8 @@ trait MakesRandomLedgers
             'reverse' => 10,
             'reverseInvalid' => 5,
             'reverseAgain' => 3,
+            'pair' => 6,
+            'pairInvalid' => 3,
             'close' => 6,
             'yearClose' => 4,
             'reopen' => 3,
@@ -432,6 +439,126 @@ trait MakesRandomLedgers
         $this->assertNothingWritten($before, $this->stressContext('a retried reversal'));
 
         return 'reversed again';
+    }
+
+    /** A draft with "Reverse on": both entries, each naming the other, and the books the two posted by hand would give. */
+    private function stressPair(): string
+    {
+        $date = $this->openDate();
+        $reverseOn = Dates::addDays($date, $this->stressRandom->getInt(1, $this->chance(20) ? 400 : 40));
+        $lines = $this->randomLines($this->stressRandom->getInt(2, 5));
+        $memo = 'Generated pair '.$this->stressNextSource;
+        $drafts = app(JournalDrafts::class);
+        $draft = $this->draftToReverse($date, $memo, $lines, $reverseOn);
+
+        // By hand, and taken back: the entry, and then its reversal.
+        DB::beginTransaction();
+        $byHand = app(Posting::class)->post(new EntryInput(new Source('stress', $this->stressNextSource, 'posted'), $date, $memo, 'journal', $lines));
+        app(Reversal::class)->reverse($byHand, $reverseOn);
+        $expected = $this->reportsAround($date, $reverseOn);
+        DB::rollBack();
+
+        $before = $this->counts();
+        $entry = $this->expectPosted(static fn (): LedgerEntry => $drafts->post($draft), 'a draft with a date to reverse on');
+        $reversal = LedgerEntry::query()->where('reverses_entry_id', $entry->id)->first();
+        $this->assertNotNull($reversal, $this->stressContext('the reversal is posted with its entry'));
+        $this->assertSame($reversal->id, $entry->reversedBy?->id, $this->stressContext('each names the other'));
+        $this->assertSame(
+            [$before['entries'] + 2, $before['lines'] + 2 * count($lines), sprintf('J-%04d', $before['journal']), sprintf('J-%04d', $before['journal'] + 1)],
+            [$this->counts()['entries'], $this->counts()['lines'], $entry->number, $reversal->number],
+            $this->stressContext('two entries, with the next two numbers'),
+        );
+        $this->assertSame([$date, $reverseOn], [Dates::plain($entry->entry_date), Dates::plain($reversal->entry_date)], $this->stressContext('each on its date'));
+        $this->assertSame($this->linesOf($entry->id, true), $this->linesOf($reversal->id), $this->stressContext('every line turned around'));
+        $this->assertSame($expected, $this->reportsAround($date, $reverseOn), $this->stressContext('the reports are those of the two posted by hand'));
+
+        $snapshot = $this->ledgerSnapshot();
+        $this->assertSame($entry->id, $drafts->post($draft->id)->id, $this->stressContext('the pair posted again gives the first'));
+        $this->assertNothingWritten($snapshot, $this->stressContext('a pair posted again'));
+        $this->stressReversals[$entry->id] = ['date' => $reverseOn, 'memo' => (string) $reversal->memo];
+
+        return 'posted pair';
+    }
+
+    /** Neither entry, when either may not post; and the draft stays as it is. */
+    private function stressPairInvalid(): string
+    {
+        $through = app(Lock::class)->closedThrough();
+        $date = $this->openDate();
+        $reverseOn = Dates::addDays($date, $this->stressRandom->getInt(1, 40));
+        $lines = $this->randomLines($this->stressRandom->getInt(2, 4));
+        $kind = $this->oneOf(['second_fails', 'not_after', 'unbalanced', ...($through === null ? [] : ['first_in_closed_books', 'both_in_closed_books'])]);
+
+        switch ($kind) {
+            case 'second_fails':
+                break;
+            case 'not_after':
+                $reverseOn = Dates::addDays($date, -$this->stressRandom->getInt(0, 5));
+                $reason = Reasons::REVERSE_ON_NOT_AFTER_ENTRY;
+                break;
+            case 'unbalanced':
+                $lines[] = new LineInput($this->accountOfSubtype('expense'), $this->nonZero(1, 9999));
+                $reason = Reasons::UNBALANCED;
+                break;
+            case 'first_in_closed_books':
+                [$date, $reverseOn] = [(string) $through, Dates::addDays((string) $through, $this->stressRandom->getInt(1, 40))];
+                $reason = Reasons::DATE_IN_CLOSED_BOOKS;
+                break;
+            default:
+                [$date, $reverseOn] = [Dates::addDays((string) $through, -1), (string) $through];
+                $reason = Reasons::DATE_IN_CLOSED_BOOKS;
+        }
+
+        $draft = $this->draftToReverse($date, 'A pair that must not post', $lines, $reverseOn);
+        $post = static fn () => app(JournalDrafts::class)->post($draft);
+        $snapshot = $this->ledgerSnapshot();
+
+        if ($kind === 'second_fails') {
+            // The first entry is written, and then the disk is full: the first is taken back.
+            $full = true;
+            LedgerEntry::creating(static function (LedgerEntry $entry) use (&$full): void {
+                throw_if($full && $entry->reverses_entry_id !== null, new RuntimeException('The disk is full.'));
+            });
+
+            try {
+                $post();
+                $this->fail($this->stressContext('the second entry was to fail'));
+            } catch (RuntimeException $error) {
+                $this->assertSame('The disk is full.', $error->getMessage());
+            }
+
+            $full = false;
+            $this->assertNothingWritten($snapshot, $this->stressContext('a pair whose second entry fails'));
+        } else {
+            $this->expectRefused($post, $reason, "a pair with {$kind}", $snapshot);
+        }
+
+        $this->assertNull(JournalDraft::query()->findOrFail($draft->id)->posted_entry_id, $this->stressContext('the draft is still one'));
+        app(JournalDrafts::class)->discard($draft);
+
+        return "refused pair {$kind}";
+    }
+
+    /** @param list<LineInput> $lines */
+    private function draftToReverse(string $date, string $memo, array $lines, string $reverseOn): JournalDraft
+    {
+        return app(JournalDrafts::class)->create($date, $memo, array_map(static fn (LineInput $line): array => ['account_id' => (int) $line->account, 'amount_minor' => $line->amountMinor, 'contact_id' => $line->contactId, 'memo' => null], $lines), null, $reverseOn);
+    }
+
+    /** @return array<string, string> the reports on the days the two entries change them, and the day before each */
+    private function reportsAround(string $date, string $reverseOn): array
+    {
+        $reports = [];
+
+        foreach ([Dates::addDays($date, -1), $date, Dates::addDays($reverseOn, -1), $reverseOn] as $on) {
+            $reports[$on] = serialize([
+                app(TrialBalance::class)->on($on),
+                app(BalanceSheet::class)->on($on),
+                app(IncomeStatement::class)->between((string) app(Lock::class)->booksStart(), max($on, (string) app(Lock::class)->booksStart())),
+            ]);
+        }
+
+        return $reports;
     }
 
     private function stressClose(): string

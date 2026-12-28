@@ -1,6 +1,6 @@
 # Bills
 
-Status: built, unreleased. Bills and their pages are built in the repository. The services that record, pay, credit and void bills have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub (December 27, 2026). The pages, and what the services gained with them, came after that run and have been tested on SQLite only.
+Status: built, unreleased. Bills and their pages are built in the repository. The services that record, pay, credit and void bills have been tested on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub (December 27, 2026). The pages, and what the services gained with them, ran there on December 28, 2026, with no failure of their own.
 
 This page is for the owner of a small business who keeps the books and is not an accountant. It says how to keep the bills your vendors send you: record them, pay them, put a mistake right, and see what you owe. It says what each step puts in the books, what Anvil Books refuses and what to do then, and what bills do not do. Money you pay on the spot is an expense: see [expenses](expenses.md). This page is not accounting advice: ask your accountant how your own books should be kept.
 

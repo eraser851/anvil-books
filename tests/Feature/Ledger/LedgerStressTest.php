@@ -82,8 +82,8 @@ class LedgerStressTest extends TestCase
         $this->assertSame(0, $exit, $this->stressContext($output));
 
         // The run did what a stress run is for: it posted, refused, reversed and closed.
-        foreach (['posted', 'reversed'] as $outcome) {
-            $this->assertGreaterThan(0, $this->stressTally[$outcome] ?? 0, $this->stressContext("the run {$outcome} something: ".json_encode($this->stressTally)));
+        foreach (['posted', 'reversed', 'posted pair'] as $outcome) {
+            $this->assertGreaterThan(0, $this->stressTally[$outcome] ?? 0, $this->stressContext("the run did \"{$outcome}\" at least once: ".json_encode($this->stressTally)));
         }
 
         $refused = array_sum(array_filter($this->stressTally, static fn (string $did): bool => str_starts_with($did, 'refused'), ARRAY_FILTER_USE_KEY));

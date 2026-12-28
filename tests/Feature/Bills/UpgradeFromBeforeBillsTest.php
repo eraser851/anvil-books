@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Bills;
 
-use Anvil\Core\Money;
 use Anvil\Core\SchemaFingerprint;
 use App\Banking\AccountsAtTheBank;
 use App\Banking\BankImports;
@@ -39,18 +38,12 @@ use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\Reconciliation;
 use App\Recurring\DueList;
-use BackedEnum;
 use Closure;
-use DateTimeInterface;
-use FilesystemIterator;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ComparesLarkspurBillsReadings;
 use Tests\Support\RecordsBills;
+use Tests\Support\SnapshotsBooks;
 use Tests\Support\StagesLarkspurBank;
 use Tests\TestCase;
 
@@ -82,6 +75,7 @@ class UpgradeFromBeforeBillsTest extends TestCase
     use ComparesLarkspurBillsReadings;
     use RecordsBills;
     use RunsOnEngines;
+    use SnapshotsBooks;
     use StagesLarkspurBank;
 
     /** database/schema-fingerprint.json as the version before bills has it. */
@@ -200,56 +194,6 @@ class UpgradeFromBeforeBillsTest extends TestCase
         $this->assertCount(4, $readings['finished statements']);
     }
 
-    /** @return array<string, list<string>> each table's columns, in order */
-    private function columns(): array
-    {
-        $columns = [];
-
-        foreach (Schema::getTables(Schema::getCurrentSchemaListing()) as $table) {
-            $columns[$table['name']] = Schema::getColumnListing($table['name']);
-        }
-
-        ksort($columns);
-
-        return $columns;
-    }
-
-    /** @return array<string, list<array<string, mixed>>> every row of every table, by its key */
-    private function everyRow(): array
-    {
-        $rows = [];
-
-        foreach ($this->columns() as $table => $columns) {
-            $query = DB::table($table);
-
-            foreach (collect(Schema::getIndexes($table))->firstWhere('primary', true)['columns'] ?? $columns as $column) {
-                $query->orderBy($column);
-            }
-
-            $rows[$table] = $query->get()->map(static fn (object $row): array => (array) $row)->all();
-        }
-
-        return $rows;
-    }
-
-    /** @return array<string, string> each file of the data folder, logs left out => its SHA-256 */
-    private function filesKept(): array
-    {
-        $files = [];
-
-        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->dataDirectory(), FilesystemIterator::SKIP_DOTS)) as $file) {
-            $name = str_replace('\\', '/', substr($file->getPathname(), strlen($this->dataDirectory()) + 1));
-
-            if ($file->isFile() && ! str_ends_with($name, '.log')) {
-                $files[$name] = (string) hash_file('sha256', $file->getPathname());
-            }
-        }
-
-        ksort($files);
-
-        return $files;
-    }
-
     /** @param array<string, list<string>> $before */
     private function assertTheSchemaOnlyGained(array $before): void
     {
@@ -331,20 +275,6 @@ class UpgradeFromBeforeBillsTest extends TestCase
             'the ledger check' => $this->artisanRun('anvil:ledger:check'),
             'the documents check' => $this->artisanRun('anvil:documents:check'),
         ]);
-    }
-
-    /** A reading as plain values, a row it names by its id (the rows are compared on their own). */
-    private static function plain(mixed $value): mixed
-    {
-        return match (true) {
-            $value instanceof Money => $value->minor(),
-            $value instanceof Model => [$value::class, $value->getKey()],
-            $value instanceof BackedEnum => $value->value,
-            $value instanceof DateTimeInterface => $value->format('c'),
-            is_iterable($value) => array_map(self::plain(...), is_array($value) ? $value : iterator_to_array($value)),
-            is_object($value) => array_map(self::plain(...), get_object_vars($value)),
-            default => $value,
-        };
     }
 
     /** The upgraded books against the figures the earlier fixtures were given when there were no bills. */
