@@ -40,6 +40,7 @@ use App\Models\ReceiptRemoval;
 use App\Models\Reconciliation;
 use App\Models\ReconciliationUndo;
 use App\Models\RefundDraw;
+use App\Models\ScheduleOccurrence;
 use App\Models\Transfer;
 use App\Models\VendorBill;
 use App\Models\VendorBillLine;
@@ -57,6 +58,7 @@ use Tests\Support\WritesBankRows;
 use Tests\Support\WritesBillRows;
 use Tests\Support\WritesExpenseRows;
 use Tests\Support\WritesInvoicingRows;
+use Tests\Support\WritesScheduleRows;
 use Tests\Support\WritesTheLarkspurLedger;
 use Tests\TestCase;
 
@@ -64,10 +66,10 @@ use Tests\TestCase;
  * The insert-only rule at the model level: a row of any table of the one
  * list (the ledger's, the lock changes, the history, invoicing's nine
  * document tables and its two settlement records, the five tables of
- * expenses, the thirteen of the bank's side, and the eight of bills) can be
- * added through its model and never changed or deleted, whichever way Eloquent
- * offers, events or no events. Every attempt throws and leaves every row as it
- * was.
+ * expenses, the thirteen of the bank's side, the eight of bills, and the
+ * answers to schedules' dates) can be added through its model and never changed
+ * or deleted, whichever way Eloquent offers, events or no events. Every attempt
+ * throws and leaves every row as it was.
  */
 class InsertOnlyModelsTest extends TestCase
 {
@@ -76,6 +78,7 @@ class InsertOnlyModelsTest extends TestCase
     use WritesBillRows;
     use WritesExpenseRows;
     use WritesInvoicingRows;
+    use WritesScheduleRows;
     use WritesTheLarkspurLedger;
 
     /** @return array<string, array{class-string<Model>, string, string}> model, table, a column to change */
@@ -123,6 +126,7 @@ class InsertOnlyModelsTest extends TestCase
             'bill applications' => [BillApplication::class, 'bill_applications', 'amount_minor'],
             'vendor credit refunds' => [VendorCreditRefund::class, 'vendor_credit_refunds', 'reference'],
             'vendor credit draws' => [VendorCreditDraw::class, 'vendor_credit_draws', 'amount_minor'],
+            'schedule occurrences' => [ScheduleOccurrence::class, 'schedule_occurrences', 'reason'],
         ];
     }
 
@@ -178,6 +182,7 @@ class InsertOnlyModelsTest extends TestCase
         $this->writeExpenseRows();
         $this->writeBankRows();
         $this->writeBillRows();
+        $this->writeScheduleRows();
         $before = $this->rowsOf($table);
 
         foreach (self::attempts() as $name => $attempt) {

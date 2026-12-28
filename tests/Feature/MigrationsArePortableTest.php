@@ -39,7 +39,7 @@ class MigrationsArePortableTest extends TestCase
         }
     }
 
-    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_invoicing_expenses_the_banks_side_and_bills(): void
+    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_invoicing_expenses_the_banks_side_bills_and_schedules(): void
     {
         $created = [];
 
@@ -99,6 +99,9 @@ class MigrationsArePortableTest extends TestCase
             'reconciliations',
             'refund_draws',
             'sales_tax_rates',
+            'schedule_lines',
+            'schedule_occurrences',
+            'schedules',
             'sequences',
             'transfers',
             'vendor_bill_lines',

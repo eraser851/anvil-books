@@ -10,6 +10,7 @@ use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Models\Item;
 use App\Models\LedgerAccount;
+use App\Models\ScheduleLine;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,8 +28,8 @@ use Illuminate\Support\Facades\DB;
  * (price_invalid: a discount is a line typed with a negative price, not an
  * item), an account that is not an income account or is retired
  * (account_not_income), and deleting an item that any draft line, invoice
- * line or credit note line names (item_in_use: retire it instead). A retired
- * item can still be changed and brought back.
+ * line, credit note line or schedule names (item_in_use: retire it instead). A
+ * retired item can still be changed and brought back.
  *
  * Each write is one transaction and one history line. Each method joins the
  * caller's transaction when one is open.
@@ -121,7 +122,7 @@ final class Items
 
     /**
      * Delete an item no line names (one added by mistake). Refused while any
-     * draft line, invoice line or credit note line names it.
+     * draft line, invoice line, credit note line or schedule names it.
      *
      * @throws Refused nothing was written
      */
@@ -132,6 +133,10 @@ final class Items
 
             if ($this->inUse($item->id)) {
                 throw Refused::because(Reasons::ITEM_IN_USE, "{$item->name} is on a draft or an invoice, so it can't be deleted. Retire it instead.");
+            }
+
+            if (ScheduleLine::query()->where('item_id', $item->id)->exists()) {
+                throw Refused::because(Reasons::ITEM_IN_USE, "{$item->name} is on a schedule, so it can't be deleted. Retire it instead.");
             }
 
             $before = self::describe($item);

@@ -188,8 +188,8 @@ final class Expenses
         ];
     }
 
-    /** @return list<Refusal> */
-    private static function vendor(?int $contactId, ?Contact $contact): array
+    /** Why an expense may not name the vendor; a schedule that makes expenses asks it too. @return list<Refusal> */
+    public static function vendor(?int $contactId, ?Contact $contact): array
     {
         return match (true) {
             $contactId === null => [],

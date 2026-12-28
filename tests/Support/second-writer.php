@@ -85,6 +85,7 @@ use App\Models\VendorBill;
 use App\Models\VendorCredit;
 use App\Models\VendorCreditRefund;
 use App\Opening\OpeningBalances;
+use App\Recurring\Schedules;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
@@ -253,6 +254,8 @@ try {
         'undo_statement' => $bank(app(Reconciliations::class)->undo((int) $order['statement'], $order['reason'] ?? null)),
         'deposit' => $deposit(app(Deposits::class)->record($order['fields'], (string) $order['key'])),
         'void_deposit' => $void(app(Deposits::class)->void((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
+        'change_schedule' => ['version' => app(Schedules::class)->change((int) $order['schedule'], (int) $order['version'], $order['fields'])->version],
+        'make_schedule' => ['id' => app(Schedules::class)->create((string) $order['kind'], $order['fields'], (string) $order['form_key'])->id],
         default => throw new InvalidArgumentException("second-writer.php does not know how to \"{$order['do']}\"."),
     };
 

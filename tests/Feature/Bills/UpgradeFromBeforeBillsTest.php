@@ -38,6 +38,7 @@ use App\Models\Contact;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\Reconciliation;
+use App\Recurring\DueList;
 use BackedEnum;
 use Closure;
 use DateTimeInterface;
@@ -58,17 +59,19 @@ use Tests\TestCase;
  * as before until a start date is set (the bills plan's "Done when").
  *
  * The books are the bank fixture's whole story, through September 30, 2027:
- * the ledger's year, invoicing, expenses and the bank. The migrations of bills
- * are then rolled back, which leaves the schema the version before had (its
- * committed fingerprint says so), and "php artisan migrate" puts them on, as
- * an upgrade does.
+ * the ledger's year, invoicing, expenses and the bank. The migrations of bills,
+ * and those of schedules that came after them, are then rolled back, which
+ * leaves the schema the version before bills had (its committed fingerprint
+ * says so), and "php artisan migrate" puts them all on, as an upgrade does.
  *
  * What this does NOT show: the books are written by today's services, not by
  * the version before, and with the tables of bills in place while they are
  * written. Those services do not run without them: a posting to payables reads
  * payables_settings, and an expense recorded from a bank line reads
  * vendor_bills. So the test asserts that nothing of the story is in those
- * tables or that column before they are taken away.
+ * tables or those columns before they are taken away. The tables of schedules
+ * came with the version after: nothing the story does reads them, and here they
+ * are only shown to arrive empty and to stay so.
  *
  * PayablesOnlyThroughBillsTest has the old way of keeping and paying a bill on
  * small books, line by line, and PagesWithBillsTest the pages with no start
@@ -84,7 +87,7 @@ class UpgradeFromBeforeBillsTest extends TestCase
     /** database/schema-fingerprint.json as the version before bills has it. */
     private const FINGERPRINT_BEFORE = '826cf105ef116e7724d60030b5d54e826405ad60c786dd81779fa3b17a8dadd0';
 
-    /** The migrations of bills, in the order they run. */
+    /** Every migration since, in the order they run: those of bills, and those of schedules. */
     private const MIGRATIONS = [
         '2026_12_26_100000_add_vendor_terms_days_to_contacts_table',
         '2026_12_26_100100_create_payables_settings_table',
@@ -93,12 +96,15 @@ class UpgradeFromBeforeBillsTest extends TestCase
         '2026_12_26_100400_create_bill_payments_table',
         '2026_12_26_100500_create_bill_applications_table',
         '2026_12_26_100600_create_vendor_credit_refunds_tables',
+        '2026_12_27_100000_create_schedules_tables',
+        '2026_12_27_100100_create_schedule_occurrences_table',
+        '2026_12_27_100200_add_reverse_on_to_journal_drafts_table',
     ];
 
-    private const NEW_TABLES = ['bill_applications', 'bill_payments', 'payables_settings', 'vendor_bill_lines', 'vendor_bills', 'vendor_credit_draws', 'vendor_credit_lines', 'vendor_credit_refunds', 'vendor_credits'];
+    private const NEW_TABLES = ['bill_applications', 'bill_payments', 'payables_settings', 'schedule_lines', 'schedule_occurrences', 'schedules', 'vendor_bill_lines', 'vendor_bills', 'vendor_credit_draws', 'vendor_credit_lines', 'vendor_credit_refunds', 'vendor_credits'];
 
     /** Every column an upgrade adds to a table that was there. */
-    private const NEW_COLUMNS = ['contacts' => ['vendor_terms_days']];
+    private const NEW_COLUMNS = ['contacts' => ['vendor_terms_days'], 'journal_drafts' => ['reverse_on']];
 
     private const FROM = '2027-01-01';
 
@@ -159,7 +165,7 @@ class UpgradeFromBeforeBillsTest extends TestCase
         $this->assertSame([], array_intersect(self::NEW_TABLES, array_keys($this->columns())));
     }
 
-    /** No table of bills holds a row, no vendor has terms, and payables have no start date. */
+    /** No table of bills or of schedules holds a row, no vendor has terms, payables have no start date, no draft is to be reversed and nothing is due. */
     private function assertNothingOfBills(string $after): void
     {
         foreach (self::NEW_TABLES as $table) {
@@ -168,6 +174,8 @@ class UpgradeFromBeforeBillsTest extends TestCase
 
         $this->assertSame(0, DB::table('contacts')->whereNotNull('vendor_terms_days')->count(), "a vendor's terms after {$after}");
         $this->assertNull(app(PayablesSettings::class)->startDate(), "the payables start date after {$after}");
+        $this->assertSame(0, DB::table('journal_drafts')->whereNotNull('reverse_on')->count(), "a draft to be reversed after {$after}");
+        $this->assertSame([], app(DueList::class)->on('2027-12-31'), "what is due after {$after}");
     }
 
     /**

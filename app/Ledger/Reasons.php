@@ -811,6 +811,29 @@ final class Reasons
     /** A bill of a payment run is owed more than the run would pay: more than its question page showed. */
     public const RUN_PAYS_IN_FULL = 'run_pays_in_full';
 
+    // Schedules (the recurring documents plan's order step 3).
+
+    /** The schedule was changed, or retired, since the page was opened: its version is not the page's. (The fixture's name.) */
+    public const SCHEDULE_CHANGED_ELSEWHERE = 'schedule_changed_elsewhere';
+
+    /** A retired schedule does not change. */
+    public const SCHEDULE_RETIRED = 'schedule_retired';
+
+    /** How often is a whole number of weeks or months, from 1 to 99. */
+    public const HOW_OFTEN_INVALID = 'how_often_invalid';
+
+    /** A schedule's last date is before its first. */
+    public const LAST_DATE_BEFORE_FIRST = 'last_date_before_first';
+
+    /** A schedule's number of times is a whole number from 1 to 999. */
+    public const TIMES_INVALID = 'times_invalid';
+
+    /** A schedule ends on a last date or after a number of times, not both. */
+    public const LAST_DATE_AND_TIMES = 'last_date_and_times';
+
+    /** A change of a schedule's first date, or of how often, would leave out a date that is answered. */
+    public const ANSWERED_DATE_LEFT_OUT = 'answered_date_left_out';
+
     private const SENTENCES = [
         self::FEWER_THAN_TWO_LINES => 'The entry has fewer than two lines.',
         self::ZERO_AMOUNT => 'A line is $0.00.',
@@ -1066,6 +1089,13 @@ final class Reasons
         self::VENDOR_HAS_BALANCE => 'The vendor wasn\'t retired: it is owed something or holds a credit. Settle its bills and its credit, then retire it.',
         self::RUN_NEEDS_A_BILL => 'Tick the bills to pay.',
         self::RUN_PAYS_IN_FULL => 'A payment run pays each bill in full.',
+        self::SCHEDULE_CHANGED_ELSEWHERE => 'This schedule was changed since you opened this page. Open it again to see it as it is now, then make your change.',
+        self::SCHEDULE_RETIRED => 'The schedule is retired, so it does not change.',
+        self::HOW_OFTEN_INVALID => 'Say how often: every so many weeks or months, a whole number from 1 to 99.',
+        self::LAST_DATE_BEFORE_FIRST => 'The last date is before the first.',
+        self::TIMES_INVALID => 'The number of times is a whole number from 1 to 999. Leave it empty for no end.',
+        self::LAST_DATE_AND_TIMES => 'Give a last date or a number of times, not both.',
+        self::ANSWERED_DATE_LEFT_OUT => 'A date that is answered already would no longer be a date of this schedule. Give a first date after the last one answered.',
     ];
 
     /** The fixture's thirteen names. @var list<string> */

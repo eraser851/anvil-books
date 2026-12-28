@@ -357,4 +357,17 @@ final class Action
 
     /** A refund of a vendor's credit was voided. The values are as an expense's void. */
     public const VENDOR_CREDIT_REFUND_VOIDED = 'vendor_credit_refund.voided';
+
+    // Schedules (the recurring documents plan's order step 3).
+
+    public const SUBJECT_SCHEDULE = 'schedule';
+
+    /** A schedule was made. The values hold all of it, its lines too. Nothing posts. */
+    public const SCHEDULE_CREATED = 'schedule.created';
+
+    /** A schedule was changed; the values hold all of it before and after. */
+    public const SCHEDULE_CHANGED = 'schedule.changed';
+
+    /** A schedule was retired: nothing of it is due any more. */
+    public const SCHEDULE_RETIRED = 'schedule.retired';
 }

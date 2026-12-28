@@ -167,6 +167,21 @@ class CheckLedgerWritesScriptTest extends TestCase
         $this->assertStringContainsString('FAIL: 16 changes or deletes of an insert-only table', $result->output());
     }
 
+    public function test_a_change_or_delete_of_an_answer_to_a_schedules_date_is_named_and_of_a_schedule_is_not(): void
+    {
+        $this->phpFile('app/Example.php', implode("\n", [
+            "        DB::table('schedule_occurrences')->where('id', 1)->update(['id' => 2]);",
+            '        ScheduleOccurrence::query()->whereKey(1)->delete();',
+            '        ScheduleLine::query()->whereKey(1)->delete();',
+            "        DB::table('schedules')->where('id', 1)->update(['id' => 2]);",
+        ]));
+        $result = $this->script();
+        $this->assertSame(1, $result->exitCode(), $result->output().$result->errorOutput());
+        $this->assertStringContainsString('app/Example.php:9: update() on schedule_occurrences,', $result->output());
+        $this->assertStringContainsString('app/Example.php:10: delete() on ScheduleOccurrence,', $result->output());
+        $this->assertStringContainsString('FAIL: 2 changes or deletes of an insert-only table', $result->output());
+    }
+
     public function test_a_statement_over_several_lines_is_read_whole_and_named_by_its_first_line(): void
     {
         $this->phpFile('app/Example.php', implode("\n", [
