@@ -1,10 +1,10 @@
 {{--
-    The tabs of Sales (mockups/books-0.7): Invoices, Customers, Receivables, Items, Sales tax.
+    The tabs of Sales (mockups/books-0.7 and books-0.13): Invoices, Estimates, Customers, Receivables, Items, Sales tax.
     A tab is drawn only when its page exists.
       current  the route name of the tab this page belongs to
 --}}
 @php
-    $salesTabs = ['sales' => 'Invoices', 'sales.customers' => 'Customers', 'sales.receivables' => 'Receivables', 'sales.items' => 'Items', 'sales.tax' => 'Sales tax'];
+    $salesTabs = ['sales' => 'Invoices', 'sales.estimates' => 'Estimates', 'sales.customers' => 'Customers', 'sales.receivables' => 'Receivables', 'sales.items' => 'Items', 'sales.tax' => 'Sales tax'];
 @endphp
 <nav class="subnav" aria-label="Sales"><ul class="tabs">
     @foreach ($salesTabs as $tabRoute => $tabLabel)

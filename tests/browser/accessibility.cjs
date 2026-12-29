@@ -640,6 +640,12 @@ async function worker(w, sync, app) {
     await go(pg, '/sales/invoices/new');
     return submit(pg, 'Save draft', { issue_date: '2026-02-31', 'lines[1][description]': 'Piano tuning', 'lines[1][quantity]': '2', 'lines[1][unit_price]': '1.2.3' });
   });
+  await each(w, 'sales: estimates, none yet', cells, at('/sales/estimates'));
+  await each(w, 'sales: new estimate', cells, at('/sales/estimates/new'));
+  await each(w, 'sales: new estimate with errors', cells, async (pg) => {
+    await go(pg, '/sales/estimates/new');
+    return submit(pg, 'Save draft', { estimate_date: '2026-02-31', 'lines[1][description]': 'Action regulation', 'lines[1][quantity]': '2', 'lines[1][unit_price]': '1.2.3' });
+  });
   await each(w, 'sales: settings, invoicing with errors', cells, async (pg) => { await go(pg, '/settings/invoicing'); return submit(pg, 'Save', { terms_days: 'soon', invoice_next: 'next' }); });
   // Settling, with customers and no invoice yet: each form, its errors and its empty states. The
   // pages about an issued document (a payment's, a credit note's, a void, a write-off, an

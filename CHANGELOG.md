@@ -46,6 +46,11 @@ What is built now: the ledger, invoicing, expenses, the bank, vendor bills and s
 
 ### Added
 
+- **Estimates: the first pages (December 29, 2026).** Estimates can be used now, but for copying one to an invoice, which has no page yet. See `docs/estimates.md`. Tested on SQLite only, and the browser test has not been run on them yet.
+  - Sales has an Estimates tab after Invoices: the drafts and every issued estimate, with what each reads and what is left of it before tax, by status, contact and date.
+  - A draft's form, as an invoice draft's: for any contact who is not retired, with a date, an optional good-until date, an introduction, lines, notes and terms. A line's description goes on to further lines in the form. The preview is marked "Draft, not issued" and is not kept. Issuing asks first, with the number it will take.
+  - An estimate's page: the offer as issued, the answers, each line with the invoice it is on, what is left, the stored PDF, and a message to copy into an email of your own. Anvil Books sends nothing.
+  - "Record an answer" records it at once, with no question first. "Replace" starts a draft filled from the estimate. Each is offered only where it can be done.
 - **Estimates: copied to an invoice, line by line, and what is left (December 29, 2026).** Services only: there is still no page, address or menu entry. See `docs/estimates.md`, and "Estimates' tables" in `docs/databases.md`. Tested on SQLite only; the tests written for MySQL and MariaDB, and the guard pack's new file `0017`, have not run on a server yet.
   - One table, `estimate_invoicings`, insert-only: a row for each line copied, with the invoice draft and its place there. An export or backup from before this change is of another schema, as after every new migration.
   - The whole estimate, or chosen lines, become an invoice draft dated today. It posts nothing: every report is the same before and after a copy, a change and a discard of that draft, and issuing it changes them as an invoice typed by hand does. The same form sent twice gives one draft.

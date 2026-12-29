@@ -5,10 +5,14 @@ namespace Tests\Feature\Recurring;
 use App\Banking\BankImports;
 use App\Banking\ImportTicks;
 use App\Banking\WaitingFiles;
+use App\Estimates\EstimateAnswers;
+use App\Estimates\EstimateDrafts;
+use App\Estimates\Estimates;
 use App\Expenses\Receipts;
 use App\Invoicing\InvoiceDrafts;
 use App\Journal\JournalDrafts;
 use App\Ledger\ChartOfAccounts;
+use App\Models\EstimateDraft;
 use App\Models\JournalDraft;
 use App\Models\JournalDraftLine;
 use App\Models\Schedule;
@@ -147,6 +151,14 @@ class OpeningEveryPageRecordsNothingTest extends TestCase
         // And one on the card that a document of the books matches, and an account the bank has no start for.
         app(BankImports::class)->type($this->accountId('2010'), [['date' => '2028-02-21', 'description' => 'KEYLINE DOMAINS', 'check_number' => null, 'amount_minor' => -12000]], new ImportTicks, md5('a line that matches'));
         $this->accountIds['1090'] = app(ChartOfAccounts::class)->create(['code' => '1090', 'name' => 'Reserve', 'type' => 'asset', 'subtype' => 'bank'])->id;
+
+        // Estimates: one replaced and the one that replaced it, one answered, a draft that could be issued and one with nothing in it.
+        $offers = app(EstimateDrafts::class);
+        $offer = fn (string $date): EstimateDraft => $offers->create(['contact_id' => $this->customerIds['pinecrest'], 'estimate_date' => $date, 'good_until' => '2028-03-15', 'lines' => [['item_id' => $this->itemIds['tuning'], 'quantity' => '1']]]);
+        app(Estimates::class)->issue($offers->replacing(app(Estimates::class)->issue($offer('2028-02-20'))));
+        app(EstimateAnswers::class)->record(app(Estimates::class)->issue($offer('2028-02-21')), ['answer' => 'accepted', 'date' => '2028-02-28'], md5('an answer'));
+        $offer('2028-02-29');
+        $offers->create([]);
 
         // A receipt on each kind of document that keeps them.
         foreach ([VendorBill::query()->findOrFail($this->replayedBills['rent']), VendorCredit::query()->firstOrFail(), Transfer::query()->firstOrFail()] as $document) {

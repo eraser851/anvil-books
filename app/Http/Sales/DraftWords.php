@@ -15,7 +15,8 @@ use App\Ledger\Refusal;
  * invoice-draft-zero, invoice-draft-no-rate), each tied to its field: the
  * customer, the dates, the terms, or a line's description, quantity, price,
  * account or Taxable box. The refusals are InvoiceDrafts' and Invoices'; this
- * class only chooses the words and the field.
+ * class only chooses the words and the field. An estimate's draft has the same
+ * lines, so EstimateWords asks this class for theirs.
  */
 final class DraftWords
 {
@@ -60,7 +61,9 @@ final class DraftWords
         $closed = false;
 
         foreach ($view->refusals as $refusal) {
-            $n = $refusal->line;
+            if (self::ofALine($refusal, $problems)) {
+                continue;
+            }
 
             switch ($refusal->reason) {
                 case Reasons::CUSTOMER_REQUIRED:
@@ -97,23 +100,11 @@ final class DraftWords
                 case Reasons::NO_LINES:
                     $problems->add('The invoice has no lines. Add at least one.', null, null, null, null, 'd1-item');
                     break;
-                case Reasons::DESCRIPTION_REQUIRED:
-                    $problems->add($refusal->sentence, "d{$n}-desc", 'Give a description.', null, $n);
-                    break;
-                case Reasons::QUANTITY_NOT_ABOVE_ZERO:
-                    $problems->add($refusal->sentence, "d{$n}-qty", 'Give a quantity above zero.', null, $n);
-                    break;
-                case Reasons::ZERO_LINE:
-                    $problems->add($refusal->sentence, "d{$n}-price", 'Give a unit price, or remove the line.', null, $n);
-                    break;
-                case Reasons::ACCOUNT_NOT_INCOME:
-                    $problems->add($refusal->sentence, "d{$n}-account", 'Choose an income account that is not retired.', null, $n);
-                    break;
                 case Reasons::NO_TAX_RATE:
-                    self::noRate($view, $problems);
+                    self::noRate($view->lines, $view->issueDate, $problems);
                     break;
                 case Reasons::TOTAL_NOT_ABOVE_ZERO:
-                    self::notAboveZero($view, $problems);
+                    self::notAboveZero($view->lines, $view->figures->totalMinor, 'An invoice', $problems);
                     break;
                 default:
                     $problems->add($refusal->sentence);
@@ -125,18 +116,42 @@ final class DraftWords
         }
     }
 
-    /** "Line 2 is taxable, and no sales tax rate is in force on February 3, 2027. ..." (BM61), each taxable line marked. */
-    private static function noRate(DraftView $view, Problems $problems): void
+    /** What one line lacks, on its field; false for a refusal that is not of that kind. */
+    public static function ofALine(Refusal $refusal, Problems $problems): bool
+    {
+        [$field, $words] = match ($refusal->reason) {
+            Reasons::DESCRIPTION_REQUIRED => ['desc', 'Give a description.'],
+            Reasons::QUANTITY_NOT_ABOVE_ZERO => ['qty', 'Give a quantity above zero.'],
+            Reasons::ZERO_LINE => ['price', 'Give a unit price, or remove the line.'],
+            Reasons::ACCOUNT_NOT_INCOME => ['account', 'Choose an income account that is not retired.'],
+            default => [null, null],
+        };
+
+        if ($field === null) {
+            return false;
+        }
+
+        $problems->add($refusal->sentence, "d{$refusal->line}-{$field}", $words, null, $refusal->line);
+
+        return true;
+    }
+
+    /**
+     * "Line 2 is taxable, and no sales tax rate is in force on February 3, 2027. ..." (BM61), each taxable line marked.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    public static function noRate(array $lines, ?string $on, Problems $problems): void
     {
         $taxable = [];
 
-        foreach ($view->lines as $index => $line) {
+        foreach ($lines as $index => $line) {
             if ($line['taxable']) {
                 $taxable[] = $index + 1;
             }
         }
 
-        $date = $view->issueDate === null ? 'its date' : Dates::words($view->issueDate);
+        $date = $on === null ? 'its date' : Dates::words($on);
 
         if ($taxable === []) {
             $problems->add("A line is taxable, and no sales tax rate is in force on {$date}. Add the rate under Sales, Sales tax.");
@@ -144,10 +159,10 @@ final class DraftWords
             return;
         }
 
-        $lines = self::list($taxable);
+        $which = self::list($taxable);
         $one = count($taxable) === 1;
         $problems->add(
-            sprintf('%s %s taxable, and no sales tax rate is in force on %s. Add the rate under Sales, Sales tax, or untick Taxable on %s.', $one ? 'Line' : 'Lines', $lines.($one ? ' is' : ' are'), $date, ($one ? 'line ' : 'lines ').$lines),
+            sprintf('%s %s taxable, and no sales tax rate is in force on %s. Add the rate under Sales, Sales tax, or untick Taxable on %s.', $one ? 'Line' : 'Lines', $which.($one ? ' is' : ' are'), $date, ($one ? 'line ' : 'lines ').$which),
             "d{$taxable[0]}-tax",
             'No sales tax rate is in force on this date.',
             null,
@@ -159,27 +174,32 @@ final class DraftWords
         }
     }
 
-    /** "The total is $0.00. An invoice must be for more than $0.00: change or remove the "Free tuning" line, ..." (BM59). */
-    private static function notAboveZero(DraftView $view, Problems $problems): void
+    /**
+     * "The total is $0.00. An invoice must be for more than $0.00: change or remove the "Free tuning" line, ..." (BM59).
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  string  $what  "An invoice"
+     */
+    public static function notAboveZero(array $lines, int $totalMinor, string $what, Problems $problems): void
     {
-        $total = Money::ofMinor($view->figures->totalMinor)->format();
+        $total = Money::ofMinor($totalMinor)->format();
         $last = null;
 
-        foreach ($view->lines as $index => $line) {
+        foreach ($lines as $index => $line) {
             if (($line['amount_minor'] ?? 0) < 0 || ($last === null && ($line['amount_minor'] ?? 1) === 0)) {
                 $last = $index + 1;
             }
         }
 
         if ($last === null) {
-            $problems->add("The total is {$total}. An invoice must be for more than \$0.00: change the lines, or discard the draft.", null, null, null, null, 'd1-desc');
+            $problems->add("The total is {$total}. {$what} must be for more than \$0.00: change the lines, or discard the draft.", null, null, null, null, 'd1-desc');
 
             return;
         }
 
-        $description = (string) $view->lines[$last - 1]['description'];
+        $description = (string) $lines[$last - 1]['description'];
         $problems->add(
-            sprintf('The total is %s. An invoice must be for more than $0.00: change or remove the "%s" line, or discard the draft.', $total, $description),
+            sprintf('The total is %s. %s must be for more than $0.00: change or remove the "%s" line, or discard the draft.', $total, $what, $description),
             "d{$last}-desc",
             "This line takes the total to {$total}.",
             null,

@@ -1,8 +1,8 @@
 # Estimates
 
-Status: being built, unreleased. The tables and the services that write a draft, issue an estimate, keep the answer to it, replace it and copy its lines to an invoice exist, and have been tested on SQLite only. **There is no page yet, so estimates can't be used:** nothing in the menu, no address, no button.
+Status: being built, unreleased. Estimates are under **Sales › Estimates**: you can write one, issue it, download its PDF, record the answer and replace it. **Copying an estimate to an invoice has no page yet.** The part that does it exists beneath, and until its page is built you type the invoice by hand. All of it has been tested on SQLite only.
 
-This page is for the owner of a small business who keeps the books and is not an accountant. It says what an estimate is in Anvil Books and what the part that exists does. It is not accounting advice: ask your accountant how your own books should be kept.
+This page is for the owner of a small business who keeps the books and is not an accountant. It says what an estimate is in Anvil Books, how to write and issue one, and what the part without a page will do. It is not accounting advice: ask your accountant how your own books should be kept.
 
 The examples are from the invented business the tests use, Larkspur Piano Service.
 
@@ -14,19 +14,27 @@ An **estimate** is an offer: what the work would cost, for whom, and until when 
 
 | Part | State |
 |---|---|
-| A draft: written, changed, discarded | Built, as a service, with no page |
-| Issuing: the checks, the number, the figures and the PDF | Built, as a service, with no page |
+| A draft: written, changed, previewed, discarded | Built |
+| Issuing: the checks, the number, the figures and the PDF, with its download | Built |
 | A contact who is neither a customer nor a vendor | Built, on the contact's page too |
 | Checking the stored estimates (`php artisan anvil:documents:check`) | Built |
-| The answer: accepted, declined, withdrawn | Built, as a service, with no page |
-| Replacing an estimate with a changed one | Built, as a service, with no page |
-| What an estimate reads: open, accepted, out of date and so on | Built, as a service, with no page |
+| The answer: accepted, declined, withdrawn | Built |
+| Replacing an estimate with a changed one | Built |
+| What an estimate reads: open, accepted, out of date and so on | Built |
 | Copying an estimate, or some of its lines, to an invoice draft | Built, as a service, with no page |
-| What is invoiced of an estimate, and what is left | Built, as a service, with no page |
+| What is invoiced of an estimate, and what is left | Built, in the list and on the estimate's page |
 | A new contact becoming a customer with the first invoice | Built, as a service. The pages don't say it yet |
-| Pages, and downloading the PDF | Not built |
+| An estimate's number on the invoice draft made from it, and a contact's estimates on the contact's page | Not built |
 
 Anvil Books does not send an estimate, and nobody can accept one online: you record the answer yourself.
+
+## Where it is
+
+**Sales › Estimates** lists your drafts and every issued estimate, newest first. Each line has the number, who it is for, the date, the day it is good until, the total, [what it reads](#what-it-reads), and **"Left, before tax"**: [what of it is not invoiced yet](#what-is-left), or "None" when it can't be invoiced because it was declined, withdrawn or replaced. You can filter the list by status, by contact and by date.
+
+Click a number to open the estimate. Its page shows the offer as it was issued, the answers recorded, each line with the invoice it is on, and what you can do next: **Record an answer** and **Replace**. A button that doesn't apply is not there, and where that may surprise you the page says why. **Download PDF** and **Print** give the stored file.
+
+**To send it,** download the PDF and attach it to an email of your own. **Copy message** has a subject and a text ready for it. Anvil Books sends nothing.
 
 ## Who it is for
 
@@ -34,15 +42,22 @@ An estimate is for a contact. **The contact need not be a customer.** Someone wh
 
 A retired contact gets no new estimate.
 
+The form lists your customers first, and then the others under **Not customers yet**. Add someone new under Contacts first.
+
 ## A draft
 
-A draft may be unfinished. It has a contact, a date (today's, unless you give another), an optional date it is **good until**, an introduction above the lines, the lines, and notes and terms below them. The lines are an invoice's: an item or a description, a quantity, a price, an income account and whether the line is taxable. Nothing but the date is filled in for you: no good-until date, and not the note your invoices start with.
+**New estimate,** on the list, opens the form. A draft may be unfinished. It has a contact, a date (today's, unless you give another), an optional date it is **good until**, an introduction above the lines, the lines, and notes and terms below them. The lines are an invoice's: an item or a description, a quantity, a price, an income account and whether the line is taxable. Nothing but the date is filled in for you: no good-until date, and not the note your invoices start with.
 
+- **Save draft** keeps what is there, and **Update totals** works the figures out again.
+- **Preview PDF** shows the estimate as it would look, marked "Draft, not issued". It is not kept.
+- A long description goes on to further lines as you see it. It is one text: a line break typed in it becomes a space.
 - A form sent twice makes one draft.
 - A page opened before the draft was changed elsewhere can't save over that change.
 - A draft that is not issued can be discarded. The history keeps what it was.
 
 ## Issuing it
+
+**Issue** first asks: the page says the number the estimate will take, who it is for and the total. Nothing is written until you confirm.
 
 Issuing gives the estimate its number and its PDF, and from then on it never changes. A changed offer is [a new estimate](#replacing-it).
 
@@ -77,11 +92,11 @@ Nothing is written when an estimate is refused, and all the reasons are given at
 
 ## The PDF
 
-It is made once, when the estimate is issued, and kept. What is read later is that file, checked against the checksum the estimate keeps; it is never made again. It is headed "Estimate", with the number, who it is for, the date, the good-until date when there is one, the introduction, the lines, the total, the notes and the terms. When a line is charged sales tax it says: "An invoice for this work uses the sales tax rate on the invoice's own date." It says nothing of an amount due or a due date, because nothing is owed.
+It is made once, when the estimate is issued, and kept. When the stored file is missing or was changed, the estimate's page says so and offers no download: put the file back from a backup. What is read later is that file, checked against the checksum the estimate keeps; it is never made again. It is headed "Estimate", with the number, who it is for, the date, the good-until date when there is one, the introduction, the lines, the total, the notes and the terms. When a line is charged sales tax it says: "An invoice for this work uses the sales tax rate on the invoice's own date." It says nothing of an amount due or a due date, because nothing is owed.
 
 ## The answer
 
-When the customer answers, you record it: **accepted**, **declined**, or **withdrawn** when you take the offer back. It has the date it came, and a note if you like, such as "By phone". Nothing goes into the books, and the customer is not told.
+When the customer answers, you record it with **Record an answer** on the estimate's page: **accepted**, **declined**, or **withdrawn** when you take the offer back. It has the date it came, and a note if you like, such as "By phone". It is recorded at once, with no question first, since a later answer can put it right. Nothing goes into the books, and the customer is not told.
 
 - **A later answer can be recorded over an earlier one.** The one recorded last counts, whatever date it has. The earlier ones are kept.
 - **An offer that ran out can still be accepted.** EST-0005 was good until March 3, 2028, and the dance studio said yes on March 9.
@@ -102,7 +117,7 @@ A date after today is not refused, and the answer counts from the moment it is r
 
 ## Replacing it
 
-An issued estimate never changes, so a changed offer is a new estimate that names the old one. Its draft starts with what the old one says: who it is for, the introduction, the lines, the notes and the terms. The date is today's, and the good-until date is empty.
+An issued estimate never changes, so a changed offer is a new estimate that names the old one. **Replace,** on the old one's page, starts its draft and opens the form. The draft starts with what the old one says: who it is for, the introduction, the lines, the notes and the terms. The date is today's, and the good-until date is empty.
 
 - **The old estimate reads replaced from the moment the new one is issued,** not when its draft is made. Until then the old offer stands and can be answered. If you discard the draft, nothing has changed.
 - **An estimate is replaced once.** To change the offer again, replace the newer one.
@@ -125,6 +140,8 @@ An estimate reads one of six words. The word is worked out each time and never s
 | Open | None of these. Without a good-until date an estimate never runs out |
 
 ## To an invoice
+
+**This part has no page yet.** It says what the part beneath does, which the pages will use.
 
 When the work is done, or a part of it, you copy the estimate to an **invoice draft**: the whole of it, or the lines you choose. It is a draft like any other. You can change it or discard it, and nothing is in your books until you [issue it](invoicing.md#invoices).
 

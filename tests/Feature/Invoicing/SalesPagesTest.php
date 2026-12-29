@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Invoicing;
 
+use App\Estimates\EstimateDrafts;
+use App\Estimates\Estimates;
 use App\Invoicing\DocumentStore;
 use App\Models\Contact;
 use App\Models\Invoice;
@@ -254,7 +256,7 @@ class SalesPagesTest extends TestCase
     public function test_every_sales_route_names_a_gate_and_someone_other_than_the_owner_gets_403(): void
     {
         $routes = self::salesRoutes();
-        $this->assertCount(62, $routes);
+        $this->assertCount(75, $routes);
 
         foreach ($routes as $route) {
             $middleware = $route->gatherMiddleware();
@@ -265,6 +267,8 @@ class SalesPagesTest extends TestCase
         }
 
         $this->replayed();
+        // The fixture has no estimate: the first of each is made here.
+        app(Estimates::class)->issue(app(EstimateDrafts::class)->create(['contact_id' => $this->customerIds['westbrook'], 'estimate_date' => '2027-04-30', 'lines' => [['description' => 'Action regulation', 'quantity' => '1', 'unit_price_minor' => 34000, 'account_id' => $this->accountId('4020'), 'taxable' => false]]]));
         $this->actingAs(User::query()->forceCreate(['id' => 2, 'name' => 'Someone else', 'email' => 'else@example.test', 'password' => 'not-a-real-hash']));
 
         foreach ($routes as $route) {

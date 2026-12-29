@@ -220,6 +220,16 @@
     }
   }
 
+  /* An estimate draft's description is a box that grows with its words (mockups/books-0.13). */
+  .app-shell .doc-lines .c-desc textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding-inline: 10px;
+    resize: vertical;
+    field-sizing: content;
+  }
+
   @media (max-width: 700px) {
     .app-shell .doc-lines .remove-line {
       width: 44px;

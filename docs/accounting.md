@@ -135,7 +135,7 @@ A run of 12 to 19 digits in the bank's words, such as a card's number, is shown 
 
 The customers and vendors: a name, whether each is a customer, a vendor, both or neither, and an email address, phone, address and note. The list shows what each owes the business or is owed. A contact's page shows the lines that name it. A vendor's has one field more, its default account: the account the first line of a new expense to it starts with. A contact can be retired and restored.
 
-A contact who is neither is someone who has not bought or sold anything yet, such as a person who asked what a job would cost. They are in this list and are not offered where a customer or a vendor is chosen, or on a line of a journal entry, until they are marked one. Issuing the first invoice copied from an [estimate](estimates.md) for them marks them a customer; estimates have no page yet.
+A contact who is neither is someone who has not bought or sold anything yet, such as a person who asked what a job would cost. They are in this list and are not offered where a customer or a vendor is chosen, or on a line of a journal entry, until they are marked one. Issuing the first invoice copied from an [estimate](estimates.md) for them marks them a customer; estimates have their pages under Sales, but copying one to an invoice has no page yet. In an estimate's form they are offered under "Not customers yet".
 
 ### Opening balances
 

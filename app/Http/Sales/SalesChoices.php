@@ -29,6 +29,24 @@ final class SalesChoices
     }
 
     /**
+     * Who an estimate may be for: any contact that is not retired (R237), the
+     * customers first and then everyone who is not one yet, vendors too.
+     *
+     * @param  list<int>  $named  the contact the form already names
+     * @return array<string, list<array{0: int, 1: string}>> the group's words => its contacts; an empty group is left out
+     */
+    public static function estimateContacts(array $named = []): array
+    {
+        $groups = ['Customers' => [], 'Not customers yet' => []];
+
+        foreach (Contact::query()->where(static fn ($query) => $query->whereNull('retired_at')->orWhereIn('id', $named))->orderBy('name')->orderBy('id')->get() as $contact) {
+            $groups[$contact->is_customer ? 'Customers' : 'Not customers yet'][] = [$contact->id, $contact->name.($contact->retired_at !== null ? ' (retired)' : '')];
+        }
+
+        return array_filter($groups);
+    }
+
+    /**
      * The income accounts that are not retired, and any account the form already names.
      *
      * @param  list<int>  $named

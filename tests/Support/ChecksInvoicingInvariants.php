@@ -836,6 +836,11 @@ trait ChecksInvoicingInvariants
             }
         }
 
+        // An issued estimate keeps its PDF in the same store (its own rules are the estimates' tests').
+        foreach (Schema::hasTable('estimates') ? DB::table('estimates')->pluck('pdf_sha256') : [] as $pdf) {
+            $kept[$pdf] = true;
+        }
+
         $stored = $store->hashes();
         sort($stored);
         $kept = array_keys($kept);

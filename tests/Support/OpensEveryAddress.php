@@ -46,6 +46,7 @@ trait OpensEveryAddress
             'draft' => $all('invoice_drafts'), 'journal.edit draft' => $all('journal_drafts'), 'journal.confirm draft' => $all('journal_drafts'),
             'entry' => [...$ends('ledger_entries'), ...$ends('ledger_entries', "kind = 'journal' and reverses_entry_id is null and id not in (select reverses_entry_id from ledger_entries where reverses_entry_id is not null)")], 'creditNote' => $ends('credit_notes'), 'invoice' => $ends('invoices'), 'item' => $ends('items'), 'writeOff' => $ends('write_offs'),
             'schedule' => $all('schedules'),
+            'estimate' => $all('estimates'), 'estimateDraft' => $all('estimate_drafts'),
             'icons.show file' => ProductIcons::files(), 'path' => ['nothing'], 'fallbackPlaceholder' => ['no-such-page'],
         ];
     }

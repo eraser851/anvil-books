@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Invoicing;
 
+use App\Estimates\EstimateDrafts;
+use App\Estimates\Estimates;
 use App\Ledger\InsertOnlyTables;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -54,7 +56,14 @@ class SalesRoutesTest extends TestCase
     /** @return array<string, int> each route parameter and the fixture's id for it */
     private function fixtureIds(): array
     {
+        // The fixture has no estimate: one is issued, and a draft is left with nobody chosen, so no empty form issues it.
+        $drafts = app(EstimateDrafts::class);
+        $lines = [['description' => 'Action regulation', 'quantity' => '1', 'unit_price_minor' => 34000, 'account_id' => $this->accountId('4020'), 'taxable' => false]];
+        $estimate = app(Estimates::class)->issue($drafts->create(['contact_id' => $this->customerIds['westbrook'], 'estimate_date' => '2027-04-30', 'lines' => $lines]));
+
         return [
+            'estimate' => $estimate->id,
+            'estimateDraft' => $drafts->create(['estimate_date' => '2027-04-30', 'lines' => $lines])->id,
             'invoice' => $this->replayedInvoices['inv-1051'],
             'contact' => $this->customerIds['westbrook'],
             'payment' => $this->replayedPayments['pay-westbrook-mar'],
@@ -142,7 +151,7 @@ class SalesRoutesTest extends TestCase
             }
         }
 
-        $this->assertSame(310, $sent, 'sixty-two routes, five methods each');
+        $this->assertSame(375, $sent, 'seventy-five routes, five methods each');
         $this->assertSame([], $errors, 'no Sales route fails on the fixture\'s ids');
 
         // A void confirmed with a form that works adds, and only adds.
@@ -191,7 +200,7 @@ class SalesRoutesTest extends TestCase
         }
 
         $this->assertSame(self::EMPTY_FORM_CHANGES, $changed);
-        $this->assertSame(22, $refused, 'every other change route of the twenty-four');
+        $this->assertSame(27, $refused, 'every other change route of the twenty-nine');
 
         // A void dated in closed books, confirmed: the service refuses it, and nothing at all is written.
         $voids = [

@@ -1,6 +1,7 @@
 {{--
     The lines of an invoice being written as a table of fields (mockups/books-0.7, invoice-draft):
-    on a draft, and on a schedule that makes one (recurring.schedules.form).
+    on a draft, on a schedule that makes one (recurring.schedules.form), and on an estimate's draft
+    (estimates.drafts.form), whose descriptions wrap.
       form      App\Http\Sales\InvoiceForm
       problems  App\Http\Books\Problems
       accounts  list of [id, label]: the income accounts
@@ -8,6 +9,7 @@
       hasItems  whether any item exists (the item list is offered)
       taxShown  whether lines offer the Taxable choice
       amounts   each line's amount in cents, or null while it is not worked out
+      wraps     whether a description is a box that grows with its words (an estimate's draft), not one line
 --}}
 @use('Anvil\Core\Money')
 @use('Anvil\Ui\Icon')
@@ -32,7 +34,7 @@
                             @endforeach
                         </select>@include('books.partials.field-error', ['id' => "d{$n}-item", 'class' => 'cell-error'])
                     @endif
-                    <label class="cell-label" for="d{{ $n }}-desc">Description<span class="visually-hidden">, line {{ $n }}</span></label><input id="d{{ $n }}-desc" name="lines[{{ $n }}][description]" maxlength="2000" value="{{ $row['description'] }}" {!! $problems->attributes("d{$n}-desc") !!}>@include('books.partials.field-error', ['id' => "d{$n}-desc", 'class' => 'cell-error'])
+                    <label class="cell-label" for="d{{ $n }}-desc">Description<span class="visually-hidden">, line {{ $n }}</span></label>@if ($wraps ?? false)<textarea id="d{{ $n }}-desc" name="lines[{{ $n }}][description]" rows="1" maxlength="2000" {!! $problems->attributes("d{$n}-desc") !!}>{{ $row['description'] }}</textarea>@else<input id="d{{ $n }}-desc" name="lines[{{ $n }}][description]" maxlength="2000" value="{{ $row['description'] }}" {!! $problems->attributes("d{$n}-desc") !!}>@endif @include('books.partials.field-error', ['id' => "d{$n}-desc", 'class' => 'cell-error'])
                 </td>
                 <td class="c-qty"><label class="cell-label" for="d{{ $n }}-qty">Quantity<span class="visually-hidden">, line {{ $n }}</span></label><input class="amount-in qty-in" id="d{{ $n }}-qty" name="lines[{{ $n }}][quantity]" inputmode="decimal" autocomplete="off" value="{{ $row['quantity'] }}" {!! $problems->attributes("d{$n}-qty") !!}>@include('books.partials.field-error', ['id' => "d{$n}-qty", 'class' => 'cell-error'])</td>
                 <td class="c-price"><label class="cell-label" for="d{{ $n }}-price">Unit price<span class="visually-hidden">, line {{ $n }}</span></label><input class="amount-in" id="d{{ $n }}-price" name="lines[{{ $n }}][unit_price]" inputmode="decimal" autocomplete="off" value="{{ $row['price'] }}" {!! $problems->attributes("d{$n}-price") !!}>@include('books.partials.field-error', ['id' => "d{$n}-price", 'class' => 'cell-error'])</td>

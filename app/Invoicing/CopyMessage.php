@@ -4,6 +4,7 @@ namespace App\Invoicing;
 
 use Anvil\Core\Money;
 use App\Ledger\Dates;
+use App\Models\Estimate;
 use App\Models\Invoice;
 use App\Models\User;
 use InvalidArgumentException;
@@ -20,6 +21,9 @@ use InvalidArgumentException;
  * seller name as issued), so a later change of name or note leaves an issued
  * invoice's message as it was. An invoice carried in has no PDF in Anvil and
  * so no message.
+ *
+ * An estimate has one too, forEstimate(): its number, its total, and its last
+ * day when it has one.
  */
 final class CopyMessage
 {
@@ -43,8 +47,32 @@ final class CopyMessage
             $paragraphs[] = $note;
         }
 
-        $signer = $invoice->issued_by === null ? null : User::query()->whereKey($invoice->issued_by)->value('name');
-        $paragraphs[] = implode("\n", array_filter([$signer === null || trim((string) $signer) === '' ? null : trim((string) $signer), $invoice->seller_name], static fn (?string $line): bool => $line !== null));
+        return self::signed($subject, $paragraphs, $invoice->issued_by, $invoice->seller_name);
+    }
+
+    /**
+     * An estimate's (the approved BM359 sheet), read from its own copies as an invoice's is.
+     *
+     * @return array{subject: string, body: string, text: string}
+     */
+    public function forEstimate(Estimate $estimate): array
+    {
+        $until = $estimate->good_until === null ? '' : ', good until '.Dates::words(Dates::plain((string) $estimate->good_until));
+
+        return self::signed("Estimate {$estimate->number} from {$estimate->seller_name}", [
+            'Hello,',
+            sprintf('Here is estimate %s for %s%s. The PDF is attached.', $estimate->number, $estimate->total()->format(), $until),
+        ], $estimate->issued_by, $estimate->seller_name);
+    }
+
+    /**
+     * @param  list<string>  $paragraphs
+     * @return array{subject: string, body: string, text: string}
+     */
+    private static function signed(string $subject, array $paragraphs, ?int $issuedBy, string $seller): array
+    {
+        $signer = $issuedBy === null ? null : User::query()->whereKey($issuedBy)->value('name');
+        $paragraphs[] = implode("\n", array_filter([$signer === null || trim((string) $signer) === '' ? null : trim((string) $signer), $seller], static fn (?string $line): bool => $line !== null));
         $body = implode("\n\n", $paragraphs);
 
         return ['subject' => $subject, 'body' => $body, 'text' => "{$subject}\n\n{$body}"];
