@@ -598,6 +598,46 @@ class CreditNotesAndVoidsTest extends TestCase
         $this->assertSame($before, InvoiceDraft::query()->count());
     }
 
+    /** R284: the draft is made by the request that voids the invoice, and by no later one. */
+    public function test_void_and_copy_of_an_invoice_that_is_void_already_makes_no_draft(): void
+    {
+        $issue = fn () => app(Invoices::class)->issue(app(InvoiceDrafts::class)->create(['contact_id' => $this->customerIds['lindqvist'], 'lines' => [['item_id' => $this->itemIds['tuning'], 'quantity' => '1']]]));
+        $voids = app(DocumentVoids::class);
+        $this->day('2027-02-24');
+
+        // A plain void, then an older window's "Void and copy": its own key, a new one, and the plain void's.
+        $plain = $issue();
+        $void = $voids->voidInvoice($plain, '2027-02-24', 'Entered twice', $this->key('plain'));
+
+        foreach (['older window', 'another window', 'plain'] as $key) {
+            $this->assertSame([Reasons::ALREADY_VOID], $this->refusedBy(fn () => $voids->voidAndCopy($plain, '2027-02-24', 'Entered twice', $this->key($key)), $message));
+            $this->assertSame("{$plain->number} was voided already, on February 24, 2027 by ".LedgerEntry::query()->findOrFail($void->reversal_entry_id)->number.', so no copy of it was made. Make a new invoice instead, or, if it came from an estimate, copy the estimate\'s lines again.', $message);
+        }
+
+        $this->assertSame(0, InvoiceDraft::query()->where('copied_from_invoice_id', $plain->id)->count());
+        $this->assertSame($void->id, $voids->voidInvoice($plain, '2027-02-24', 'Entered twice', $this->key('plain again'))->id, 'a plain void again is the first, as before');
+
+        // Its draft standing: the same form and the same void with a new key give it, and still do once it is issued.
+        $copied = $issue();
+        $send = fn (string $key) => $voids->voidAndCopy($copied, '2027-02-24', 'Wrong lines', $this->key($key));
+        $draft = $send('copied')->draft;
+        $again = function () use ($send, $draft): void {
+            $before = $this->footprint();
+            $this->assertSame([$draft->id, $draft->id], [$send('copied')->draft->id, $send('copied, a new key')->draft->id]);
+            $this->assertSame($before, $this->footprint());
+        };
+        $again();
+        app(Invoices::class)->issue($draft->id);
+        $again();
+
+        // Its draft discarded: the form sent again makes no second one.
+        $gone = $issue();
+        $late = fn (string $key) => $voids->voidAndCopy($gone, '2027-02-24', 'Wrong lines', $this->key($key));
+        app(InvoiceDrafts::class)->discard($late('gone')->draft);
+        $this->assertSame([Reasons::ALREADY_VOID], $this->refusedBy(fn () => $late('gone')));
+        $this->assertSame([Reasons::ALREADY_VOID], $this->refusedBy(fn () => $late('gone, a new key')));
+    }
+
     // Voiding a credit note --------------------------------------------------------------------------------
 
     public function test_voiding_a_credit_note_reverses_it_and_takes_its_credit_off_the_invoice(): void

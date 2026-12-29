@@ -3,6 +3,8 @@
 namespace Tests\Feature\Invoicing;
 
 use App\Invoicing\DocumentVoids;
+use App\Invoicing\InvoiceDrafts;
+use App\Invoicing\Invoices;
 use App\Invoicing\Settlements;
 use App\Models\CreditApplication;
 use App\Models\CreditNote;
@@ -285,6 +287,37 @@ class SettlingScreensTest extends TestCase
         $response->assertRedirect(route('sales.drafts.edit', $draft));
         $this->assertSame($drafts + 1, InvoiceDraft::query()->count());
         $this->assertSame($one046->id, $draft->copied_from_invoice_id);
+    }
+
+    public function test_void_and_copy_sent_for_an_invoice_that_is_void_already_is_refused_on_the_form(): void
+    {
+        $this->replayed();
+        $send = fn (Invoice $invoice, string $key, string $copy) => $this->post(route('sales.invoice.void.store', $invoice), ['date' => '2027-04-30', 'reason' => 'Wrong lines', 'key' => $key, 'copy' => $copy, 'step' => 'confirm']);
+        $refused = function (Invoice $invoice, string $key) use ($send): void {
+            $before = [InvoiceDraft::query()->count(), DocumentVoid::query()->count()];
+            $html = (string) $send($invoice, $key, '1')->assertStatus(422)->getContent();
+            $this->assertStrictMarkup($html);
+            $this->assertPageSays($html, "{$invoice->number} was voided already, on April 30, 2027 by ", 'so no copy of it was made. Make a new invoice instead, or, if it came from an estimate, copy the estimate\'s lines again.');
+            $this->assertSame($before, [InvoiceDraft::query()->count(), DocumentVoid::query()->count()]);
+        };
+
+        // A plain void, then an older window with its own key, and the same key sent again as a copy.
+        $plain = $this->invoice('INV-1054');
+        $send($plain, md5('plain'), '0')->assertRedirect(route('sales.invoice', $plain));
+        $refused($plain, md5('older window'));
+        $refused($plain, md5('plain'));
+
+        // "Void and copy": sent twice it opens the one draft, also once that is issued; not once it is discarded.
+        $copied = $this->invoice('INV-1046');
+        $send($copied, self::KEY, '1')->assertRedirect();
+        $draft = InvoiceDraft::query()->where('copied_from_invoice_id', $copied->id)->sole();
+        $send($copied, self::KEY, '1')->assertRedirect(route('sales.drafts.edit', $draft));
+        app(Invoices::class)->issue($draft->id);
+        $send($copied, self::KEY, '1')->assertRedirect(route('sales.drafts.edit', $draft));
+        $corrected = Invoice::query()->findOrFail($draft->refresh()->issued_invoice_id);
+        $send($corrected, md5('corrected'), '1')->assertRedirect();
+        app(InvoiceDrafts::class)->discard(InvoiceDraft::query()->where('copied_from_invoice_id', $corrected->id)->sole());
+        $refused($corrected, md5('corrected'));
     }
 
     public function test_a_credit_note_is_worked_out_by_the_server_refused_when_larger_than_the_invoice_and_issued_after_one_question(): void

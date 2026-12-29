@@ -37,7 +37,7 @@ class EstimateBooksStressTest extends TestCase
     use RunsOnEngines;
 
     /** The fixed seeds of the normal suite, chosen because together they come to every outcome asked for below. */
-    private const SEEDS = [3, 5, 12];
+    private const SEEDS = [4, 8, 26];
 
     private const STEPS = 90;
 
@@ -52,6 +52,7 @@ class EstimateBooksStressTest extends TestCase
         'accepted', 'declined', 'withdrawn', 'answered again', 'answer refused, replaced', 'answer refused, too early', 'replacing draft', 'replace refused',
         'copied whole', 'copied in part', 'copied with the tick', 'copy form again', 'old form refused', 'copy refused, replaced', 'copy refused, declined or withdrawn', 'copy refused, no line', 'copy refused, no line of it',
         'copied draft changed', 'copied draft discarded', 'copied draft refused', 'copied draft issued', 'copied draft issued, a new customer', 'copied invoice void', 'copied invoice void and copied',
+        'void and copy again', 'late void and copy refused, a line taken since', 'late void and copy refused, its lines left', 'late void and copy refused, replaced since',
     ];
 
     /** @var array<int, list<string>> each fixed seed run in this process => what it came to */

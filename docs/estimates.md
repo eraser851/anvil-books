@@ -150,7 +150,7 @@ A line counts as invoiced **from the moment it is copied to a draft,** so that n
 
 - **It counts whole, at the estimate's own amount.** The estimate for the dance studio, EST-0005, has labor of 173.34. The invoice charges 130.01, because the work took less time. The line is invoiced all the same, and nothing of it is left.
 - **It counts whatever you do to the line in the draft,** also when you take it off the draft or put another in its place. To leave a line for later, discard the draft and copy the others.
-- **"Void and copy to a new draft" keeps it.** The new draft is the corrected invoice, so the line is on that one. Discard that draft, and the line is left.
+- **"Void and copy to a new draft" keeps it.** The new draft is the corrected invoice, so the line is on that one. Discard that draft, and the line is left: copy it from the estimate again. A "Void and copy" sent again then, from an old window, is refused.
 
 ### Taking a line again
 

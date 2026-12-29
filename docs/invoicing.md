@@ -107,7 +107,7 @@ For INV-1045 (two tunings at $165.00, and key bushings for $37.35, taxable at 8%
 
 An issued invoice, its lines, its entry and its stored PDF are never changed and never deleted, by any page, command or update. That is what makes an invoice you sent and the books you keep agree years later. To put something right:
 
-- **A mistake** (the wrong customer, a price typed wrong, an invoice issued twice): **void** it. **Void and copy to a new draft** voids it and opens a new draft with the same customer and lines, ready to correct and issue under a new number; the copy is dated today and works its due date out again from the terms.
+- **A mistake** (the wrong customer, a price typed wrong, an invoice issued twice): **void** it. **Void and copy to a new draft** voids it and opens a new draft with the same customer and lines, ready to correct and issue under a new number; the copy is dated today and works its due date out again from the terms. The draft is made with the void and never after it: for an invoice that is void already, make a new invoice, or, if it came from an estimate, copy the estimate's lines again.
 - **A change after the fact** (a part returned, a price lowered, part of the work not done): a **credit note** on the invoice.
 
 ### Copy message
@@ -249,6 +249,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 | A void that would leave credit below zero | "Voiding it would leave Westbrook Community Choir's credit at −$600.00: $600.00 of it was refunded on March 24, 2027 (refund 1, J-0131). Void the refund first." | Void what used the credit first: the refund, or the invoice it was applied to. |
 | A void dated before the document, or before something applied to or from it | "INV-1047 is dated February 12, 2027. Date the void on or after it." / "Something applied to or from INV-1047 is dated March 8, 2027. Date the void on or after it." | |
 | Voiding a document twice | "It is void already; a document is voided once." | |
+| "Void and copy to a new draft" of an invoice that is void already, from an old window or a form sent again once its draft was discarded | "INV-1048 was voided already, on March 16, 2027 by J-0127, so no copy of it was made." | Make a new invoice instead, or, if it came from an estimate, copy the estimate's lines again. |
 | Voiding a carried-in item | "1042 was carried in: it has no entry in Anvil Books, so there is nothing to void." | See [carried-in items](#carried-in-invoices-and-credits). |
 | No reason for a void, credit note or write-off | "Give the reason for the void." | |
 | Writing off an invoice with nothing open | "INV-1047's open balance is $0.00 on April 30, 2027 or later: there is nothing to write off." | |

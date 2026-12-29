@@ -8,6 +8,8 @@ use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
 use App\Invoicing\InvoicingSettings;
+use App\Ledger\Reasons;
+use App\Ledger\Refused;
 use App\Models\Expense;
 use App\Models\InvoiceDraft;
 use App\Models\Schedule;
@@ -107,6 +109,42 @@ class CopyAnswersTest extends TestCase
         $this->assertSame([$made->id, 2], [$copy()->draft->id, count($this->answers())], 'the same form again');
         app(InvoiceDrafts::class)->discard($made);
         $this->assertSame([['Monthly tuning', self::DUE, 3]], $this->due());
+        $this->assertTheBooksCheck();
+    }
+
+    /** R284: a "Void and copy" sent late made a draft beside the date's new answer, whichever that was. */
+    public function test_a_void_and_copy_sent_late_makes_nothing_beside_the_dates_new_answer(): void
+    {
+        app(InvoicingSettings::class)->change(['terms_days' => 30, 'note' => null, 'start_date' => '2027-02-01']);
+        $late = function (int $invoice, string $key): void {
+            $before = $this->rowsWritten();
+
+            try {
+                app(DocumentVoids::class)->voidAndCopy($invoice, '2027-05-10', 'Wrong lines', md5($key));
+                $this->fail('It was not refused.');
+            } catch (Refused $refused) {
+                $this->assertSame([Reasons::ALREADY_VOID], $refused->reasons());
+            }
+
+            $this->assertSame($before, $this->rowsWritten());
+        };
+
+        // After a plain void: while the date is due again, and once it is made again.
+        $schedule = $this->makeSchedule('invoice');
+        $first = app(Invoices::class)->issue($this->dates()->make($schedule, self::DUE, 1)->document);
+        app(DocumentVoids::class)->voidInvoice($first, '2027-05-10', 'Wrong lines', md5('plain'));
+        $this->assertSame([['Monthly tuning', self::DUE, 2]], $this->due());
+        $late($first->id, 'older window');
+        $this->assertSame([['Monthly tuning', self::DUE, 2]], $this->due());
+        $second = app(Invoices::class)->issue($this->dates()->make($schedule, self::DUE, 2)->document);
+        $late($first->id, 'older window');
+
+        // After "Void and copy" whose draft was discarded, and the date skipped.
+        app(InvoiceDrafts::class)->discard(app(DocumentVoids::class)->voidAndCopy($second, '2027-05-10', 'Wrong lines', md5('copied'))->draft);
+        $this->dates()->skip($schedule, self::DUE, 4);
+        $late($second->id, 'copied');
+        $this->assertSame([], $this->due());
+        $this->assertSame(0, InvoiceDraft::query()->whereNull('issued_invoice_id')->count());
         $this->assertTheBooksCheck();
     }
 

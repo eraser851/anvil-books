@@ -180,7 +180,12 @@ final class DocumentVoids
      * transaction. The draft takes a number only when it is issued; the void
      * invoice keeps its own. The draft's form key is the void's request key,
      * so the same form sent again, or the same void asked for again with a
-     * new key, returns the same void and the same draft.
+     * new key, returns the same void and the same draft, issued since or not.
+     *
+     * The draft is made only by the request that voids the invoice (R284). When
+     * the invoice was void before it and that void has no draft (it was a plain
+     * void, or its draft was discarded since), nothing is made and it is refused
+     * (already_void): what the invoice charged may be on another draft by then.
      *
      * When the invoice was issued from a schedule's draft, the new draft answers
      * the schedule's date from then on (App\Recurring\CopyAnswers), and the
@@ -204,7 +209,13 @@ final class DocumentVoids
 
             // Asked for again: the draft made the first time. Read plainly, since issuing or saving that draft holds
             // its row while it waits for the customer's, which this request has (create() would ask for the row).
-            $draft = InvoiceDraft::query()->where('form_key', $formKey)->first() ?? $this->drafts->create([
+            $draft = InvoiceDraft::query()->where('form_key', $formKey)->first();
+
+            if ($draft === null && ! $void->wasRecentlyCreated) {
+                throw self::alreadyVoidWithNoCopy($void, $invoice);
+            }
+
+            $draft ??= $this->drafts->create([
                 'contact_id' => $invoice->contact_id,
                 'note' => $invoice->note,
                 'memo' => $invoice->memo,
@@ -464,6 +475,14 @@ final class DocumentVoids
         $reversal = LedgerEntry::query()->find($first->reversal_entry_id);
 
         return Refused::because(Reasons::ALREADY_VOID, sprintf('It was voided already, on %s by %s; a document is voided once.', Dates::words(Dates::plain((string) $first->void_date)), $reversal?->number), $reversal);
+    }
+
+    /** The refusal of a copy asked for once the invoice is void and no draft of that void is there. */
+    private static function alreadyVoidWithNoCopy(DocumentVoid $first, Invoice $invoice): Refused
+    {
+        $reversal = LedgerEntry::query()->find($first->reversal_entry_id);
+
+        return Refused::because(Reasons::ALREADY_VOID, sprintf('%s was voided already, on %s by %s, so no copy of it was made. Make a new invoice instead, or, if it came from an estimate, copy the estimate\'s lines again.', $invoice->number, Dates::words(Dates::plain((string) $first->void_date)), $reversal?->number), $reversal);
     }
 
     /**

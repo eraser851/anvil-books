@@ -32,7 +32,7 @@ use Tests\TestCase;
  * Recurring\TwoWindowsTest; EstimatesTwoProcessTest sends pairs at one moment
  * from two processes, which needs a server.
  *
- * One way is known to get through, and it is older than estimates: a "Void and
+ * One way got through until R284, and was older than estimates: a "Void and
  * copy" sent for an invoice that is void already (the last three tests).
  */
 class EstimateTwoWindowsTest extends TestCase
@@ -294,57 +294,58 @@ class EstimateTwoWindowsTest extends TestCase
         $this->assertSame(['EST-0002', 'Changed since'], [$second->number, $second->notes]);
     }
 
-    // What is known to get through --------------------------------------------------------------------------
+    // "Void and copy" of an invoice that is void already (R284) ---------------------------------------------
 
-    /**
-     * Known, and not a rule of estimates: DocumentVoids::voidAndCopy() (0.7)
-     * makes its draft when an invoice was voided without one, if it is asked for
-     * with the same date and reason. A window opened before a plain void and sent
-     * after it does that. When a line of that invoice was copied again in the
-     * meantime, the line is then on two drafts and no tick was asked. Both show
-     * on the estimate and on the page that chooses lines; the line counts once.
-     */
-    public function test_a_void_and_copy_sent_after_a_void_makes_a_draft_as_it_always_has(): void
+    public function test_a_void_and_copy_sent_after_a_plain_void_is_refused_and_no_line_is_on_two_drafts(): void
     {
         $invoice = app(Invoices::class)->issue($this->firstCopy());
         $typed = ['date' => '2027-02-03', 'reason' => 'A wrong price'];
         $old = $this->window('void', $invoice, $typed + ['copy' => '1']);
         $this->window('void', $invoice, $typed + ['copy' => '0'])()->assertRedirect();
         $this->assertPlaces([0, 0]);
+        $this->writesNothing(fn () => $this->assertCopyRefused($old(), $invoice));
         $this->firstCopy();
         $this->assertPlaces([1, 0]);
 
-        $old()->assertRedirect();
-        $this->assertPlaces([2, 0]);
-        $this->assertSame(34000, app(EstimateReader::class)->of($this->estimate)->invoicedSoFar(), 'counted once');
+        $this->writesNothing(fn () => $this->assertCopyRefused($old(), $invoice));
+        $this->assertPlaces([1, 0]);
 
         // With another reason it is refused, as a void of a void invoice is.
         $this->writesNothing(fn () => $this->post(route('sales.invoice.void.store', $invoice), ['key' => md5('another'), 'reason' => 'Another reason', 'copy' => '1', 'step' => 'confirm', 'date' => '2027-02-03'])->assertStatus(422));
     }
 
-    /** The same, once the draft of a "Void and copy" was discarded and its form is sent again. */
-    public function test_a_void_and_copy_sent_again_after_its_draft_was_discarded_makes_another_as_it_always_has(): void
+    public function test_a_void_and_copy_sent_again_once_its_draft_was_discarded_is_refused(): void
     {
         $invoice = app(Invoices::class)->issue($this->firstCopy());
         $void = $this->window('void', $invoice, ['date' => '2027-02-03', 'reason' => 'A wrong price', 'copy' => '1']);
         $void()->assertRedirect();
-        app(InvoiceDrafts::class)->discard(InvoiceDraft::query()->where('copied_from_invoice_id', $invoice->id)->sole());
+        $corrected = InvoiceDraft::query()->where('copied_from_invoice_id', $invoice->id)->sole();
+        $this->writesNothing(fn () => $void()->assertRedirect(route('sales.drafts.edit', $corrected)));
+        $this->assertPlaces([1, 0]);
+
+        app(InvoiceDrafts::class)->discard($corrected);
         $this->assertPlaces([0, 0]);
         $this->firstCopy();
-        $void()->assertRedirect();
-        $this->assertPlaces([2, 0]);
+        $this->writesNothing(fn () => $this->assertCopyRefused($void(), $invoice));
+        $this->assertPlaces([1, 0]);
     }
 
-    /** And once the estimate was replaced, a line of it stands on a draft: `anvil:documents:check` says so. */
-    public function test_a_void_and_copy_sent_after_a_void_and_a_replacement_is_found_by_the_check(): void
+    public function test_a_void_and_copy_sent_late_puts_no_line_of_a_replaced_estimate_on_a_draft(): void
     {
         $invoice = app(Invoices::class)->issue($this->firstCopy());
         $typed = ['date' => '2027-02-03', 'reason' => 'A wrong price'];
         $old = $this->window('void', $invoice, $typed + ['copy' => '1']);
         $this->window('void', $invoice, $typed + ['copy' => '0'])()->assertRedirect();
         $this->replaced($this->estimate);
+        $this->writesNothing(fn () => $this->assertCopyRefused($old(), $invoice));
+        $this->assertPlaces([0, 0]);
         $this->assertSame([], app(EstimatesCheck::class)->run());
-        $old()->assertRedirect();
-        $this->assertCount(1, app(EstimatesCheck::class)->run());
+    }
+
+    private function assertCopyRefused(TestResponse $response, Invoice $invoice): void
+    {
+        $response->assertStatus(422)
+            ->assertSee("{$invoice->number} was voided already, on February 3, 2027 by ")
+            ->assertSee('so no copy of it was made. Make a new invoice instead, or, if it came from an estimate, copy the estimate\'s lines again.');
     }
 }

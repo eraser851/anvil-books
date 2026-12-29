@@ -116,7 +116,7 @@ trait MakesRandomEstimateBooks
 
     private function estimateStep(): string
     {
-        $steps = ['write' => 14, 'changeADraft' => 5, 'discardADraft' => 3, 'issueADraft' => 16, 'issueAgain' => 2, 'answerOne' => 10, 'answerRefused' => 2, 'replaceOne' => 6, 'copyLines' => 16, 'copyRefused' => 5, 'copyAgain' => 3, 'changeACopy' => 4, 'discardACopy' => 4, 'issueACopy' => 9, 'voidAnInvoice' => 6];
+        $steps = ['write' => 14, 'changeADraft' => 5, 'discardADraft' => 3, 'issueADraft' => 16, 'issueAgain' => 2, 'answerOne' => 10, 'answerRefused' => 2, 'replaceOne' => 6, 'copyLines' => 16, 'copyRefused' => 5, 'copyAgain' => 3, 'changeACopy' => 4, 'discardACopy' => 4, 'issueACopy' => 9, 'voidAnInvoice' => 6, 'voidAndCopyLate' => 7];
         $pick = $this->genRandom->getInt(1, array_sum($steps));
 
         foreach ($steps as $step => $weight) {
@@ -495,6 +495,7 @@ trait MakesRandomEstimateBooks
         });
         $before = $this->invoicingSnapshot();
         $done = $void();
+        $this->genVoidForms[] = ['invoice', $id, $date, 'Wrong lines', $key];
         $this->assertSame([], array_values(array_filter($this->changedSince($before), static fn (string $table): bool => str_starts_with($table, 'estimate'))), $this->invoicingContext('a void writes nothing of an estimate'));
         $this->reportsNow = null;
         $this->assertSame(self::unnumbered($without), self::unnumbered($this->reports()), $this->invoicingContext('the void changes every report as it does in books with no estimate'));
@@ -508,6 +509,59 @@ trait MakesRandomEstimateBooks
         [$this->copies[$at]['draft'], $this->copies[$at]['invoice']] = [$done->draft->id, null];
 
         return 'copied invoice void and copied';
+    }
+
+    /**
+     * "Void and copy" sent for an invoice that is void already, as the form sent again or as a window opened before the
+     * void and sent after it. The draft that void made is given again while it is there, issued or not; without one it is
+     * refused (R284), so no line of an estimate comes onto a second draft by it.
+     */
+    private function voidAndCopyLate(): string
+    {
+        $forms = array_values(array_filter($this->genVoidForms, static fn (array $form): bool => $form[0] === 'invoice'));
+        $billed = array_values(array_filter($forms, fn (array $form): bool => $this->copyBehind($form[1]) !== null));
+        $form = $this->oneOfThese($billed !== [] && $this->chanceOf(85) ? $billed : $forms);
+
+        if ($form === null) {
+            return $this->voidAnInvoice();
+        }
+
+        [, $id, $date, $reason, $key] = $form;
+        $key = $this->chanceOf(50) ? $key : $this->nextKey();
+        $send = static fn () => app(DocumentVoids::class)->voidAndCopy($id, $date, $reason, $key);
+        $draft = DB::table('invoice_drafts')->where('copied_from_invoice_id', $id)->value('id');
+
+        if ($draft !== null) {
+            $this->quietly([], fn () => $this->assertSame((int) $draft, $send()->draft->id), 'the same "Void and copy" again');
+
+            return 'void and copy again';
+        }
+
+        $this->isRefusedAndQuiet($send, Reasons::ALREADY_VOID, 'a "Void and copy" of an invoice that is void, with no draft of that void');
+        $behind = $this->copyBehind($id);
+
+        return match (true) {
+            $behind === null => 'late void and copy refused',
+            $this->offers[$behind['offer']]['replacedBy'] !== null => 'late void and copy refused, replaced since',
+            array_intersect($behind['lines'], $this->countedLines($behind['offer'])) !== [] => 'late void and copy refused, a line taken since',
+            default => 'late void and copy refused, its lines left',
+        };
+    }
+
+    /** @return array<string, mixed>|null the copy of an estimate's lines that an invoice came from, through any corrections of it */
+    private function copyBehind(int $invoice): ?array
+    {
+        while (true) {
+            $draft = DB::table('invoice_drafts')->where('issued_invoice_id', $invoice)->first(['id', 'copied_from_invoice_id']);
+
+            if ($draft === null || $draft->copied_from_invoice_id === null) {
+                break;
+            }
+
+            $invoice = (int) $draft->copied_from_invoice_id;
+        }
+
+        return $draft === null ? null : (array_values(array_filter($this->copies, static fn (array $copy): bool => $copy['first'] === (int) $draft->id))[0] ?? null);
     }
 
     /** A year's close asks that no draft is dated in it, so the copied ones are dated today first, as an owner would. */
