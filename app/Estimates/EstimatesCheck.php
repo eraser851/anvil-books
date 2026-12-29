@@ -12,8 +12,10 @@ use App\Ledger\LedgerFault;
 use App\Models\Estimate;
 use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
+use App\Models\EstimateInvoicing;
 use App\Models\EstimateLine;
 use App\Models\HistoryEntry;
+use App\Models\Invoice;
 use App\Models\Sequence;
 use Illuminate\Support\Collection;
 
@@ -28,6 +30,12 @@ use Illuminate\Support\Collection;
  * dated before it, and was not recorded after the estimate was replaced; and an
  * estimate is replaced once at most, by one for the same contact.
  *
+ * Of what was invoiced: every row that says a line was copied to an invoice
+ * draft names a line that is there; a line is on no more drafts and invoices
+ * that stand than it was copied times (taken again with the tick, it has a row
+ * for each, which is all that is kept of the tick); a line of a replaced estimate
+ * stands on none; and a contact that an invoice made a customer has that invoice.
+ *
  * It says nothing while there is no estimate. It only reads: nothing is made
  * again and nothing is put right.
  */
@@ -39,16 +47,26 @@ final class EstimatesCheck
 
     private int $replaced = 0;
 
+    private int $copied = 0;
+
+    public function __construct(private readonly LinePlaces $places) {}
+
     /** Whether there is anything to check. */
     public function covers(): bool
     {
-        return $this->count > 0 || $this->answers > 0;
+        return $this->count > 0 || $this->answers > 0 || $this->copied > 0;
     }
 
     /** Whether the last run found an answer or an estimate that replaces another. */
     public function followed(): bool
     {
         return $this->answers > 0 || $this->replaced > 0;
+    }
+
+    /** Whether the last run found a line copied to an invoice draft. */
+    public function invoiced(): bool
+    {
+        return $this->copied > 0;
     }
 
     /** How many estimates the last run checked. */
@@ -75,7 +93,7 @@ final class EstimatesCheck
 
         $replacing = $estimates->whereNotNull('replaces_estimate_id')->groupBy('replaces_estimate_id');
         $this->replaced = $replacing->count();
-        array_push($faults, ...self::replacements($estimates->keyBy('id'), $replacing), ...$this->answers($estimates->keyBy('id'), $replacing));
+        array_push($faults, ...self::replacements($estimates->keyBy('id'), $replacing), ...$this->answers($estimates->keyBy('id'), $replacing), ...$this->invoicings($estimates->keyBy('id'), $replacing), ...self::newCustomers());
 
         return [...$faults, ...self::numbers($estimates->pluck('number')->all())];
     }
@@ -165,6 +183,62 @@ final class EstimatesCheck
 
             if ($by !== null && $answer->recorded_at->greaterThan($by->issued_at)) {
                 $faults[] = new LedgerFault('answer_after_replacement', "{$estimate->number}: answer {$answer->id} was recorded after {$by->number} replaced it.");
+            }
+        }
+
+        return $faults;
+    }
+
+    /**
+     * @param  Collection<int, Estimate>  $estimates  by id
+     * @param  Collection<int, Collection<int, Estimate>>  $replacing  the estimates that name an earlier one, by its id
+     * @return list<LedgerFault>
+     */
+    private function invoicings(Collection $estimates, Collection $replacing): array
+    {
+        $faults = [];
+        $this->copied = EstimateInvoicing::query()->count();
+
+        if ($this->copied === 0) {
+            return [];
+        }
+
+        foreach (EstimateInvoicing::query()->whereNotIn('estimate_line_id', EstimateLine::query()->select('id'))->orderBy('id')->get() as $row) {
+            $faults[] = new LedgerFault('invoicing_without_line', "Copy {$row->id}: the estimate line it names is not there.");
+        }
+
+        foreach ($estimates->chunk(500) as $some) {
+            $places = $this->places->of($some->keys()->all());
+
+            foreach (EstimateLine::query()->whereIn('id', array_keys($places))->orderBy('id')->get() as $line) {
+                $standing = array_filter($places[$line->id], static fn (LinePlace $place): bool => $place->stands());
+                $times = count(array_unique(array_map(static fn (LinePlace $place): string => $place->copied->request_key, $standing)));
+                $where = "{$estimates->get($line->estimate_id)?->number}: line {$line->line_no}";
+                $words = implode(' and ', array_map(static fn (LinePlace $place): string => $place->words(), $standing));
+
+                if (count($standing) > $times) {
+                    $faults[] = new LedgerFault('line_counted_twice', "{$where} is on {$words}, and was not taken again.");
+                }
+
+                if ($standing !== [] && $replacing->has($line->estimate_id)) {
+                    $faults[] = new LedgerFault('replaced_once_invoiced', "{$where} is on {$words}, and the estimate was replaced.");
+                }
+            }
+        }
+
+        return $faults;
+    }
+
+    /** @return list<LedgerFault> */
+    private static function newCustomers(): array
+    {
+        $faults = [];
+
+        foreach (HistoryEntry::query()->where('action', Action::CONTACT_BECAME_CUSTOMER)->orderBy('id')->get() as $line) {
+            $invoice = $line->new_values['invoice_id'] ?? null;
+
+            if (! Invoice::query()->whereKey($invoice)->where('contact_id', $line->subject_id)->exists()) {
+                $faults[] = new LedgerFault('customer_by_no_invoice', "Contact {$line->subject_id}: the history says invoice ".($line->new_values['number'] ?? '?').' made it a customer, and that invoice is not there or is for someone else.');
             }
         }
 

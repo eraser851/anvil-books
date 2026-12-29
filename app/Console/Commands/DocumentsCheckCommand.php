@@ -20,8 +20,8 @@ use Illuminate\Console\Command;
  * payables account (App\Bills\BillsCheck); then, once there is a schedule, the
  * answers to schedules' dates against the documents they name
  * (App\Recurring\SchedulesCheck); then, once there is an estimate, estimates'
- * figures, numbers, drafts, stored PDFs, answers and replacements
- * (App\Estimates\EstimatesCheck). For each, plain lines, one per
+ * figures, numbers, drafts, stored PDFs, answers, replacements and lines copied
+ * to invoices (App\Estimates\EstimatesCheck). For each, plain lines, one per
  * fault, then "PASS: ..." or "FAIL: ...". Last, a "NOTE" line for what is not a
  * fault: a stored file that nothing uses, and a vendor whose carried-in items
  * are not what payables held. Exit 0 when everything is whole, 1 when a fault
@@ -32,7 +32,7 @@ final class DocumentsCheckCommand extends Command
 {
     protected $signature = 'anvil:documents:check';
 
-    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF and every receipt\'s stored file is there and unchanged, that every invoice\'s and credit note\'s totals match its lines, that vendor bills agree with their lines, their payments and payables, that the answers to schedules\' dates name documents that are there, and that estimates have their figures, their numbers, their stored PDFs and answers that fit them';
+    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF and every receipt\'s stored file is there and unchanged, that every invoice\'s and credit note\'s totals match its lines, that vendor bills agree with their lines, their payments and payables, that the answers to schedules\' dates name documents that are there, and that estimates have their figures, their numbers, their stored PDFs, answers that fit them and no line invoiced twice unless it was taken again';
 
     public function handle(DocumentsCheck $documents, ReceiptsCheck $receipts, BillsCheck $bills, SchedulesCheck $schedules, EstimatesCheck $estimates): int
     {
@@ -66,7 +66,7 @@ final class DocumentsCheckCommand extends Command
 
         if ($estimates->covers()) {
             $checked = $estimates->count().($estimates->count() === 1 ? ' estimate' : ' estimates');
-            $whole = $this->result($faults, $checked, "{$checked} checked; every total matches its lines, every number follows the one before, every stored PDF is there and matches its SHA-256, and every estimate has the draft it was issued from.".($estimates->followed() ? ' Every answer and every replacement fits its estimate.' : '')) && $whole;
+            $whole = $this->result($faults, $checked, "{$checked} checked; every total matches its lines, every number follows the one before, every stored PDF is there and matches its SHA-256, and every estimate has the draft it was issued from.".($estimates->followed() ? ' Every answer and every replacement fits its estimate.' : '').($estimates->invoiced() ? ' Every line copied to an invoice is an estimate\'s, and is on no more invoices than it was copied times.' : '')) && $whole;
         }
 
         foreach (['documents' => [$documents->unused(), 'invoice, credit note or estimate'], 'receipts' => [$receipts->unused(), 'receipt']] as $store => [$hashes, $what]) {

@@ -190,6 +190,7 @@ class CheckLedgerWritesScriptTest extends TestCase
             '        EstimateDraftLine::query()->whereKey(1)->delete();',
             "        DB::table('estimate_drafts')->where('id', 1)->update(['id' => 2]);",
             "        DB::table('estimate_answers')->where('id', 1)->update(['id' => 2]);",
+            "        DB::table('estimate_invoicings')->where('id', 1)->update(['id' => 2]);",
             '        EstimateAnswer::query()->whereKey(1)->delete();',
         ]));
         $result = $this->script();
@@ -197,8 +198,9 @@ class CheckLedgerWritesScriptTest extends TestCase
         $this->assertStringContainsString('app/Example.php:9: update() on estimates,', $result->output());
         $this->assertStringContainsString('app/Example.php:10: delete() on EstimateLine,', $result->output());
         $this->assertStringContainsString('app/Example.php:13: update() on estimate_answers,', $result->output());
-        $this->assertStringContainsString('app/Example.php:14: delete() on EstimateAnswer,', $result->output());
-        $this->assertStringContainsString('FAIL: 4 changes or deletes of an insert-only table', $result->output());
+        $this->assertStringContainsString('app/Example.php:14: update() on estimate_invoicings,', $result->output());
+        $this->assertStringContainsString('app/Example.php:15: delete() on EstimateAnswer,', $result->output());
+        $this->assertStringContainsString('FAIL: 5 changes or deletes of an insert-only table', $result->output());
     }
 
     public function test_a_statement_over_several_lines_is_read_whole_and_named_by_its_first_line(): void

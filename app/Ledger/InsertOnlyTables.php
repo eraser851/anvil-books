@@ -25,7 +25,7 @@ final class InsertOnlyTables
      * refunds need; the expenses plan's section N its five; the bank import
      * plan's section M its thirteen; the bills plan's section I its
      * eight; the recurring documents plan's section N one; the plan
-     * for 0.13 three).
+     * for 0.13 four).
      *
      * @var array<string, array{model: string, guarded: bool}>
      */
@@ -77,10 +77,11 @@ final class InsertOnlyTables
         'vendor_credit_draws' => ['model' => 'VendorCreditDraw', 'guarded' => true],
         // Schedules: the answers to their dates. The schedules themselves may change.
         'schedule_occurrences' => ['model' => 'ScheduleOccurrence', 'guarded' => true],
-        // Estimates: issued offers and the answers to them. Their drafts may change.
+        // Estimates: issued offers, the answers to them, and their lines copied to invoice drafts. Their drafts may change.
         'estimates' => ['model' => 'Estimate', 'guarded' => true],
         'estimate_lines' => ['model' => 'EstimateLine', 'guarded' => true],
         'estimate_answers' => ['model' => 'EstimateAnswer', 'guarded' => true],
+        'estimate_invoicings' => ['model' => 'EstimateInvoicing', 'guarded' => true],
     ];
 
     /** @return list<string> */

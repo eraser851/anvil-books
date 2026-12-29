@@ -81,6 +81,7 @@ class MigrationsArePortableTest extends TestCase
             'estimate_answers',
             'estimate_draft_lines',
             'estimate_drafts',
+            'estimate_invoicings',
             'estimate_lines',
             'estimates',
             'expense_lines',

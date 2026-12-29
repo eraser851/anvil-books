@@ -857,7 +857,7 @@ final class Reasons
     /** The expense is the answer to a schedule's date already. */
     public const LINK_EXPENSE_NAMED = 'link_expense_named';
 
-    // Estimates (the plan for 0.13, order steps 3 and 4).
+    // Estimates (the plan for 0.13, order steps 3 to 5).
 
     /** The good-until date is before the estimate's date. (The fixture's name.) */
     public const GOOD_UNTIL_BEFORE_DATE = 'good_until_before_date';
@@ -868,11 +868,29 @@ final class Reasons
     /** The answer's date is before the estimate's. (The fixture's name.) */
     public const ANSWER_BEFORE_ESTIMATE = 'answer_before_estimate';
 
-    /** The estimate was replaced: it takes no answer and is not replaced again. (The fixture's name.) */
+    /** The estimate was replaced: it takes no answer, is not copied to an invoice and is not replaced again. (The fixture's name.) */
     public const ESTIMATE_REPLACED = 'estimate_replaced';
 
     /** An estimate that replaces another is for another contact than that one. */
     public const REPLACES_ANOTHER_CONTACTS = 'replaces_another_contacts';
+
+    /** A line of the estimate is on an invoice or an invoice draft, so it is not replaced. (The fixture's name.) */
+    public const ESTIMATE_HAS_INVOICED_LINES = 'estimate_has_invoiced_lines';
+
+    /** The estimate's last answer is declined or withdrawn, so it is not copied to an invoice. (The fixture's name.) */
+    public const ESTIMATE_DECLINED_OR_WITHDRAWN = 'estimate_declined_or_withdrawn';
+
+    /** No line of the estimate was chosen to copy. (The fixture's name.) */
+    public const NO_LINES_CHOSEN = 'no_lines_chosen';
+
+    /** A line chosen is on an invoice or an invoice draft already, and the tick to take it again was not given. (The fixture's name.) */
+    public const LINE_TAKEN = 'line_taken';
+
+    /** A line chosen is not one of the estimate's. */
+    public const UNKNOWN_ESTIMATE_LINE = 'unknown_estimate_line';
+
+    /** The copy form was sent again after the invoice draft it made was discarded. */
+    public const COPIED_DRAFT_DISCARDED = 'copied_draft_discarded';
 
     // An entry with a date to reverse on (the recurring documents plan's section M).
 
@@ -1153,6 +1171,12 @@ final class Reasons
         self::ANSWER_BEFORE_ESTIMATE => 'The answer\'s date is before the estimate\'s date.',
         self::ESTIMATE_REPLACED => 'The estimate was replaced already.',
         self::REPLACES_ANOTHER_CONTACTS => 'An estimate that replaces another is for the same contact. For someone else, write a new estimate.',
+        self::ESTIMATE_HAS_INVOICED_LINES => 'A line of the estimate is on an invoice or an invoice draft, so it is not replaced. For more work, write a new estimate.',
+        self::ESTIMATE_DECLINED_OR_WITHDRAWN => 'The estimate was declined or withdrawn. Record a new answer first.',
+        self::NO_LINES_CHOSEN => 'Choose at least one line.',
+        self::LINE_TAKEN => 'A line chosen is invoiced already. Leave it out, or tick "Take a line again that is invoiced already".',
+        self::UNKNOWN_ESTIMATE_LINE => 'A line chosen is not a line of the estimate.',
+        self::COPIED_DRAFT_DISCARDED => 'The invoice draft this form made was discarded. To copy the lines again, open the estimate and choose them there.',
         self::REVERSE_ON_NOT_AFTER_ENTRY => 'The date to reverse on is not after the entry\'s date. Give a later date in "Reverse on", or leave it empty.',
     ];
 

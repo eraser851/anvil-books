@@ -26,6 +26,7 @@ use App\Models\DepositLine;
 use App\Models\DocumentVoid;
 use App\Models\Estimate;
 use App\Models\EstimateAnswer;
+use App\Models\EstimateInvoicing;
 use App\Models\EstimateLine;
 use App\Models\Expense;
 use App\Models\ExpenseLine;
@@ -71,7 +72,7 @@ use Tests\TestCase;
  * list (the ledger's, the lock changes, the history, invoicing's nine
  * document tables and its two settlement records, the five tables of
  * expenses, the thirteen of the bank's side, the eight of bills, the
- * answers to schedules' dates, and issued estimates with their lines and answers) can be added through its model and never changed
+ * answers to schedules' dates, and issued estimates with their lines, answers and lines copied to invoices) can be added through its model and never changed
  * or deleted, whichever way Eloquent offers, events or no events. Every attempt
  * throws and leaves every row as it was.
  */
@@ -135,6 +136,7 @@ class InsertOnlyModelsTest extends TestCase
             'estimates' => [Estimate::class, 'estimates', 'good_until'],
             'estimate lines' => [EstimateLine::class, 'estimate_lines', 'amount_minor'],
             'estimate answers' => [EstimateAnswer::class, 'estimate_answers', 'note'],
+            'estimate lines copied to invoices' => [EstimateInvoicing::class, 'estimate_invoicings', 'draft_line_no'],
         ];
     }
 

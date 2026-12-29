@@ -3,32 +3,39 @@
 namespace Tests\Feature\Estimates;
 
 use Anvil\Core\Clock;
-use App\Bills\Payables;
+use App\Estimates\CopiedDrafts;
+use App\Estimates\EstimateLineReading;
 use App\Estimates\EstimateReader;
 use App\Estimates\EstimateReading;
 use App\Estimates\Estimates;
+use App\Estimates\LinePlace;
+use App\History\Action;
 use App\Invoicing\DocumentNumbers;
+use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\InvoicePdfs;
-use App\Invoicing\Receivables;
+use App\Invoicing\Invoices;
 use App\Invoicing\RequestKeys;
-use App\Invoicing\SalesTaxSummary;
+use App\Invoicing\Settlements;
 use App\Invoicing\StoredDocuments;
 use App\Ledger\Dates;
 use App\Ledger\Lock;
 use App\Ledger\Refused;
-use App\Ledger\Reports\BalanceSheet;
-use App\Ledger\Reports\ByContact;
-use App\Ledger\Reports\Earnings;
-use App\Ledger\Reports\GeneralLedger;
-use App\Ledger\Reports\IncomeStatement;
-use App\Ledger\Reports\TrialBalance;
+use App\Models\Contact;
+use App\Models\DocumentVoid;
 use App\Models\Estimate;
 use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
 use App\Models\EstimateDraftLine;
+use App\Models\EstimateInvoicing;
 use App\Models\EstimateLine;
+use App\Models\HistoryEntry;
+use App\Models\Invoice;
+use App\Models\InvoiceDraft;
+use App\Models\InvoiceLine;
+use App\Models\LedgerEntry;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
+use Tests\Support\ReadsEveryReport;
 use Tests\Support\ReadsPdfText;
 use Tests\Support\ReplaysLarkspurEstimates;
 use Tests\Support\SnapshotsBooks;
@@ -38,34 +45,31 @@ use Tests\TestCase;
  * The estimates fixture (tests/Support/LarkspurEstimates) played through the
  * services and compared with its expected.json, to the cent: the drafts, the
  * issued estimates with their copies and figures, the numbers, the text of each
- * stored PDF, the answers, and what every estimate reads on each of its eleven
- * days; its attempts that can be made, refused or answered with what was there;
- * and, the centre of it, every report of the books the same
- * before and after each estimate event.
+ * stored PDF, the answers, the lines copied to invoice drafts and what became
+ * of those, who became a customer by which invoice, and what every estimate
+ * reads, what is invoiced of it and what is left after each event and on each of
+ * its eleven days; all twenty of its attempts, refused or answered with what was
+ * there; and, the centre of it, every report of the books the same before and
+ * after each estimate event.
  *
- * What waits for a later step is named, not passed over in silence: the event
- * types in ReplaysLarkspurEstimates::WAITING, and the attempts in ATTEMPTS that
- * are not played. The figures of expected.json that need a copied line
- * (at_the_end, everything of estimates_by_day but "reads", estimate_invoicings,
- * copies, the estimates of after_each_event) are not compared: all of them wait
- * for order step 5.
+ * Nothing of the fixture waits for a later step.
  */
 class LarkspurEstimatesReplayTest extends TestCase
 {
+    use ReadsEveryReport;
     use ReadsPdfText;
     use ReplaysLarkspurEstimates;
     use RunsOnEngines;
     use SnapshotsBooks;
 
-    /** Every attempt of the fixture: played here, or the plan's order step it waits for. */
+    /** Every attempt of the fixture. */
     private const ATTEMPTS = [
-        'draft-form-twice' => 'played', 'draft-saved-from-an-old-page' => 'played', 'est-0001-issued-twice' => 'played', 'est-0001-changed' => 'played',
-        'est-0001-answered-before-its-date' => 'played', 'est-0001-accepted-once-replaced' => 'played', 'est-0001-invoiced-once-replaced' => 'step 5', 'est-0001-replaced-twice' => 'played',
-        'accept-form-twice' => 'played', 'copy-form-twice' => 'step 5', 'parts-taken-while-in-a-draft' => 'step 5', 'parts-taken-once-invoiced' => 'step 5', 'whole-taken-once-the-parts-are' => 'step 5',
-        // Nothing says yet that a line is invoiced, so this one is not refused today (EstimateDrafts::refusalsToReplace()).
-        'est-0002-replaced-once-invoiced' => 'step 5',
-        'no-line-chosen' => 'step 5', 'good-until-before-its-date' => 'played', 'est-0003-invoiced-once-declined' => 'step 5',
-        'fennimore-invoice-dated-in-february' => 'step 5', 'est-0006-invoiced-once-withdrawn' => 'step 5', 'westbrook-issued-with-no-lines' => 'played',
+        'draft-form-twice', 'draft-saved-from-an-old-page', 'est-0001-issued-twice', 'est-0001-changed',
+        'est-0001-answered-before-its-date', 'est-0001-accepted-once-replaced', 'est-0001-invoiced-once-replaced', 'est-0001-replaced-twice',
+        'accept-form-twice', 'copy-form-twice', 'parts-taken-while-in-a-draft', 'parts-taken-once-invoiced', 'whole-taken-once-the-parts-are',
+        'est-0002-replaced-once-invoiced',
+        'no-line-chosen', 'good-until-before-its-date', 'est-0003-invoiced-once-declined',
+        'fennimore-invoice-dated-in-february', 'est-0006-invoiced-once-withdrawn', 'westbrook-issued-with-no-lines',
     ];
 
     /** The event types the fixture counts as an estimate's. */
@@ -90,10 +94,7 @@ class LarkspurEstimatesReplayTest extends TestCase
         );
 
         $this->assertSame($said['estimate_drafts'], $this->draftRows($said));
-        $this->assertSame(
-            array_map(static fn (array $row): array => array_diff_key($row, ['at_the_end' => 0, 'invoiced_in_fact_before_tax' => 0]), $said['estimates']),
-            $this->estimateRows($made),
-        );
+        $this->assertSame($said['estimates'], $this->estimateRows($made));
         $this->assertSame([$said['numbering']['estimate']['last_given'], sprintf('EST-%04d', $said['numbering']['estimate']['next_number'])], [Estimate::query()->orderByDesc('id')->value('number'), app(DocumentNumbers::class)->peek(DocumentNumbers::ESTIMATE)]);
 
         // Read as it was stored, against its checksum; nothing is made again.
@@ -108,6 +109,7 @@ class LarkspurEstimatesReplayTest extends TestCase
         [$exit, $output] = $this->artisanRun('anvil:documents:check');
         $this->assertSame(0, $exit, $output);
         $this->assertStringContainsString('PASS: 7 estimates checked;', $output);
+        $this->assertStringContainsString('Every line copied to an invoice is an estimate\'s', $output);
     }
 
     public function test_no_report_changes_at_any_estimate_event_and_none_posts(): void
@@ -119,7 +121,7 @@ class LarkspurEstimatesReplayTest extends TestCase
         $this->replayLarkspurEstimates(
             function (array $event) use (&$was, &$entries): void {
                 $isAnEstimates = in_array($event['type'], self::ESTIMATE_EVENTS, true);
-                $was = $isAnEstimates ? $this->theReports($event['done_on']) : null;
+                $was = $isAnEstimates ? $this->everyReport('2028-01-01', '2028-03-31', $event['done_on']) : null;
                 $entries = DB::table('ledger_entries')->count();
             },
             function (array $event) use (&$was, &$entries, &$played): void {
@@ -127,7 +129,7 @@ class LarkspurEstimatesReplayTest extends TestCase
                     return;
                 }
 
-                foreach ($this->theReports($event['done_on']) as $report => $reads) {
+                foreach ($this->everyReport('2028-01-01', '2028-03-31', $event['done_on']) as $report => $reads) {
                     $this->assertSame($was[$report], $reads, "{$report}, before and after {$event['key']}");
                 }
 
@@ -136,21 +138,26 @@ class LarkspurEstimatesReplayTest extends TestCase
             },
         );
 
-        $waiting = array_diff_key($played, self::WAITING);
-        ksort($waiting);
-        $this->assertSame(['answer' => 5, 'change_estimate_draft' => 1, 'change_invoice_draft' => 1, 'discard_draft' => 2, 'estimate_draft' => 8, 'issue_estimate' => 7], array_map('count', $waiting));
-        $this->assertSame(['copy_to_invoice' => 6], array_map('count', array_intersect_key($played, self::WAITING)), 'these wait for step 5');
+        ksort($played);
+        $this->assertSame([], self::WAITING);
+        $this->assertSame(['answer' => 5, 'change_estimate_draft' => 1, 'change_invoice_draft' => 1, 'copy_to_invoice' => 6, 'discard_draft' => 2, 'estimate_draft' => 8, 'issue_estimate' => 7], array_map('count', $played));
         $this->assertSame(0, DB::table('ledger_entries')->where('source_type', 'like', '%estimate%')->count());
     }
 
-    public function test_the_answers_and_what_every_estimate_reads_on_each_day_are_the_fixtures(): void
+    public function test_the_answers_and_what_every_estimate_reads_and_has_left_on_each_day_are_the_fixtures(): void
     {
         $said = self::estimatesFixture('expected');
+        $this->assertSame(['reads', 'invoiced_so_far', 'of_it_on_drafts', 'rest'], $said['after_each_event']['columns']);
+        $afterEach = array_column($said['after_each_event']['events'], 'estimates', 'event');
         $then = [];
-        $this->replayLarkspurEstimates(after: static function (array $event) use (&$then): void {
+        $this->replayLarkspurEstimates(after: static function (array $event) use (&$then, $afterEach): void {
             // As it reads at that moment: the last event of a day leaves what the day ends with.
-            $then[$event['done_on']] = self::reads(app(EstimateReader::class)->now(Estimate::query()->orderBy('id')->get()));
+            $then[$event['done_on']] = $now = self::reads(app(EstimateReader::class)->now(Estimate::query()->orderBy('id')->get()));
+            $short = static fn (array $reads): array => [$reads['reads'], $reads['invoiced_so_far'], $reads['of_it_on_drafts'], $reads['rest']];
+            self::assertSame($afterEach[$event['key']], array_map($short, $now), "after {$event['key']}");
+            self::assertSame($now, self::reads(app(EstimateReader::class)->on($event['done_on'], Estimate::query()->orderBy('id')->get())), "that day as it stands after {$event['key']}");
         });
+        $this->assertCount(53, $afterEach);
 
         $numbers = Estimate::query()->pluck('number', 'id')->all();
         $keys = array_flip($this->replayedEstimateAnswers);
@@ -163,25 +170,130 @@ class LarkspurEstimatesReplayTest extends TestCase
         $this->assertGreaterThan(5, count(array_intersect_key($then, $said['estimates_by_day'])), 'most of the days have an event');
 
         foreach ($said['estimates_by_day'] as $day => $estimates) {
-            $reads = array_map(static fn (array $estimate): string => $estimate['reads'], $estimates);
-            $this->assertSame($reads, self::reads(app(EstimateReader::class)->on($day, Estimate::query()->orderBy('id')->get())), "read afterwards, for {$day}");
-            $this->assertSame($reads, $then[$day] ?? $reads, "read on {$day}");
+            $this->assertSame($estimates, self::reads(app(EstimateReader::class)->on($day, Estimate::query()->orderBy('id')->get())), "read afterwards, for {$day}");
+            $this->assertSame($estimates, $then[$day] ?? $estimates, "read on {$day}");
         }
     }
 
-    /** @param array<int, EstimateReading> $readings @return array<string, string> number => what it reads */
+    public function test_the_lines_copied_and_what_became_of_them_are_the_fixtures(): void
+    {
+        $said = self::estimatesFixture('expected');
+        [$copied, $drafts] = [[], []];
+        $this->replayLarkspurEstimates(after: function (array $event) use (&$copied, &$drafts): void {
+            if ($event['type'] !== 'copy_to_invoice' && ! ($event['type'] === 'make' && isset($event['draft']) && isset($this->replayedDrafts[$event['key']]))) {
+                return;
+            }
+
+            $draft = InvoiceDraft::query()->find($this->replayedDrafts[$event['key']]);
+
+            // A journal draft of a schedule is the recurring fixture's.
+            if ($draft === null || $draft->id !== $event['draft']) {
+                return;
+            }
+
+            $view = app(InvoiceDrafts::class)->view($draft);
+            $from = app(CopiedDrafts::class)->estimateOf($draft);
+            $drafts[$event['key']] = [
+                'id' => $draft->id, 'key' => $event['key'], 'date' => Dates::plain((string) $draft->issue_date), 'contact' => $view->contact?->name, 'from_estimate' => $from?->number,
+                'form_key' => $draft->form_key, 'made_on' => Clock::local($draft->created_at)->toDateString(),
+            ];
+
+            if ($event['type'] === 'copy_to_invoice') {
+                $copied[$event['key']] = [
+                    'key' => $event['key'], 'estimate' => $from?->number, 'lines' => $event['lines'], 'ticked' => $event['ticked'], 'copied_on' => Clock::local($draft->created_at)->toDateString(), 'invoice_draft' => $draft->id,
+                    'as_copied' => ['rate_millionths' => (int) $view->rate?->rate_millionths, 'subtotal' => $view->figures->subtotalMinor, 'tax' => $view->figures->taxMinor, 'total' => $view->figures->totalMinor],
+                ];
+            }
+        });
+
+        $keys = [];
+
+        foreach (array_keys($copied) as $key) {
+            $keys[md5($key)] = $key;
+        }
+
+        $this->assertSame($said['estimate_invoicings'], EstimateInvoicing::query()->with('line.estimate')->orderBy('id')->get()->map(static fn (EstimateInvoicing $row): array => [
+            'id' => $row->id, 'key' => $keys[$row->request_key], 'estimate' => $row->line->estimate->number, 'estimate_line_no' => $row->line->line_no,
+            'invoice_draft' => $row->invoice_draft_id, 'draft_line_no' => $row->draft_line_no, 'recorded_on' => Clock::local($row->recorded_at)->toDateString(),
+        ])->all());
+
+        $this->assertSame($said['copies'], array_map(static function (array $copy): array {
+            $draft = InvoiceDraft::query()->with('issuedInvoice')->find($copy['invoice_draft']);
+            $invoice = $draft?->issuedInvoice;
+
+            return $copy + [
+                'ends_as' => $draft === null ? 'discarded' : ($invoice === null ? 'open' : 'issued'), 'invoice' => $invoice?->number, 'invoice_total' => $invoice?->total_minor,
+                'invoice_is_void' => $invoice !== null && DocumentVoid::query()->where(['document_type' => 'invoice', 'document_id' => $invoice->id])->exists(),
+            ];
+        }, array_values($copied)));
+
+        // A copy's form key is made from its request key, a schedule's from its date's.
+        $this->assertSame(
+            array_map(static fn (array $row): array => ['form_key' => RequestKeys::asFormKey(isset($copied[$row['key']]) ? md5($row['form_key']) : $row['form_key'])] + $row, $said['invoice_drafts']),
+            array_map(static function (array $row): array {
+                $draft = InvoiceDraft::query()->with('issuedInvoice.entry')->find($row['id']);
+
+                return ['form_key' => $row['form_key']] + $row + ['ends_as' => $draft === null ? 'discarded' : ($draft->isIssued() ? 'issued' : 'open'), 'entry' => $draft?->issuedInvoice?->entry->number];
+            }, array_values($drafts)),
+        );
+    }
+
+    public function test_the_invoices_and_who_became_a_customer_by_one_are_the_fixtures(): void
+    {
+        $said = self::estimatesFixture('expected');
+        $this->replayLarkspurEstimates();
+        $keys = array_flip($this->replayedInvoices);
+        $drafts = InvoiceDraft::query()->whereNotNull('issued_invoice_id')->pluck('id', 'issued_invoice_id')->all();
+
+        $this->assertSame($said['invoices'], Invoice::query()->with(['contact', 'entry', 'lines'])->where('id', '>=', $said['invoices'][0]['id'])->orderBy('id')->get()->map(function (Invoice $invoice) use ($keys, $drafts): array {
+            $void = DocumentVoid::query()->where(['document_type' => 'invoice', 'document_id' => $invoice->id])->first();
+
+            return [
+                'id' => $invoice->id, 'key' => $keys[$invoice->id], 'number' => $invoice->number, 'customer' => $invoice->contact->name, 'draft' => $drafts[$invoice->id],
+                'issue_date' => Dates::plain((string) $invoice->issue_date), 'due_date' => Dates::plain((string) $invoice->due_date), 'rate_millionths' => $invoice->tax_rate_millionths,
+                'subtotal' => $invoice->subtotal_minor, 'tax' => $invoice->tax_minor, 'total' => $invoice->total_minor, 'entry' => $invoice->entry->number,
+                'lines' => $invoice->lines->map(static fn (InvoiceLine $line): array => [
+                    'line_no' => $line->line_no, 'description' => $line->description, 'quantity' => $line->quantity, 'unit_price' => $line->unit_price_minor, 'amount' => $line->amount_minor,
+                    'account' => DB::table('ledger_accounts')->where('id', $line->account_id)->value('code'), 'taxable' => $line->taxable,
+                ])->all(),
+                'void' => $void === null ? null : ['id' => $void->id, 'date' => Dates::plain((string) $void->void_date), 'entry' => LedgerEntry::query()->findOrFail($void->reversal_entry_id)->number],
+                'open_at_the_end' => app(Settlements::class)->openBalance($invoice, '2028-03-31'),
+            ];
+        })->all());
+
+        $this->assertSame($said['contacts'], array_map(static function (array $of): array {
+            $contact = Contact::query()->where('name', $of['name'])->sole();
+            $since = HistoryEntry::query()->where(['action' => Action::CONTACT_BECAME_CUSTOMER, 'subject_id' => $contact->id])->first();
+
+            return ['name' => $contact->name, 'is_customer' => $contact->is_customer, 'customer_since' => $since === null ? null : Clock::local($since->happened_at)->toDateString(), 'made_so_by' => $since?->new_values['number']];
+        }, $said['contacts']));
+        $this->assertSame(1, HistoryEntry::query()->where('action', Action::CONTACT_BECAME_CUSTOMER)->count());
+    }
+
+    /**
+     * What each estimate reads, with its lines and what is invoiced and left, as the fixture writes it.
+     *
+     * @param  array<int, EstimateReading>  $readings
+     * @return array<string, array<string, mixed>> by number
+     */
     private static function reads(array $readings): array
     {
         $reads = [];
 
         foreach ($readings as $reading) {
-            $reads[$reading->estimate->number] = $reading->words();
+            $reads[$reading->estimate->number] = [
+                'reads' => $reading->words(), 'before_tax' => $reading->beforeTax(), 'invoiced_so_far' => $reading->invoicedSoFar(), 'of_it_on_drafts' => $reading->ofItOnDrafts(), 'rest' => $reading->rest(),
+                'lines' => array_map(static fn (EstimateLineReading $line): array => [
+                    'line_no' => $line->line->line_no, 'amount' => $line->line->amount_minor,
+                    'on' => array_map(static fn (LinePlace $place): string => $place->invoice === null ? "invoice draft {$place->draftId}" : $place->invoice->number, $line->on),
+                ], $reading->lines),
+            ];
         }
 
         return $reads;
     }
 
-    public function test_the_attempts_that_can_be_made_are_refused_or_answered_with_what_was_there_and_write_nothing(): void
+    public function test_every_attempt_is_refused_or_answered_with_what_was_there_and_write_nothing(): void
     {
         $attempts = [];
 
@@ -190,16 +302,12 @@ class LarkspurEstimatesReplayTest extends TestCase
         }
 
         $all = array_merge(...array_values($attempts));
-        $this->assertEqualsCanonicalizing(array_keys(self::ATTEMPTS), array_column($all, 'key'), 'every attempt of the fixture is played or waits by name');
+        $this->assertEqualsCanonicalizing(self::ATTEMPTS, array_column($all, 'key'), 'every attempt of the fixture is played');
         $returns = array_column(self::estimatesFixture('expected')['not_posted'], 'returns', 'key');
         $played = [];
 
         $this->replayLarkspurEstimates(after: function (array $event) use ($attempts, $returns, &$played): void {
             foreach ($attempts[$event['key']] ?? [] as $attempt) {
-                if (self::ATTEMPTS[$attempt['key']] !== 'played') {
-                    continue;
-                }
-
                 $this->travelTo("{$attempt['attempted_on']} 12:00:00");
                 $before = [$this->everyRow(), $this->filesKept()];
 
@@ -216,7 +324,8 @@ class LarkspurEstimatesReplayTest extends TestCase
             }
         });
 
-        $this->assertEqualsCanonicalizing(array_keys(self::ATTEMPTS, 'played', true), $played);
+        $this->assertCount(20, $played);
+        $this->assertEqualsCanonicalizing(self::ATTEMPTS, $played);
     }
 
     public function test_the_estimate_dated_in_the_closed_month_was_issued_after_the_close(): void
@@ -242,7 +351,17 @@ class LarkspurEstimatesReplayTest extends TestCase
                 'estimate_draft' => 'estimate draft '.$this->estimateDraftFromTheFixture($fixture[$attempt['of']])->id,
                 'issue_estimate' => $this->issueFromTheFixture($fixture[$attempt['of']]['draft_of'])->number,
                 'answer' => sprintf('answer %d to %s', ($answer = $this->answerFromTheFixture($fixture[$attempt['of']], $attempt['of']))->id, $answer->estimate->number),
+                'copy_to_invoice' => sprintf('invoice draft %d and invoicing %d', ($draft = $this->copyFromTheFixture($fixture[$attempt['of']], $attempt['of']))->id, EstimateInvoicing::query()->where('invoice_draft_id', $draft->id)->sole()->id),
             },
+            'copy_to_invoice' => 'invoice draft '.$this->copyFromTheFixture($attempt['copy_to_invoice'], $attempt['key'])->id,
+            // The date typed on the draft's page and the invoice issued in one step, so a refusal leaves the draft as it was.
+            'issue_invoice' => DB::transaction(function () use ($attempt): string {
+                $draft = InvoiceDraft::query()->with('lines')->findOrFail($this->replayedDrafts[$attempt['issue_invoice']['draft_of']]);
+                $lines = $draft->lines->map->only(['item_id', 'description', 'quantity', 'unit_price_minor', 'account_id', 'taxable'])->all();
+                app(InvoiceDrafts::class)->update($draft, $draft->version, ['contact_id' => $draft->contact_id, 'issue_date' => $attempt['issue_invoice']['date'], 'lines' => $lines]);
+
+                return app(Invoices::class)->issue($draft->id)->number;
+            }),
             'answer' => 'answer '.$this->answerFromTheFixture($attempt['answer'], $attempt['key'])->id,
             'estimate_draft' => 'estimate draft '.$this->estimateDraftFromTheFixture($attempt['estimate_draft'] + ['key' => $attempt['key']])->id,
             'change_estimate_draft' => 'version '.$this->changeEstimateDraftFromTheFixture($attempt['change_estimate_draft'])->version,
@@ -250,32 +369,6 @@ class LarkspurEstimatesReplayTest extends TestCase
             // Written and issued in one step, so a refusal leaves no draft either.
             'estimate' => DB::transaction(fn (): string => app(Estimates::class)->issue($this->estimateDraftFromTheFixture($attempt['estimate'] + ['key' => $attempt['key']]))->number),
         };
-    }
-
-    /** @return array<string, mixed> the ten reports, on a day and on March 31, 2028, as plain values */
-    private function theReports(string $day): array
-    {
-        [$from, $to] = ['2028-01-01', '2028-03-31'];
-        $reports = [
-            'the income statement' => app(IncomeStatement::class)->between($from, $to),
-            'the sales tax summary' => app(SalesTaxSummary::class)->between($from, $to),
-            'the general ledger' => app(GeneralLedger::class)->between($from, $to),
-        ];
-
-        foreach ([$day, $to] as $on) {
-            $byContact = app(ByContact::class)->on($on);
-            $reports += [
-                "the trial balance on {$on}" => app(TrialBalance::class)->on($on),
-                "the balance sheet on {$on}" => app(BalanceSheet::class)->on($on),
-                "retained earnings on {$on}" => app(Earnings::class)->on($on),
-                "receivables by contact on {$on}" => $byContact->receivables,
-                "payables by contact on {$on}" => $byContact->payables,
-                "receivables by age on {$on}" => app(Receivables::class)->agingOn($on),
-                "what is owed by age on {$on}" => app(Payables::class)->owedOn($on),
-            ];
-        }
-
-        return array_map(self::plain(...), $reports);
     }
 
     /** @param array<string, mixed> $said @return list<array<string, mixed>> every estimate draft, as the fixture writes one */
@@ -316,7 +409,22 @@ class LarkspurEstimatesReplayTest extends TestCase
             'lines' => $q->lines->map(fn (EstimateLine $line): array => [...array_slice($this->lineRow($line), 0, 5), 'amount' => $line->amount_minor, ...array_slice($this->lineRow($line), 5)])->all(),
             'rate_millionths' => $q->tax_rate_millionths, 'subtotal' => $q->subtotal_minor, 'taxable' => $q->taxable_minor, 'exempt' => $q->exempt_minor, 'non_taxable' => $q->subtotal_minor - $q->taxable_minor - $q->exempt_minor,
             'tax' => $q->tax_minor, 'total' => $q->total_minor, 'pdfs_made' => $made[$keys[$q->id]],
+            'at_the_end' => self::reads([app(EstimateReader::class)->of($q)])[$q->number], 'invoiced_in_fact_before_tax' => $this->invoicedInFact($q),
         ])->all();
+    }
+
+    /** What the invoices that stand charge before tax for the copies of an estimate, whatever was typed over in them. */
+    private function invoicedInFact(Estimate $estimate): int
+    {
+        $invoices = [];
+
+        foreach (app(EstimateReader::class)->of($estimate)->lines as $line) {
+            foreach ($line->on as $place) {
+                $invoices[$place->invoice?->id] = $place->invoice?->subtotal_minor ?? 0;
+            }
+        }
+
+        return array_sum($invoices);
     }
 
     /** @return array<string, mixed> */

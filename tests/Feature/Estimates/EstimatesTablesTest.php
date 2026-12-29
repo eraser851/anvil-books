@@ -8,6 +8,7 @@ use App\Models\Estimate;
 use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
 use App\Models\EstimateDraftLine;
+use App\Models\EstimateInvoicing;
 use App\Models\EstimateLine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -20,9 +21,9 @@ use Tests\Support\WritesTheLarkspurLedger;
 use Tests\TestCase;
 
 /**
- * The five tables of estimates (section P of the plan for 0.13) on whichever
+ * The six tables of estimates (section P of the plan for 0.13) on whichever
  * engine ANVIL_TEST_DB selects: their columns and keys, what the keys refuse
- * (a number twice, one draft form or one answer's form twice, an estimate
+ * (a number twice, one draft form, one answer's form or one line in a copy twice, an estimate
  * replaced twice, a delete of anything a row names), the models that read the rows back, and the
  * migrations going onto books that already hold rows.
  */
@@ -39,9 +40,10 @@ class EstimatesTablesTest extends TestCase
         'estimate_drafts' => ['id', 'contact_id?', 'estimate_date?', 'good_until?', 'introduction?', 'notes?', 'terms?', 'replaces_estimate_id?', 'version', 'issued_estimate_id?', 'form_key?', 'created_by?', 'created_at?', 'updated_at?'],
         'estimate_draft_lines' => ['id', 'draft_id', 'line_no', 'item_id?', 'description?', 'quantity?', 'unit_price_minor?', 'account_id?', 'taxable'],
         'estimate_answers' => ['id', 'estimate_id', 'answer', 'answer_date', 'note?', 'request_key', 'recorded_at', 'recorded_by?'],
+        'estimate_invoicings' => ['id', 'estimate_line_id', 'invoice_draft_id', 'draft_line_no', 'request_key', 'recorded_at', 'recorded_by?'],
     ];
 
-    private const MIGRATIONS = ['2026_12_28_100000_create_estimates_tables', '2026_12_28_100100_create_estimate_drafts_tables', '2026_12_28_100200_create_estimate_answers_table'];
+    private const MIGRATIONS = ['2026_12_28_100000_create_estimates_tables', '2026_12_28_100100_create_estimate_drafts_tables', '2026_12_28_100200_create_estimate_answers_table', '2026_12_29_100000_create_estimate_invoicings_table'];
 
     /** @return array<string, int> */
     private function books(): array
@@ -59,7 +61,7 @@ class EstimatesTablesTest extends TestCase
         foreach (self::COLUMNS as $table => $columns) {
             $this->assertSame($columns, array_map(static fn (array $column): string => $column['name'].($column['nullable'] ? '?' : ''), Schema::getColumns($table)), $table);
             $this->assertSame($counts[$table], DB::table($table)->count(), $table);
-            $this->assertSame(in_array($table, ['estimates', 'estimate_lines', 'estimate_answers'], true), InsertOnlyTables::contains($table), $table);
+            $this->assertSame(in_array($table, ['estimates', 'estimate_lines', 'estimate_answers', 'estimate_invoicings'], true), InsertOnlyTables::contains($table), $table);
 
             foreach ([$table, ...Schema::getColumnListing($table)] as $name) {
                 $this->assertNotContains(strtolower($name), InvoicingTablesTest::RESERVED, "{$table}: {$name} is a reserved word on MySQL or MariaDB");
@@ -81,6 +83,8 @@ class EstimatesTablesTest extends TestCase
         $this->assertRefused(fn () => DB::table('estimate_drafts')->insert($this->copyOf('estimate_drafts', ['form_key' => null])), 'two drafts that became one estimate');
         $this->assertRefused(fn () => DB::table('estimate_answers')->insert($this->copyOf('estimate_answers', [])), 'one answer\'s form twice');
         $this->assertTrue(DB::table('estimate_answers')->insert($this->copyOf('estimate_answers', ['request_key' => md5('another form')])), 'an estimate answered again');
+        $this->assertRefused(fn () => DB::table('estimate_invoicings')->insert($this->copyOf('estimate_invoicings', ['invoice_draft_id' => 7009])), 'one line twice in one copy');
+        $this->assertTrue(DB::table('estimate_invoicings')->insert($this->copyOf('estimate_invoicings', ['request_key' => md5('another copy')])), 'a line taken again');
         // Two drafts may be written to replace one estimate: it is replaced when one of them is issued.
         $replacing = ['form_key' => null, 'issued_estimate_id' => null, 'replaces_estimate_id' => Estimate::query()->min('id')];
         $this->assertTrue(DB::table('estimate_drafts')->insert([$this->copyOf('estimate_drafts', $replacing), $this->copyOf('estimate_drafts', $replacing)]));
@@ -92,8 +96,10 @@ class EstimatesTablesTest extends TestCase
         $names = [
             'estimates' => ['contact_id', 'replaces_estimate_id'], 'estimate_lines' => ['estimate_id', 'account_id'],
             'estimate_drafts' => ['contact_id', 'replaces_estimate_id', 'issued_estimate_id'], 'estimate_draft_lines' => ['draft_id', 'item_id', 'account_id'], 'estimate_answers' => ['estimate_id'],
+            // Not its draft: a discarded one is deleted, and the row stays.
+            'estimate_invoicings' => ['estimate_line_id'],
         ];
-        $fresh = ['estimates' => ['number' => 'EST-0009'], 'estimate_lines' => ['line_no' => 9], 'estimate_drafts' => ['form_key' => null, 'issued_estimate_id' => null], 'estimate_draft_lines' => ['line_no' => 9], 'estimate_answers' => ['request_key' => md5('another form')]];
+        $fresh = ['estimates' => ['number' => 'EST-0009'], 'estimate_lines' => ['line_no' => 9], 'estimate_drafts' => ['form_key' => null, 'issued_estimate_id' => null], 'estimate_draft_lines' => ['line_no' => 9], 'estimate_answers' => ['request_key' => md5('another form')], 'estimate_invoicings' => ['request_key' => md5('another copy')]];
 
         foreach ($names as $table => $columns) {
             $keys = Schema::getForeignKeys($table);
@@ -112,6 +118,7 @@ class EstimatesTablesTest extends TestCase
         $this->assertRefused(fn () => DB::table('contacts')->where('id', $contact)->delete(), 'a contact an estimate names');
         $this->assertRefused(fn () => DB::table('items')->delete(), 'an item a draft names');
         $this->assertRefused(fn () => DB::table('estimates')->delete(), 'an estimate a draft, a line and an answer name');
+        $this->assertRefused(fn () => DB::table('estimate_lines')->delete(), 'a line that was copied');
     }
 
     public function test_the_models_read_the_rows_and_an_issued_draft_is_read_only(): void
@@ -126,6 +133,7 @@ class EstimatesTablesTest extends TestCase
         $this->assertSame([$second->id, null], [$first->replacedBy?->id, $second->replacedBy]);
         $this->assertSame([['declined', '2027-05-21', 'By phone: too dear.'], ['accepted', '2027-05-20', 'By phone, after all.']], $second->answers->map(static fn (EstimateAnswer $answer): array => [$answer->answer, $answer->answer_date, $answer->note])->all());
         $this->assertSame([$exempt->id, null], [$exempt->answers->sole()->estimate->id, $exempt->answers->sole()->note]);
+        $this->assertSame([['Action regulation', 7001, 1], ['Hammers and dampers', 7001, 2], ['Hammers and dampers', 7002, 1]], EstimateInvoicing::query()->orderBy('id')->get()->map(static fn (EstimateInvoicing $row): array => [$row->line->description, $row->invoice_draft_id, $row->draft_line_no])->all());
 
         [$issued, $replacing, , $empty] = EstimateDraft::query()->orderBy('id')->get()->all();
         $this->assertSame([$first->id, $first->id, true, false, null], [$issued->issuedEstimate?->id, $replacing->replaces?->id, $issued->isIssued(), $empty->isIssued(), $empty->contact]);

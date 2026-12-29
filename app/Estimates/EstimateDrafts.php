@@ -47,7 +47,8 @@ use InvalidArgumentException;
  * date_invalid, quantity_invalid, price_invalid, too_long), a draft already
  * issued (draft_issued), a draft changed elsewhere since it was read
  * (draft_changed_elsewhere: its version), a new draft that is to replace an
- * estimate replaced already (estimate_replaced), and one that is to replace an
+ * estimate replaced already (estimate_replaced) or with a line on an invoice or
+ * an invoice draft (estimate_has_invoiced_lines), and one that is to replace an
  * estimate for another contact (replaces_another_contacts). Whatever else is wrong or missing is
  * asked only when it is issued.
  *
@@ -64,7 +65,7 @@ final class EstimateDrafts
     /** How each text is named in a sentence. */
     private const TEXTS = ['introduction' => 'The introduction is', 'notes' => 'The notes are', 'terms' => 'The terms are'];
 
-    public function __construct(private readonly SalesTaxRates $rates) {}
+    public function __construct(private readonly SalesTaxRates $rates, private readonly EstimateReader $reader) {}
 
     /**
      * Start a draft; with a form key, or return the draft that form already made.
@@ -116,7 +117,7 @@ final class EstimateDrafts
      * made: it has the old estimate's contact, introduction, lines, notes and
      * terms, today's date and no good-until date, and names the old one.
      *
-     * @throws Refused nothing was written: the estimate is replaced already
+     * @throws Refused nothing was written: the estimate is replaced already, or a line of it is invoiced
      */
     public function replacing(Estimate|int $estimate, ?string $formKey = null): EstimateDraft
     {
@@ -224,7 +225,7 @@ final class EstimateDrafts
             goodUntil: $goodUntil,
             rate: $rate,
             figures: $figures,
-            refusals: [...self::refusalsOfTheReplacement($draft), ...self::refusals($contact, $lines, $date, $goodUntil, $figures)],
+            refusals: [...$this->refusalsOfTheReplacement($draft), ...self::refusals($contact, $lines, $date, $goodUntil, $figures)],
         );
     }
 
@@ -329,26 +330,32 @@ final class EstimateDrafts
      *
      * @return list<Refusal>
      */
-    private static function refusalsOfTheReplacement(EstimateDraft $draft): array
+    private function refusalsOfTheReplacement(EstimateDraft $draft): array
     {
         $old = $draft->isIssued() ? null : $draft->replaces()->first();
 
-        return $old === null ? [] : [...self::refusalsToReplace($old), ...self::refusalsOfItsContact($old, $draft->contact_id)];
+        return $old === null ? [] : [...$this->refusalsToReplace($old), ...self::refusalsOfItsContact($old, $draft->contact_id)];
     }
 
     /**
-     * Why an estimate can't be replaced at all: it was replaced already. The
-     * plan's order step 5 adds the other reason here (R216): a line of it is on
-     * an invoice or an invoice draft (estimate_has_invoiced_lines), once
-     * estimate_invoicings says so.
+     * Why an estimate can't be replaced at all: it was replaced already, or a
+     * line of it counts as invoiced (R216). Estimates::issue() asks it with the
+     * old estimate's row held, which a copy to an invoice (EstimateCopies) holds too.
      *
      * @return list<Refusal>
      */
-    private static function refusalsToReplace(Estimate $old): array
+    private function refusalsToReplace(Estimate $old): array
     {
-        $by = $old->replacedBy()->first();
+        $reading = $this->reader->of($old);
+        $by = $reading->replacedBy;
+        $refusals = $by === null ? [] : [Refusal::of(Reasons::ESTIMATE_REPLACED, "{$old->number} was replaced by {$by->number} already. To change the offer again, replace {$by->number}.")];
+        $invoiced = $reading->invoicedLines()[0] ?? null;
 
-        return $by === null ? [] : [Refusal::of(Reasons::ESTIMATE_REPLACED, "{$old->number} was replaced by {$by->number} already. To change the offer again, replace {$by->number}.")];
+        if ($invoiced !== null) {
+            $refusals[] = Refusal::of(Reasons::ESTIMATE_HAS_INVOICED_LINES, "A line of {$old->number} is on {$invoiced->words()}, so it is not replaced. For more work, write a new estimate.");
+        }
+
+        return $refusals;
     }
 
     /** A changed offer is for whom the old one was. A draft with nobody chosen yet is only unfinished. @return list<Refusal> */
@@ -386,7 +393,7 @@ final class EstimateDrafts
         }
 
         if ($replaces !== null && $isNew) {
-            array_push($refusals, ...self::refusalsToReplace($replaces));
+            array_push($refusals, ...$this->refusalsToReplace($replaces));
         }
 
         foreach (['estimate_date', 'good_until'] as $date) {

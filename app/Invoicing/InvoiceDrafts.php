@@ -3,6 +3,7 @@
 namespace App\Invoicing;
 
 use Anvil\Core\Clock;
+use App\Estimates\CopiedDrafts;
 use App\History\Action;
 use App\History\History;
 use App\Ledger\Dates;
@@ -70,6 +71,7 @@ final class InvoiceDrafts
         private readonly InvoicingSettings $settings,
         private readonly SalesTaxRates $rates,
         private readonly Lock $lock,
+        private readonly CopiedDrafts $copied,
     ) {}
 
     /**
@@ -179,7 +181,9 @@ final class InvoiceDrafts
      * The draft as the server reads it: its lines, terms, due date, the rate in
      * force on its issue date, its figures and what would stop it issuing now.
      * $locking reads the invoicing start date with a shared lock (Invoices::issue(),
-     * which holds the ledger's lock first).
+     * which holds the ledger's lock first). A draft copied from an estimate of a
+     * contact who is not a customer yet is not refused for that: issuing it makes
+     * them one (R214).
      */
     public function view(InvoiceDraft|int $draft, bool $locking = false): DraftView
     {
@@ -205,6 +209,8 @@ final class InvoiceDrafts
         $figures = InvoiceArithmetic::figures($lines, (bool) $contact?->tax_exempt, $rate?->rate_millionths === null ? null : (int) $rate->rate_millionths);
         $lines = DocumentLines::withAmounts($lines, $figures);
 
+        $makesCustomer = $this->copied->makesACustomer($draft, $contact);
+
         return new DraftView(
             draft: $draft,
             contact: $contact,
@@ -214,7 +220,8 @@ final class InvoiceDrafts
             dueDate: $dueDate,
             rate: $rate,
             figures: $figures,
-            refusals: $this->refusals($contact, $lines, $issueDate, $dueDate, $figures, $locking),
+            refusals: $this->refusals($contact, $lines, $issueDate, $dueDate, $figures, $locking, $makesCustomer),
+            makesCustomer: $makesCustomer,
         );
     }
 
@@ -266,9 +273,9 @@ final class InvoiceDrafts
      * @param  list<array<string, mixed>>  $lines
      * @return list<Refusal>
      */
-    private function refusals(?Contact $contact, array $lines, ?string $issueDate, ?string $dueDate, InvoiceFigures $figures, bool $locking = false): array
+    private function refusals(?Contact $contact, array $lines, ?string $issueDate, ?string $dueDate, InvoiceFigures $figures, bool $locking = false, bool $makesCustomer = false): array
     {
-        $refusals = self::customerRefusals($contact);
+        $refusals = self::customerRefusals($contact, $makesCustomer);
 
         if ($issueDate === null) {
             $refusals[] = Refusal::of(Reasons::DATE_REQUIRED, 'The invoice needs an issue date.');
@@ -310,17 +317,18 @@ final class InvoiceDrafts
     /**
      * Why an invoice to the contact would not be issued, whatever else it
      * holds: none chosen, not a customer, or retired. A page asks it to say
-     * why New invoice is not offered.
+     * why New invoice is not offered. $makesCustomer: issuing the draft makes the
+     * contact a customer, so that they are not one yet is no reason.
      *
      * @return list<Refusal>
      */
-    public static function customerRefusals(?Contact $contact): array
+    public static function customerRefusals(?Contact $contact, bool $makesCustomer = false): array
     {
         if ($contact === null) {
             return [Refusal::of(Reasons::CUSTOMER_REQUIRED)];
         }
 
-        if (! $contact->is_customer) {
+        if (! $contact->is_customer && ! $makesCustomer) {
             return [Refusal::of(Reasons::NOT_A_CUSTOMER, "{$contact->name} is not marked a customer.")];
         }
 

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ae9a9f6919c22e9951b4731f099b135e82aa610b11ca41a10a36aa27d3c9921",
+  "fingerprint": "eed4ee83844dbdfc3052e60217fe12ef241ef5dab080c3ab6ad658e35043d4a8",
   "description": {
     "format": 1,
     "tables": [
@@ -2896,6 +2896,84 @@
             ],
             "references": {
               "table": "estimates",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "estimate_invoicings",
+        "columns": [
+          {
+            "name": "draft_line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "estimate_line_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "invoice_draft_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "request_key",
+            "estimate_line_id"
+          ]
+        ],
+        "indexes": [
+          [
+            "estimate_line_id"
+          ],
+          [
+            "invoice_draft_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "estimate_line_id"
+            ],
+            "references": {
+              "table": "estimate_lines",
               "columns": [
                 "id"
               ]

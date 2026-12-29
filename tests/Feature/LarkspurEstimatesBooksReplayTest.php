@@ -31,9 +31,8 @@ use Tests\TestCase;
  * replayed through the services on top of every earlier one: each entry,
  * invoice and report of February and March 2028.
  *
- * The estimates are written, changed and issued through their own services
- * (ReplaysLarkspurEstimates says what is still stood in for: the answers, and the
- * copies to an invoice); Tests\Feature\Estimates\LarkspurEstimatesReplayTest
+ * The estimates are written, changed, issued, answered and copied to invoices
+ * through their own services; Tests\Feature\Estimates\LarkspurEstimatesReplayTest
  * compares them. What this shows is that the fixture's books are what the app
  * records with estimates among them.
  */
@@ -46,14 +45,15 @@ class LarkspurEstimatesBooksReplayTest extends TestCase
     public function test_the_books_of_the_two_months_are_what_the_services_record(): void
     {
         $said = self::estimatesFixture('expected');
-        // Dated in the closed month it is refused, and a contact who is not a customer is refused by the services as they are.
+        // Dated in the closed month it is refused, for that alone: that the contact is not a customer yet stops no copied draft, and a refusal makes them none.
         $this->replayLarkspurEstimates(after: function (array $event): void {
             if ($event['type'] === 'change_invoice_draft') {
                 $draft = InvoiceDraft::query()->with('lines')->findOrFail($this->replayedDrafts[$event['draft_of']]);
                 $fields = ['contact_id' => $draft->contact_id, 'lines' => array_map($this->draftLine(...), $event['changes']['lines'])];
-                $this->assertRefused([Reasons::NOT_A_CUSTOMER], $draft->id);
+                $this->assertSame([[], true], [($view = app(InvoiceDrafts::class)->view($draft))->refusals, $view->makesCustomer]);
                 $draft = app(InvoiceDrafts::class)->update($draft, $draft->version, $fields + ['issue_date' => '2028-02-29']);
-                $this->assertRefused([Reasons::DATE_IN_CLOSED_BOOKS, Reasons::NOT_A_CUSTOMER], $draft->id);
+                $this->assertRefused([Reasons::DATE_IN_CLOSED_BOOKS], $draft->id);
+                $this->assertFalse(Contact::query()->findOrFail($draft->contact_id)->is_customer);
                 app(InvoiceDrafts::class)->update($draft, $draft->version, $fields + ['issue_date' => $event['done_on']]);
             }
         });

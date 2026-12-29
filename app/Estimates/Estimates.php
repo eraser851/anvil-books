@@ -53,7 +53,9 @@ use LogicException;
  * estimate, and from this moment the old one reads replaced
  * (EstimateReader). The old one's row, held from step 1, is what a second
  * replacement and an answer (EstimateAnswers) wait for, so the second of two
- * is refused by name in step 2 and uses no number. The unique key on
+ * is refused by name in step 2 and uses no number. A copy of its lines to an
+ * invoice (EstimateCopies) holds the contact and the old one's row as this does:
+ * copied first, it is not replaced; replaced first, it is not copied. The unique key on
  * replaces_estimate_id says the same in the database.
  */
 final class Estimates

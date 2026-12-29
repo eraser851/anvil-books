@@ -4,6 +4,7 @@ namespace App\Invoicing;
 
 use Anvil\Core\Clock;
 use Anvil\Platform\Pdf\PdfException;
+use App\Estimates\CopiedDrafts;
 use App\History\Action;
 use App\History\History;
 use App\Ledger\EntryInput;
@@ -31,7 +32,11 @@ use LogicException;
  *     issuing twice (a double click, a retried request, two requests at
  *     once) gives one invoice. The second request waits on the lock and then
  *     reads the invoice the first one wrote. Then the customer's row is
- *     locked, before the invoice sequence and the ledger.
+ *     locked, before the invoice sequence and the ledger. When the draft was
+ *     copied from an estimate of theirs and they are not a customer yet, they
+ *     are marked one once all three are held, before anything is asked (R214):
+ *     a refusal takes the mark back with everything else. No other draft marks
+ *     anyone.
  *  2. Every reason in InvoiceDrafts::view() refuses it (Refused, with all of
  *     them), and so does a draft changed since the version the person saw.
  *  3. The next number of the "invoice" sequence is taken, only now.
@@ -56,7 +61,8 @@ use LogicException;
  *     refusal leaves no file behind.
  *  8. The draft names its invoice (its last change, under a unique key, and
  *     only if no other request did it first), and one history line is added
- *     (the entry's own line shares its batch).
+ *     (the entry's own line shares its batch, and so does the one that says
+ *     which invoice made the contact a customer, when it did).
  *
  * A refusal or any failure rolls everything back: no row, no number, no
  * entry, no file.
@@ -75,6 +81,7 @@ final class Invoices
         private readonly Posting $posting,
         private readonly InvoicePdfs $pdfs,
         private readonly Numbering $numbering,
+        private readonly CopiedDrafts $copied,
     ) {}
 
     /**
@@ -99,15 +106,21 @@ final class Invoices
             // The customer's row, before the sequence and the ledger: the invoice's and its entry's foreign keys ask
             // for it, and a payment or a void of the same customer's holds it while it waits for the ledger. After
             // the draft, as saving a draft asks for the two (the draft, then its customer by foreign key).
-            if ($draft->contact_id !== null) {
-                Contact::query()->whereKey($draft->contact_id)->lockForUpdate()->first();
-            }
+            $held = $draft->contact_id === null ? null : Contact::query()->whereKey($draft->contact_id)->lockForUpdate()->first();
 
             // The lock date and the invoicing start date are read under the ledger's lock, taken in the lock order
             // (the draft, the customer, the invoice sequence, the ledger), so a close or a start date set at the same
             // moment waits for this issue or is seen by it: the very first invoice cannot pass a start date by.
             $this->numbering->holdSequence(DocumentNumbers::INVOICE);
             $this->numbering->holdLedger();
+
+            // Before the view, which asks for a customer. Read plainly, so not before the ledger is held.
+            $makesCustomer = $this->copied->makesACustomer($draft, $held);
+
+            if ($makesCustomer) {
+                $held?->forceFill(['is_customer' => true])->save();
+            }
+
             $view = $this->drafts->view($draft, locking: true);
 
             if (! $view->canIssue()) {
@@ -204,6 +217,14 @@ final class Invoices
                 'entry' => $entry->number,
                 'pdf_sha256' => $invoice->pdf_sha256,
             ], $batch);
+
+            if ($makesCustomer) {
+                History::record(Action::CONTACT_BECAME_CUSTOMER, Action::SUBJECT_CONTACT, $contact->id, ['is_customer' => false], [
+                    'is_customer' => true,
+                    'invoice_id' => $invoice->id,
+                    'number' => $invoice->number,
+                ], $batch);
+            }
 
             return $invoice;
         });

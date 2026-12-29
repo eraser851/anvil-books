@@ -2,15 +2,23 @@
 
 namespace Tests\Feature\Estimates;
 
+use App\Contacts\Contacts;
 use App\Estimates\EstimateAnswers;
+use App\Estimates\EstimateCopies;
 use App\Estimates\EstimateDrafts;
 use App\Estimates\Estimates;
+use App\History\Action;
 use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
 use App\Ledger\Reasons;
+use App\Models\Contact;
 use App\Models\Estimate;
 use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
+use App\Models\EstimateInvoicing;
+use App\Models\HistoryEntry;
+use App\Models\Invoice;
+use App\Models\InvoiceDraft;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\SetsUpLarkspurInvoicing;
@@ -27,8 +35,12 @@ use Tests\TestCase;
  * is changed (the second is refused by name); an estimate issued while an
  * invoice to another customer holds the ledger, which it does not wait for; one
  * answer's form sent by both (one answer); two drafts that replace one estimate
- * (the second is refused by name and no number is lost); and an answer beside a
- * replacement, whichever is first.
+ * (the second is refused by name and no number is lost); an answer beside a
+ * replacement, whichever is first; one copy's form sent by both (one draft); one
+ * line copied by both (one draft, the second refused by name); a copy beside a
+ * replacement and beside a decline, whichever is first; two copies for two
+ * contacts, which both go through; and the first invoice of a contact who is not
+ * a customer, issued by both (one invoice, a customer once).
  */
 class EstimatesTwoProcessTest extends TestCase
 {
@@ -164,5 +176,108 @@ class EstimatesTwoProcessTest extends TestCase
         $answer = $this->answerAfterCommitting(['do' => 'issue_estimate', 'draft' => $draft->id]);
         $this->assertSame('EST-0003', $this->assertTheSecondWriterWentThrough($answer, 'a replacement after the answer')['number']);
         $this->assertSame([1, $new->id], [EstimateAnswer::query()->count(), Estimate::query()->where('number', 'EST-0003')->value('replaces_estimate_id')]);
+    }
+
+    /** @return array{Estimate, array<string, mixed>} an estimate issued for a contact, and what the second writer is told to copy of it */
+    private function toCopy(string $customer = 'westbrook', string $form = 'the second form'): array
+    {
+        $estimate = app(Estimates::class)->issue($this->draft($customer));
+
+        return [$estimate, ['do' => 'copy_estimate', 'estimate' => $estimate->id, 'lines' => [1], 'key' => md5($form)]];
+    }
+
+    public function test_one_copys_form_sent_by_two_processes_gives_one_draft(): void
+    {
+        $this->books();
+        [$estimate, $order] = $this->toCopy(form: 'one form');
+
+        DB::beginTransaction();
+        $first = app(EstimateCopies::class)->toInvoiceDraft($estimate, [1], false, md5('one form'));
+        $again = $this->assertTheSecondWriterWentThrough($this->answerAfterCommitting($order), 'the same copy');
+        $this->assertSame([$first->id, false, 1, 1], [$again['id'], $again['created'], InvoiceDraft::query()->count(), EstimateInvoicing::query()->count()]);
+    }
+
+    public function test_one_line_copied_by_two_processes_goes_to_one_draft(): void
+    {
+        $this->books();
+        [$estimate, $order] = $this->toCopy();
+
+        DB::beginTransaction();
+        app(EstimateCopies::class)->toInvoiceDraft($estimate, [1], false, md5('the first form'));
+        $this->assertTheSecondWriterWasRefused([Reasons::LINE_TAKEN], $this->answerAfterCommitting($order), 'the same line');
+        $this->assertSame([1, 1], [InvoiceDraft::query()->count(), EstimateInvoicing::query()->count()]);
+    }
+
+    public function test_two_copies_for_two_contacts_both_go_through(): void
+    {
+        $this->books();
+        [$estimate] = $this->toCopy();
+        [, $order] = $this->toCopy('okafor');
+
+        DB::beginTransaction();
+        app(EstimateCopies::class)->toInvoiceDraft($estimate, [1], false, md5('the first form'));
+        $this->assertTrue($this->assertTheSecondWriterWentThrough($this->answerAfterCommitting($order), 'another contact\'s copy')['created']);
+        $this->assertSame([2, 2], [InvoiceDraft::query()->count(), EstimateInvoicing::query()->count()]);
+    }
+
+    public function test_a_copy_beside_a_replacement_is_one_or_the_other(): void
+    {
+        $this->books();
+        [$old, $order] = $this->toCopy();
+        $draft = app(EstimateDrafts::class)->replacing($old);
+
+        DB::beginTransaction();
+        app(Estimates::class)->issue($draft->id);
+        $this->assertTheSecondWriterWasRefused([Reasons::ESTIMATE_REPLACED], $this->answerAfterCommitting($order), 'a copy after the replacement');
+        $this->assertSame([0, 0], [InvoiceDraft::query()->count(), EstimateInvoicing::query()->count()]);
+
+        [$old] = $this->toCopy();
+        $draft = app(EstimateDrafts::class)->replacing($old);
+        DB::beginTransaction();
+        app(EstimateCopies::class)->toInvoiceDraft($old, [1], false, md5('the first form'));
+        $this->assertTheSecondWriterWasRefused([Reasons::ESTIMATE_HAS_INVOICED_LINES], $this->answerAfterCommitting(['do' => 'issue_estimate', 'draft' => $draft->id]), 'a replacement after the copy');
+        $this->assertFalse($old->replacedBy()->exists());
+    }
+
+    public function test_a_copy_beside_a_decline_waits_for_it_and_is_refused_or_is_there_before_it(): void
+    {
+        $this->books();
+        [$estimate, $order] = $this->toCopy();
+        $fields = ['answer' => 'declined', 'date' => '2027-02-12'];
+
+        DB::beginTransaction();
+        app(EstimateAnswers::class)->record($estimate, $fields, md5('the answer'));
+        $this->assertTheSecondWriterWasRefused([Reasons::ESTIMATE_DECLINED_OR_WITHDRAWN], $this->answerAfterCommitting($order), 'a copy after the decline');
+        $this->assertSame(0, InvoiceDraft::query()->count());
+
+        [$estimate] = $this->toCopy();
+        DB::beginTransaction();
+        app(EstimateCopies::class)->toInvoiceDraft($estimate, [1], false, md5('the first form'));
+        $answer = $this->answerAfterCommitting(['do' => 'answer_estimate', 'estimate' => $estimate->id, 'fields' => $fields, 'key' => md5('another answer')]);
+        $this->assertSame('declined', $this->assertTheSecondWriterWentThrough($answer, 'a decline after the copy')['answer']);
+        $this->assertSame(1, InvoiceDraft::query()->count(), 'the draft stays');
+    }
+
+    public function test_a_new_contacts_first_invoice_issued_by_two_processes_makes_a_customer_once(): void
+    {
+        $this->books();
+        $this->customerIds['fennimore'] = app(Contacts::class)->create(['name' => 'Fennimore Dance Studio', 'is_customer' => false, 'is_vendor' => false])->id;
+        [$estimate] = $this->toCopy('fennimore');
+        $draft = app(EstimateCopies::class)->toInvoiceDraft($estimate, [1], false, md5('the first form'));
+
+        DB::beginTransaction();
+        $first = app(Invoices::class)->issue($draft->id);
+        $again = $this->assertTheSecondWriterWentThrough($this->answerAfterCommitting(['do' => 'issue_invoice', 'draft' => $draft->id]), 'the same draft');
+        $this->assertSame([$first->id, false], [$again['id'], $again['created']]);
+        $this->assertSame([true, 1], [Contact::query()->findOrFail($estimate->contact_id)->is_customer, HistoryEntry::query()->where('action', Action::CONTACT_BECAME_CUSTOMER)->count()]);
+
+        $this->customerIds['hall'] = app(Contacts::class)->create(['name' => 'Oxbrindle Village Hall', 'is_customer' => false, 'is_vendor' => false])->id;
+        [$hall] = $this->toCopy('hall');
+        $draft = app(EstimateCopies::class)->toInvoiceDraft($hall, [1], false, md5('the hall\'s form'));
+        // Beside a copy for another contact, which waits for the ledger and holds nothing this one asks for.
+        [, $order] = $this->toCopy();
+        [$invoice, $answer] = $this->answerAtTheLedger($order, fn (): Invoice => app(Invoices::class)->issue($draft->id), 'a first invoice beside another contact\'s copy');
+        $this->assertTrue($this->assertTheSecondWriterWentThrough($answer, 'the copy')['created']);
+        $this->assertSame($hall->contact_id, $invoice->contact_id);
     }
 }

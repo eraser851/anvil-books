@@ -14,6 +14,10 @@ use App\Models\SalesTaxRate;
  * the browser computed) and every reason issuing it now would be refused.
  * Issuing reads the same view, inside its transaction.
  *
+ * makesCustomer says that issuing it makes its contact a customer: the draft
+ * was copied from an estimate of a contact who is not one yet. It is false for
+ * every other draft.
+ *
  * A line is ['line_no' => int, 'item_id' => ?int, 'description' => ?string,
  * 'quantity' => ?string ("2.2500"), 'unit_price_minor' => ?int,
  * 'account_id' => ?int, 'taxable' => bool, 'amount_minor' => ?int].
@@ -34,6 +38,7 @@ final readonly class DraftView
         public ?SalesTaxRate $rate,
         public InvoiceFigures $figures,
         public array $refusals,
+        public bool $makesCustomer = false,
     ) {}
 
     /** Whether issuing it now would go ahead. */

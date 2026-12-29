@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * It posts nothing and names no entry. It keeps its own copy of everything
  * printed on it, and the SHA-256 of its stored PDF. replaces_estimate_id is
  * the earlier estimate it takes the place of; that one's row does not change.
+ * What is invoiced of it is App\Estimates\EstimateReader's to say.
  *
  * @property int $id
  * @property string $number

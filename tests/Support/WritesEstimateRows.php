@@ -5,11 +5,12 @@ namespace Tests\Support;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Rows of the estimates' five tables as section P of the plan for 0.13 shapes
+ * Rows of the estimates' six tables as section P of the plan for 0.13 shapes
  * them, written straight into the tables: an estimate that replaces another,
  * one to an exempt contact with no good-until date, their lines, the drafts
- * they were issued from, a draft with nothing on it yet, and the answers: one
- * recorded over an earlier one, and one with no note. Their PDFs'
+ * they were issued from, a draft with nothing on it yet, the answers: one
+ * recorded over an earlier one, and one with no note, and the lines copied to
+ * invoice drafts: two in one copy, and one of them in another. Their PDFs'
  * checksums name no stored file, so these are for the tables, not for what
  * reads them. Used with WritesTheLarkspurLedger.
  */
@@ -63,6 +64,15 @@ trait WritesEstimateRows
         $answer($second, 'accepted', '2027-05-20', 'By phone, after all.');
         $answer($exempt, 'accepted', '2027-05-22', null);
 
-        return ['estimates' => 3, 'estimate_lines' => 5, 'estimate_drafts' => 4, 'estimate_draft_lines' => 4, 'estimate_answers' => 3];
+        // The drafts are numbers alone, as they are once a draft is discarded.
+        $lines = DB::table('estimate_lines')->where('estimate_id', $second)->orderBy('line_no')->pluck('id')->all();
+        $copied = static fn (string $form, int $draft, int $place, int $line): bool => DB::table('estimate_invoicings')->insert([
+            'estimate_line_id' => $line, 'invoice_draft_id' => $draft, 'draft_line_no' => $place, 'request_key' => md5($form), 'recorded_at' => $at, 'recorded_by' => 1,
+        ]);
+        $copied('both', 7001, 1, $lines[0]);
+        $copied('both', 7001, 2, $lines[1]);
+        $copied('the second again', 7002, 1, $lines[1]);
+
+        return ['estimates' => 3, 'estimate_lines' => 5, 'estimate_drafts' => 4, 'estimate_draft_lines' => 4, 'estimate_answers' => 3, 'estimate_invoicings' => 3];
     }
 }

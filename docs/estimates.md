@@ -1,6 +1,6 @@
 # Estimates
 
-Status: being built, unreleased. The tables and the services that write a draft, issue an estimate, keep the answer to it and replace it exist, and have been tested on SQLite only. **There is no page yet, so estimates can't be used:** nothing in the menu, no address, no button. Turning one into invoices is not built.
+Status: being built, unreleased. The tables and the services that write a draft, issue an estimate, keep the answer to it, replace it and copy its lines to an invoice exist, and have been tested on SQLite only. **There is no page yet, so estimates can't be used:** nothing in the menu, no address, no button.
 
 This page is for the owner of a small business who keeps the books and is not an accountant. It says what an estimate is in Anvil Books and what the part that exists does. It is not accounting advice: ask your accountant how your own books should be kept.
 
@@ -21,7 +21,9 @@ An **estimate** is an offer: what the work would cost, for whom, and until when 
 | The answer: accepted, declined, withdrawn | Built, as a service, with no page |
 | Replacing an estimate with a changed one | Built, as a service, with no page |
 | What an estimate reads: open, accepted, out of date and so on | Built, as a service, with no page |
-| Turning an estimate, or some of its lines, into an invoice | Not built |
+| Copying an estimate, or some of its lines, to an invoice draft | Built, as a service, with no page |
+| What is invoiced of an estimate, and what is left | Built, as a service, with no page |
+| A new contact becoming a customer with the first invoice | Built, as a service. The pages don't say it yet |
 | Pages, and downloading the PDF | Not built |
 
 Anvil Books does not send an estimate, and nobody can accept one online: you record the answer yourself.
@@ -68,6 +70,7 @@ Nothing is written when an estimate is refused, and all the reasons are given at
 | A line is taxable and no sales tax rate is in force on the estimate's date | Add the rate under Sales › Sales tax, or mark the line not taxable |
 | The total is $0.00 or less | An estimate asks for more than nothing |
 | The estimate it is to replace was replaced already | Replace the newer one |
+| A line of the estimate it is to replace is on an invoice or an invoice draft | Write a new estimate for the further work, or discard the draft first |
 | It is to replace an estimate for another contact | Write a new estimate for that contact |
 | The draft was changed since you opened it | Look at it as it is now |
 | The PDF can't be made | Nothing was issued and no number was used |
@@ -105,7 +108,8 @@ An issued estimate never changes, so a changed offer is a new estimate that name
 - **An estimate is replaced once.** To change the offer again, replace the newer one.
 - **It is for the same contact.** An offer to someone else is a new estimate of its own.
 - **An answered estimate can be replaced,** whatever the answer was, and so can one that ran out.
-- A replaced estimate takes no answer. It keeps its number and its PDF.
+- **One with a line on an invoice or an invoice draft can't be.** For more work, write a new estimate. Once that draft is discarded, or that invoice is void, it can be replaced again.
+- A replaced estimate takes no answer and is not copied to an invoice. It keeps its number and its PDF.
 
 EST-0001, for 1,026.40, was too dear for Pinecrest. EST-0002, with cheaper parts, for 983.10, replaced it on February 7, 2028.
 
@@ -120,9 +124,55 @@ An estimate reads one of six words. The word is worked out each time and never s
 | Out of date | It has no answer, and its good-until date has passed. The offer stands on that day itself, and is out of date from the next |
 | Open | None of these. Without a good-until date an estimate never runs out |
 
+## To an invoice
+
+When the work is done, or a part of it, you copy the estimate to an **invoice draft**: the whole of it, or the lines you choose. It is a draft like any other. You can change it or discard it, and nothing is in your books until you [issue it](invoicing.md#invoices).
+
+- **The draft is dated today,** and starts with the note your invoices start with. Each line has the item, description, quantity, price, account and taxable choice it has on the estimate. The estimate's introduction, notes and terms are not copied.
+- **Sales tax is worked out again,** at the rate in force on the invoice's own date.
+- **An estimate that is open, accepted or out of date can be copied.** One that was declined or withdrawn can't, until you record a new answer, and a replaced one can't at all.
+- **The same form sent twice** gives the first draft again.
+
+### What counts as invoiced
+
+A line counts as invoiced **from the moment it is copied to a draft,** so that nobody invoices it a second time while the first draft waits. It stops counting when that draft is discarded, or when the invoice it became is void: then the line is left again.
+
+- **It counts whole, at the estimate's own amount.** The estimate for the dance studio, EST-0005, has labor of 173.34. The invoice charges 130.01, because the work took less time. The line is invoiced all the same, and nothing of it is left.
+- **It counts whatever you do to the line in the draft,** also when you take it off the draft or put another in its place. To leave a line for later, discard the draft and copy the others.
+- **"Void and copy to a new draft" keeps it.** The new draft is the corrected invoice, so the line is on that one. Discard that draft, and the line is left.
+
+### Taking a line again
+
+A line that is invoiced already is refused, so that no line is invoiced twice by mistake. When you mean it, such as the same parts for a third piano, you tick **"Take a line again that is invoiced already".** The line then shows on both invoices, and **counts once** in what is invoiced of the estimate.
+
+### What is left
+
+**The rest** is the estimate's total before tax, less the lines that count as invoiced. What is only on invoice drafts is said apart. EST-0002, for 960.00 before tax, was invoiced in two parts: on February 11, 2028 the parts, 280.00, were on INV-1062 and 680.00 was left; on February 25 the labor was invoiced too and nothing was left.
+
+The rest is a figure to plan with. It is nothing that anyone owes, and it is in no report. It can be read as it stood at the end of any day.
+
+### A new contact becomes a customer
+
+An estimate can be for someone who is [not a customer yet](#who-it-is-for). **Issuing the first invoice copied from it makes them one,** and the history says by which invoice. The copy alone does not, and neither does changing the draft. When the invoice is refused, they stay what they were. A void later does not take it back.
+
+This is only for an invoice copied from an estimate of theirs. An invoice you write by hand for someone who is not a customer is refused, as before: mark the contact a customer first.
+
+### What a copy is refused for
+
+Nothing is written when a copy is refused, and all the reasons are given at once.
+
+| What is wrong | What to do |
+|---|---|
+| No line is chosen | Choose at least one |
+| A line is on an invoice or an invoice draft already | Leave it out, or tick "Take a line again that is invoiced already" |
+| The estimate was declined or withdrawn | Record a new answer first |
+| The estimate was replaced | Copy the newer one |
+| A line chosen is not one of the estimate's | Choose from the estimate's own lines |
+| The form was sent before, and the draft it made was discarded | Open the estimate and choose the lines there again |
+
 ## Checking them
 
-`php artisan anvil:documents:check` has a part for estimates. It checks that each one's figures are what its lines add up to, that no number is used twice or left out, that its stored PDF is there and unchanged, and that one issued draft names it. It checks too that each answer belongs to an estimate, is not dated before it and was not recorded after it was replaced, and that an estimate was replaced once at most, by one for the same contact. It says nothing while there is no estimate.
+`php artisan anvil:documents:check` has a part for estimates. It checks that each one's figures are what its lines add up to, that no number is used twice or left out, that its stored PDF is there and unchanged, and that one issued draft names it. It checks too that each answer belongs to an estimate, is not dated before it and was not recorded after it was replaced, and that an estimate was replaced once at most, by one for the same contact. Of the lines copied to invoices it checks that each is an estimate's, that none is on more drafts and invoices than it was copied times, that no estimate was replaced while a line of it stands on one, and that a contact an invoice made a customer has that invoice. It says nothing while there is no estimate.
 
 ## See also
 

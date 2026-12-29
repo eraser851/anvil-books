@@ -19,7 +19,8 @@ use Tests\TestCase;
  * tables, restored into a new, empty install, holds exactly the same rows in
  * every table, and so does an export imported into one. On MySQL and MariaDB
  * the same holds with the guard pack applied before the restore, and the pack
- * still refuses a change of an issued estimate and of an answer after it.
+ * still refuses a change of an issued estimate, of an answer and of what was
+ * copied to an invoice after it.
  */
 class EstimatesTransferTest extends TestCase
 {
@@ -91,9 +92,9 @@ class EstimatesTransferTest extends TestCase
         $this->assertItAllCameBack($before);
 
         if ($pack) {
-            foreach (['estimates' => 'notes', 'estimate_answers' => 'note'] as $table => $column) {
+            foreach (['estimates' => 'notes', 'estimate_answers' => 'note', 'estimate_invoicings' => 'draft_line_no'] as $table => $column) {
                 try {
-                    DB::table($table)->update([$column => 'Changed']);
+                    DB::table($table)->update([$column => $column === 'draft_line_no' ? 9 : 'Changed']);
                     $this->fail("The pack should still refuse a change to {$table}.");
                 } catch (PDOException $error) {
                     $this->assertStringContainsString('insert-only', $error->getMessage());

@@ -67,6 +67,9 @@ final class Action
 
     public const CONTACT_CHANGED = 'contact.changed';
 
+    /** A contact became a customer because an invoice copied from an estimate of theirs was issued. The values name the invoice; its own line shares the batch. */
+    public const CONTACT_BECAME_CUSTOMER = 'contact.became_customer';
+
     public const CONTACT_RETIRED = 'contact.retired';
 
     public const CONTACT_RESTORED = 'contact.restored';
@@ -374,7 +377,7 @@ final class Action
     /** A schedule's date was answered (order step 4). The values hold the date, the attempt, the answer, the document it names and why it was skipped. The document's own line is beside it. */
     public const SCHEDULE_DATE_ANSWERED = 'schedule.date_answered';
 
-    // Estimates (the plan for 0.13, order steps 3 and 4).
+    // Estimates (the plan for 0.13, order steps 3 to 5).
 
     public const SUBJECT_ESTIMATE_DRAFT = 'estimate_draft';
 
@@ -392,4 +395,7 @@ final class Action
 
     /** An answer to an estimate was recorded: accepted, declined or withdrawn. The subject is the estimate. Nothing posts. */
     public const ESTIMATE_ANSWERED = 'estimate.answered';
+
+    /** Lines of an estimate were copied to a new invoice draft. The subject is the estimate; the values hold the draft and the lines' numbers. The draft's own line is beside it. Nothing posts. */
+    public const ESTIMATE_COPIED_TO_INVOICE = 'estimate.copied_to_invoice';
 }

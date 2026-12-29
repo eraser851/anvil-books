@@ -14,8 +14,9 @@ use Tests\TestCase;
 
 /**
  * The guard pack's files for estimates (database/guards/{mysql,mariadb}, files
- * 0014, 0015 and 0016): triggers that refuse any UPDATE or DELETE on issued
- * estimates, their lines and the answers to them, and nine CHECK constraints. The tests that apply it need
+ * 0014 to 0017): triggers that refuse any UPDATE or DELETE on issued
+ * estimates, their lines, the answers to them and their lines copied to
+ * invoices, and ten CHECK constraints. The tests that apply it need
  * MySQL or MariaDB and are skipped on SQLite, which has no pack; what the files
  * say is checked on every engine, and so is each check's expression, asked of
  * sound and of wrong rows as a query. That the pack's triggers are exactly
@@ -34,6 +35,9 @@ class EstimatesGuardPackTest extends TestCase
     /** The answers' file, which holds both: two triggers and one check. */
     private const ANSWERS_FILE = '0016_estimate_answers.sql';
 
+    /** The file of the lines copied to invoices: two triggers and one check. */
+    private const INVOICINGS_FILE = '0017_estimate_invoicings.sql';
+
     /** Each constraint => its table, and rows it refuses: changes to the table's first row, each breaking this check alone. */
     private const CHECKS = [
         'estimates_good_until_not_before_date' => ['estimates', [['good_until' => '2027-05-19']]],
@@ -45,6 +49,7 @@ class EstimatesGuardPackTest extends TestCase
         'estimate_lines_amount_not_zero' => ['estimate_lines', [['amount_minor' => 0]]],
         'estimate_drafts_version_above_zero' => ['estimate_drafts', [['version' => 0]]],
         'estimate_answers_answer_known' => ['estimate_answers', [['answer' => 'maybe'], ['answer' => '']]],
+        'estimate_invoicings_place_above_zero' => ['estimate_invoicings', [['draft_line_no' => 0]]],
     ];
 
     /** Rows every check takes, as changes to the first row, beside the rows the books hold. */
@@ -53,16 +58,17 @@ class EstimatesGuardPackTest extends TestCase
         'estimate_lines' => [['quantity' => '0.0001'], ['amount_minor' => -1]],
         'estimate_drafts' => [['version' => 1]],
         'estimate_answers' => [['answer' => 'accepted'], ['answer' => 'declined'], ['answer' => 'withdrawn']],
+        'estimate_invoicings' => [['draft_line_no' => 1], ['draft_line_no' => 200]],
     ];
 
     /** What keeps a new row clear of the tables' own keys. */
-    private const FREE = ['estimates' => ['number' => 'EST-0009'], 'estimate_lines' => ['line_no' => 9], 'estimate_drafts' => ['form_key' => null, 'issued_estimate_id' => null], 'estimate_answers' => ['request_key' => 'ffffffffffffffffffffffffffffffff']];
+    private const FREE = ['estimates' => ['number' => 'EST-0009'], 'estimate_lines' => ['line_no' => 9], 'estimate_drafts' => ['form_key' => null, 'issued_estimate_id' => null], 'estimate_answers' => ['request_key' => 'ffffffffffffffffffffffffffffffff'], 'estimate_invoicings' => ['request_key' => 'ffffffffffffffffffffffffffffffff']];
 
     #[TestWith(['mysql', 'mariadb'])]
     #[TestWith(['mariadb', 'mysql'])]
     public function test_each_pack_holds_the_triggers_and_checks_of_estimates(string $engine, string $other): void
     {
-        $answers = $this->guardFile($engine, self::ANSWERS_FILE);
+        $answers = $this->guardFile($engine, self::ANSWERS_FILE).$this->guardFile($engine, self::INVOICINGS_FILE);
         $triggers = $this->guardFile($engine, self::TRIGGERS_FILE).$answers;
         $checks = $this->checksOf($engine);
 
@@ -79,8 +85,8 @@ class EstimatesGuardPackTest extends TestCase
             }
         }
 
-        $this->assertSame([6, 2], [substr_count($triggers, 'CREATE TRIGGER'), substr_count($answers, 'CREATE TRIGGER')], 'six triggers, no more');
-        $this->assertSame(6, preg_match_all("/MESSAGE_TEXT = '((?:[^']|'')*)';/", $triggers, $messages));
+        $this->assertSame([8, 4], [substr_count($triggers, 'CREATE TRIGGER'), substr_count($answers, 'CREATE TRIGGER')], 'eight triggers, no more');
+        $this->assertSame(8, preg_match_all("/MESSAGE_TEXT = '((?:[^']|'')*)';/", $triggers, $messages));
 
         foreach ($messages[1] as $message) {
             $this->assertLessThanOrEqual(128, mb_strlen($message), 'SIGNAL takes 128 characters: '.$message);
@@ -93,10 +99,10 @@ class EstimatesGuardPackTest extends TestCase
             $this->assertLessThanOrEqual(64, strlen($check), 'an engine\'s longest name');
         }
 
-        $this->assertSame(count(self::CHECKS), substr_count($checks, 'ADD CONSTRAINT'), 'nine checks, no more');
+        $this->assertSame(count(self::CHECKS), substr_count($checks, 'ADD CONSTRAINT'), 'ten checks, no more');
 
         // The two engines' files differ only in the engine's name on their first line.
-        foreach ([self::TRIGGERS_FILE, self::CHECKS_FILE, self::ANSWERS_FILE] as $file) {
+        foreach ([self::TRIGGERS_FILE, self::CHECKS_FILE, self::ANSWERS_FILE, self::INVOICINGS_FILE] as $file) {
             $this->assertSame(array_slice(file(database_path("guards/{$engine}/{$file}")) ?: [], 1), array_slice(file(database_path("guards/{$other}/{$file}")) ?: [], 1), $file);
         }
     }
@@ -129,7 +135,7 @@ class EstimatesGuardPackTest extends TestCase
     /** @return array<string, array{string}> */
     public static function insertOnly(): array
     {
-        return ['estimates' => ['estimates'], 'their lines' => ['estimate_lines'], 'the answers' => ['estimate_answers']];
+        return ['estimates' => ['estimates'], 'their lines' => ['estimate_lines'], 'the answers' => ['estimate_answers'], 'the lines copied' => ['estimate_invoicings']];
     }
 
     #[DataProvider('insertOnly')]
@@ -168,10 +174,10 @@ class EstimatesGuardPackTest extends TestCase
         return (string) file_get_contents(database_path("guards/{$engine}/{$file}"));
     }
 
-    /** Both files that add constraints. */
+    /** The files that add constraints. */
     private function checksOf(string $engine): string
     {
-        return $this->guardFile($engine, self::CHECKS_FILE).$this->guardFile($engine, self::ANSWERS_FILE);
+        return $this->guardFile($engine, self::CHECKS_FILE).$this->guardFile($engine, self::ANSWERS_FILE).$this->guardFile($engine, self::INVOICINGS_FILE);
     }
 
     /**
@@ -198,6 +204,7 @@ class EstimatesGuardPackTest extends TestCase
             $this->assertStringContainsString(self::TRIGGERS_FILE, $output);
             $this->assertStringContainsString(self::CHECKS_FILE, $output);
             $this->assertStringContainsString(self::ANSWERS_FILE, $output);
+            $this->assertStringContainsString(self::INVOICINGS_FILE, $output);
         }
     }
 

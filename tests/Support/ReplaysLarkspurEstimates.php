@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Contacts\Contacts;
 use App\Estimates\EstimateAnswers;
+use App\Estimates\EstimateCopies;
 use App\Estimates\EstimateDrafts;
 use App\Estimates\Estimates;
 use App\Invoicing\InvoiceDrafts;
@@ -12,7 +13,6 @@ use App\Invoicing\RequestKeys;
 use App\Journal\JournalDrafts;
 use App\Ledger\Dates;
 use App\Ledger\Lock;
-use App\Models\Contact;
 use App\Models\Estimate;
 use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
@@ -23,22 +23,16 @@ use Closure;
  * The estimates fixture (tests/Support/LarkspurEstimates) played through the
  * services on top of every earlier one, in its order and on its days, with the
  * close of February: the two contacts of neither kind, the estimates written,
- * changed, issued, replaced and answered, and everything else of the two months.
- *
- * What has no service yet is in WAITING, by event type, and is not played as
- * the fixture tells it: a copy to an invoice is an invoice draft typed with the
- * estimate's lines, whose new customer is marked one by hand before the first
- * invoice. What is invoiced of the estimates and what is left are therefore not
- * here to be read; what each reads is.
+ * changed, issued, replaced, answered and copied to invoices, and everything
+ * else of the two months. Nobody marks a contact a customer by hand: the dance
+ * studio becomes one when its invoice is issued.
  */
 trait ReplaysLarkspurEstimates
 {
     use ReplaysLarkspurRecurring;
 
-    /** Event types of the fixture that the services cannot do yet => the plan's order step that builds them. */
-    protected const WAITING = [
-        'copy_to_invoice' => 'step 5: an invoice draft typed with the same lines',
-    ];
+    /** Event types of the fixture that the services cannot do yet => the plan's order step that builds them. None since order step 5. */
+    protected const WAITING = [];
 
     /** @var array<string, int> estimate_draft event key => its id */
     protected array $replayedEstimateDrafts = [];
@@ -133,6 +127,12 @@ trait ReplaysLarkspurEstimates
         return app(EstimateAnswers::class)->record($this->replayedEstimates[$of['estimate']], ['answer' => $of['answer'], 'date' => $of['date'], 'note' => $of['note']], md5($key));
     }
 
+    /** The copy's form sent, or sent again. @param array<string, mixed> $of */
+    protected function copyFromTheFixture(array $of, string $key): InvoiceDraft
+    {
+        return app(EstimateCopies::class)->toInvoiceDraft($this->replayedEstimates[$of['estimate']], $of['lines'], $of['ticked'], md5($key));
+    }
+
     /** @param array<string, mixed> $event */
     private function replayOfTheEstimates(array $event): void
     {
@@ -157,11 +157,7 @@ trait ReplaysLarkspurEstimates
 
                 return;
             case 'copy_to_invoice':
-                $estimate = Estimate::query()->with('lines')->findOrFail($this->replayedEstimates[$event['estimate']]);
-                $this->replayedDrafts[$key] = app(InvoiceDrafts::class)->create([
-                    'contact_id' => $estimate->contact_id, 'issue_date' => $event['done_on'],
-                    'lines' => $estimate->lines->whereIn('line_no', $event['lines'])->map->only(['item_id', 'description', 'quantity', 'unit_price_minor', 'account_id', 'taxable'])->values()->all(),
-                ])->id;
+                $this->replayedDrafts[$key] = $this->copyFromTheFixture($event, $key)->id;
 
                 return;
             case 'change_invoice_draft':
@@ -174,10 +170,7 @@ trait ReplaysLarkspurEstimates
 
                 return;
             case 'issue_invoice':
-                $draft = InvoiceDraft::query()->findOrFail($this->replayedDrafts[$event['draft_of']]);
-                // Order step 5 marks a new customer one in the step that issues the invoice; until then it is done by hand.
-                app(Contacts::class)->change(Contact::query()->findOrFail($draft->contact_id), ['is_customer' => true]);
-                $this->replayedInvoices[$key] = app(Invoices::class)->issue($draft)->id;
+                $this->replayedInvoices[$key] = app(Invoices::class)->issue($this->replayedDrafts[$event['draft_of']])->id;
 
                 return;
             case 'post_draft':

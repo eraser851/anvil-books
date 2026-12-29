@@ -2,14 +2,22 @@
 
 namespace Tests\Feature\Estimates;
 
+use App\Contacts\Contacts;
 use App\Estimates\EstimateAnswers;
+use App\Estimates\EstimateCopies;
 use App\Estimates\EstimateDrafts;
 use App\Estimates\Estimates;
+use App\History\Action;
+use App\Invoicing\Invoices;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
+use App\Models\Contact;
 use App\Models\Estimate;
 use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
+use App\Models\EstimateInvoicing;
+use App\Models\HistoryEntry;
+use App\Models\InvoiceDraft;
 use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +32,10 @@ use Tests\TestCase;
  * estimate and one number, and two drafts take two numbers with no gap and no
  * repeat, whether the first commits or rolls back. One answer's form sent twice
  * gives one answer; of two drafts that replace one estimate the second is
- * refused by name; and an answer waits for a replacement, and is refused.
+ * refused by name; and an answer waits for a replacement, and is refused. One
+ * copy's form sent twice gives one invoice draft, one line goes to one draft, and
+ * a copy waits for a replacement and for a decline, and is refused after them; a
+ * new contact's first invoice makes them a customer once.
  */
 class EstimatesConcurrencyTest extends TestCase
 {
@@ -179,5 +190,72 @@ class EstimatesConcurrencyTest extends TestCase
         $this->assertTheSecondWriterWaits(fn () => app(Estimates::class)->issue($draft->id), 'a replacement');
         DB::commit();
         $this->assertSame([$second->id, 'EST-0003'], [($third = $this->asTheSecondWriter(fn () => app(Estimates::class)->issue($draft->id)))->replaces_estimate_id, $third->number]);
+    }
+
+    /** @return Closure(): InvoiceDraft */
+    private function copying(Estimate $estimate, string $form): Closure
+    {
+        return static fn (): InvoiceDraft => app(EstimateCopies::class)->toInvoiceDraft($estimate->id, [1], false, md5($form));
+    }
+
+    public function test_one_copys_form_or_one_line_sent_twice_at_once_gives_one_draft(): void
+    {
+        $this->books();
+        $estimate = app(Estimates::class)->issue($this->draft('westbrook'));
+        [$send, $another] = [$this->copying($estimate, 'one form'), $this->copying($estimate, 'another form')];
+
+        DB::beginTransaction();
+        $first = $send();
+        $this->assertTheSecondWriterWaits($send, 'the same copy');
+        $this->assertTheSecondWriterWaits($another, 'the same line');
+        DB::commit();
+
+        $this->assertSame([$first->id, false], [($again = $this->asTheSecondWriter($send))->id, $again->wasRecentlyCreated]);
+        $this->assertTheSecondWriterIsRefused(Reasons::LINE_TAKEN, $another);
+        $this->assertSame([1, 1], [InvoiceDraft::query()->count(), EstimateInvoicing::query()->count()]);
+    }
+
+    public function test_a_copy_waits_for_a_replacement_and_for_a_decline_and_is_refused(): void
+    {
+        $this->books();
+        $old = app(Estimates::class)->issue($this->draft('westbrook'));
+        $draft = app(EstimateDrafts::class)->replacing($old);
+
+        DB::beginTransaction();
+        $new = app(Estimates::class)->issue($draft->id);
+        $this->assertTheSecondWriterWaits($this->copying($old, 'one form'), 'a copy while the estimate is replaced');
+        DB::commit();
+        $this->assertTheSecondWriterIsRefused(Reasons::ESTIMATE_REPLACED, $this->copying($old, 'one form'));
+
+        DB::beginTransaction();
+        app(EstimateAnswers::class)->record($new->id, ['answer' => 'declined', 'date' => '2027-02-03'], md5('the answer'));
+        $this->assertTheSecondWriterWaits($this->copying($new, 'one form'), 'a copy while the estimate is declined');
+        DB::commit();
+        $this->assertTheSecondWriterIsRefused(Reasons::ESTIMATE_DECLINED_OR_WITHDRAWN, $this->copying($new, 'one form'));
+        $this->assertSame(0, InvoiceDraft::query()->count());
+
+        // The copy first: the replacement waits for it, and is refused.
+        $third = app(Estimates::class)->issue($this->draft('okafor'));
+        $draft = app(EstimateDrafts::class)->replacing($third);
+        DB::beginTransaction();
+        $this->copying($third, 'one form')();
+        $this->assertTheSecondWriterWaits(fn () => app(Estimates::class)->issue($draft->id), 'a replacement');
+        DB::commit();
+        $this->assertTheSecondWriterIsRefused(Reasons::ESTIMATE_HAS_INVOICED_LINES, fn () => app(Estimates::class)->issue($draft->id));
+    }
+
+    public function test_a_new_contacts_first_invoice_issued_twice_at_once_makes_a_customer_once(): void
+    {
+        $this->books();
+        $this->customerIds['fennimore'] = app(Contacts::class)->create(['name' => 'Fennimore Dance Studio', 'is_customer' => false, 'is_vendor' => false])->id;
+        $draft = $this->copying(app(Estimates::class)->issue($this->draft('fennimore')), 'one form')();
+
+        DB::beginTransaction();
+        $first = app(Invoices::class)->issue($draft->id);
+        $this->assertTheSecondWriterWaits(fn () => app(Invoices::class)->issue($draft->id), 'the same draft');
+        DB::commit();
+
+        $this->assertSame($first->id, $this->asTheSecondWriter(fn () => app(Invoices::class)->issue($draft->id))->id);
+        $this->assertSame([true, 1], [Contact::query()->findOrFail($first->contact_id)->is_customer, HistoryEntry::query()->where('action', Action::CONTACT_BECAME_CUSTOMER)->count()]);
     }
 }
