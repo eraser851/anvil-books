@@ -5,14 +5,23 @@ namespace Tests\Feature\Recurring;
 use App\Banking\BankImports;
 use App\Banking\ImportTicks;
 use App\Banking\WaitingFiles;
+use App\Contacts\Contacts;
 use App\Estimates\EstimateAnswers;
+use App\Estimates\EstimateCopies;
 use App\Estimates\EstimateDrafts;
+use App\Estimates\EstimateReader;
+use App\Estimates\EstimateReading;
 use App\Estimates\Estimates;
+use App\Estimates\EstimateState;
 use App\Expenses\Receipts;
+use App\Invoicing\DocumentVoids;
 use App\Invoicing\InvoiceDrafts;
+use App\Invoicing\Invoices;
 use App\Journal\JournalDrafts;
 use App\Ledger\ChartOfAccounts;
+use App\Models\Estimate;
 use App\Models\EstimateDraft;
+use App\Models\InvoiceDraft;
 use App\Models\JournalDraft;
 use App\Models\JournalDraftLine;
 use App\Models\Schedule;
@@ -49,7 +58,8 @@ use Tests\TestCase;
  * rows of the books in its address (the first and the last of each kind, and
  * every schedule, date due and draft), and then each link with a question mark
  * that those pages draw, once for each page and each set of names after it: the
- * CSV files, the filters, "Repeat this", "Void and copy".
+ * CSV files, the filters, "Repeat this", "Void and copy". Every row being as it
+ * was says too that nothing is posted and no number is taken.
  */
 class OpeningEveryPageRecordsNothingTest extends TestCase
 {
@@ -79,6 +89,9 @@ class OpeningEveryPageRecordsNothingTest extends TestCase
         'about.notices' => 'the file is made with a release',
         'storage.local' => 'a signed address, which no page gives', '{fallbackPlaceholder}' => 'no such page',
     ];
+
+    /** @var list<int> a contact of neither kind and a vendor, each with a copied invoice draft */
+    private array $notCustomers = [];
 
     /** @var list<string> the statements sent that write */
     private array $writes = [];
@@ -159,11 +172,54 @@ class OpeningEveryPageRecordsNothingTest extends TestCase
         app(EstimateAnswers::class)->record(app(Estimates::class)->issue($offer('2028-02-21')), ['answer' => 'accepted', 'date' => '2028-02-28'], md5('an answer'));
         $offer('2028-02-29');
         $offers->create([]);
+        $this->estimatesInEveryState();
 
         // A receipt on each kind of document that keeps them.
         foreach ([VendorBill::query()->findOrFail($this->replayedBills['rent']), VendorCredit::query()->firstOrFail(), Transfer::query()->firstOrFail()] as $document) {
             app(Receipts::class)->attach($document, 'receipt.pdf', $this->receiptPdf(), md5('receipt of '.$document->label()));
         }
+    }
+
+    /**
+     * An estimate in every state there is, and what the pages of 0.13 show
+     * differently: an estimate with a line on an invoice, a line on that and a
+     * draft, a line on a corrected draft and a line left; a draft that came too
+     * late, and one that waits because a line of the old estimate is invoiced;
+     * and drafts copied for a vendor and for a contact of neither kind, who are
+     * not customers yet.
+     */
+    private function estimatesInEveryState(): void
+    {
+        $offers = app(EstimateDrafts::class);
+        $issue = fn (int $contact, string $goodUntil = '2028-04-30'): Estimate => app(Estimates::class)->issue($offers->create(['contact_id' => $contact, 'estimate_date' => '2028-02-21', 'good_until' => $goodUntil, 'lines' => array_map(
+            fn (string $work): array => ['description' => $work, 'quantity' => '1', 'unit_price_minor' => 12000, 'account_id' => $this->accountId('4020')], ['Hammers', 'Strings', 'Pedals', 'Case'],
+        )]));
+        $answer = static fn (Estimate $estimate, string $answer) => app(EstimateAnswers::class)->record($estimate, ['answer' => $answer, 'date' => '2028-02-28'], md5("{$answer} {$estimate->id}"));
+        $copy = static fn (Estimate $estimate, array $lines, bool $again = false): InvoiceDraft => app(EstimateCopies::class)->toInvoiceDraft($estimate, $lines, $again, md5(json_encode([$estimate->id, $lines, $again])));
+        $pinecrest = $this->customerIds['pinecrest'];
+
+        $answer($issue($pinecrest), 'declined');
+        $answer($issue($pinecrest), 'withdrawn');
+        $issue($pinecrest, '2028-02-25');
+
+        $part = $issue($pinecrest);
+        $waits = $offers->replacing($part);
+        app(Invoices::class)->issue($copy($part, [1]));
+        $copy($part, [1, 2], true);
+        app(DocumentVoids::class)->voidAndCopy(app(Invoices::class)->issue($copy($part, [3])), '2028-02-29', 'A wrong address', md5('corrected'));
+
+        $twice = $issue($pinecrest);
+        [$first, $late] = [$offers->replacing($twice), $offers->replacing($twice)];
+        app(Estimates::class)->issue($first);
+
+        foreach (['Oxbrindle Village Hall' => false, 'Oxbrindle Joinery' => true] as $name => $vendor) {
+            $this->notCustomers[] = app(Contacts::class)->create(['name' => $name, 'is_customer' => false, 'is_vendor' => $vendor])->id;
+            $copy($issue(end($this->notCustomers)), [1, 2, 3, 4]);
+        }
+
+        $states = array_map(static fn (EstimateReading $reading): string => $reading->state->value, app(EstimateReader::class)->now(Estimate::query()->get()));
+        $this->assertSame([], array_diff(array_column(EstimateState::cases(), 'value'), $states), 'every state there is');
+        $this->assertSame([false, false], [$offers->view($waits)->canIssue(), $offers->view($late)->canIssue()]);
     }
 
     /** @param list<array{string, string, int}> $due */
@@ -178,6 +234,7 @@ class OpeningEveryPageRecordsNothingTest extends TestCase
     {
         $this->fillTheAddresses();
         $this->values['account'][] = $this->accountId('1090');
+        array_push($this->values['contact'], ...$this->notCustomers);
         // A bank file that waits between two pages of its import; one from the month before is gone.
         $this->values['bank.import.step file'] = [app(WaitingFiles::class)->put($this->accountId('1010'), 'march.csv', "Date,Description,Amount\n2028-03-01,NORTHGATE PARKING,-7.50\n")->id];
         $rows = array_diff_key($this->everyRow(), self::KEEPS_THE_VISIT);
@@ -198,6 +255,15 @@ class OpeningEveryPageRecordsNothingTest extends TestCase
         $this->assertSame([], $this->writes, 'no statement that writes was sent');
         $this->assertSame($rows, array_diff_key($this->everyRow(), self::KEEPS_THE_VISIT), 'every row of every table is as it was');
         $this->assertSame($files, $this->filesKept(), 'and every file kept');
+
+        // Every estimate and every invoice draft has its page here, whatever it reads. Only an estimate's own draft, once issued, leads on.
+        foreach (['sales.estimates.show' => 'estimates', 'sales.estimates.pdf' => 'estimates'] as $route => $table) {
+            $this->assertSame([200], array_values(array_unique(array_map(static fn (int $id): int => $opened[route($route, $id)], DB::table($table)->pluck('id')->all()))), $route);
+        }
+
+        foreach (DB::table('estimate_drafts')->pluck('issued_estimate_id', 'id') as $id => $issued) {
+            $this->assertSame($issued === null ? 200 : 302, $opened[route('sales.estimates.drafts.edit', $id)], "estimate draft {$id}");
+        }
         $this->assertSame([], array_values(array_diff(array_unique($names), array_keys(self::NO_PAGE_HERE), array_intersect_key($names, array_filter($opened, static fn (int $status): bool => $status === 200)))), 'every other address was opened at least once with a page or a file to show');
 
         return count($opened);

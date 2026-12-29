@@ -41,7 +41,7 @@ use Tests\Support\SnapshotsBooks;
 use Tests\TestCase;
 
 /**
- * Estimate drafts and issuing (the plan for 0.13, order step 3; no pages yet):
+ * Estimate drafts and issuing (the plan for 0.13, order step 3):
  * a draft may be unfinished, has a version and a form key, and may be
  * discarded; every refusal of issue is named, writes nothing and uses no
  * number; an estimate keeps its own copy of everything and its PDF, made once;

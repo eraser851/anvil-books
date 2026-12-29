@@ -44,7 +44,7 @@ use Tests\TestCase;
 
 /**
  * An estimate's lines copied to an invoice draft (the plan for 0.13, order step
- * 5; no pages yet): what the draft holds, every refusal, which writes nothing,
+ * 5): what the draft holds, every refusal, which writes nothing,
  * and the form sent twice; what counts as invoiced and what is left, now and on
  * an earlier day; an estimate with an invoiced line not replaced (R216); a new
  * contact made a customer by the invoice and by nothing else (R214), with a
@@ -395,6 +395,28 @@ class EstimateCopiesTest extends TestCase
 
         app(InvoiceDrafts::class)->discard($third);
         $this->assertSame([0, 0, 37500], array_slice($this->counts($estimate), 0, 3), 'the copy discarded, the line is left again');
+    }
+
+    /**
+     * Known: a draft "Void and copy" made and that was discarded later is not
+     * shown as an earlier day stood, since nothing kept says what it was a copy
+     * of (LinePlaces). No page shows an earlier day; a copy made from the
+     * estimate itself is shown, because the history has its discard.
+     */
+    public function test_an_earlier_day_does_not_show_a_corrected_draft_that_was_discarded_later(): void
+    {
+        $estimate = $this->estimate();
+        $invoice = app(Invoices::class)->issue($this->copy($estimate, [1])->id);
+        $corrected = app(DocumentVoids::class)->voidAndCopy($invoice, '2027-02-03', 'A wrong address', md5('void'))->draft;
+        $own = $this->copy($estimate, [2]);
+        $this->travelTo('2027-02-05 12:00:00');
+        $onTheThird = [['an invoice draft of February 3, 2027'], ['an invoice draft of February 3, 2027'], []];
+        $this->assertSame($onTheThird, $this->counts($estimate, '2027-02-03')[3]);
+
+        app(InvoiceDrafts::class)->discard($corrected);
+        app(InvoiceDrafts::class)->discard($own);
+        $this->assertSame([[], $onTheThird[1], []], $this->counts($estimate, '2027-02-03')[3], 'the first line was on a draft that day too');
+        $this->assertSame([[], [], []], $this->counts($estimate)[3], 'now is right');
     }
 
     public function test_a_later_draft_with_a_discarded_ones_number_is_not_the_copys(): void

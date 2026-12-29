@@ -5,6 +5,7 @@ namespace Tests\Feature\Estimates;
 use App\Contacts\Contacts;
 use App\Estimates\EstimateCopies;
 use App\Estimates\EstimateDrafts;
+use App\Estimates\EstimateReader;
 use App\Estimates\Estimates;
 use App\Invoicing\DocumentStore;
 use App\Invoicing\DocumentVoids;
@@ -436,6 +437,16 @@ class EstimatePagesTest extends TestCase
         $this->assertStringContainsString('Download PDF', $html);
         $this->assertSame('EST-0001', $this->facts($this->page('sales.estimates.show', $new))['Replaces']);
         $this->get(route('sales.estimates.answer', $old))->assertRedirect(route('sales.estimates.show', $old));
+    }
+
+    public function test_what_can_happen_next_offers_no_answer_to_a_replaced_estimate_wherever_it_is_drawn(): void
+    {
+        // The page leaves the whole part out of a replaced estimate; the part itself says no too, should another page draw it.
+        $old = $this->estimate();
+        $draw = fn (): string => view('estimates.actions', ['estimate' => $old, 'reading' => app(EstimateReader::class)->of($old), 'number' => $old->number, 'replaceKey' => 'a key'])->render();
+        $this->assertStringContainsString('Record an answer', $draw());
+        $this->replaced($old);
+        $this->assertStringNotContainsString('Record an answer', $draw());
     }
 
     public function test_the_lines_say_where_they_went_and_replace_is_off_while_one_is_invoiced(): void

@@ -31,8 +31,8 @@ use Tests\Support\SnapshotsBooks;
 use Tests\TestCase;
 
 /**
- * What becomes of an issued estimate (the plan for 0.13, order step 4; no pages
- * yet): its answers, of which the one recorded last counts; the changed offer
+ * What becomes of an issued estimate (the plan for 0.13, order step 4): its
+ * answers, of which the one recorded last counts; the changed offer
  * that takes its place, from the moment that one is issued; the one word it
  * reads on a day, and what may be done with it then; every refusal, which
  * writes nothing; and what anvil:documents:check says of all this.
