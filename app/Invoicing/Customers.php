@@ -20,18 +20,24 @@ use App\Models\WriteOff;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A customer's invoicing fields (the invoicing plan's section B and V3):
+ * A contact's invoicing fields (the invoicing plan's section B and V3):
  * customers are contacts marked as customers, with payment terms in days
- * (NULL: the install's default; 0: due on receipt), whether they are
- * tax-exempt, and the exemption's note printed on their invoices. Name,
+ * (NULL: the install's default; 0: due on receipt); and any contact may be
+ * tax-exempt, with a note printed on its estimates and invoices. Name,
  * address and email stay App\Contacts\Contacts' (the "manage-contacts"
  * gate); these three are invoicing's ("manage-sales").
  *
- * Refused, with nothing written: a contact that is not a customer
- * (not_a_customer), terms that are not 0 to 365 days (terms_invalid), a note
- * longer than 200 characters (too_long), and a note on a customer that is not
- * exempt (note_without_exemption: clear the note when the exemption ends).
- * A retired customer's fields can still change: it stays on every report.
+ * The exemption is any contact's (R236), so that an estimate for a town hall
+ * that has bought nothing yet shows no sales tax. It stays as it is when the
+ * contact stops being a customer or becomes one. Payment terms are changed
+ * for a customer only.
+ *
+ * Refused, with nothing written: other payment terms for a contact that is
+ * not a customer (not_a_customer), terms that are not 0 to 365 days
+ * (terms_invalid), a note longer than 200 characters (too_long), and a note
+ * on a contact that is not exempt (note_without_exemption: clear the note
+ * when the exemption ends). A retired contact's fields can still change: it
+ * stays on every report.
  *
  * Retiring a customer is App\Contacts\Contacts'; it asks retireRefusals()
  * first, and a customer that owes something or holds credit is not retired
@@ -77,7 +83,7 @@ final class Customers
                 return $contact;
             }
 
-            $this->refuse($contact, $after);
+            $this->refuse($contact, $after, array_key_exists('terms_days', $changed));
 
             $contact->forceFill($changed)->save();
             History::record(Action::CUSTOMER_CHANGED, Action::SUBJECT_CONTACT, $contact->id, array_intersect_key($before, $changed), $changed);
@@ -197,15 +203,16 @@ final class Customers
 
     /**
      * @param  array{terms_days: mixed, tax_exempt: bool, tax_exempt_note: string|null}  $after
+     * @param  bool  $otherTerms  the payment terms are among what changes
      *
      * @throws Refused
      */
-    private function refuse(Contact $contact, array $after): void
+    private function refuse(Contact $contact, array $after, bool $otherTerms): void
     {
         $refusals = [];
 
-        if (! $contact->is_customer) {
-            $refusals[] = Refusal::of(Reasons::NOT_A_CUSTOMER, "{$contact->name} is not marked a customer. Mark it a customer first.");
+        if ($otherTerms && ! $contact->is_customer) {
+            $refusals[] = Refusal::of(Reasons::NOT_A_CUSTOMER, "{$contact->name} is not marked a customer, so its payment terms can't change. Mark it a customer first.");
         }
 
         $terms = $after['terms_days'];
@@ -219,7 +226,7 @@ final class Customers
         }
 
         if ($after['tax_exempt_note'] !== null && ! $after['tax_exempt']) {
-            $refusals[] = Refusal::of(Reasons::NOTE_WITHOUT_EXEMPTION);
+            $refusals[] = Refusal::of(Reasons::NOTE_WITHOUT_EXEMPTION, $contact->is_customer ? null : 'An exemption note is kept only for a contact marked tax-exempt.');
         }
 
         if ($refusals !== []) {

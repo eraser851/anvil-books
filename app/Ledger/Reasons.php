@@ -173,7 +173,7 @@ final class Reasons
     /** Payment terms that are not a whole number of days from 0 to 365. */
     public const TERMS_INVALID = 'terms_invalid';
 
-    /** An exemption note on a customer that is not tax-exempt. */
+    /** An exemption note on a contact that is not tax-exempt. */
     public const NOTE_WITHOUT_EXEMPTION = 'note_without_exemption';
 
     /** An item's unit price below zero or too large. */

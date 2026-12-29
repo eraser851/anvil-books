@@ -24,6 +24,8 @@ A retired contact gets no new estimate.
 
 The form lists your customers first, and then the others under **Not customers yet**. For someone who is not in the list, the form links to **Add a contact**: add them there first, then choose them here. (Sales › Customers › Add a customer always makes a customer.)
 
+**If they are tax-exempt,** a town hall for example, mark them so before you issue the estimate. On the page of a contact who is not a customer, **Change sales tax** opens a form with the Tax-exempt box and a note of up to 200 characters. It does not make them a customer, and the mark stays when they become one. For a customer the button is **Change terms and tax**.
+
 ## A draft
 
 **New estimate,** on the list, opens the form. A draft may be unfinished. It has a contact, a date (today's, unless you give another), an optional date it is **good until**, an introduction above the lines, the lines, and notes and terms below them. The lines are an invoice's: an item or a description, a quantity, a price, an income account and whether the line is taxable. Nothing but the date is filled in for you: no good-until date, and not the note your invoices start with.
@@ -45,10 +47,10 @@ Issuing gives the estimate its number and its PDF, and from then on it never cha
 - **The same draft issued twice** gives the first estimate again.
 - **The figures** are an invoice's: each line rounded to the cent, and sales tax worked out once on the taxable lines together. An invoice of the same lines, for the same customer and with the same date, comes to the same cent.
 - **The sales tax rate is the one in force on the estimate's own date,** not on the day you issue it. EST-0006 is dated February 28, 2028 and was issued on March 7, when the rate had gone up from 8.25% to 8.5%: it shows 8.25%. An invoice for the work will use the rate on the invoice's own date, and the PDF says so.
-- **A tax-exempt customer** is shown no sales tax, and the PDF says why.
+- **A tax-exempt contact,** customer or not, is shown no sales tax. The PDF says "Tax-exempt customer." and gives the note.
 - **Closed books don't matter to it.** An estimate may be dated in a closed month, or before invoicing started, because nothing is posted.
 
-It keeps its own copy of the contact's name, address and email and of your business's name and address, as they are on the day it is issued.
+It keeps its own copy of the contact's name, address, email and exemption and of your business's name and address, as they are on the day it is issued.
 
 ### What an issue is refused for
 

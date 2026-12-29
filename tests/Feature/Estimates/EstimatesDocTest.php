@@ -245,7 +245,7 @@ class EstimatesDocTest extends TestCase
         $doc = self::doc();
         $open = $this->numbered('EST-0007');
         $new = EstimateDraft::query()->findOrFail(app(EstimateDrafts::class)->create(['contact_id' => $this->customerIds['pinecrest'], 'estimate_date' => '2028-03-31', 'lines' => [['description' => 'Tuning', 'quantity' => '1', 'unit_price_minor' => 16500, 'account_id' => $this->accountId('4010')]]])->id);
-        app(Contacts::class)->create(['name' => 'Nobody Yet', 'is_customer' => false]);
+        $nobodyYet = app(Contacts::class)->create(['name' => 'Nobody Yet', 'is_customer' => false]);
         $copied = app(EstimateCopies::class)->toInvoiceDraft($open, [1], false, md5('the guide'));
 
         // The page it is on => what the guide says is there.
@@ -258,6 +258,9 @@ class EstimatesDocTest extends TestCase
             [route('sales.estimates.copy', $open), ['Make the invoice draft', 'Take a line again that is invoiced already']],
             [route('sales.customer', $this->customerIds['pinecrest']), ['New estimate', 'Estimates']],
             [route('sales.drafts.edit', $copied), ['Copied from']],
+            [route('contacts.show', $nobodyYet), ['Change sales tax']],
+            [route('sales.customers.edit', $nobodyYet), ['Tax-exempt', 'Up to 200 characters']],
+            [route('contacts.show', $this->customerIds['pinecrest']), ['Change terms and tax']],
         ];
 
         foreach ($pages as [$url, $words]) {

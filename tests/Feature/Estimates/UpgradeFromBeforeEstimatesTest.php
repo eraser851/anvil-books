@@ -76,12 +76,13 @@ class UpgradeFromBeforeEstimatesTest extends TestCase
         'contacts.create' => ['A customer, a vendor, or both. Neither, for someone who has not bought or sold anything yet.'],
         'contacts.show' => ['A customer, a vendor, or both. Neither, for someone who has not bought or sold anything yet.'],
         'sales.customer' => ['New estimate'],
+        'sales.customers.edit' => ['Up to 200 characters, printed on every estimate and invoice to them. The taxable lines of their invoices are reported as exempt sales.'],
     ];
 
     /** The one line more that every page with the tabs of Sales has. */
     private const TAB = '~<li>\s*<a href="[^"]*/sales/estimates"\s*>\s*Estimates\s*</a>\s*</li>~';
 
-    /** What else 0.13 changed on an older page: "Add a customer" always makes a customer (R235), and a line's description wraps. */
+    /** What else 0.13 changed on an older page: "Add a customer" always makes a customer (R235), and a line's description wraps. What the page and the form of a contact who is not a customer say of sales tax (R236) is ExemptContactsTest's: customers are opened here too. */
     private const CHANGED_BESIDES = [
         'sales.customers.create' => ['Added here, they are always a customer. Tick Vendor too if you also buy from them.', 'name="customer" value="1" checked disabled>'],
         'sales.drafts.create' => ['<textarea id="d1-desc" name="lines[1][description]" rows="1" maxlength="2000"'],

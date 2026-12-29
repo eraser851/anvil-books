@@ -16,7 +16,8 @@
       terms     a vendor's payment terms in days as typed ('' is none), or null as for account;
                 asked for when asksTerms: once bills have a start date
     A customer also shows its invoicing terms and exemption, with the way to change them under
-    Sales (mockups/books-0.7, customer-form).
+    Sales (mockups/books-0.7, customer-form). Any other contact shows only whether it is charged
+    sales tax, with the way to change that in the same form (R236).
 --}}
 
 @use('Anvil\Core\Clock')
@@ -91,6 +92,19 @@
                 <p>Its invoices, payments and credit, with what it owes, are on <a href="{{ route('sales.customer', $contact) }}">{{ $contact->name }}'s customer page</a>.</p>
                 @if ($editable && (auth()->user()?->can('manage-sales') ?? false))
                     <div class="cluster"><a class="button secondary" href="{{ route('sales.customers.edit', $contact) }}">Change terms and tax</a>@if ($contact->retired_at === null)<a class="button secondary" href="{{ route('sales.drafts.create', ['customer' => $contact->id]) }}">New invoice</a>@endif<a class="button secondary" href="{{ route('sales.payments.create', ['customer' => $contact->id]) }}">Record a payment</a><a class="button secondary" href="{{ route('sales.credit.apply', ['customer' => $contact->id]) }}">Apply credit</a><a class="button secondary" href="{{ route('sales.refunds.create', ['customer' => $contact->id]) }}">Refund credit</a></div>
+                @endif
+            </section>
+        @elseif ($contact !== null && \Illuminate\Support\Facades\Route::has('sales.customers.edit'))
+            <section class="panel" aria-labelledby="ct-sales-tax">
+                <div class="panel-heading"><div><h2 id="ct-sales-tax">Sales tax</h2></div></div>
+                <dl class="figure-rows">
+                    <div><dt>Sales tax</dt><dd>{{ $contact->tax_exempt ? 'Tax-exempt' : 'Charged' }}</dd></div>
+                </dl>
+                @if ($contact->tax_exempt && $contact->tax_exempt_note !== null)
+                    <p>{{ $contact->tax_exempt_note }}</p>
+                @endif
+                @if ($editable && (auth()->user()?->can('manage-sales') ?? false))
+                    <div class="cluster"><a class="button secondary" href="{{ route('sales.customers.edit', $contact) }}">Change sales tax</a></div>
                 @endif
             </section>
         @endif

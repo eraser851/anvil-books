@@ -31,7 +31,10 @@ use Illuminate\Support\Facades\DB;
  * contact's details (App\Contacts\Contacts) and its invoicing terms and tax
  * exemption (App\Invoicing\Customers), saved together or not at all; and a
  * customer's own page (App\Invoicing\CustomerPage). A customer is a contact
- * marked as one; its details are also on the contact's page.
+ * marked as one; its details are also on the contact's page. The form also
+ * opens for a contact who is not a customer, whose tax exemption is changed
+ * there (R236): the box stays unticked, and saving and Cancel lead back to the
+ * contact's page.
  */
 class CustomersController extends Controller
 {
@@ -201,7 +204,7 @@ class CustomersController extends Controller
                 }
             });
         } catch (Refused $refused) {
-            return $this->form($contact, $values, self::problems($refused->refusals()), 422);
+            return $this->form($contact, $values, self::problems($refused->refusals(), $contact->is_customer), 422);
         }
 
         return redirect()->route($contact->refresh()->is_customer ? 'sales.customer' : 'contacts.show', $contact)->with('status', 'Saved.');
@@ -289,8 +292,11 @@ class CustomersController extends Controller
         ];
     }
 
-    /** @param list<Refusal> $refusals */
-    private static function problems(array $refusals): Problems
+    /**
+     * @param  list<Refusal>  $refusals
+     * @param  bool  $customer  the form is a customer's, a new one's included
+     */
+    private static function problems(array $refusals, bool $customer = true): Problems
     {
         $problems = new Problems;
 
@@ -299,7 +305,7 @@ class CustomersController extends Controller
                 Reasons::NAME_REQUIRED => $problems->add($refusal->sentence, 'ct-name'),
                 Reasons::NOT_A_CUSTOMER => $problems->add($refusal->sentence, 'ct-kind', null, null, null, 'ct-customer'),
                 Reasons::TERMS_INVALID => $problems->add($refusal->sentence, 'ct-terms'),
-                Reasons::NOTE_WITHOUT_EXEMPTION => $problems->add('An exemption note is kept only for a customer marked tax-exempt. Tick Tax-exempt, or clear the note.', 'ct-exempt-note'),
+                Reasons::NOTE_WITHOUT_EXEMPTION => $problems->add('An exemption note is kept only for a '.($customer ? 'customer' : 'contact').' marked tax-exempt. Tick Tax-exempt, or clear the note.', 'ct-exempt-note'),
                 Reasons::TOO_LONG => $problems->add($refusal->sentence, self::tooLongField($refusal->sentence)),
                 default => $problems->add($refusal->sentence),
             };

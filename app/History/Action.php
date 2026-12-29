@@ -81,7 +81,7 @@ final class Action
 
     // Invoicing's lists and settings (the invoicing plan's order step 6).
 
-    /** A customer's terms, exemption or exemption note changed. The subject is the contact; the values hold only what changed. */
+    /** A customer's terms, or any contact's exemption or exemption note, changed. The subject is the contact, who need not be a customer; the values hold only what changed. */
     public const CUSTOMER_CHANGED = 'customer.changed';
 
     public const SUBJECT_ITEM = 'item';

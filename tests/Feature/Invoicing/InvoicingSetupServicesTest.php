@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Invoicing;
 
+use App\Contacts\Contacts;
 use App\History\Action;
 use App\Invoicing\Customers;
 use App\Invoicing\DocumentNumbers;
@@ -23,6 +24,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\WritesInvoicingRows;
 use Tests\Support\WritesTheLarkspurLedger;
@@ -147,12 +149,75 @@ class InvoicingSetupServicesTest extends TestCase
         $customers = app(Customers::class);
         $hollis = $this->contact('Hollis Academy of Music');
 
-        $this->assertSame([Reasons::NOT_A_CUSTOMER], $this->refusedBy(fn () => $customers->change($this->contact('Keyline Parts Supply'), ['terms_days' => 15]))[0]);
+        $this->assertSame([[Reasons::NOT_A_CUSTOMER], 'Keyline Parts Supply is not marked a customer, so its payment terms can\'t change. Mark it a customer first.'], $this->refusedBy(fn () => $customers->change($this->contact('Keyline Parts Supply'), ['terms_days' => 15])));
         $this->assertSame([Reasons::TERMS_INVALID], $this->refusedBy(fn () => $customers->change($hollis, ['terms_days' => 366]))[0]);
         $this->assertSame([Reasons::TERMS_INVALID], $this->refusedBy(fn () => $customers->change($hollis, ['terms_days' => -1]))[0]);
         $this->assertSame([Reasons::TERMS_INVALID], $this->refusedBy(fn () => $customers->change($hollis, ['terms_days' => '30']))[0]);
         $this->assertSame([Reasons::NOTE_WITHOUT_EXEMPTION], $this->refusedBy(fn () => $customers->change($hollis, ['tax_exempt_note' => 'A note but no exemption']))[0]);
         $this->assertSame([Reasons::TOO_LONG], $this->refusedBy(fn () => $customers->change($hollis, ['tax_exempt' => true, 'tax_exempt_note' => str_repeat('a', 201)]))[0]);
+    }
+
+    /** @return array<string, array{bool, bool}> customer, vendor */
+    public static function kindsOfContact(): array
+    {
+        return ['a customer' => [true, false], 'a vendor' => [false, true], 'both' => [true, true], 'neither' => [false, false]];
+    }
+
+    #[DataProvider('kindsOfContact')]
+    public function test_any_contact_may_be_tax_exempt_and_only_a_customer_has_terms(bool $customer, bool $vendor): void
+    {
+        $customers = app(Customers::class);
+        $hall = app(Contacts::class)->create(['name' => 'Oxbrindle Town Hall', 'is_customer' => $customer, 'is_vendor' => $vendor])->refresh();
+        $mark = $this->lastHistoryId();
+        $kinds = fn (): array => [$hall->fresh()->is_customer, $hall->fresh()->is_vendor];
+
+        // Set, changed and cleared: one history line each, of the contact, with only what changed.
+        $customers->change($hall, ['tax_exempt' => true, 'tax_exempt_note' => ' A town. ']);
+        $customers->change($hall, ['tax_exempt' => true, 'tax_exempt_note' => 'A town.']);
+        $this->assertSame(['terms_days' => null, 'tax_exempt' => true, 'tax_exempt_note' => 'A town.'], Customers::describe($hall->fresh()));
+        $customers->change($hall, ['tax_exempt_note' => 'A town, letter of 2027.']);
+        $customers->change($hall, ['terms_days' => null, 'tax_exempt' => false, 'tax_exempt_note' => null]);
+        $this->assertSame(['terms_days' => null, 'tax_exempt' => false, 'tax_exempt_note' => null], Customers::describe($hall->fresh()));
+        $lines = HistoryEntry::query()->where('id', '>', $mark)->orderBy('id')->get();
+        $this->assertSame(array_fill(0, 3, [Action::CUSTOMER_CHANGED, Action::SUBJECT_CONTACT, $hall->id]), $lines->map(static fn (HistoryEntry $line): array => [$line->action, $line->subject_type, (int) $line->subject_id])->all());
+        $this->assertEquals([
+            [['tax_exempt' => false, 'tax_exempt_note' => null], ['tax_exempt' => true, 'tax_exempt_note' => 'A town.']],
+            [['tax_exempt_note' => 'A town.'], ['tax_exempt_note' => 'A town, letter of 2027.']],
+            [['tax_exempt' => true, 'tax_exempt_note' => 'A town, letter of 2027.'], ['tax_exempt' => false, 'tax_exempt_note' => null]],
+        ], $lines->map(static fn (HistoryEntry $line): array => [$line->old_values, $line->new_values])->all());
+
+        // The other refusals are the same for everyone.
+        $this->assertSame([[Reasons::NOTE_WITHOUT_EXEMPTION], 'An exemption note is kept only for a '.($customer ? 'customer' : 'contact').' marked tax-exempt.'], $this->refusedBy(fn () => $customers->change($hall, ['tax_exempt_note' => 'A note but no exemption'])));
+        $this->assertSame([Reasons::TOO_LONG], $this->refusedBy(fn () => $customers->change($hall, ['tax_exempt' => true, 'tax_exempt_note' => str_repeat('a', 201)]))[0]);
+
+        // Terms with the exemption: both for a customer, neither for anyone else.
+        $both = fn () => $customers->change($hall, ['terms_days' => 15, 'tax_exempt' => true, 'tax_exempt_note' => 'A town.']);
+
+        if ($customer) {
+            $both();
+            $this->assertSame(['terms_days' => 15, 'tax_exempt' => true, 'tax_exempt_note' => 'A town.'], Customers::describe($hall->fresh()));
+        } else {
+            $this->assertSame([Reasons::NOT_A_CUSTOMER], $this->refusedBy($both)[0]);
+            $this->assertSame([Reasons::NOT_A_CUSTOMER], $this->refusedBy(fn () => $customers->change($hall, ['terms_days' => 0]))[0]);
+            $this->assertSame([Reasons::NOT_A_CUSTOMER, Reasons::TERMS_INVALID], $this->refusedBy(fn () => $customers->change($hall, ['terms_days' => 366]))[0]);
+        }
+
+        $this->assertSame([$customer, $vendor], $kinds(), 'what kind they are is not changed by it');
+    }
+
+    public function test_someone_who_is_no_customer_any_more_keeps_the_exemption_and_the_terms_they_had(): void
+    {
+        $customers = app(Customers::class);
+        $hollis = $customers->change($this->contact('Hollis Academy of Music'), ['terms_days' => 15, 'tax_exempt' => true, 'tax_exempt_note' => 'A school.']);
+        app(Contacts::class)->change($hollis, ['is_customer' => false]);
+        $this->assertSame(['terms_days' => 15, 'tax_exempt' => true, 'tax_exempt_note' => 'A school.'], Customers::describe($hollis->fresh()));
+
+        // The terms sent as they are change nothing; other terms, or none, do.
+        $customers->change($hollis, ['terms_days' => 15, 'tax_exempt' => true, 'tax_exempt_note' => 'A new letter.']);
+        $this->assertSame('A new letter.', $hollis->fresh()->tax_exempt_note);
+        $this->assertSame([Reasons::NOT_A_CUSTOMER], $this->refusedBy(fn () => $customers->change($hollis, ['terms_days' => null, 'tax_exempt' => false, 'tax_exempt_note' => null]))[0]);
+        app(Contacts::class)->change($hollis->fresh(), ['is_customer' => true]);
+        $this->assertSame(['terms_days' => 15, 'tax_exempt' => true, 'tax_exempt_note' => 'A new letter.'], Customers::describe($hollis->fresh()));
     }
 
     public function test_items_are_created_changed_retired_restored_and_deleted_while_unused(): void

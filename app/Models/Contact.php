@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $retired_at
  * @property int|null $terms_days a customer's payment terms in days (NULL: the install's default; 0: due on receipt)
  * @property bool $tax_exempt
- * @property string|null $tax_exempt_note printed on every invoice to an exempt customer
+ * @property string|null $tax_exempt_note printed on every estimate and invoice to an exempt contact
  * @property int|null $default_account_id a vendor's default account: the first line of a new expense starts with it
  * @property int|null $vendor_terms_days a vendor's payment terms in days (NULL: none, so its bills are due on their own date)
  */
