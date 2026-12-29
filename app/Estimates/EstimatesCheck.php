@@ -7,12 +7,15 @@ use App\Invoicing\DocumentNumbers;
 use App\Invoicing\InvoiceArithmetic;
 use App\Invoicing\StoredDocumentFault;
 use App\Invoicing\StoredDocuments;
+use App\Ledger\Dates;
 use App\Ledger\LedgerFault;
 use App\Models\Estimate;
+use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
 use App\Models\EstimateLine;
 use App\Models\HistoryEntry;
 use App\Models\Sequence;
+use Illuminate\Support\Collection;
 
 /**
  * Estimates' part of `php artisan anvil:documents:check`: every issued
@@ -20,6 +23,11 @@ use App\Models\Sequence;
  * there and has the SHA-256 it keeps; the draft it was issued from names it;
  * and the numbers run one after another with none left out and none given
  * twice, but where the next number was set forward (which the history holds).
+ *
+ * Of what became of them: every answer names an estimate that is there, is not
+ * dated before it, and was not recorded after the estimate was replaced; and an
+ * estimate is replaced once at most, by one for the same contact.
+ *
  * It says nothing while there is no estimate. It only reads: nothing is made
  * again and nothing is put right.
  */
@@ -27,10 +35,20 @@ final class EstimatesCheck
 {
     private int $count = 0;
 
+    private int $answers = 0;
+
+    private int $replaced = 0;
+
     /** Whether there is anything to check. */
     public function covers(): bool
     {
-        return $this->count > 0;
+        return $this->count > 0 || $this->answers > 0;
+    }
+
+    /** Whether the last run found an answer or an estimate that replaces another. */
+    public function followed(): bool
+    {
+        return $this->answers > 0 || $this->replaced > 0;
     }
 
     /** How many estimates the last run checked. */
@@ -54,6 +72,10 @@ final class EstimatesCheck
                 $faults[] = new LedgerFault('no_draft', "{$estimate->number}: no draft names it as the estimate it became.");
             }
         }
+
+        $replacing = $estimates->whereNotNull('replaces_estimate_id')->groupBy('replaces_estimate_id');
+        $this->replaced = $replacing->count();
+        array_push($faults, ...self::replacements($estimates->keyBy('id'), $replacing), ...$this->answers($estimates->keyBy('id'), $replacing));
 
         return [...$faults, ...self::numbers($estimates->pluck('number')->all())];
     }
@@ -80,6 +102,70 @@ final class EstimatesCheck
 
         if ($kept !== [$figures->subtotalMinor, $figures->taxableMinor, $figures->exemptMinor, $figures->taxMinor, $figures->totalMinor]) {
             $faults[] = new LedgerFault('totals_differ', "{$estimate->number}: its totals are not what its lines add up to.");
+        }
+
+        return $faults;
+    }
+
+    /**
+     * @param  Collection<int, Estimate>  $estimates  by id
+     * @param  Collection<int, Collection<int, Estimate>>  $replacing  the estimates that name an earlier one, by its id
+     * @return list<LedgerFault>
+     */
+    private static function replacements(Collection $estimates, Collection $replacing): array
+    {
+        $faults = [];
+
+        foreach ($replacing as $oldId => $by) {
+            $old = $estimates->get($oldId);
+            $label = $old->number ?? "estimate {$oldId}, which is not there";
+
+            if ($by->count() > 1) {
+                $faults[] = new LedgerFault('replaced_twice', "{$label}: it is replaced by ".$by->pluck('number')->implode(' and ').'. An estimate is replaced once.');
+            }
+
+            foreach ($by as $new) {
+                if ($new->contact_id !== $old?->contact_id) {
+                    $faults[] = new LedgerFault('replacement_differs', "{$new->number}: it replaces {$label}, and is not for the same contact.");
+                }
+            }
+        }
+
+        return $faults;
+    }
+
+    /**
+     * Which came first, an answer or the replacement, is read from the moments
+     * they were written, in seconds: the same second is no fault.
+     *
+     * @param  Collection<int, Estimate>  $estimates  by id
+     * @param  Collection<int, Collection<int, Estimate>>  $replacing  the estimates that name an earlier one, by its id
+     * @return list<LedgerFault>
+     */
+    private function answers(Collection $estimates, Collection $replacing): array
+    {
+        $faults = [];
+        $answers = EstimateAnswer::query()->orderBy('id')->get();
+        $this->answers = $answers->count();
+
+        foreach ($answers as $answer) {
+            $estimate = $estimates->get($answer->estimate_id);
+
+            if ($estimate === null) {
+                $faults[] = new LedgerFault('answer_without_estimate', "Answer {$answer->id}: the estimate it names is not there.");
+
+                continue;
+            }
+
+            if (Dates::plain((string) $answer->answer_date) < Dates::plain((string) $estimate->estimate_date)) {
+                $faults[] = new LedgerFault('answer_before_estimate', "{$estimate->number}: answer {$answer->id} is dated before it.");
+            }
+
+            $by = $replacing->get($estimate->id)?->first();
+
+            if ($by !== null && $answer->recorded_at->greaterThan($by->issued_at)) {
+                $faults[] = new LedgerFault('answer_after_replacement', "{$estimate->number}: answer {$answer->id} was recorded after {$by->number} replaced it.");
+            }
         }
 
         return $faults;

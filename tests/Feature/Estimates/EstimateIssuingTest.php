@@ -32,7 +32,6 @@ use App\Models\SalesTaxRate;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Closure;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ReadsPdfText;
@@ -281,15 +280,8 @@ class EstimateIssuingTest extends TestCase
         $second = $this->estimates()->issue($one);
         $this->assertSame([$first->id, 'EST-0002', $rows], [$second->replaces_estimate_id, $second->number, $first->fresh()->getAttributes()], 'the old one is not touched');
 
-        // Order step 4 refuses this by name. Until then the database's own key does, and nothing is written.
-        $before = [$this->everyRow(), $this->filesKept()];
-
-        try {
-            $this->estimates()->issue($two);
-            $this->fail('An estimate was replaced twice.');
-        } catch (UniqueConstraintViolationException) {
-            $this->assertSame($before, [$this->everyRow(), $this->filesKept()]);
-        }
+        $this->assertSame([Reasons::ESTIMATE_REPLACED], $this->refusedBy(fn () => $this->estimates()->issue($two)), 'by name, and not by the database\'s own key');
+        $this->assertSame('EST-0003', $this->estimates()->issue($this->draft())->number, 'the refusal used no number');
     }
 
     public function test_an_item_on_an_estimate_or_its_draft_is_not_deleted(): void
@@ -309,6 +301,11 @@ class EstimateIssuingTest extends TestCase
         $locks = $this->locksOf(fn () => $this->estimates()->issue($draft->id, 1));
         $order = array_values(array_unique(array_map(static fn (array $lock): string => $lock[0] === 'sequences' ? "sequences: {$lock[1]}" : $lock[0], $locks)));
         $this->assertSame(['estimate_drafts', 'contacts', 'sequences: '.DocumentNumbers::ESTIMATE], $order);
+
+        // One that replaces another holds that one too, after the contact and before the sequence.
+        $replacing = $this->drafts()->replacing(Estimate::query()->sole());
+        $locks = $this->locksOf(fn () => $this->estimates()->issue($replacing->id, 1));
+        $this->assertSame(['estimate_drafts', 'contacts', 'estimates', 'sequences'], array_values(array_unique(array_column($locks, 0))));
     }
 
     // The PDF ---------------------------------------------------------------------------------------------

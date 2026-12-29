@@ -17,6 +17,7 @@ use App\Models\Contact;
 use App\Models\Estimate;
 use App\Models\EstimateDraft;
 use App\Models\EstimateDraftLine;
+use App\Models\EstimateLine;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -35,15 +36,19 @@ use InvalidArgumentException;
  * with no date today's, and leaves everything else as given: no good-until
  * date and no text is filled in. It also takes 'replaces_estimate_id', the
  * estimate a changed offer is to replace, which a later change does not touch.
- * update() replaces every other field.
+ * update() replaces every other field. replacing() starts such a draft with
+ * what the old estimate says. The old one stays as it is until the draft is
+ * issued.
  *
  * The contact need not be a customer, or a vendor.
  *
  * Refused when saving, with nothing written: what an invoice draft refuses
  * where an estimate has it (unknown_contact, unknown_account, unknown_item,
  * date_invalid, quantity_invalid, price_invalid, too_long), a draft already
- * issued (draft_issued), and a draft changed elsewhere since it was read
- * (draft_changed_elsewhere: its version). Whatever else is wrong or missing is
+ * issued (draft_issued), a draft changed elsewhere since it was read
+ * (draft_changed_elsewhere: its version), a new draft that is to replace an
+ * estimate replaced already (estimate_replaced), and one that is to replace an
+ * estimate for another contact (replaces_another_contacts). Whatever else is wrong or missing is
  * asked only when it is issued.
  *
  * Every change is one transaction and one history line. Each method joins the
@@ -78,12 +83,14 @@ final class EstimateDrafts
 
         try {
             return DB::transaction(function () use ($fields, $formKey): EstimateDraft {
-                [$values, $lines] = $this->normalised($fields);
                 $replaces = $fields['replaces_estimate_id'] ?? null;
+                $old = $replaces === null ? null : Estimate::query()->find($replaces);
 
-                if ($replaces !== null && ! Estimate::query()->whereKey($replaces)->exists()) {
+                if ($replaces !== null && $old === null) {
                     throw new InvalidArgumentException('A draft can only replace an estimate that exists.');
                 }
+
+                [$values, $lines] = $this->normalised($fields, $old, isNew: true);
 
                 $draft = EstimateDraft::query()->create($values + [
                     'replaces_estimate_id' => $replaces,
@@ -102,6 +109,34 @@ final class EstimateDrafts
             // The same form at the same moment: the other request's draft is the answer. Nothing of this one was written.
             return ($formKey !== null ? $this->byFormKey($formKey) : null) ?? throw $collision;
         }
+    }
+
+    /**
+     * Start the draft of a changed offer, or return the one this form already
+     * made: it has the old estimate's contact, introduction, lines, notes and
+     * terms, today's date and no good-until date, and names the old one.
+     *
+     * @throws Refused nothing was written: the estimate is replaced already
+     */
+    public function replacing(Estimate|int $estimate, ?string $formKey = null): EstimateDraft
+    {
+        $estimate = $estimate instanceof Estimate ? $estimate : Estimate::query()->findOrFail($estimate);
+
+        return $this->create([
+            'replaces_estimate_id' => $estimate->id,
+            'contact_id' => $estimate->contact_id,
+            'introduction' => $estimate->introduction,
+            'notes' => $estimate->notes,
+            'terms' => $estimate->terms,
+            'lines' => $estimate->lines()->get()->map(static fn (EstimateLine $line): array => [
+                'item_id' => $line->item_id,
+                'description' => $line->description,
+                'quantity' => $line->quantity,
+                'unit_price_minor' => $line->unit_price_minor,
+                'account_id' => $line->account_id,
+                'taxable' => (bool) $line->taxable,
+            ])->all(),
+        ], $formKey);
     }
 
     /** The draft a new-estimate form made, if any (a locking read, as InvoiceDrafts::byFormKey()). */
@@ -126,7 +161,7 @@ final class EstimateDrafts
             self::refuseIfIssued($draft);
             self::refuseIfChanged($draft, $version);
 
-            [$values, $lines] = $this->normalised($fields);
+            [$values, $lines] = $this->normalised($fields, $draft->replaces()->first(), isNew: false);
             $before = self::describe($draft);
 
             $draft->fill($values);
@@ -189,7 +224,7 @@ final class EstimateDrafts
             goodUntil: $goodUntil,
             rate: $rate,
             figures: $figures,
-            refusals: self::refusals($contact, $lines, $date, $goodUntil, $figures),
+            refusals: [...self::refusalsOfTheReplacement($draft), ...self::refusals($contact, $lines, $date, $goodUntil, $figures)],
         );
     }
 
@@ -290,14 +325,51 @@ final class EstimateDrafts
     }
 
     /**
+     * What stops a draft from replacing the estimate it names, for the view: an issued draft has done it.
+     *
+     * @return list<Refusal>
+     */
+    private static function refusalsOfTheReplacement(EstimateDraft $draft): array
+    {
+        $old = $draft->isIssued() ? null : $draft->replaces()->first();
+
+        return $old === null ? [] : [...self::refusalsToReplace($old), ...self::refusalsOfItsContact($old, $draft->contact_id)];
+    }
+
+    /**
+     * Why an estimate can't be replaced at all: it was replaced already. The
+     * plan's order step 5 adds the other reason here (R216): a line of it is on
+     * an invoice or an invoice draft (estimate_has_invoiced_lines), once
+     * estimate_invoicings says so.
+     *
+     * @return list<Refusal>
+     */
+    private static function refusalsToReplace(Estimate $old): array
+    {
+        $by = $old->replacedBy()->first();
+
+        return $by === null ? [] : [Refusal::of(Reasons::ESTIMATE_REPLACED, "{$old->number} was replaced by {$by->number} already. To change the offer again, replace {$by->number}.")];
+    }
+
+    /** A changed offer is for whom the old one was. A draft with nobody chosen yet is only unfinished. @return list<Refusal> */
+    private static function refusalsOfItsContact(Estimate $old, mixed $contactId): array
+    {
+        return $contactId === null || $contactId === $old->contact_id ? [] : [
+            Refusal::of(Reasons::REPLACES_ANOTHER_CONTACTS, "{$old->number} is for {$old->to_name}, and the estimate that replaces it is for the same contact. For someone else, write a new estimate."),
+        ];
+    }
+
+    /**
      * The fields as the tables keep them, or a refusal of what cannot be kept.
      *
      * @param  array<string, mixed>  $fields
+     * @param  Estimate|null  $replaces  the estimate the draft is to replace
+     * @param  bool  $isNew  whether the draft is being made: a later change of it is kept even once the estimate was replaced
      * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>}
      *
      * @throws Refused
      */
-    private function normalised(array $fields): array
+    private function normalised(array $fields, ?Estimate $replaces, bool $isNew): array
     {
         $refusals = [];
         $values = ['contact_id' => $fields['contact_id'] ?? null];
@@ -309,6 +381,12 @@ final class EstimateDrafts
 
         if ($values['contact_id'] !== null && (! is_int($values['contact_id']) || ! Contact::query()->whereKey($values['contact_id'])->exists())) {
             $refusals[] = Refusal::of(Reasons::UNKNOWN_CONTACT, 'The contact chosen does not exist.');
+        } elseif ($replaces !== null) {
+            array_push($refusals, ...self::refusalsOfItsContact($replaces, $values['contact_id']));
+        }
+
+        if ($replaces !== null && $isNew) {
+            array_push($refusals, ...self::refusalsToReplace($replaces));
         }
 
         foreach (['estimate_date', 'good_until'] as $date) {

@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Contacts\Contacts;
+use App\Estimates\EstimateAnswers;
 use App\Estimates\EstimateDrafts;
 use App\Estimates\Estimates;
 use App\Invoicing\InvoiceDrafts;
@@ -13,6 +14,7 @@ use App\Ledger\Dates;
 use App\Ledger\Lock;
 use App\Models\Contact;
 use App\Models\Estimate;
+use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
 use App\Models\InvoiceDraft;
 use Closure;
@@ -21,13 +23,13 @@ use Closure;
  * The estimates fixture (tests/Support/LarkspurEstimates) played through the
  * services on top of every earlier one, in its order and on its days, with the
  * close of February: the two contacts of neither kind, the estimates written,
- * changed and issued, and everything else of the two months.
+ * changed, issued, replaced and answered, and everything else of the two months.
  *
  * What has no service yet is in WAITING, by event type, and is not played as
- * the fixture tells it: an answer is passed over, and a copy to an invoice is
- * an invoice draft typed with the estimate's lines, whose new customer is
- * marked one by hand before the first invoice. The estimates' states, what is
- * invoiced of them and what is left are therefore not here to be read.
+ * the fixture tells it: a copy to an invoice is an invoice draft typed with the
+ * estimate's lines, whose new customer is marked one by hand before the first
+ * invoice. What is invoiced of the estimates and what is left are therefore not
+ * here to be read; what each reads is.
  */
 trait ReplaysLarkspurEstimates
 {
@@ -35,7 +37,6 @@ trait ReplaysLarkspurEstimates
 
     /** Event types of the fixture that the services cannot do yet => the plan's order step that builds them. */
     protected const WAITING = [
-        'answer' => 'step 4: passed over',
         'copy_to_invoice' => 'step 5: an invoice draft typed with the same lines',
     ];
 
@@ -44,6 +45,9 @@ trait ReplaysLarkspurEstimates
 
     /** @var array<string, int> issue_estimate event key => the estimate's id */
     protected array $replayedEstimates = [];
+
+    /** @var array<string, int> answer event key => the answer's id */
+    protected array $replayedEstimateAnswers = [];
 
     /** @var array<string, int> the event that made an invoice or journal draft => its id */
     protected array $replayedDrafts = [];
@@ -123,6 +127,12 @@ trait ReplaysLarkspurEstimates
         return app(Estimates::class)->issue($this->replayedEstimateDrafts[$draftOf]);
     }
 
+    /** The answer's form sent, or sent again. @param array<string, mixed> $of */
+    protected function answerFromTheFixture(array $of, string $key): EstimateAnswer
+    {
+        return app(EstimateAnswers::class)->record($this->replayedEstimates[$of['estimate']], ['answer' => $of['answer'], 'date' => $of['date'], 'note' => $of['note']], md5($key));
+    }
+
     /** @param array<string, mixed> $event */
     private function replayOfTheEstimates(array $event): void
     {
@@ -143,6 +153,8 @@ trait ReplaysLarkspurEstimates
 
                 return;
             case 'answer':
+                $this->replayedEstimateAnswers[$key] = $this->answerFromTheFixture($event, $key)->id;
+
                 return;
             case 'copy_to_invoice':
                 $estimate = Estimate::query()->with('lines')->findOrFail($this->replayedEstimates[$event['estimate']]);

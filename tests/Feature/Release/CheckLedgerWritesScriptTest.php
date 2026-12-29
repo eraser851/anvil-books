@@ -182,19 +182,23 @@ class CheckLedgerWritesScriptTest extends TestCase
         $this->assertStringContainsString('FAIL: 2 changes or deletes of an insert-only table', $result->output());
     }
 
-    public function test_a_change_or_delete_of_an_issued_estimate_is_named_and_of_its_draft_is_not(): void
+    public function test_a_change_or_delete_of_an_issued_estimate_or_its_answer_is_named_and_of_its_draft_is_not(): void
     {
         $this->phpFile('app/Example.php', implode("\n", [
             "        DB::table('estimates')->where('id', 1)->update(['id' => 2]);",
             '        EstimateLine::query()->whereKey(1)->delete();',
             '        EstimateDraftLine::query()->whereKey(1)->delete();',
             "        DB::table('estimate_drafts')->where('id', 1)->update(['id' => 2]);",
+            "        DB::table('estimate_answers')->where('id', 1)->update(['id' => 2]);",
+            '        EstimateAnswer::query()->whereKey(1)->delete();',
         ]));
         $result = $this->script();
         $this->assertSame(1, $result->exitCode(), $result->output().$result->errorOutput());
         $this->assertStringContainsString('app/Example.php:9: update() on estimates,', $result->output());
         $this->assertStringContainsString('app/Example.php:10: delete() on EstimateLine,', $result->output());
-        $this->assertStringContainsString('FAIL: 2 changes or deletes of an insert-only table', $result->output());
+        $this->assertStringContainsString('app/Example.php:13: update() on estimate_answers,', $result->output());
+        $this->assertStringContainsString('app/Example.php:14: delete() on EstimateAnswer,', $result->output());
+        $this->assertStringContainsString('FAIL: 4 changes or deletes of an insert-only table', $result->output());
     }
 
     public function test_a_statement_over_several_lines_is_read_whole_and_named_by_its_first_line(): void

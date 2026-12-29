@@ -78,6 +78,7 @@ class MigrationsArePortableTest extends TestCase
             'customer_refunds',
             'deposit_lines',
             'deposits',
+            'estimate_answers',
             'estimate_draft_lines',
             'estimate_drafts',
             'estimate_lines',

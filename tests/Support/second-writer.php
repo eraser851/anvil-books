@@ -47,6 +47,7 @@ use App\Bills\CreditUses;
 use App\Bills\RunPayment;
 use App\Bills\VendorCreditRefunds;
 use App\Bills\VendorCredits;
+use App\Estimates\EstimateAnswers;
 use App\Estimates\EstimateDrafts;
 use App\Estimates\Estimates;
 use App\Expenses\ExpenseVoids;
@@ -238,6 +239,7 @@ try {
         'void_write_off' => $void(app(DocumentVoids::class)->voidWriteOff((int) $order['document'], (string) $order['date'], (string) $order['reason'], (string) $order['key'])),
         'issue_invoice' => $document(app(Invoices::class)->issue((int) $order['draft'])),
         'issue_estimate' => ['number' => ($estimate = app(Estimates::class)->issue((int) $order['draft'], $order['version'] ?? null))->number, 'id' => $estimate->id, 'created' => $estimate->wasRecentlyCreated],
+        'answer_estimate' => ['id' => ($said = app(EstimateAnswers::class)->record((int) $order['estimate'], $order['fields'], (string) $order['key']))->id, 'answer' => $said->answer, 'created' => $said->wasRecentlyCreated],
         'change_estimate_draft' => ['version' => app(EstimateDrafts::class)->update((int) $order['draft'], (int) $order['version'], $order['fields'])->version],
         'credit_note' => $document(app(CreditNotes::class)->issue((int) $order['invoice'], $order['fields'], (string) $order['key'])),
         'correct_opening' => $entry(app(OpeningBalances::class)->correct(

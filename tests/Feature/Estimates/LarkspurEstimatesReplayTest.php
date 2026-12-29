@@ -4,6 +4,8 @@ namespace Tests\Feature\Estimates;
 
 use Anvil\Core\Clock;
 use App\Bills\Payables;
+use App\Estimates\EstimateReader;
+use App\Estimates\EstimateReading;
 use App\Estimates\Estimates;
 use App\Invoicing\DocumentNumbers;
 use App\Invoicing\InvoicePdfs;
@@ -21,6 +23,7 @@ use App\Ledger\Reports\GeneralLedger;
 use App\Ledger\Reports\IncomeStatement;
 use App\Ledger\Reports\TrialBalance;
 use App\Models\Estimate;
+use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
 use App\Models\EstimateDraftLine;
 use App\Models\EstimateLine;
@@ -34,16 +37,18 @@ use Tests\TestCase;
 /**
  * The estimates fixture (tests/Support/LarkspurEstimates) played through the
  * services and compared with its expected.json, to the cent: the drafts, the
- * issued estimates with their copies and figures, the numbers, and the text of
- * each stored PDF; its attempts that are this step's, refused or answered with
- * what was there; and, the centre of it, every report of the books the same
+ * issued estimates with their copies and figures, the numbers, the text of each
+ * stored PDF, the answers, and what every estimate reads on each of its eleven
+ * days; its attempts that can be made, refused or answered with what was there;
+ * and, the centre of it, every report of the books the same
  * before and after each estimate event.
  *
  * What waits for a later step is named, not passed over in silence: the event
  * types in ReplaysLarkspurEstimates::WAITING, and the attempts in ATTEMPTS that
- * are not played. The figures of expected.json that need an answer or a copied
- * line (at_the_end, estimates_by_day, estimate_answers, estimate_invoicings,
- * copies, the estimates of after_each_event) are not compared.
+ * are not played. The figures of expected.json that need a copied line
+ * (at_the_end, everything of estimates_by_day but "reads", estimate_invoicings,
+ * copies, the estimates of after_each_event) are not compared: all of them wait
+ * for order step 5.
  */
 class LarkspurEstimatesReplayTest extends TestCase
 {
@@ -55,9 +60,11 @@ class LarkspurEstimatesReplayTest extends TestCase
     /** Every attempt of the fixture: played here, or the plan's order step it waits for. */
     private const ATTEMPTS = [
         'draft-form-twice' => 'played', 'draft-saved-from-an-old-page' => 'played', 'est-0001-issued-twice' => 'played', 'est-0001-changed' => 'played',
-        'est-0001-answered-before-its-date' => 'step 4', 'est-0001-accepted-once-replaced' => 'step 4', 'est-0001-invoiced-once-replaced' => 'step 5', 'est-0001-replaced-twice' => 'step 4',
-        'accept-form-twice' => 'step 4', 'copy-form-twice' => 'step 5', 'parts-taken-while-in-a-draft' => 'step 5', 'parts-taken-once-invoiced' => 'step 5', 'whole-taken-once-the-parts-are' => 'step 5',
-        'no-line-chosen' => 'step 5', 'est-0002-replaced-once-invoiced' => 'step 4', 'good-until-before-its-date' => 'played', 'est-0003-invoiced-once-declined' => 'step 5',
+        'est-0001-answered-before-its-date' => 'played', 'est-0001-accepted-once-replaced' => 'played', 'est-0001-invoiced-once-replaced' => 'step 5', 'est-0001-replaced-twice' => 'played',
+        'accept-form-twice' => 'played', 'copy-form-twice' => 'step 5', 'parts-taken-while-in-a-draft' => 'step 5', 'parts-taken-once-invoiced' => 'step 5', 'whole-taken-once-the-parts-are' => 'step 5',
+        // Nothing says yet that a line is invoiced, so this one is not refused today (EstimateDrafts::refusalsToReplace()).
+        'est-0002-replaced-once-invoiced' => 'step 5',
+        'no-line-chosen' => 'step 5', 'good-until-before-its-date' => 'played', 'est-0003-invoiced-once-declined' => 'step 5',
         'fennimore-invoice-dated-in-february' => 'step 5', 'est-0006-invoiced-once-withdrawn' => 'step 5', 'westbrook-issued-with-no-lines' => 'played',
     ];
 
@@ -131,12 +138,50 @@ class LarkspurEstimatesReplayTest extends TestCase
 
         $waiting = array_diff_key($played, self::WAITING);
         ksort($waiting);
-        $this->assertSame(['change_estimate_draft' => 1, 'change_invoice_draft' => 1, 'discard_draft' => 2, 'estimate_draft' => 8, 'issue_estimate' => 7], array_map('count', $waiting));
-        $this->assertSame(['answer' => 5, 'copy_to_invoice' => 6], array_map('count', array_intersect_key($played, self::WAITING)), 'these wait for steps 4 and 5');
+        $this->assertSame(['answer' => 5, 'change_estimate_draft' => 1, 'change_invoice_draft' => 1, 'discard_draft' => 2, 'estimate_draft' => 8, 'issue_estimate' => 7], array_map('count', $waiting));
+        $this->assertSame(['copy_to_invoice' => 6], array_map('count', array_intersect_key($played, self::WAITING)), 'these wait for step 5');
         $this->assertSame(0, DB::table('ledger_entries')->where('source_type', 'like', '%estimate%')->count());
     }
 
-    public function test_the_attempts_of_this_step_are_refused_or_answered_with_what_was_there_and_write_nothing(): void
+    public function test_the_answers_and_what_every_estimate_reads_on_each_day_are_the_fixtures(): void
+    {
+        $said = self::estimatesFixture('expected');
+        $then = [];
+        $this->replayLarkspurEstimates(after: static function (array $event) use (&$then): void {
+            // As it reads at that moment: the last event of a day leaves what the day ends with.
+            $then[$event['done_on']] = self::reads(app(EstimateReader::class)->now(Estimate::query()->orderBy('id')->get()));
+        });
+
+        $numbers = Estimate::query()->pluck('number', 'id')->all();
+        $keys = array_flip($this->replayedEstimateAnswers);
+        $this->assertSame($said['estimate_answers'], EstimateAnswer::query()->orderBy('id')->get()->map(static fn (EstimateAnswer $row): array => [
+            'estimate' => $numbers[$row->estimate_id], 'id' => $row->id, 'key' => $keys[$row->id], 'answer' => $row->answer, 'date' => Dates::plain((string) $row->answer_date), 'note' => $row->note,
+            'request_key' => $row->request_key === md5($keys[$row->id]) ? $keys[$row->id] : $row->request_key, 'recorded_on' => Clock::local($row->recorded_at)->toDateString(),
+        ])->all());
+
+        $this->assertCount(11, $said['estimates_by_day']);
+        $this->assertGreaterThan(5, count(array_intersect_key($then, $said['estimates_by_day'])), 'most of the days have an event');
+
+        foreach ($said['estimates_by_day'] as $day => $estimates) {
+            $reads = array_map(static fn (array $estimate): string => $estimate['reads'], $estimates);
+            $this->assertSame($reads, self::reads(app(EstimateReader::class)->on($day, Estimate::query()->orderBy('id')->get())), "read afterwards, for {$day}");
+            $this->assertSame($reads, $then[$day] ?? $reads, "read on {$day}");
+        }
+    }
+
+    /** @param array<int, EstimateReading> $readings @return array<string, string> number => what it reads */
+    private static function reads(array $readings): array
+    {
+        $reads = [];
+
+        foreach ($readings as $reading) {
+            $reads[$reading->estimate->number] = $reading->words();
+        }
+
+        return $reads;
+    }
+
+    public function test_the_attempts_that_can_be_made_are_refused_or_answered_with_what_was_there_and_write_nothing(): void
     {
         $attempts = [];
 
@@ -193,9 +238,13 @@ class LarkspurEstimatesReplayTest extends TestCase
         $fixture = array_column(self::estimatesFixture()['events'], null, 'key');
 
         return match ($attempt['action']) {
-            'repeat' => isset($this->replayedEstimateDrafts[$attempt['of']])
-                ? 'estimate draft '.$this->estimateDraftFromTheFixture($fixture[$attempt['of']])->id
-                : $this->issueFromTheFixture($fixture[$attempt['of']]['draft_of'])->number,
+            'repeat' => match ($fixture[$attempt['of']]['type']) {
+                'estimate_draft' => 'estimate draft '.$this->estimateDraftFromTheFixture($fixture[$attempt['of']])->id,
+                'issue_estimate' => $this->issueFromTheFixture($fixture[$attempt['of']]['draft_of'])->number,
+                'answer' => sprintf('answer %d to %s', ($answer = $this->answerFromTheFixture($fixture[$attempt['of']], $attempt['of']))->id, $answer->estimate->number),
+            },
+            'answer' => 'answer '.$this->answerFromTheFixture($attempt['answer'], $attempt['key'])->id,
+            'estimate_draft' => 'estimate draft '.$this->estimateDraftFromTheFixture($attempt['estimate_draft'] + ['key' => $attempt['key']])->id,
             'change_estimate_draft' => 'version '.$this->changeEstimateDraftFromTheFixture($attempt['change_estimate_draft'])->version,
             'issue_estimate' => $this->issueFromTheFixture($attempt['issue_estimate']['draft_of'])->number,
             // Written and issued in one step, so a refusal leaves no draft either.

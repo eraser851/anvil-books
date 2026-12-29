@@ -5,10 +5,11 @@ namespace Tests\Support;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Rows of the estimates' four tables as section P of the plan for 0.13 shapes
+ * Rows of the estimates' five tables as section P of the plan for 0.13 shapes
  * them, written straight into the tables: an estimate that replaces another,
  * one to an exempt contact with no good-until date, their lines, the drafts
- * they were issued from, and a draft with nothing on it yet. Their PDFs'
+ * they were issued from, a draft with nothing on it yet, and the answers: one
+ * recorded over an earlier one, and one with no note. Their PDFs'
  * checksums name no stored file, so these are for the tables, not for what
  * reads them. Used with WritesTheLarkspurLedger.
  */
@@ -55,6 +56,13 @@ trait WritesEstimateRows
         $line('estimate_draft_lines', 'draft_id', $draft(['issued_estimate_id' => $exempt]), 1, []);
         $line('estimate_draft_lines', 'draft_id', $draft(['contact_id' => null, 'estimate_date' => null, 'version' => 1]), 1, ['description' => null, 'quantity' => null, 'unit_price_minor' => null, 'account_id' => null, 'taxable' => false]);
 
-        return ['estimates' => 3, 'estimate_lines' => 5, 'estimate_drafts' => 4, 'estimate_draft_lines' => 4];
+        $answer = static fn (int $of, string $said, string $date, ?string $note): bool => DB::table('estimate_answers')->insert([
+            'estimate_id' => $of, 'answer' => $said, 'answer_date' => $date, 'note' => $note, 'request_key' => md5("answer {$of} {$said}"), 'recorded_at' => $at, 'recorded_by' => 1,
+        ]);
+        $answer($second, 'declined', '2027-05-21', 'By phone: too dear.');
+        $answer($second, 'accepted', '2027-05-20', 'By phone, after all.');
+        $answer($exempt, 'accepted', '2027-05-22', null);
+
+        return ['estimates' => 3, 'estimate_lines' => 5, 'estimate_drafts' => 4, 'estimate_draft_lines' => 4, 'estimate_answers' => 3];
     }
 }

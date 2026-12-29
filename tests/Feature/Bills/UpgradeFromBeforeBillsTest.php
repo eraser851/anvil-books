@@ -95,9 +95,10 @@ class UpgradeFromBeforeBillsTest extends TestCase
         '2026_12_27_100200_add_reverse_on_to_journal_drafts_table',
         '2026_12_28_100000_create_estimates_tables',
         '2026_12_28_100100_create_estimate_drafts_tables',
+        '2026_12_28_100200_create_estimate_answers_table',
     ];
 
-    private const NEW_TABLES = ['bill_applications', 'bill_payments', 'estimate_draft_lines', 'estimate_drafts', 'estimate_lines', 'estimates', 'payables_settings', 'schedule_lines', 'schedule_occurrences', 'schedules', 'vendor_bill_lines', 'vendor_bills', 'vendor_credit_draws', 'vendor_credit_lines', 'vendor_credit_refunds', 'vendor_credits'];
+    private const NEW_TABLES = ['bill_applications', 'bill_payments', 'estimate_answers', 'estimate_draft_lines', 'estimate_drafts', 'estimate_lines', 'estimates', 'payables_settings', 'schedule_lines', 'schedule_occurrences', 'schedules', 'vendor_bill_lines', 'vendor_bills', 'vendor_credit_draws', 'vendor_credit_lines', 'vendor_credit_refunds', 'vendor_credits'];
 
     /** Every column an upgrade adds to a table that was there. */
     private const NEW_COLUMNS = ['contacts' => ['vendor_terms_days'], 'journal_drafts' => ['reverse_on']];

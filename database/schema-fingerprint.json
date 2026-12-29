@@ -1,5 +1,5 @@
 {
-  "fingerprint": "68614f9f45548ce009eb4435d5363adf6092f20f622a6cbbae5448454096f139",
+  "fingerprint": "2ae9a9f6919c22e9951b4731f099b135e82aa610b11ca41a10a36aa27d3c9921",
   "description": {
     "format": 1,
     "tables": [
@@ -2570,6 +2570,86 @@
             ],
             "references": {
               "table": "customer_payments",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "estimate_answers",
+        "columns": [
+          {
+            "name": "answer",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "answer_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "estimate_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "recorded_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "recorded_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "request_key",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "request_key"
+          ]
+        ],
+        "indexes": [
+          [
+            "estimate_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "estimate_id"
+            ],
+            "references": {
+              "table": "estimates",
               "columns": [
                 "id"
               ]

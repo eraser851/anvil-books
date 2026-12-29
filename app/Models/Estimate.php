@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * An issued estimate (estimates). INSERT-ONLY: once issued it never changes.
@@ -88,5 +89,17 @@ class Estimate extends Model
     public function replaces(): BelongsTo
     {
         return $this->belongsTo(self::class, 'replaces_estimate_id');
+    }
+
+    /** The estimate that took its place, if one was issued. @return HasOne<Estimate, $this> */
+    public function replacedBy(): HasOne
+    {
+        return $this->hasOne(self::class, 'replaces_estimate_id');
+    }
+
+    /** Its answers, in the order recorded: the last one counts. @return HasMany<EstimateAnswer, $this> */
+    public function answers(): HasMany
+    {
+        return $this->hasMany(EstimateAnswer::class, 'estimate_id')->orderBy('id');
     }
 }

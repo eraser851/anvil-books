@@ -46,6 +46,12 @@ What is built now: the ledger, invoicing, expenses, the bank, vendor bills and s
 
 ### Added
 
+- **Estimates: the answer, a changed offer, and what an estimate reads (December 28, 2026).** Services only: there is still no page, address or menu entry, and no invoice is made from an estimate. See `docs/estimates.md`, and "Estimates' tables" in `docs/databases.md`. Tested on SQLite only; the tests written for MySQL and MariaDB, and the guard pack's new file `0016`, have not run on a server yet.
+  - One table, `estimate_answers`, insert-only: accepted, declined or withdrawn, with its date and a note. A later answer may be recorded over an earlier one; the one recorded last counts, and all are kept. An answer dated before its estimate is refused. The same form sent twice records one answer. It posts nothing.
+  - A changed offer is a draft that starts with the old estimate's contact, texts and lines. The old estimate reads replaced once the new one is issued. An estimate is replaced once and by one for the same contact, and a replaced one takes no answer: each is refused by name, also when two people do it at the same moment.
+  - What an estimate reads, today or at the end of any day: replaced, its last answer, out of date from the day after its good-until date, or open. It is worked out and never stored.
+  - `php artisan anvil:documents:check` checks the answers and the replacements too.
+  - The guard pack's READMEs and `docs/databases.md` said in places that the schedules' files `0012` and `0013` had never run on a server. They passed on MySQL 8.0 and MariaDB 11.8 in the run of December 28, 2026, as other passages said already.
 - **Estimates: the tables, a draft, and issuing it, with its number and its PDF (December 28, 2026).** Estimates can't be used yet: there is no page, address or menu entry, no answer can be kept, and no invoice is made from one. See `docs/estimates.md`, and "Estimates' tables" in `docs/databases.md`. Tested on SQLite only; the tests written for MySQL and MariaDB, and the guard pack's new files `0014` and `0015`, have not run on a server yet.
   - Four tables: `estimate_drafts` and `estimate_draft_lines`, which may change, and `estimates` and `estimate_lines`, which are insert-only. They travel in backups and exports like every other table. An export or backup from before this change is of another schema, as after every new migration.
   - An estimate posts nothing. Every report of the books is the same before and after each estimate event of the fixture, and the lock date does not stop one.

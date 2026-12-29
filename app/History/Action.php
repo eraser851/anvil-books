@@ -374,7 +374,7 @@ final class Action
     /** A schedule's date was answered (order step 4). The values hold the date, the attempt, the answer, the document it names and why it was skipped. The document's own line is beside it. */
     public const SCHEDULE_DATE_ANSWERED = 'schedule.date_answered';
 
-    // Estimates (the plan for 0.13, order step 3).
+    // Estimates (the plan for 0.13, order steps 3 and 4).
 
     public const SUBJECT_ESTIMATE_DRAFT = 'estimate_draft';
 
@@ -389,4 +389,7 @@ final class Action
 
     /** An estimate was issued from a draft. The subject is the estimate. Nothing posts. */
     public const ESTIMATE_ISSUED = 'estimate.issued';
+
+    /** An answer to an estimate was recorded: accepted, declined or withdrawn. The subject is the estimate. Nothing posts. */
+    public const ESTIMATE_ANSWERED = 'estimate.answered';
 }

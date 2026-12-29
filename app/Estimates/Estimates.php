@@ -30,9 +30,10 @@ use LogicException;
  *
  *  1. The draft's row is locked. A draft already issued returns its estimate,
  *     so issuing twice, or at the same moment, gives one estimate and uses one
- *     number. Then the contact's row is locked, and then the estimate
- *     sequence: an invoice's order, with the estimate's sequence where the
- *     invoice's is. The ledger, which comes last in that order, is not held:
+ *     number. Then the contact's row is locked, then the row of the estimate
+ *     it is to replace, if it names one, and then the estimate sequence: an
+ *     invoice's order, with the estimate's sequence where the invoice's is.
+ *     The ledger, which comes last in that order, is not held:
  *     nothing is posted, and neither the lock date nor a start date is read.
  *  2. A draft changed since the version the person saw is refused, and so is
  *     one that any reason in EstimateDrafts::view() stops, with all of them.
@@ -49,8 +50,11 @@ use LogicException;
  *     added.
  *
  * A draft that names an estimate to replace has it carried onto the new
- * estimate, and the unique key on that column has an estimate replaced once.
- * What else replacing asks is not built yet.
+ * estimate, and from this moment the old one reads replaced
+ * (EstimateReader). The old one's row, held from step 1, is what a second
+ * replacement and an answer (EstimateAnswers) wait for, so the second of two
+ * is refused by name in step 2 and uses no number. The unique key on
+ * replaces_estimate_id says the same in the database.
  */
 final class Estimates
 {
@@ -100,9 +104,11 @@ final class Estimates
                 Contact::query()->whereKey($draft->contact_id)->lockForUpdate()->first();
             }
 
-            // The plan's order step 4 goes here, in the lock order: a draft that names an estimate to replace locks
-            // that estimate's row, reads it, and is refused when it is replaced already or has a line that is on an
-            // invoice or an invoice draft. Until then only the unique key stops a second replacement, with an error.
+            // Held before anything is read of it: whether it is replaced already is asked in the draft's view below.
+            if ($draft->replaces_estimate_id !== null) {
+                Estimate::query()->whereKey($draft->replaces_estimate_id)->lockForUpdate()->first();
+            }
+
             $this->numbering->holdSequence(DocumentNumbers::ESTIMATE);
             $view = $this->drafts->view($draft);
 

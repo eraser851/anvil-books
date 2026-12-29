@@ -2,9 +2,13 @@
 
 namespace Tests\Feature\Estimates;
 
+use App\Estimates\EstimateAnswers;
 use App\Estimates\EstimateDrafts;
 use App\Estimates\Estimates;
+use App\Ledger\Reasons;
+use App\Ledger\Refused;
 use App\Models\Estimate;
+use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
 use Closure;
 use Illuminate\Database\QueryException;
@@ -14,11 +18,13 @@ use Tests\Support\SetsUpLarkspurInvoicing;
 use Tests\TestCase;
 
 /**
- * Two issues of estimates at once, by two connections, in the style of
+ * Two writers of estimates at once, by two connections, in the style of
  * InvoiceConcurrencyTest (which says how; SQLite lets one writer in at a time,
  * so every test here is skipped on it): the same draft issued twice gives one
  * estimate and one number, and two drafts take two numbers with no gap and no
- * repeat, whether the first commits or rolls back.
+ * repeat, whether the first commits or rolls back. One answer's form sent twice
+ * gives one answer; of two drafts that replace one estimate the second is
+ * refused by name; and an answer waits for a replacement, and is refused.
  */
 class EstimatesConcurrencyTest extends TestCase
 {
@@ -109,5 +115,69 @@ class EstimatesConcurrencyTest extends TestCase
         DB::commit();
         $this->assertSame('EST-0003', $this->asTheSecondWriter(fn () => app(Estimates::class)->issue($three->id))->number);
         $this->assertSame(['EST-0001', 'EST-0002', 'EST-0003'], Estimate::query()->orderBy('id')->pluck('number')->all());
+    }
+
+    /** @param Closure(): mixed $do */
+    private function assertTheSecondWriterIsRefused(string $reason, Closure $do): void
+    {
+        try {
+            $this->asTheSecondWriter($do);
+            $this->fail("{$reason}: it was not refused.");
+        } catch (Refused $refused) {
+            $this->assertSame([$reason], $refused->reasons());
+        }
+    }
+
+    public function test_one_answers_form_sent_twice_at_once_gives_one_answer(): void
+    {
+        $this->books();
+        $estimate = app(Estimates::class)->issue($this->draft('westbrook'));
+        $send = static fn (): EstimateAnswer => app(EstimateAnswers::class)->record($estimate->id, ['answer' => 'accepted', 'date' => '2027-02-03'], md5('one form'));
+
+        DB::beginTransaction();
+        $first = $send();
+        $this->assertTheSecondWriterWaits($send, 'the same answer');
+        DB::commit();
+
+        $again = $this->asTheSecondWriter($send);
+        $this->assertSame([$first->id, false, 1], [$again->id, $again->wasRecentlyCreated, EstimateAnswer::query()->count()]);
+    }
+
+    public function test_two_drafts_that_replace_one_estimate_at_once_replace_it_once(): void
+    {
+        $this->books();
+        $old = app(Estimates::class)->issue($this->draft('westbrook'));
+        [$one, $two] = [app(EstimateDrafts::class)->replacing($old), app(EstimateDrafts::class)->replacing($old)];
+
+        DB::beginTransaction();
+        $this->assertSame('EST-0002', app(Estimates::class)->issue($one->id)->number);
+        $this->assertTheSecondWriterWaits(fn () => app(Estimates::class)->issue($two->id), 'a second replacement');
+        DB::commit();
+
+        $this->assertTheSecondWriterIsRefused(Reasons::ESTIMATE_REPLACED, fn () => app(Estimates::class)->issue($two->id));
+        $this->assertSame('EST-0003', app(Estimates::class)->issue($this->draft('westbrook'))->number, 'no number is lost');
+    }
+
+    public function test_an_answer_waits_for_the_replacement_and_is_refused(): void
+    {
+        $this->books();
+        $old = app(Estimates::class)->issue($this->draft('westbrook'));
+        $draft = app(EstimateDrafts::class)->replacing($old);
+        $send = static fn (): EstimateAnswer => app(EstimateAnswers::class)->record($old->id, ['answer' => 'accepted', 'date' => '2027-02-03'], md5('one form'));
+
+        DB::beginTransaction();
+        app(Estimates::class)->issue($draft->id);
+        $this->assertTheSecondWriterWaits($send, 'an answer');
+        DB::commit();
+        $this->assertTheSecondWriterIsRefused(Reasons::ESTIMATE_REPLACED, $send);
+
+        // The other way about: the answer is first, and the estimate is replaced after it.
+        $second = Estimate::query()->where('number', 'EST-0002')->sole();
+        $draft = app(EstimateDrafts::class)->replacing($second);
+        DB::beginTransaction();
+        app(EstimateAnswers::class)->record($second->id, ['answer' => 'declined', 'date' => '2027-02-03'], md5('another form'));
+        $this->assertTheSecondWriterWaits(fn () => app(Estimates::class)->issue($draft->id), 'a replacement');
+        DB::commit();
+        $this->assertSame([$second->id, 'EST-0003'], [($third = $this->asTheSecondWriter(fn () => app(Estimates::class)->issue($draft->id)))->replaces_estimate_id, $third->number]);
     }
 }
