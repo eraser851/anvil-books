@@ -17,9 +17,6 @@ use Illuminate\Support\Str;
  * as text, so a refused form is drawn again with exactly what was typed. Its
  * lines are an invoice's, so InvoiceForm reads them; what else that form holds
  * stays empty here.
- *
- * A description is a box that wraps (R233). It is still one paragraph, as on
- * an invoice: a line break typed in it is read as a space.
  */
 final class EstimateForm
 {
@@ -35,10 +32,10 @@ final class EstimateForm
         public readonly string $key,
     ) {}
 
-    /** A new estimate's form: today's date, one empty line, and no last day (R232). */
-    public static function blank(string $date): self
+    /** A new estimate's form: today's date, one empty line, and no last day (R232); for $contact, when a customer's page led here. */
+    public static function blank(string $date, string $contact = ''): self
     {
-        return new self('', $date, '', '', '', '', InvoiceForm::blank('', null), null, (string) Str::uuid());
+        return new self($contact, $date, '', '', '', '', InvoiceForm::blank('', null), null, (string) Str::uuid());
     }
 
     public static function fromRequest(Request $request): self
@@ -49,7 +46,7 @@ final class EstimateForm
 
         return new self(
             $text('contact'), $text('estimate_date'), $text('good_until'), $text('introduction'), $text('notes'), $text('terms'),
-            self::lines(array_map(static fn (array $row): array => ['description' => (string) preg_replace('/\s*\R\s*/u', ' ', $row['description'])] + $row, $typed->rows)),
+            self::lines($typed->rows),
             ctype_digit($version) && strlen($version) < 10 ? (int) $version : null,
             RequestKeys::postedFormKey($text('form_key')) ?? (string) Str::uuid(),
         );

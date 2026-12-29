@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sales;
 
 use Anvil\Core\Clock;
+use App\Estimates\CopiedDrafts;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Http\Sales\DraftWords;
@@ -46,6 +47,11 @@ use Illuminate\Http\Response;
  * version, so a change made in another tab is never overwritten ("This draft
  * was changed in another tab or window"); and issuing a draft already issued
  * returns its invoice ("This draft was issued already").
+ *
+ * A draft copied from an estimate names it (mockups/books-0.13,
+ * invoice-draft-from-estimate), on this page and its question only: the
+ * invoice does not (R228). Where its contact is not a customer yet, both say
+ * that issuing makes them one (R214).
  */
 class InvoiceDraftsController extends Controller
 {
@@ -56,6 +62,7 @@ class InvoiceDraftsController extends Controller
         private readonly InvoicingSettings $settings,
         private readonly SalesTaxRates $rates,
         private readonly Lock $lock,
+        private readonly CopiedDrafts $copied,
     ) {}
 
     public function create(Request $request): Response
@@ -197,6 +204,7 @@ class InvoiceDraftsController extends Controller
             'draft' => $draft,
             'view' => $view,
             'number' => $this->numbers->peek(DocumentNumbers::INVOICE),
+            'estimate' => $this->copied->estimateOf($draft),
         ]);
     }
 
@@ -337,6 +345,8 @@ class InvoiceDraftsController extends Controller
     {
         $copiedFrom = $draft?->copied_from_invoice_id === null ? null : Invoice::query()->find($draft->copied_from_invoice_id);
         $customers = ctype_digit($form->customer) ? [(int) $form->customer] : [];
+        // Of what is chosen on the form, which on a refused one may not be what is saved.
+        $chosen = $draft === null || $customers === [] ? null : Contact::query()->find($customers[0]);
 
         return response()->view('invoicing.drafts.form', [
             'form' => $form,
@@ -355,6 +365,8 @@ class InvoiceDraftsController extends Controller
             'closedThrough' => $this->lock->closedThrough(),
             'startDate' => $this->settings->startDate(),
             'copiedFrom' => $copiedFrom,
+            'estimate' => $draft === null ? null : $this->copied->estimateOf($draft),
+            'newCustomer' => $draft !== null && $this->copied->makesACustomer($draft, $chosen) ? $chosen : null,
         ], $code);
     }
 }

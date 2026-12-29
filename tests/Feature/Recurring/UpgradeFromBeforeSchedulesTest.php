@@ -59,11 +59,11 @@ class UpgradeFromBeforeSchedulesTest extends TestCase
     private const NEW_TABLES = ['estimate_answers', 'estimate_draft_lines', 'estimate_drafts', 'estimate_invoicings', 'estimate_lines', 'estimates', 'schedule_lines', 'schedule_occurrences', 'schedules'];
 
     /** What these books have nothing to open with: they have no schedule, no estimate, and no receipt on a bill, a credit or a transfer. */
-    private const NOTHING_TO_OPEN = ['recurring.schedules.show', 'recurring.schedules.edit', 'recurring.schedules.retire', 'recurring.link', 'recurring.make', 'recurring.skip', 'sales.estimates.show', 'sales.estimates.pdf', 'sales.estimates.answer', 'sales.estimates.drafts.edit', 'sales.estimates.drafts.confirm', 'sales.estimates.drafts.preview', 'expenses.bills.receipt', 'expenses.bills.receipt.remove', 'expenses.bills.credits.receipt', 'expenses.bills.credits.receipt.remove', 'expenses.transfers.receipt', 'expenses.transfers.receipt.remove'];
+    private const NOTHING_TO_OPEN = ['recurring.schedules.show', 'recurring.schedules.edit', 'recurring.schedules.retire', 'recurring.link', 'recurring.make', 'recurring.skip', 'sales.estimates.show', 'sales.estimates.pdf', 'sales.estimates.answer', 'sales.estimates.copy', 'sales.estimates.drafts.edit', 'sales.estimates.drafts.confirm', 'sales.estimates.drafts.preview', 'expenses.bills.receipt', 'expenses.bills.receipt.remove', 'expenses.bills.credits.receipt', 'expenses.bills.credits.receipt.remove', 'expenses.transfers.receipt', 'expenses.transfers.receipt.remove'];
 
     /** The pages that read the tables of schedules, or of estimates. */
     private const ASKS_FOR_THE_TABLES = [
-        'close.year', 'expenses', 'expenses.bills', 'expenses.bills.show', 'expenses.bills.void', 'expenses.show', 'expenses.void', 'home', 'journal.entry', 'recurring', 'recurring.schedules', 'sales', 'sales.estimates', 'sales.invoice', 'sales.invoice.void',
+        'close.year', 'expenses', 'expenses.bills', 'expenses.bills.show', 'expenses.bills.void', 'expenses.show', 'expenses.void', 'home', 'journal.entry', 'recurring', 'recurring.schedules', 'sales', 'sales.customer', 'sales.estimates', 'sales.invoice', 'sales.invoice.void',
     ];
 
     /** The words of schedules an older page has while there is none: "Repeat this" on what can be repeated, "Reverse on" on the journal's form. */

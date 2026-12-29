@@ -4,7 +4,6 @@
     An estimate (EstimatesController@show; mockups/books-0.13: estimate-issued, estimate-replaced,
     estimate-out-of-date, estimate-part-invoiced, estimate-void-invoice): the offer as issued, what of
     it is invoiced and left, what can happen next, and its stored PDF with the message to copy.
-    Making an invoice of it has no page yet, so nothing here leads there.
       estimate       App\Models\Estimate
       reading        App\Estimates\EstimateReading: its state, its lines and where each went
       contact        App\Models\Contact, or null
@@ -88,7 +87,7 @@
             <h2 id="facts" class="visually-hidden">About {{ $number }}</h2>
             <div class="stack-lg">
                 <dl class="entry-facts">
-                    <div><dt>For</dt><dd>@if ($contact !== null)<a href="{{ $contact->is_customer ? route('sales.customer', $contact) : route('contacts.show', $contact) }}">{{ $estimate->to_name }}</a>@if (! $contact->is_customer) <span class="doc-ref">Not a customer yet</span>@endif @else{{ $estimate->to_name }}@endif</dd></div>
+                    <div><dt>For</dt><dd>@include('estimates.partials.for')</dd></div>
                     <div><dt>Estimate date</dt><dd><time datetime="{{ $date }}">{{ Figures::words($date) }}</time></dd></div>
                     <div><dt>Good until</dt><dd>@if ($goodUntil !== null)<time datetime="{{ $goodUntil }}">{{ Figures::words($goodUntil) }}</time>@else Not given @endif</dd></div>
                     <div><dt>Issued</dt><dd><time datetime="{{ $issuedOn }}">{{ Figures::words($issuedOn) }}</time>@if ($issuedBy !== null) by {{ $issuedBy }}@endif</dd></div>

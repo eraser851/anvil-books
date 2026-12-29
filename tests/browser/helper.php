@@ -64,6 +64,12 @@
  *       journal drafts with a date to reverse on, one right and one not after its entry's. The
  *       same rules and the same refusals.
  *
+ *   php tests/browser/helper.php replay-estimates
+ *       The estimates fixture (tests/Support/LarkspurEstimates) on all of that, to the end of
+ *       March 2028; then one line of EST-0007 copied to an invoice draft, and one more estimate,
+ *       to a contact who is not a customer, copied whole. Both drafts wait. The same rules and
+ *       the same refusals.
+ *
  *   php tests/browser/helper.php receipt-pdf
  *       A small PDF to choose as a receipt (tests/Support/MakesReceiptFiles.php), in
  *       base64. The browser test starts programs, so it holds no file's bytes itself.
@@ -76,6 +82,9 @@ use App\Banking\BankImports;
 use App\Banking\ImportTicks;
 use App\Bills\Bills;
 use App\Bills\VendorCredits;
+use App\Estimates\EstimateCopies;
+use App\Estimates\EstimateDrafts;
+use App\Estimates\Estimates;
 use App\Expenses\Expenses;
 use App\Journal\JournalDrafts;
 use App\Models\Schedule;
@@ -89,6 +98,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Support\MakesReceiptFiles;
 use Tests\Support\ReplaysLarkspurBills;
+use Tests\Support\ReplaysLarkspurEstimates;
 use Tests\Support\ReplaysLarkspurExpenses;
 use Tests\Support\ReplaysLarkspurInvoicing;
 use Tests\Support\ReplaysLarkspurRecurring;
@@ -221,7 +231,7 @@ if ($command === 'replay-year' && isset($argv[2]) && ($argv[2] === 'today' || pr
 
 $stage = $command === 'replay-bank' && in_array($argv[2] ?? '', ['none', 'imported', 'reconciled', 'typed', 'ruled', 'waiting'], true) ? $argv[2] : null;
 
-if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills', 'replay-recurring'], true) || $stage !== null) {
+if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills', 'replay-recurring', 'replay-estimates'], true) || $stage !== null) {
     if (! isTheTestsDataFolder()) {
         fwrite(STDERR, "{$command} runs only on a data folder the browser test made for this run (tests/browser/app.cjs): the folder's .anvil-browser-test file must hold this run's ANVIL_BROWSER_TOKEN, and the database must be SQLite in that folder.\n");
         exit(2);
@@ -334,20 +344,39 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills', '
                     $this->travelBack();
                 }
             }
-                : new class($app)
+                : ($command === 'replay-estimates' ? new class($app)
                 {
                     use InteractsWithAuthentication;
                     use InteractsWithTime;
-                    use ReplaysLarkspurInvoicing;
+                    use ReplaysLarkspurEstimates;
 
                     public function __construct(public $app) {}
 
                     public function run(): void
                     {
-                        $this->replayLarkspurInvoicing();
+                        $this->replayLarkspurEstimates();
+                        // On its last day every copied draft is issued or discarded. For the pages that say a line is on a draft, and that an invoice makes its contact a customer:
+                        $copies = app(EstimateCopies::class);
+                        $copies->toInvoiceDraft($this->replayedEstimates['est-0007'], [1], false, md5('one line of the family\'s'));
+                        $draft = app(EstimateDrafts::class)->create(['contact_id' => $this->customerIds['oxbrindle'], 'estimate_date' => '2028-03-31', 'good_until' => '2028-04-30', 'lines' => [['item_id' => null, 'description' => 'Piano tuning', 'quantity' => '1', 'unit_price_minor' => 16500, 'account_id' => $this->accountId('4010'), 'taxable' => false]]]);
+                        $copies->toInvoiceDraft(app(Estimates::class)->issue($draft), [1], false, md5('the hall\'s tuning'));
                         $this->travelBack();
                     }
-                })));
+                }
+                    : new class($app)
+                    {
+                        use InteractsWithAuthentication;
+                        use InteractsWithTime;
+                        use ReplaysLarkspurInvoicing;
+
+                        public function __construct(public $app) {}
+
+                        public function run(): void
+                        {
+                            $this->replayLarkspurInvoicing();
+                            $this->travelBack();
+                        }
+                    }))));
     $replay->run();
 
     // Once: a password changed under a signed-in browser would sign it out.
@@ -375,6 +404,10 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills', '
         // Journal drafts with a date to reverse on; and the newest entry posted with one, with its reversal.
         'reverseOn' => DB::table('journal_drafts')->whereNotNull('reverse_on')->whereNull('posted_entry_id')->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all(),
         'together' => DB::table('ledger_entries')->where('reverses_entry_id', $posted = DB::table('journal_drafts')->whereNotNull('reverse_on')->max('posted_entry_id'))->pluck('id')->prepend($posted)->map(fn ($id): int => (int) $id)->all(),
+        // The estimates by number; and the drafts still to issue, of estimates and of invoices, oldest first.
+        'estimates' => DB::table('estimates')->orderBy('id')->pluck('id', 'number')->map(fn ($id): int => (int) $id)->all(),
+        'estimateDrafts' => DB::table('estimate_drafts')->whereNull('issued_estimate_id')->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+        'invoiceDrafts' => DB::table('invoice_drafts')->whereNull('issued_invoice_id')->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all(),
         // The newest line of each wording.
         'bankLines' => DB::table('bank_lines')->orderBy('id')->pluck('id', 'description')->map(fn ($id): int => (int) $id)->all(),
     ] + ($stage === null ? [] : [
@@ -387,5 +420,5 @@ if (in_array($command, ['replay-invoicing', 'replay-expenses', 'replay-bills', '
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | replay-bank <stage> | replay-bills | replay-recurring | receipt-pdf\n");
+fwrite(STDERR, "Usage: php tests/browser/helper.php custom-cookie <json> | add-person <name> <email> | failed-backup | replay-year <YYYY-MM-DD | today> | replay-invoicing | replay-expenses | replay-bank <stage> | replay-bills | replay-recurring | replay-estimates | receipt-pdf\n");
 exit(2);

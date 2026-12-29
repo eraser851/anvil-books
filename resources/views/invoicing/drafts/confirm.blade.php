@@ -3,9 +3,10 @@
 {{--
     "Issue this invoice?" (InvoiceDraftsController@confirm; mockups/books-0.7,
     invoice-issue-confirm): what issuing does, with the number the invoice takes.
-      draft   App\Models\InvoiceDraft
-      view    App\Invoicing\DraftView: nothing stops it issuing
-      number  the number it takes ("INV-1045")
+      draft     App\Models\InvoiceDraft
+      view      App\Invoicing\DraftView: nothing stops it issuing
+      number    the number it takes ("INV-1045")
+      estimate  App\Models\Estimate its lines were copied from, or null (said on this page only)
 --}}
 
 @use('Anvil\Core\Money')
@@ -34,6 +35,12 @@
             <ul class="defs">
                 <li>It takes the number <strong>{{ $number }}</strong>, the next in the invoice sequence.</li>
                 <li>It posts to the books on <time datetime="{{ $view->issueDate }}">{{ Figures::words($view->issueDate) }}</time>: receivables up by {{ $total }} for {{ $customer }}, {{ $what }}.</li>
+                @if ($view->makesCustomer)
+                    <li><strong>{{ $customer }} is not a customer yet.</strong> Issuing this invoice makes them one.</li>
+                @endif
+                @if ($estimate !== null)
+                    <li>It was copied from the estimate <a class="entry-no" href="{{ route('sales.estimates.show', $estimate) }}">{{ $estimate->number }}</a>. The invoice does not name the estimate.</li>
+                @endif
                 <li>Its PDF is made and stored, and is never made again.</li>
                 <li><strong>After this it can't be edited.</strong> A mistake is corrected by voiding it (and copying it to a new draft) or by a credit note.</li>
             </ul>

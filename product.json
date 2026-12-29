@@ -30,7 +30,7 @@
         "data": "books",
         "organization": "business",
         "organization_help": "As you want it to appear on your documents later.",
-        "prerelease": "The ledger, invoicing, expenses, bills, bank import and recurring documents are built; the rest is not built yet.",
+        "prerelease": "The ledger, invoicing, expenses, bills, bank import, recurring documents and estimates are built; the rest is not built yet.",
         "summary_accent": "own"
     },
     "transfer": {

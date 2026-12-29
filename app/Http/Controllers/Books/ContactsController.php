@@ -306,8 +306,8 @@ class ContactsController extends Controller
         $problems = new Problems;
 
         foreach ($refused->refusals() as $refusal) {
-            if (in_array($refusal->reason, [Reasons::CUSTOMER_OR_VENDOR, Reasons::NOT_A_VENDOR], true)) {
-                $problems->add($refusal->sentence, 'ct-kind', null, null, null, $refusal->reason === Reasons::NOT_A_VENDOR ? 'ct-vendor' : 'ct-customer');
+            if ($refusal->reason === Reasons::NOT_A_VENDOR) {
+                $problems->add($refusal->sentence, 'ct-kind', null, null, null, 'ct-vendor');
 
                 continue;
             }

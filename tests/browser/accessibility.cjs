@@ -58,8 +58,10 @@
 // ("bank, fixture: ..."); and a fifth has the bills fixture on that (helper.php replay-bills),
 // its clock held on November 22, 2027, for the pages of bills ("bills, fixture: ..."); and a
 // sixth has the recurring documents fixture on that (helper.php replay-recurring), its clock
-// held on January 31, 2028, for the pages of Recurring ("recurring, fixture: ..."). All
-// refuse any data folder but the one made for this run.
+// held on January 31, 2028, for the pages of Recurring ("recurring, fixture: ..."); and a
+// seventh has the estimates fixture on that (helper.php replay-estimates), its clock held on
+// March 31, 2028, for the pages of estimates ("estimates, fixture: ..."). All refuse any data
+// folder but the one made for this run.
 
 'use strict';
 
@@ -1085,6 +1087,46 @@ async function recurringWorker(w, ids) {
 }
 
 /**
+ * Estimates on the estimates fixture (tests/Support/LarkspurEstimates): a seventh throwaway app,
+ * replayed by tests/browser/helper.php replay-estimates to March 31, 2028, its servers holding the
+ * clock on that day, with the books closed through February. The list; an estimate in each state,
+ * its answer and its question; choosing the lines for an invoice, with a line on a draft already,
+ * every line taken, and refused; the invoice drafts copied from an estimate, one of them to a
+ * contact who is not a customer yet; and a customer's page and the contacts beside them.
+ * Nothing here is saved, as above.
+ */
+const ESTIMATES_TODAY = '2028-03-31';
+const ESTIMATES_PREFIX = 'estimates, fixture: ';
+
+async function estimatesWorker(w, ids) {
+  const cells = CELLS.filter((_, i) => i % WORKERS === w.index);
+  const at = (p) => async (pg) => go(pg, p);
+  const name = (s) => ESTIMATES_PREFIX + s;
+  const estimate = (number, rest = '') => `/sales/estimates/${ids.estimates[number]}${rest}`;
+  const [family, hall] = ids.invoiceDrafts.slice(-2);
+  const westbrook = ids.estimateDrafts[ids.estimateDrafts.length - 1];
+
+  await signIn(w.page, OWNER);
+  await each(w, name('the estimates'), cells, at('/sales/estimates'));
+  for (const [number, state] of [['EST-0001', 'replaced'], ['EST-0002', 'all invoiced'], ['EST-0003', 'declined'], ['EST-0004', 'past its last day'], ['EST-0006', 'withdrawn'], ['EST-0007', 'part invoiced'], ['EST-0008', 'not a customer']]) await each(w, name(`an estimate, ${state}`), cells, at(estimate(number)));
+  await each(w, name('record an answer'), cells, at(estimate('EST-0004', '/answer')));
+  await each(w, name('record an answer, refused'), cells, async (pg) => { await go(pg, estimate('EST-0004', '/answer')); return submit(pg, 'Record the answer', { date: '2028-02-01' }); });
+  await each(w, name('an estimate draft'), cells, at(`/sales/estimates/drafts/${westbrook}`));
+  await each(w, name('an estimate draft, the question refused'), cells, at(`/sales/estimates/drafts/${westbrook}/issue`));
+  await each(w, name('choose the lines'), cells, at(estimate('EST-0004', '/invoice')));
+  await each(w, name('choose the lines, one is on a draft'), cells, at(estimate('EST-0007', '/invoice')));
+  await each(w, name('choose the lines, every line is invoiced'), cells, at(estimate('EST-0002', '/invoice')));
+  await each(w, name('choose the lines, none chosen'), cells, async (pg) => { await go(pg, estimate('EST-0002', '/invoice')); return submit(pg, 'Make the invoice draft'); });
+  await each(w, name('choose the lines, taken already'), cells, async (pg) => { await go(pg, estimate('EST-0002', '/invoice')); await pg.locator('#ch-2').check({ force: true }); return submit(pg, 'Make the invoice draft'); });
+  await each(w, name('an invoice draft from an estimate'), cells, at(`/sales/drafts/${family}`));
+  await each(w, name('an invoice draft from an estimate, the question'), cells, at(`/sales/drafts/${family}/issue`));
+  await each(w, name('an invoice draft to someone not a customer'), cells, at(`/sales/drafts/${hall}`));
+  await each(w, name('an invoice draft to someone not a customer, the question'), cells, at(`/sales/drafts/${hall}/issue`));
+  await each(w, name('a customer with estimates'), cells, at(`/sales/customers/${ids.contacts['Pinecrest Senior Living']}`));
+  await each(w, name('contacts, some of neither kind'), cells, at('/contacts'));
+}
+
+/**
  * Bank on the bank fixture (tests/Support/LarkspurBank): a fourth throwaway app, its servers
  * holding the clock on September 1, 2027, the day the fixture's August statements were agreed.
  * tests/browser/helper.php replay-bank takes it through six stages, the workers waiting for
@@ -1408,6 +1450,7 @@ function summarise(meta) {
   const wantsExpenses = !PAGES || PAGES.some((p) => p.startsWith(EXPENSES_PREFIX) || EXPENSES_PREFIX.startsWith(p));
   const wantsBills = !PAGES || PAGES.some((p) => p.startsWith(BILLS_PREFIX) || BILLS_PREFIX.startsWith(p));
   const wantsRecurring = !PAGES || PAGES.some((p) => p.startsWith(RECURRING_PREFIX) || RECURRING_PREFIX.startsWith(p));
+  const wantsEstimates = !PAGES || PAGES.some((p) => p.startsWith(ESTIMATES_PREFIX) || ESTIMATES_PREFIX.startsWith(p));
   const wantsBank = !PAGES || PAGES.some((p) => p.startsWith(BANK_PREFIX) || BANK_PREFIX.startsWith(p));
   let app = null;
   let browser;
@@ -1416,6 +1459,7 @@ function summarise(meta) {
   let bankApp = null;
   let billsApp = null;
   let recurringApp = null;
+  let estimatesApp = null;
   let exitCode = 1;
   try {
     // Every install's servers start here, before the browser opens, so each port is taken while
@@ -1428,6 +1472,7 @@ function summarise(meta) {
     if (wantsBank) bankApp = await App.start({ count: WORKERS, port: PORT + 3 * WORKERS, today: BANK_TODAY });
     if (wantsBills) billsApp = await App.start({ count: WORKERS, port: PORT + 4 * WORKERS, today: BILLS_TODAY });
     if (wantsRecurring) recurringApp = await App.start({ count: WORKERS, port: PORT + 5 * WORKERS, today: RECURRING_TODAY });
+    if (wantsEstimates) estimatesApp = await App.start({ count: WORKERS, port: PORT + 6 * WORKERS, today: ESTIMATES_TODAY });
     const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
     browser = await chromium.launch(process.env.ANVIL_CHROME ? { executablePath: process.env.ANVIL_CHROME } : { channel: 'chrome' });
     const workers = [];
@@ -1479,6 +1524,15 @@ function summarise(meta) {
       for (let index = 0; index < WORKERS; index++) recurringWorkers.push(await makeWorker(browser, index, recurringApp.servers[index].base, recurringCookie));
       await Promise.all(recurringWorkers.map((w) => recurringWorker(w, ids)));
     }
+
+    // Estimates on the estimates fixture, in a seventh, on the ports after the sixth's.
+    if (estimatesApp) {
+      const ids = JSON.parse(App.helper(estimatesApp.env, ['replay-estimates'], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
+      const estimatesCookie = App.helper(estimatesApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
+      const estimatesWorkers = [];
+      for (let index = 0; index < WORKERS; index++) estimatesWorkers.push(await makeWorker(browser, index, estimatesApp.servers[index].base, estimatesCookie));
+      await Promise.all(estimatesWorkers.map((w) => estimatesWorker(w, ids)));
+    }
     const finishedAt = new Date();
     const pageStates = new Set(findings.map((f) => f.page)).size;
     const run = (cmd) => { try { return require('node:child_process').execFileSync('git', cmd, { cwd: App.REPO }).toString().trim(); } catch { return ''; } };
@@ -1508,7 +1562,8 @@ function summarise(meta) {
     if (bankApp) await App.stop({ ...bankApp, keep: KEEP });
     if (billsApp) await App.stop({ ...billsApp, keep: KEEP });
     if (recurringApp) await App.stop({ ...recurringApp, keep: KEEP });
-    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp, bankApp, billsApp, recurringApp].filter(Boolean).map((a) => a.data).join(', ')}`);
+    if (estimatesApp) await App.stop({ ...estimatesApp, keep: KEEP });
+    if (KEEP) console.log(`Data folders kept: ${[app, invoicingApp, expensesApp, bankApp, billsApp, recurringApp, estimatesApp].filter(Boolean).map((a) => a.data).join(', ')}`);
   }
   process.exit(exitCode);
 })().catch((error) => { console.error(error); process.exit(2); });

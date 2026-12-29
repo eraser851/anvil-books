@@ -27,8 +27,9 @@
             @csrf
             <div class="form-grid">
                 <div class="field span-all"><label for="ct-name">Name</label><input id="ct-name" name="name" maxlength="200" value="{{ $values['name'] }}" {!! $problems->attributes('ct-name') !!}>@include('books.partials.field-error', ['id' => 'ct-name'])</div>
-                <fieldset class="field span-all" @if ($problems->field('ct-kind') !== null) aria-describedby="ct-kind-error" @endif><legend class="field-label">Kind</legend>
-                    <div class="choice-row"><label class="choice"><input type="checkbox" id="ct-customer" name="customer" value="1" @checked($values['is_customer'])> Customer</label><label class="choice"><input type="checkbox" id="ct-vendor" name="vendor" value="1" @checked($values['is_vendor'])> Vendor</label></div>
+                <fieldset class="field span-all" @if ($contact === null) aria-describedby="ct-kind-help" @elseif ($problems->field('ct-kind') !== null) aria-describedby="ct-kind-error" @endif><legend class="field-label">Kind</legend>
+                    <div class="choice-row"><label class="choice"><input type="checkbox" id="ct-customer" name="customer" value="1" @checked($values['is_customer']) @disabled($contact === null)> Customer</label><label class="choice"><input type="checkbox" id="ct-vendor" name="vendor" value="1" @checked($values['is_vendor'])> Vendor</label></div>
+                    @if ($contact === null)<p class="help" id="ct-kind-help">Added here, they are always a customer. Tick Vendor too if you also buy from them.</p>@endif
                     @include('books.partials.field-error', ['id' => 'ct-kind'])
                 </fieldset>
                 <div class="field"><label for="ct-email">Email</label><input type="email" id="ct-email" name="email" maxlength="255" value="{{ $values['email'] }}" {!! $problems->attributesWithHelp('ct-email') !!}><p class="help" id="ct-email-help">Printed on invoices under the billing address.</p>@include('books.partials.field-error', ['id' => 'ct-email'])</div>

@@ -58,6 +58,7 @@ use App\Http\Controllers\Sales\CreditController;
 use App\Http\Controllers\Sales\CreditNotesController;
 use App\Http\Controllers\Sales\CustomersController;
 use App\Http\Controllers\Sales\EstimateAnswersController;
+use App\Http\Controllers\Sales\EstimateCopiesController;
 use App\Http\Controllers\Sales\EstimateDraftsController;
 use App\Http\Controllers\Sales\EstimatesController;
 use App\Http\Controllers\Sales\InvoiceDraftsController;
@@ -317,7 +318,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/sales/drafts/{draft}/issue', [InvoiceDraftsController::class, 'issue'])->name('sales.drafts.issue')->whereNumber('draft');
         Route::get('/sales/drafts/{draft}/preview', [InvoiceDraftsController::class, 'preview'])->name('sales.drafts.preview')->whereNumber('draft');
 
-        // Estimates (mockups/books-0.13): a draft to issued, the answer to one, and the draft that replaces one.
+        // Estimates (mockups/books-0.13): a draft to issued, the answer to one, the draft that replaces one, and its lines copied to an invoice draft.
         Route::get('/sales/estimates/new', [EstimateDraftsController::class, 'create'])->name('sales.estimates.drafts.create');
         Route::post('/sales/estimates/new', [EstimateDraftsController::class, 'store'])->name('sales.estimates.drafts.store');
         Route::get('/sales/estimates/drafts/{estimateDraft}', [EstimateDraftsController::class, 'edit'])->name('sales.estimates.drafts.edit')->whereNumber('estimateDraft');
@@ -328,6 +329,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/sales/estimates/{estimate}/answer', [EstimateAnswersController::class, 'create'])->name('sales.estimates.answer')->whereNumber('estimate');
         Route::post('/sales/estimates/{estimate}/answer', [EstimateAnswersController::class, 'store'])->name('sales.estimates.answer.store')->whereNumber('estimate');
         Route::post('/sales/estimates/{estimate}/replace', [EstimatesController::class, 'replace'])->name('sales.estimates.replace')->whereNumber('estimate');
+        Route::get('/sales/estimates/{estimate}/invoice', [EstimateCopiesController::class, 'create'])->name('sales.estimates.copy')->whereNumber('estimate');
+        Route::post('/sales/estimates/{estimate}/invoice', [EstimateCopiesController::class, 'store'])->name('sales.estimates.copy.store')->whereNumber('estimate');
 
         // Settling and correcting: payments, credit, refunds, credit notes, write-offs and voids. A void, a
         // write-off, a refund and a credit note ask once on a page of their own before they are recorded.

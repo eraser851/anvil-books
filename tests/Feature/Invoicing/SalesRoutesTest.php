@@ -151,7 +151,7 @@ class SalesRoutesTest extends TestCase
             }
         }
 
-        $this->assertSame(375, $sent, 'seventy-five routes, five methods each');
+        $this->assertSame(385, $sent, 'seventy-seven routes, five methods each');
         $this->assertSame([], $errors, 'no Sales route fails on the fixture\'s ids');
 
         // A void confirmed with a form that works adds, and only adds.
@@ -200,7 +200,7 @@ class SalesRoutesTest extends TestCase
         }
 
         $this->assertSame(self::EMPTY_FORM_CHANGES, $changed);
-        $this->assertSame(27, $refused, 'every other change route of the twenty-nine');
+        $this->assertSame(28, $refused, 'every other change route of the thirty');
 
         // A void dated in closed books, confirmed: the service refuses it, and nothing at all is written.
         $voids = [

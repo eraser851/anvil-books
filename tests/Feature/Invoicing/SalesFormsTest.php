@@ -169,7 +169,7 @@ class SalesFormsTest extends TestCase
 
         $this->assertPageSays($html, 'This draft wasn\'t saved.', 'Enter the issue date as a whole date', 'Payment terms are a whole number', 'Line 2\'s unit price can\'t be read as an amount');
         $this->assertStringContainsString('value="12.4.5"', $html, 'the typed price is kept');
-        $this->assertStringContainsString('value="Key bushings"', $html, 'the line is kept');
+        $this->assertStringContainsString('>Key bushings</textarea>', $html, 'the line is kept');
         $this->assertMatchesRegularExpression('~id="d2-price"[^>]*aria-invalid="true"~', $html);
         $this->assertSame(0, InvoiceDraft::query()->count());
     }

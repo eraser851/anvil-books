@@ -63,7 +63,7 @@ trait ReplaysLarkspurEstimates
         $this->travelTo("{$fixture['setup']['date']} 12:00:00");
 
         foreach ($fixture['setup']['new_contacts'] as $contact) {
-            $this->customerIds[$contact['key']] = app(Contacts::class)->create(array_diff_key($contact, ['key' => 0]))->id;
+            $this->customerIds[$contact['key']] = $this->newContactFromTheFixture(array_diff_key($contact, ['key' => 0]));
         }
 
         foreach ($fixture['events'] as $event) {
@@ -75,10 +75,22 @@ trait ReplaysLarkspurEstimates
             foreach ($fixture['lock_changes'] as $change) {
                 if ($change['after_event'] === $event['key']) {
                     $this->travelTo("{$change['changed_on']} 12:00:00");
-                    app(Lock::class)->close($change['closed_through']);
+                    $this->closeTheMonthFromTheFixture($change);
                 }
             }
         }
+    }
+
+    /** @param array<string, mixed> $contact */
+    protected function newContactFromTheFixture(array $contact): int
+    {
+        return app(Contacts::class)->create($contact)->id;
+    }
+
+    /** @param array<string, mixed> $change */
+    protected function closeTheMonthFromTheFixture(array $change): void
+    {
+        app(Lock::class)->close($change['closed_through']);
     }
 
     /** An estimate draft's form, as the fixture gives it. @param array<string, mixed> $of @return array<string, mixed> */
@@ -162,7 +174,8 @@ trait ReplaysLarkspurEstimates
                 return;
             case 'change_invoice_draft':
                 $draft = InvoiceDraft::query()->findOrFail($this->replayedDrafts[$event['draft_of']]);
-                app(InvoiceDrafts::class)->update($draft, $draft->version, ['contact_id' => $draft->contact_id, 'issue_date' => $event['done_on'], 'lines' => array_map($this->draftLine(...), $event['changes']['lines'])]);
+                // As its page saves it: what the draft holds, its note too, with the lines typed over.
+                app(InvoiceDrafts::class)->update($draft, $draft->version, ['contact_id' => $draft->contact_id, 'issue_date' => $event['done_on'], 'note' => $draft->note, 'memo' => $draft->memo, 'lines' => array_map($this->draftLine(...), $event['changes']['lines'])]);
 
                 return;
             case 'discard_draft':

@@ -16,7 +16,6 @@
 @use('App\Http\Sales\Settling')
 
 @php
-    $chips = ['draft' => 'chip', 'open' => 'chip accent', 'accepted' => 'chip ok', 'out of date' => 'chip warn'];
     $statuses = EstimatesController::statuses();
 @endphp
 
@@ -78,13 +77,13 @@
                                 <td data-label="Good until">@if ($row['good_until'] !== null)<time datetime="{{ $row['good_until'] }}">{{ Figures::short($row['good_until']) }}</time>@else<span class="muted-cell">Not given</span>@endif</td>
                                 <td class="num main-amount" data-label="Total">@if (! $row['has_lines'])<span class="muted-cell">No lines yet</span>@elseif ($row['total_minor'] === null)<span class="muted-cell">Not worked out</span>@else{{ Settling::plain($row['total_minor']) }}@endif</td>
                                 <td class="num" data-label="Left, before tax">@if ($row['left_minor'] !== null){{ Settling::plain($row['left_minor']) }}@else<span class="muted-cell">{{ $row['draft'] ? 'Not issued' : 'None' }}</span>@endif</td>
-                                <td class="full" data-label="Status"><span class="{{ $chips[$row['status']] ?? 'chip off' }}">{{ $statuses[$row['status']] }}</span>@if ($row['replaced_by'] !== null) <span class="doc-ref">by <a class="entry-no" href="{{ route('sales.estimates.show', $row['replaced_by']) }}">{{ $row['replaced_by']->number }}</a></span>@endif</td>
+                                <td class="full" data-label="Status">@include('estimates.partials.status', ['status' => $row['status'], 'replacedBy' => $row['replaced_by']])</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             @endif
-            <p class="sign-rule">One status each, the first that applies: replaced, the answer recorded last, out of date, open. An offer stands on its last day and is out of date from the next. "Left" is what is not on an invoice yet.</p>
+            <p class="sign-rule">One status each, the first that applies: replaced, the answer recorded last, out of date, open. An offer stands on its last day and is out of date from the next. "Left" is what is not on an invoice or an invoice draft yet.</p>
         </section>
     </div>
 @endsection

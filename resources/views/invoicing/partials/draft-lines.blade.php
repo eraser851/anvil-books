@@ -1,7 +1,7 @@
 {{--
     The lines of an invoice being written as a table of fields (mockups/books-0.7, invoice-draft):
-    on a draft, on a schedule that makes one (recurring.schedules.form), and on an estimate's draft
-    (estimates.drafts.form), whose descriptions wrap.
+    on a draft and on an estimate's draft (estimates.drafts.form), whose descriptions wrap, and on a
+    schedule that makes an invoice (recurring.schedules.form), whose descriptions are one line.
       form      App\Http\Sales\InvoiceForm
       problems  App\Http\Books\Problems
       accounts  list of [id, label]: the income accounts
@@ -9,7 +9,7 @@
       hasItems  whether any item exists (the item list is offered)
       taxShown  whether lines offer the Taxable choice
       amounts   each line's amount in cents, or null while it is not worked out
-      wraps     whether a description is a box that grows with its words (an estimate's draft), not one line
+      wraps     whether a description is a box that grows with its words, not one line
 --}}
 @use('Anvil\Core\Money')
 @use('Anvil\Ui\Icon')

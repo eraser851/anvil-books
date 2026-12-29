@@ -1,8 +1,8 @@
 # Estimates
 
-Status: being built, unreleased. Estimates are under **Sales › Estimates**: you can write one, issue it, download its PDF, record the answer and replace it. **Copying an estimate to an invoice has no page yet.** The part that does it exists beneath, and until its page is built you type the invoice by hand. All of it has been tested on SQLite only.
+Status: built, unreleased. Estimates are under **Sales › Estimates**: you can write one, issue it, download its PDF, record the answer, replace it, and copy it, or some of its lines, to an invoice. All of it has been tested on SQLite only.
 
-This page is for the owner of a small business who keeps the books and is not an accountant. It says what an estimate is in Anvil Books, how to write and issue one, and what the part without a page will do. It is not accounting advice: ask your accountant how your own books should be kept.
+This page is for the owner of a small business who keeps the books and is not an accountant. It says what an estimate is in Anvil Books, how to write and issue one, and how it becomes an invoice. It is not accounting advice: ask your accountant how your own books should be kept.
 
 The examples are from the invented business the tests use, Larkspur Piano Service.
 
@@ -21,10 +21,11 @@ An **estimate** is an offer: what the work would cost, for whom, and until when 
 | The answer: accepted, declined, withdrawn | Built |
 | Replacing an estimate with a changed one | Built |
 | What an estimate reads: open, accepted, out of date and so on | Built |
-| Copying an estimate, or some of its lines, to an invoice draft | Built, as a service, with no page |
+| Copying an estimate, or some of its lines, to an invoice draft | Built |
 | What is invoiced of an estimate, and what is left | Built, in the list and on the estimate's page |
-| A new contact becoming a customer with the first invoice | Built, as a service. The pages don't say it yet |
-| An estimate's number on the invoice draft made from it, and a contact's estimates on the contact's page | Not built |
+| A new contact becoming a customer with the first invoice | Built. The draft says so before you issue it |
+| An estimate's number on the page of the invoice draft made from it | Built. The invoice itself never names the estimate |
+| A customer's estimates on the customer's page | Built. A contact who is not a customer yet has no such page: choose them in the list's filter |
 
 Anvil Books does not send an estimate, and nobody can accept one online: you record the answer yourself.
 
@@ -32,7 +33,9 @@ Anvil Books does not send an estimate, and nobody can accept one online: you rec
 
 **Sales › Estimates** lists your drafts and every issued estimate, newest first. Each line has the number, who it is for, the date, the day it is good until, the total, [what it reads](#what-it-reads), and **"Left, before tax"**: [what of it is not invoiced yet](#what-is-left), or "None" when it can't be invoiced because it was declined, withdrawn or replaced. You can filter the list by status, by contact and by date.
 
-Click a number to open the estimate. Its page shows the offer as it was issued, the answers recorded, each line with the invoice it is on, and what you can do next: **Record an answer** and **Replace**. A button that doesn't apply is not there, and where that may surprise you the page says why. **Download PDF** and **Print** give the stored file.
+Click a number to open the estimate. Its page shows the offer as it was issued, the answers recorded, each line with the invoice it is on, and what you can do next: **Record an answer**, **Make an invoice** and **Replace**. A button that doesn't apply is not there, and where that may surprise you the page says why. **Download PDF** and **Print** give the stored file.
+
+**A customer's page** lists that customer's estimates too, the latest 20, in a list of their own. They are in no figure on that page and not on the customer's statement, because nothing is owed on an offer. **New estimate** there opens the form with the customer chosen.
 
 **To send it,** download the PDF and attach it to an email of your own. **Copy message** has a subject and a text ready for it. Anvil Books sends nothing.
 
@@ -42,7 +45,7 @@ An estimate is for a contact. **The contact need not be a customer.** Someone wh
 
 A retired contact gets no new estimate.
 
-The form lists your customers first, and then the others under **Not customers yet**. Add someone new under Contacts first.
+The form lists your customers first, and then the others under **Not customers yet**. For someone who is not in the list, the form links to **Add a contact**: add them there first, then choose them here. (Sales › Customers › Add a customer always makes a customer.)
 
 ## A draft
 
@@ -141,10 +144,9 @@ An estimate reads one of six words. The word is worked out each time and never s
 
 ## To an invoice
 
-**This part has no page yet.** It says what the part beneath does, which the pages will use.
+When the work is done, or a part of it, you copy the estimate to an **invoice draft**: the whole of it, or the lines you choose. **Make an invoice,** on the estimate's page, lists its lines. Every line that is not invoiced yet is ticked for you, and a line that is says where it is. Take the tick off what you don't want yet, and choose **Make the invoice draft**. The draft opens, a draft like any other: you can change it or discard it, and nothing is in your books until you [issue it](invoicing.md#invoices).
 
-When the work is done, or a part of it, you copy the estimate to an **invoice draft**: the whole of it, or the lines you choose. It is a draft like any other. You can change it or discard it, and nothing is in your books until you [issue it](invoicing.md#invoices).
-
+- **The draft's page says which estimate it was copied from,** with a link, and so does the question before you issue it. Only you see that. The invoice, its page and its PDF never name the estimate.
 - **The draft is dated today,** and starts with the note your invoices start with. Each line has the item, description, quantity, price, account and taxable choice it has on the estimate. The estimate's introduction, notes and terms are not copied.
 - **Sales tax is worked out again,** at the rate in force on the invoice's own date.
 - **An estimate that is open, accepted or out of date can be copied.** One that was declined or withdrawn can't, until you record a new answer, and a replaced one can't at all.
@@ -160,7 +162,7 @@ A line counts as invoiced **from the moment it is copied to a draft,** so that n
 
 ### Taking a line again
 
-A line that is invoiced already is refused, so that no line is invoiced twice by mistake. When you mean it, such as the same parts for a third piano, you tick **"Take a line again that is invoiced already".** The line then shows on both invoices, and **counts once** in what is invoiced of the estimate.
+A line that is invoiced already is refused, so that no line is invoiced twice by mistake. When you mean it, such as the same parts for a third piano, you tick **"Take a line again that is invoiced already".** The page has that tick only when a line is invoiced already. The line then shows on both invoices, and **counts once** in what is invoiced of the estimate.
 
 ### What is left
 
@@ -170,7 +172,7 @@ The rest is a figure to plan with. It is nothing that anyone owes, and it is in 
 
 ### A new contact becomes a customer
 
-An estimate can be for someone who is [not a customer yet](#who-it-is-for). **Issuing the first invoice copied from it makes them one,** and the history says by which invoice. The copy alone does not, and neither does changing the draft. When the invoice is refused, they stay what they were. A void later does not take it back.
+An estimate can be for someone who is [not a customer yet](#who-it-is-for). **Issuing the first invoice copied from it makes them one,** and the history says by which invoice. The draft's page and the question before you issue it both say that it will. The copy alone does not, and neither does changing the draft. When the invoice is refused, they stay what they were. A void later does not take it back.
 
 This is only for an invoice copied from an estimate of theirs. An invoice you write by hand for someone who is not a customer is refused, as before: mark the contact a customer first.
 

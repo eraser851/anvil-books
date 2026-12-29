@@ -3,7 +3,6 @@
 namespace Tests\Feature\Estimates;
 
 use App\Contacts\Contacts;
-use App\Estimates\EstimateAnswers;
 use App\Estimates\EstimateCopies;
 use App\Estimates\EstimateDrafts;
 use App\Estimates\Estimates;
@@ -20,10 +19,9 @@ use App\Models\User;
 use DOMXPath;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Testing\TestResponse;
 use Tests\Concerns\RunsOnEngines;
-use Tests\Support\ReadsBookPages;
 use Tests\Support\ReadsPdfText;
+use Tests\Support\SendsEstimateForms;
 use Tests\Support\SetsUpLarkspurInvoicing;
 use Tests\Support\SnapshotsBooks;
 use Tests\TestCase;
@@ -33,14 +31,15 @@ use Tests\TestCase;
  * setup, February 2027: the tab, the list, the draft's form with every refusal
  * at its field, the question before issuing, an estimate's page in every state
  * with only the actions it takes, the answer's form, "Replace", and the stored
- * PDF. The fixture's own story through these pages is
+ * PDF. Choosing the lines to invoice and what follows is
+ * EstimateToInvoicePagesTest's; the fixture's own story through these pages is
  * EstimatesThroughThePagesTest's.
  */
 class EstimatePagesTest extends TestCase
 {
-    use ReadsBookPages;
     use ReadsPdfText;
     use RunsOnEngines;
+    use SendsEstimateForms;
     use SetsUpLarkspurInvoicing;
     use SnapshotsBooks;
 
@@ -52,102 +51,6 @@ class EstimatePagesTest extends TestCase
         $this->setUpLarkspurInvoicing();
         $this->travelTo('2027-02-03 12:00:00');
         $this->nobodyYet = app(Contacts::class)->create(['name' => 'Oxbrindle Village Hall'])->id;
-    }
-
-    // What the tests make and read ------------------------------------------------------------------------
-
-    /** The form of an estimate for the choir: labor of $340.00 and parts of $20.00, taxable at 8%. @param array<string, mixed> $typed @return array<string, mixed> */
-    private function form(array $typed = []): array
-    {
-        return $typed + [
-            'form_key' => (string) Str::uuid(), 'contact' => (string) $this->customerIds['westbrook'], 'estimate_date' => '2027-02-03', 'good_until' => '2027-02-20',
-            'introduction' => 'Work on the hall piano.', 'notes' => 'It takes two days.', 'terms' => 'Invoiced when it is done.',
-            'lines' => [
-                1 => ['item' => '', 'shown_item' => '', 'description' => 'Action regulation', 'quantity' => '1', 'unit_price' => '340.00', 'account' => (string) $this->accountId('4020')],
-                2 => ['item' => (string) $this->itemIds['parts'], 'shown_item' => (string) $this->itemIds['parts'], 'description' => 'Key bushings', 'quantity' => '2', 'unit_price' => '10.00', 'account' => (string) $this->accountId('4030'), 'taxable' => '1'],
-            ],
-        ];
-    }
-
-    /** @param array<string, mixed> $typed */
-    private function draft(array $typed = []): EstimateDraft
-    {
-        $this->post(route('sales.estimates.drafts.store'), $this->form($typed) + ['action' => 'save'])->assertRedirect();
-
-        return EstimateDraft::query()->orderByDesc('id')->firstOrFail();
-    }
-
-    /** @param array<string, mixed> $typed */
-    private function estimate(array $typed = []): Estimate
-    {
-        return app(Estimates::class)->issue($this->draft($typed));
-    }
-
-    private function answer(Estimate $estimate, string $answer, string $date = '2027-02-03', ?string $note = null): EstimateAnswer
-    {
-        return app(EstimateAnswers::class)->record($estimate, ['answer' => $answer, 'date' => $date, 'note' => $note], md5((string) Str::uuid()));
-    }
-
-    private function replaced(Estimate $estimate): Estimate
-    {
-        return app(Estimates::class)->issue(app(EstimateDrafts::class)->replacing($estimate));
-    }
-
-    private function page(string $route, mixed $with = []): string
-    {
-        $html = (string) $this->get(route($route, $with))->assertOk()->getContent();
-        $this->assertStrictMarkup($html, $route);
-        $this->assertDoesNotMatchRegularExpression('/@(if|else|end|can|for|php)/', $html, 'no word of the template is left on the page');
-
-        return $html;
-    }
-
-    /** @return array<string, string> the summary's links: field => words */
-    private function refusals(TestResponse $response, string $title, int $status = 422): array
-    {
-        $html = (string) $response->assertStatus($status)->getContent();
-        $this->assertStrictMarkup($html, $title);
-        $xpath = new DOMXPath($this->loadHtml($html));
-        $this->assertSame($title, $xpath->query('//div[contains(@class, "error-summary")]/strong')->item(0)?->textContent);
-        $links = [];
-
-        foreach ($xpath->query('//div[contains(@class, "error-summary")]//li/a') as $link) {
-            /** @var \DOMElement $link */
-            $field = substr($link->getAttribute('href'), 1);
-            $links[$field] = $link->textContent;
-            $on = $xpath->query("//*[@id='{$field}']")->item(0);
-            $this->assertInstanceOf(\DOMElement::class, $on, "{$field} is on the page");
-            $this->assertSame('true', $on->getAttribute('aria-invalid'), $field);
-            $this->assertStringContainsString("{$field}-error", $on->getAttribute('aria-describedby'));
-            $this->assertCount(1, $xpath->query("//*[@id='{$field}-error']"));
-        }
-
-        return $links;
-    }
-
-    /** What may be done on an estimate's page: the words of its buttons and links there. @return list<string> */
-    private function actions(string $html): array
-    {
-        $words = [];
-
-        foreach ((new DOMXPath($this->loadHtml($html)))->query('//section[@aria-labelledby="next"]//*[contains(@class, "button") or contains(@class, "action-off")]') as $button) {
-            $words[] = trim($button->textContent);
-        }
-
-        return $words;
-    }
-
-    /** @return array<string, string> a list of facts or figures: name => words */
-    private function facts(string $html, string $class = 'entry-facts', int $which = 0): array
-    {
-        $facts = [];
-        $xpath = new DOMXPath($this->loadHtml($html));
-
-        foreach ($xpath->query("(//dl[contains(@class, '{$class}')])[".($which + 1).']/div') as $row) {
-            $facts[trim($xpath->query('dt', $row)->item(0)->textContent)] = trim((string) preg_replace('/\s+/', ' ', $xpath->query('dd', $row)->item(0)->textContent));
-        }
-
-        return $facts;
     }
 
     // The tab and the list --------------------------------------------------------------------------------
@@ -236,7 +139,19 @@ class EstimatePagesTest extends TestCase
         $this->assertContains('Keyline Parts Supply', $groups['Not customers yet'], 'and a vendor');
         $this->assertNotContains('Gone Since', $groups['Not customers yet']);
         $this->assertSame('textarea', $xpath->query('//*[@id="d1-desc"]')->item(0)?->nodeName, 'a description wraps (R233)');
-        $this->assertSame('input', (new DOMXPath($this->loadHtml($this->page('sales.drafts.create'))))->query('//*[@id="d1-desc"]')->item(0)?->nodeName, 'an invoice draft\'s is as it was');
+        $this->assertPageSays($html, 'Not in the list? Add a contact first.');
+        $this->assertStringContainsString('<a href="'.route('contacts.create').'">Add a contact</a> first.', $html);
+        $this->assertSame('d-for-help', $xpath->evaluate('string(//*[@id="d-for"]/@aria-describedby)'));
+
+        // For one who is no customer yet, the help says that instead.
+        $html = $this->page('sales.estimates.drafts.create', ['contact' => $this->nobodyYet]);
+        $this->assertStringContainsString('<option value="'.$this->nobodyYet.'" selected>', $html);
+        $this->assertStringNotContainsString('Not in the list?', $html);
+        $this->assertSame(0, EstimateDraft::query()->count(), 'the link and the list start nothing');
+
+        foreach (['999999', 'x'] as $nobody) {
+            $this->assertSame('', (new DOMXPath($this->loadHtml($this->page('sales.estimates.drafts.create', ['contact' => $nobody]))))->evaluate('string(//select[@id="d-for"]//option[@selected])'));
+        }
     }
 
     public function test_a_draft_is_saved_with_the_servers_figures_and_drawn_as_saved(): void
@@ -445,10 +360,11 @@ class EstimatePagesTest extends TestCase
         $this->assertSame(['Subtotal' => '360.00', 'Sales tax 8% on $20.00' => '1.60', 'Total' => '361.60'], $this->facts($html, 'doc-totals'));
         $this->assertSame([['Action regulation', 'Not invoiced', '340.00'], ['Key bushings', 'Not invoiced', '20.00']], $this->tableRows($html, 'Each line of EST-0001'));
         $this->assertSame(['Total before tax' => '360.00', 'Invoiced so far' => '0.00', 'Left to invoice' => '360.00'], $this->facts($html, 'doc-totals', 1));
-        $this->assertSame(['Record an answer', 'Replace'], $this->actions($html));
+        $this->assertSame(['Record an answer', 'Make an invoice', 'Replace'], $this->actions($html));
         $this->assertPageSays($html, 'Work on the hall piano.', 'Notes: It takes two days.', 'Terms: Invoiced when it is done.', InvoicePdfs::ESTIMATE_TAX_SENTENCE, 'nothing is sent to Oxbrindle Village Hall.', 'Issued estimates are final: nothing changes them.');
         $this->assertStringContainsString("Here is estimate EST-0001 for \$361.60, good until February 20, 2027. The PDF is attached.\n\nOwner\n", html_entity_decode($html));
-        $this->assertStringNotContainsString('Make an invoice', $html, 'there is no page to choose lines on yet');
+        $this->assertStringContainsString('<a class="button secondary" href="'.route('sales.estimates.copy', $estimate).'">Make an invoice</a>', $html, 'recording the answer is what is asked for first');
+        $this->assertPageSays($html, 'Choose all the lines or some of them. They are copied to an invoice draft, which can be changed before it is issued.');
         $this->assertStringNotContainsString('Every answer recorded', $html);
     }
 
@@ -470,6 +386,7 @@ class EstimatePagesTest extends TestCase
         $this->assertSame('Accepted on February 10, 2027 By phone', $this->facts($html)['Answer']);
         $this->assertStringContainsString('<span class="chip ok">Accepted</span>', $html);
         $this->assertStringNotContainsString('Every answer recorded', $html);
+        $this->assertStringContainsString('<a class="button primary" href="'.route('sales.estimates.copy', $estimate).'">Make an invoice</a>', $html);
         $this->assertPageSays($html, 'If the customer changes their mind. The answer recorded last counts, and the earlier one is kept.');
 
         // The one recorded last counts, though its date is earlier; while it stands, nothing is left to invoice.
@@ -478,7 +395,9 @@ class EstimatePagesTest extends TestCase
         $this->assertSame('Declined on February 5, 2027', $this->facts($html)['Answer']);
         $this->assertSame([['Accepted', 'Feb 10, 2027', 'By phone', 'Feb 3, 2027 by Owner'], ['Declined Counts', 'Feb 5, 2027', 'None', 'Feb 3, 2027 by Owner']], $this->tableRows($html, 'The answers to EST-0001'));
         $this->assertSame('None', $this->facts($html, 'doc-totals', 1)['Left to invoice']);
-        $this->assertSame(['Record an answer', 'Replace'], $this->actions($html));
+        $this->assertSame(['Record an answer', 'Not available now', 'Replace'], $this->actions($html));
+        $this->assertPageSays($html, 'Make an invoice is not available: EST-0001 was declined. Record a new answer first.');
+        $this->assertStringNotContainsString(route('sales.estimates.copy', $estimate), $html);
 
         $this->answer($estimate, 'withdrawn');
         $html = $this->page('sales.estimates.show', $estimate);
@@ -495,7 +414,7 @@ class EstimatePagesTest extends TestCase
         $html = $this->page('sales.estimates.show', $estimate);
         $this->assertPageSays($html, 'Out of date since February 21, 2027. It was good until February 20, 2027 and no answer is recorded. It can still be accepted: record the answer, or replace it with a new offer.');
         $this->assertStringContainsString('<span class="chip warn">Out of date</span>', $html);
-        $this->assertSame(['Record an answer', 'Replace'], $this->actions($html));
+        $this->assertSame(['Record an answer', 'Make an invoice', 'Replace'], $this->actions($html));
         $this->assertSame('360.00', $this->facts($html, 'doc-totals', 1)['Left to invoice']);
     }
 
@@ -510,7 +429,7 @@ class EstimatePagesTest extends TestCase
         $this->assertStringContainsString('<span class="chip off">Replaced by EST-0002</span>', $html);
         $this->assertSame([], $this->actions($html));
 
-        foreach (['Left to invoice', 'What can happen next', route('sales.estimates.answer', $old), route('sales.estimates.replace', $old)] as $not) {
+        foreach (['Left to invoice', 'What can happen next', route('sales.estimates.answer', $old), route('sales.estimates.replace', $old), route('sales.estimates.copy', $old)] as $not) {
             $this->assertStringNotContainsString($not, $html);
         }
 
@@ -528,7 +447,7 @@ class EstimatePagesTest extends TestCase
         $this->assertSame(['Key bushings', 'An invoice draft of February 5, 2027', '20.00'], $this->tableRows($html, 'Each line of EST-0001')[1]);
         $this->assertStringContainsString('href="'.route('sales.drafts.edit', $draft).'"', $html);
         $this->assertSame(['Total before tax' => '360.00', 'Invoiced so far' => '20.00', 'Of it on an invoice draft, not issued yet' => '20.00', 'Left to invoice' => '340.00'], $this->facts($html, 'doc-totals', 1));
-        $this->assertSame(['Record an answer', 'Not available now'], $this->actions($html));
+        $this->assertSame(['Record an answer', 'Make an invoice', 'Not available now'], $this->actions($html));
         $this->assertPageSays($html, 'Replace is not available: a line of EST-0001 is on an invoice draft. For more work, write a new estimate.');
 
         $first = app(Invoices::class)->issue($draft);
@@ -552,7 +471,7 @@ class EstimatePagesTest extends TestCase
         $html = $this->page('sales.estimates.show', $estimate);
         $this->assertSame("Not invoiced {$first->number} is void since February 5, 2027: it no longer counts. {$second->number} is void since February 5, 2027: it no longer counts.", $this->tableRows($html, 'Each line of EST-0001')[1][1]);
         $this->assertSame('360.00', $this->facts($html, 'doc-totals', 1)['Left to invoice']);
-        $this->assertSame(['Record an answer', 'Replace'], $this->actions($html));
+        $this->assertSame(['Record an answer', 'Make an invoice', 'Replace'], $this->actions($html));
     }
 
     public function test_a_rest_below_zero_is_in_brackets(): void
@@ -715,6 +634,7 @@ class EstimatePagesTest extends TestCase
             ['get', 'sales.estimates.drafts.create', []], ['post', 'sales.estimates.drafts.store', []], ['get', 'sales.estimates.drafts.edit', $draft], ['post', 'sales.estimates.drafts.update', $draft],
             ['get', 'sales.estimates.drafts.confirm', $draft], ['post', 'sales.estimates.drafts.issue', $draft], ['get', 'sales.estimates.drafts.preview', $draft],
             ['get', 'sales.estimates.answer', $estimate], ['post', 'sales.estimates.answer.store', $estimate], ['post', 'sales.estimates.replace', $estimate],
+            ['get', 'sales.estimates.copy', $estimate], ['post', 'sales.estimates.copy.store', $estimate],
         ];
     }
 
@@ -722,7 +642,8 @@ class EstimatePagesTest extends TestCase
     {
         $addresses = $this->addresses();
         $before = $this->everyRow();
-        $forms = $this->form(['version' => '1', 'action' => 'issue', 'answer' => 'accepted', 'date' => '2027-02-03']);
+        $forms = $this->form(['version' => '1', 'action' => 'issue', 'answer' => 'accepted', 'date' => '2027-02-03', 'key' => md5('copy')]);
+        $forms['lines'][0] = '1';
         $this->app['auth']->forgetGuards();
         $this->flushSession();
 
@@ -751,7 +672,7 @@ class EstimatePagesTest extends TestCase
         }
 
         $this->assertSame($before, [$this->everyRow(), $this->filesKept()]);
-        $this->assertCount(13, $addresses);
+        $this->assertCount(15, $addresses);
         $this->assertSame(0, DB::table('ledger_entries')->where('source_type', 'like', '%estimate%')->count());
     }
 }

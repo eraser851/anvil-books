@@ -68,7 +68,7 @@ Items are what you sell, saved so a line is filled in one choice: a name (up to 
 
 ### The draft
 
-A new invoice is a draft: the customer, the issue date (today unless you change it), the terms and due date, the lines, the note printed on the invoice and a private memo that is not printed. Each line has an item (optional), a description, a quantity, a unit price, an income account and Taxable.
+A new invoice is a draft: the customer, the issue date (today unless you change it), the terms and due date, the lines, the note printed on the invoice and a private memo that is not printed. Each line has an item (optional), a description, a quantity, a unit price, an income account and Taxable. A long description goes on to further lines as you see it, and is one text: a line break typed in it becomes a space. A draft can also be copied from an [estimate](estimates.md#to-an-invoice): its page then names the estimate, and the invoice never does.
 
 - A quantity is above zero, with at most 10 digits before the point and 4 after (2.25 hours). A unit price is in cents and may be below zero, for a discount.
 - Each line's amount is its quantity times its unit price, rounded to the cent, half away from zero: 2.25 × $86.67 = $195.0075, so $195.01. The sales tax is worked out once for the whole invoice: see [sales tax](sales-tax.md#how-the-tax-is-worked-out).
@@ -188,7 +188,7 @@ CN-0001 in the example: a part ($23.80, taxable) returned on INV-1047, tax at th
 - **Status** is worked out, never stored: Draft, Open, Part paid, Overdue, Paid, Written off, Void.
 - **Overdue** means past the due date with something open. An invoice due today is not overdue; it is overdue from the next day.
 - **Aging** (Sales › Receivables, on any date): each customer's open balances by days past due (current, 1 to 30, 31 to 60, 61 to 90, over 90), their credit as its own column, and the total, which equals accounts receivable on that date; the page says so, or names the difference. Download CSV gives it as a file.
-- **A customer's page** shows what they owe, how much of it is overdue, their credit and their oldest due date, with what can be done next.
+- **A customer's page** shows what they owe, how much of it is overdue, their credit and their oldest due date, with what can be done next. Their [estimates](estimates.md) are listed apart, and count in none of these.
 - **A statement** (from the customer's page): one customer and two dates, with the balance before, every invoice, payment, credit note, refund, write-off and void between them with the balance after each, and the balance at the end; a balance in brackets is credit the customer holds. It is made as a PDF when you ask, not stored, and says the day it was made.
 - **Home**, once invoicing is in use, says what is owed to you, how much of it is overdue and any credits taken off, puts the invoices overdue under To do, and lists the five most overdue.
 
@@ -267,7 +267,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 
 - **No email.** Nothing is sent from Anvil Books; Copy message gives you text to paste into your own email, and you attach the PDF. No reminders, no "sent" record.
 - **No invoice issued by itself.** For one that comes round, a [schedule](recurring.md) makes the draft when you ask it to; you issue it.
-- **No estimates or quotes, reminders, late fees or interest, online payment links, card processing, or a portal for customers.**
+- **No reminders, late fees or interest, online payment links, card processing, or a portal for customers.**
 - **No partial write-offs**, a returned (bounced) payment is [recorded from the bank's line](accounting.md#a-payment-the-bank-returned), or voided when the account has no bank start; no card processor fees or payouts.
 - **No deposits under Sales:** a payment can be received into undeposited funds, and its page then says that it waits, or which deposit it was paid in with. Paying several in together is under [Bank](accounting.md#undeposited-funds-and-deposits), and so is [matching](accounting.md#matching) to a bank statement.
 - **No cash-basis report.** The records needed for one are kept (what paid which invoice, and when); the report is not built.

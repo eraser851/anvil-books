@@ -35,7 +35,7 @@
                     @foreach ($contacts as $contact)
                         <tr>
                             <td class="lead"><a href="{{ route('contacts.show', $contact) }}">{{ $contact->name }}</a></td>
-                            <td data-label="Kind">@if ($contact->is_customer)<span class="chip accent">Customer</span>@endif @if ($contact->is_vendor)<span class="chip">Vendor</span>@endif @if ($contact->retired_at !== null)<span class="chip warn">Retired</span>@endif</td>
+                            <td data-label="Kind">@if ($contact->is_customer)<span class="chip accent">Customer</span>@endif @if ($contact->is_vendor)<span class="chip">Vendor</span>@endif @if (! $contact->is_customer && ! $contact->is_vendor)<span class="muted-cell">Neither</span>@endif @if ($contact->retired_at !== null)<span class="chip warn">Retired</span>@endif</td>
                             <td class="num" data-label="Owes you">{{ isset($owes[$contact->id]) ? Figures::bracketed($owes[$contact->id]) : '' }}</td>
                             <td class="num" data-label="You owe">{{ isset($owed[$contact->id]) ? Figures::bracketed($owed[$contact->id]) : '' }}</td>
                         </tr>

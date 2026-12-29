@@ -26,6 +26,7 @@
 @php
     $newcomer = $chosen !== null && ! $chosen->is_customer;
     $figures = $view?->figures;
+    $canAdd = auth()->user()?->can('manage-contacts') ?? false;
 @endphp
 
 @section('title', 'New estimate')
@@ -63,7 +64,7 @@
             @endif
 
             <div class="doc-head">
-                <div class="field span-2"><label for="d-for">For</label><select id="d-for" name="contact" {!! $newcomer ? $problems->attributesWithHelp('d-for') : $problems->attributes('d-for') !!}>
+                <div class="field span-2"><label for="d-for">For</label><select id="d-for" name="contact" {!! $newcomer || $canAdd ? $problems->attributesWithHelp('d-for') : $problems->attributes('d-for') !!}>
                     <option value="">Choose a customer or contact</option>
                     @foreach ($contacts as $group => $people)
                         <optgroup label="{{ $group }}">
@@ -72,7 +73,7 @@
                             @endforeach
                         </optgroup>
                     @endforeach
-                </select>@if ($newcomer)<p class="help" id="d-for-help">{{ $chosen->name }} is not a customer yet. The first invoice issued to them makes them one; an estimate does not.</p>@endif @include('books.partials.field-error', ['id' => 'd-for'])</div>
+                </select>@if ($newcomer)<p class="help" id="d-for-help">{{ $chosen->name }} is not a customer yet. The first invoice issued to them makes them one; an estimate does not.</p>@elseif ($canAdd)<p class="help" id="d-for-help">Not in the list? <a href="{{ route('contacts.create') }}">Add a contact</a> first.</p>@endif @include('books.partials.field-error', ['id' => 'd-for'])</div>
                 <div class="field"><label for="d-date">Estimate date</label><input type="date" id="d-date" name="estimate_date" value="{{ $form->date }}" {!! $problems->attributes('d-date') !!}>@include('books.partials.field-error', ['id' => 'd-date'])</div>
                 <div class="field"><label for="d-good">Good until</label><input type="date" id="d-good" name="good_until" value="{{ $form->goodUntil }}" {!! $problems->attributesWithHelp('d-good') !!}><p class="help" id="d-good-help">Optional. The last day the offer stands.</p>@include('books.partials.field-error', ['id' => 'd-good'])</div>
             </div>

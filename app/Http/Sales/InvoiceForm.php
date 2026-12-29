@@ -32,6 +32,9 @@ use Illuminate\Support\Str;
  * typed), so the item fills the description, price, account and taxable
  * choice; the line keeps its own copy after that. A line with nothing typed
  * in it is left out.
+ *
+ * A description is one paragraph. Where its box wraps (R233), a line break
+ * typed in it is read as a space (R273).
  */
 final class InvoiceForm
 {
@@ -75,7 +78,7 @@ final class InvoiceForm
                 $rows[] = [
                     'item' => $text($row['item'] ?? ''),
                     'shown_item' => $text($row['shown_item'] ?? ''),
-                    'description' => $text($row['description'] ?? ''),
+                    'description' => (string) preg_replace('/\s*\R\s*/u', ' ', $text($row['description'] ?? '')),
                     'quantity' => $text($row['quantity'] ?? ''),
                     'price' => $text($row['unit_price'] ?? ''),
                     'account' => $text($row['account'] ?? ''),

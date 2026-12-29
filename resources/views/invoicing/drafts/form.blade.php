@@ -3,7 +3,7 @@
 {{--
     An invoice being written (InvoiceDraftsController; mockups/books-0.7, invoice-draft and the
     refused states invoice-draft-closed, invoice-draft-zero, invoice-draft-no-rate,
-    invoice-draft-changed, invoice-draft-copied).
+    invoice-draft-changed, invoice-draft-copied; mockups/books-0.13, invoice-draft-from-estimate).
       form              App\Http\Sales\InvoiceForm: what is drawn in the fields
       draft             the saved draft, or null for a new invoice
       view              App\Invoicing\DraftView when the fields are the draft as saved, or null
@@ -21,8 +21,11 @@
       closedThrough     the lock date, or null
       startDate         the invoicing start date, or null
       copiedFrom        App\Models\Invoice the draft was copied from, or null
+      estimate          App\Models\Estimate its lines were copied from, or null (said on this page only)
+      newCustomer       the contact chosen that issuing makes a customer (App\Models\Contact), or null
 --}}
 
+@use('Anvil\Core\Money')
 @use('Anvil\Ui\Icon')
 @use('App\Http\Books\Figures')
 
@@ -64,6 +67,10 @@
             <div class="notice info" role="status"><strong>Copied from <a class="entry-no" href="{{ route('sales.invoice', $copiedFrom) }}">{{ $copiedFrom->number }}</a>.</strong> Change what was wrong, then issue: the copy takes a new number, and {{ $copiedFrom->number }} keeps its own.</div>
         @endif
 
+        @if ($estimate !== null)
+            <div class="notice info" role="status"><strong>Copied from the estimate <a class="entry-no" href="{{ route('sales.estimates.show', $estimate) }}">{{ $estimate->number }}</a>, for {{ Figures::money(Money::ofMinor($estimate->total_minor)) }}.</strong> Its lines count as invoiced while this draft, or the invoice issued from it, stands. Change anything here: {{ $estimate->number }} keeps its own figures. The invoice does not name the estimate.</div>
+        @endif
+
         @includeWhen($draft !== null, 'recurring.partials.draft-note')
 
         @include('books.partials.lock-line', ['through' => $closedThrough, 'after' => 'Invoices dated after it can be issued.'])
@@ -80,18 +87,18 @@
             <input type="hidden" name="due_shown" value="{{ $form->dueShown }}">
 
             <div class="doc-head">
-                <div class="field span-2"><label for="d-customer">Customer</label><select id="d-customer" name="customer" {!! $problems->attributes('d-customer') !!}>
+                <div class="field span-2"><label for="d-customer">Customer</label><select id="d-customer" name="customer" {!! $newCustomer === null ? $problems->attributes('d-customer') : $problems->attributesWithHelp('d-customer') !!}>
                     <option value="">Choose a customer</option>
                     @foreach ($customers as [$id, $label])
                         <option value="{{ $id }}" @selected((string) $id === $form->customer)>{{ $label }}</option>
                     @endforeach
-                </select>@include('books.partials.field-error', ['id' => 'd-customer'])</div>
+                </select>@if ($newCustomer !== null)<p class="help" id="d-customer-help">{{ $newCustomer->name }} is not a customer yet. Issuing this invoice makes them one.</p>@endif @include('books.partials.field-error', ['id' => 'd-customer'])</div>
                 <div class="field"><label for="d-date">Issue date</label><input type="date" id="d-date" name="issue_date" value="{{ $form->issueDate }}" {!! $problems->attributes('d-date') !!}>@include('books.partials.field-error', ['id' => 'd-date'])</div>
                 <div class="field"><label for="d-terms">Terms, in days</label><input id="d-terms" name="terms" inputmode="numeric" autocomplete="off" value="{{ $form->terms }}" {!! $problems->attributesWithHelp('d-terms') !!}><p class="help" id="d-terms-help">{{ $termsHelp }}</p>@include('books.partials.field-error', ['id' => 'd-terms'])</div>
                 <div class="field"><label for="d-due">Due date</label><input type="date" id="d-due" name="due_date" value="{{ $form->dueDate }}" {!! $problems->attributes('d-due') !!}>@include('books.partials.field-error', ['id' => 'd-due'])</div>
             </div>
 
-            @include('invoicing.partials.draft-lines')
+            @include('invoicing.partials.draft-lines', ['wraps' => true])
 
             <div class="lines-actions">
                 <button type="submit" class="button secondary small" name="action" value="add">{{ Icon::svg('plus') }}<span>Add a line</span></button>

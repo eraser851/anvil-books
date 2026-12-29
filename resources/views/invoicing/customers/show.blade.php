@@ -2,7 +2,7 @@
 
 {{--
     A customer's own page (CustomersController@show; mockups/books-0.7: customer,
-    customer-credit). Its figures today, what can be done for it, and its documents, each
+    customer-credit; its estimates: mockups/books-0.13, customer). Its figures today, what can be done for it, and its documents, each
     row linking to its page. A list with nothing in it is not shown.
       contact      the customer (App\Models\Contact)
       page         App\Invoicing\CustomerPage::on() today, without the rows' actions
@@ -10,6 +10,7 @@
       openCount    how many invoices are open; openPage, openPages, perPage the paging
       listLimit    how many of the latest invoices, payments, credit notes and refunds are listed
       invoiceCount every invoice of the customer dated today or before
+      estimates    list of App\Estimates\EstimateReading, the newest first; estimateCount, how many there are
       news         what was just recorded (invoicing.partials.news), or null
       startDate    the invoicing start date, or null
 --}}
@@ -17,6 +18,7 @@
 @use('Anvil\Core\Money')
 @use('Anvil\Ui\Icon')
 @use('App\Http\Books\Figures')
+@use('App\Ledger\Dates')
 
 @php
     $name = $page['customer']['name'];
@@ -44,6 +46,9 @@
     @can('manage-sales')
         @if ($actions['new_invoice']['allowed'])
             <a class="button primary" href="{{ route('sales.drafts.create', ['customer' => $contact->id]) }}">New invoice</a>
+        @endif
+        @if (! $page['customer']['retired'])
+            <a class="button secondary" href="{{ route('sales.estimates.drafts.create', ['contact' => $contact->id]) }}">New estimate</a>
         @endif
         @if ($actions['record_payment']['allowed'])
             <a class="button secondary" href="{{ route('sales.payments.create', ['customer' => $contact->id]) }}">Record a payment</a>
@@ -168,6 +173,35 @@
                     </nav>
                 @endif
                 <p class="sign-rule">An invoice is overdue from the day after its due date; days past due are 0 until then. "Owed" above is what is open on these invoices, before any credit.</p>
+            </section>
+        @endif
+
+        @if ($estimates !== [])
+            <section class="panel" aria-labelledby="cu-est">
+                <div class="panel-heading"><div><h2 id="cu-est">Estimates</h2></div></div>
+                <table class="amount-table rtable">
+                    <caption class="visually-hidden">{{ $name }}'s estimates, the newest first</caption>
+                    <thead><tr><th scope="col">Number</th><th scope="col">Date</th><th scope="col">Good until</th><th scope="col" class="num">Total</th><th scope="col" class="num">Left, before tax</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        @foreach ($estimates as $reading)
+                            @php($estimate = $reading->estimate)
+                            @php($date = Dates::plain((string) $estimate->estimate_date))
+                            @php($goodUntil = $estimate->good_until === null ? null : Dates::plain((string) $estimate->good_until))
+                            <tr>
+                                <td class="lead"><a class="entry-no" href="{{ route('sales.estimates.show', $estimate) }}">{{ $estimate->number }}</a></td>
+                                <td data-label="Date"><time datetime="{{ $date }}">{{ Figures::short($date) }}</time></td>
+                                <td data-label="Good until">@if ($goodUntil !== null)<time datetime="{{ $goodUntil }}">{{ Figures::short($goodUntil) }}</time>@else<span class="muted-cell">Not given</span>@endif</td>
+                                <td class="num main-amount" data-label="Total">{{ $plain($estimate->total_minor) }}</td>
+                                <td class="num" data-label="Left, before tax">@if ($reading->mayBeInvoiced()){{ $plain($reading->rest()) }}@else<span class="muted-cell">None</span>@endif</td>
+                                <td class="full" data-label="Status">@include('estimates.partials.status', ['status' => $reading->state->value, 'replacedBy' => $reading->replacedBy])</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                @if ($estimateCount > count($estimates))
+                    <p class="card-foot muted small">The latest {{ $listLimit }} of {{ $estimateCount }}, the newest first. <a href="{{ route('sales.estimates', ['contact' => $contact->id]) }}">Every estimate of {{ $name }}</a></p>
+                @endif
+                <p class="sign-rule">An estimate is an offer. It is not part of what {{ $name }} owes, and not on its statement.</p>
             </section>
         @endif
 

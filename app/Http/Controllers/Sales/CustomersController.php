@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sales;
 
 use Anvil\Core\Clock;
 use App\Contacts\Contacts;
+use App\Estimates\EstimateReader;
 use App\Http\Books\Problems;
 use App\Http\Controllers\Controller;
 use App\Invoicing\CustomerPage;
@@ -15,6 +16,7 @@ use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
 use App\Models\Contact;
+use App\Models\Estimate;
 use App\Models\Invoice;
 use App\Models\LedgerAccount;
 use Illuminate\Http\RedirectResponse;
@@ -98,8 +100,11 @@ class CustomersController extends Controller
      * whose page offers that document's own actions, so the rows' actions are
      * not asked here and the page is a fixed number of queries however many
      * invoices the customer has.
+     *
+     * Its latest estimates are a list of their own (mockups/books-0.13,
+     * customer; R230): they are in none of the figures and not on the statement.
      */
-    public function show(Request $request, Contact $contact, CustomerPage $pages): Response|RedirectResponse
+    public function show(Request $request, Contact $contact, CustomerPage $pages, EstimateReader $reader): Response|RedirectResponse
     {
         if (! $contact->is_customer && ! Invoice::query()->where('contact_id', $contact->id)->exists()) {
             return redirect()->route('contacts.show', $contact);
@@ -112,6 +117,7 @@ class CustomersController extends Controller
         $last = max(1, (int) ceil(count($open) / self::OPEN_PER_PAGE));
         $asked = $request->query('open');
         $at = is_string($asked) && ctype_digit($asked) ? min(max(1, (int) $asked), $last) : 1;
+        $estimates = Estimate::query()->where('contact_id', $contact->id);
 
         return response()->view('invoicing.customers.show', [
             'contact' => $contact,
@@ -123,6 +129,8 @@ class CustomersController extends Controller
             'perPage' => self::OPEN_PER_PAGE,
             'listLimit' => CustomerPage::LIST_LIMIT,
             'invoiceCount' => Invoice::query()->where('contact_id', $contact->id)->where('issue_date', '<=', $today)->count(),
+            'estimateCount' => (clone $estimates)->count(),
+            'estimates' => $reader->now($estimates->orderByDesc('estimate_date')->orderByDesc('id')->limit(CustomerPage::LIST_LIMIT)->get()),
             'news' => session('news'),
             'startDate' => $this->settings->startDate(),
         ]);
@@ -135,7 +143,8 @@ class CustomersController extends Controller
 
     public function store(Request $request): Response|RedirectResponse
     {
-        $values = self::typed($request);
+        // Whatever the form sent: a customer is what is added here (R235).
+        $values = ['is_customer' => true] + self::typed($request);
         $problems = self::parsed($values);
 
         if ($problems->any()) {
@@ -153,7 +162,7 @@ class CustomersController extends Controller
             return $this->form(null, $values, self::problems($refused->refusals()), 422);
         }
 
-        return redirect()->route($contact->is_customer ? 'sales.customer' : 'contacts.show', $contact)->with('status', "{$contact->name} is added.");
+        return redirect()->route('sales.customer', $contact)->with('status', "{$contact->name} is added.");
     }
 
     public function edit(Contact $contact): Response
@@ -287,7 +296,6 @@ class CustomersController extends Controller
 
         foreach ($refusals as $refusal) {
             match ($refusal->reason) {
-                Reasons::CUSTOMER_OR_VENDOR => $problems->add($refusal->sentence, 'ct-kind', null, null, null, 'ct-customer'),
                 Reasons::NAME_REQUIRED => $problems->add($refusal->sentence, 'ct-name'),
                 Reasons::NOT_A_CUSTOMER => $problems->add($refusal->sentence, 'ct-kind', null, null, null, 'ct-customer'),
                 Reasons::TERMS_INVALID => $problems->add($refusal->sentence, 'ct-terms'),

@@ -31,10 +31,7 @@ use Illuminate\Support\Str;
  * estimate-part-invoiced, estimate-void-invoice); its stored PDF as it was
  * stored; and starting the draft that is to replace it. What an estimate reads,
  * what is invoiced and left of it and what may be done with it are
- * EstimateReader's.
- *
- * Copying its lines to an invoice has no page yet, and its own page does not
- * offer it.
+ * EstimateReader's. Copying its lines to an invoice is EstimateCopiesController's.
  */
 class EstimatesController extends Controller
 {

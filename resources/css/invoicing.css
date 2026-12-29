@@ -486,6 +486,11 @@
     background: var(--fig-tint-off);
   }
 
+  /* A line to copy, with its quantity and price under it (an estimate's "Make an invoice"). */
+  .app-shell .rtable .choice .help {
+    display: block;
+  }
+
   .app-shell .keep-credit .choice {
     font-weight: 600;
   }
@@ -593,6 +598,14 @@
 
   /* At 320 px a long customer's name fits its list (Statement's "Customer"). */
   @media (max-width: 360px) {
+    /* As a line's account on an expense: its name is read whole ("4020 Repairs and regulation"),
+       and so is an estimate's "Choose a customer or contact". */
+    .app-shell .doc-lines .c-account select,
+    .app-shell select#d-for {
+      padding-inline: 8px 6px;
+      font-size: 0.9375rem;
+    }
+
     .app-shell .report-controls.panel-inset {
       padding-inline: 10px;
     }

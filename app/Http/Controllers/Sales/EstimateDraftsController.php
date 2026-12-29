@@ -47,9 +47,12 @@ class EstimateDraftsController extends Controller
         private readonly SalesTaxRates $rates,
     ) {}
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return $this->page(EstimateForm::blank(Clock::date()), null, null, new Problems, self::NOT_SAVED);
+        $contact = $request->query('contact');
+        $contact = is_string($contact) && ctype_digit($contact) && Contact::query()->whereKey((int) $contact)->whereNull('retired_at')->exists() ? $contact : '';
+
+        return $this->page(EstimateForm::blank(Clock::date(), $contact), null, null, new Problems, self::NOT_SAVED);
     }
 
     public function store(Request $request): Response|RedirectResponse

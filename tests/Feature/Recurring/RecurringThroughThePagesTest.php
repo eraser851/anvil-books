@@ -7,29 +7,21 @@ use App\Journal\JournalDrafts;
 use App\Ledger\Dates;
 use App\Models\BankLine;
 use App\Models\BankMatch;
-use App\Models\BillPayment;
-use App\Models\CustomerPayment;
 use App\Models\DocumentVoid;
 use App\Models\Expense;
-use App\Models\Invoice;
-use App\Models\InvoiceDraft;
 use App\Models\JournalDraft;
 use App\Models\JournalDraftLine;
 use App\Models\LedgerAccount;
 use App\Models\LockChange;
 use App\Models\Schedule;
 use App\Models\ScheduleOccurrence;
-use App\Models\Transfer;
 use App\Models\VendorBill;
-use App\Recurring\DueDates;
-use App\Recurring\MadeFromSchedule;
 use App\Recurring\SchedulesCheck;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ReplaysLarkspurRecurring;
-use Tests\Support\SendsBillForms;
+use Tests\Support\SendsTheMonthsForms;
 use Tests\TestCase;
 
 /**
@@ -53,7 +45,7 @@ class RecurringThroughThePagesTest extends TestCase
         closeTheYearFromTheFixture as private closeThroughTheServices;
     }
     use RunsOnEngines;
-    use SendsBillForms;
+    use SendsTheMonthsForms;
 
     private bool $throughThePages = false;
 
@@ -88,62 +80,6 @@ class RecurringThroughThePagesTest extends TestCase
             [$exit, $output] = $this->artisanRun($check);
             $this->assertSame(0, $exit, $output);
         }
-    }
-
-    /** @return array<string, list<string>> every table's rows but those of sessions, jobs and the like, in one order */
-    private function everyTable(): array
-    {
-        $tables = [];
-        $batches = [];
-
-        foreach (Schema::getTables(Schema::getCurrentSchemaName()) as $table) {
-            if (! in_array($table['name'], ['sessions', 'cache', 'cache_locks', 'migrations', 'users', 'anvil_schema_fingerprint'], true) && ! str_starts_with($table['name'], 'sqlite_')) {
-                $rows = DB::table($table['name'])->orderBy(Schema::getColumnListing($table['name'])[0])->get()->map(static function (object $row) use (&$batches): string {
-                    // An action's batch is a mark made at random: its place among them is what counts.
-                    $batch = isset($row->batch) ? ['batch' => $batches[$row->batch] ??= count($batches)] : [];
-
-                    return json_encode($batch + (array) $row, JSON_THROW_ON_ERROR);
-                })->all();
-                sort($rows);
-                $tables[$table['name']] = $rows;
-            }
-        }
-
-        ksort($tables);
-
-        return $tables;
-    }
-
-    /** @param array<string, list<string>> $before as everyTable() gave it */
-    private function assertNothingSince(array $before): void
-    {
-        foreach ($this->everyTable() as $table => $rows) {
-            $this->assertSame([[], []], [array_values(array_diff($before[$table], $rows)), array_values(array_diff($rows, $before[$table]))], "{$table}, after ".end($this->sent).' was sent twice');
-            $this->assertCount(count($before[$table]), $rows);
-        }
-    }
-
-    /** Send a form the second time: it leads where the first did, and no row of the books is written. */
-    private function again(TestResponse $first, callable $send): void
-    {
-        $before = $this->everyTable();
-        $send()->assertRedirect((string) $first->headers->get('Location'));
-        $this->assertNothingSince($before);
-    }
-
-    /** Send a form twice. @param array<string, mixed> $form */
-    private function sendTwice(string $url, array $form): TestResponse
-    {
-        $first = $this->post($url, $form)->assertRedirect();
-        $this->again($first, fn (): TestResponse => $this->post($url, $form));
-
-        return $first;
-    }
-
-    /** The question of a form answered twice. @param array<string, mixed> $form */
-    private function askAndAnswerTwice(string $url, array $form): TestResponse
-    {
-        return $this->sendTwice($url, ['step' => 'confirm'] + $this->formFields($this->askThe($url, $form)));
     }
 
     /** @param array<string, mixed> $change */
@@ -198,9 +134,9 @@ class RecurringThroughThePagesTest extends TestCase
             'make' => $this->makeFromTheList($event),
             'link' => $this->linkFromTheList($event),
             'skip' => $this->skipFromTheList($event),
-            'discard_draft' => $this->discardOnItsPage($event),
-            'issue_invoice' => $this->issueOnItsQuestion($event),
-            'post_draft' => $this->postOnItsPage($event),
+            'discard_draft' => $this->discardOnItsPage($this->replayedMakes[$event['draft_of']]->document->id),
+            'issue_invoice' => $this->replayedInvoices[$key] = $this->issueOnItsQuestion($this->replayedMakes[$event['draft_of']]->document->id),
+            'post_draft' => $this->postOnItsPage($this->replayedMakes[$event['draft_of']]->document->id),
             'reversing_entry' => $this->accrueOnTheJournal($event),
             'bill' => $this->billOnItsForm($event),
             'bill_payment' => $this->payOnItsForm($event),
@@ -277,49 +213,6 @@ class RecurringThroughThePagesTest extends TestCase
         $this->sendTwice($url, $this->openForm($url));
     }
 
-    /** The due list as it is drawn has the address a date is made at. @param array<string, mixed> $event */
-    private function onTheList(string $route, array $event, mixed ...$more): string
-    {
-        $url = route($route, [$this->replayedSchedules[$event['schedule']], $event['due_date'], $event['attempt'], ...$more]);
-        $this->get(route('recurring'))->assertOk()->assertSee('"'.e($url).'"', false);
-
-        return $url;
-    }
-
-    /** @param array<string, mixed> $event */
-    private function makeFromTheList(array $event): void
-    {
-        $key = $event['key'];
-        $kind = $this->replayedSchedules[$event['schedule']]->kind;
-        $url = $this->onTheList('recurring.make', $event);
-        $answer = fn (): ScheduleOccurrence => ScheduleOccurrence::query()->where('schedule_id', $this->replayedSchedules[$event['schedule']]->id)->where('due_date', $event['due_date'])->where('attempt', $event['attempt'])->sole();
-
-        if ($kind === 'invoice' || $kind === 'journal') {
-            $this->sendTwice($url, []);
-            $model = $kind === 'invoice' ? InvoiceDraft::class : JournalDraft::class;
-            $this->replayedMakes[$key] = new MadeFromSchedule($model::query()->findOrFail($answer()->document_id), $answer());
-            $this->assertSame($event['draft'], $answer()->document_id, $key);
-
-            return;
-        }
-
-        $form = $this->openForm($url);
-
-        foreach ($event['typed'] as $name => $value) {
-            $form[$name] = $name === 'amount' ? self::typedCents($value) : $value;
-
-            if ($name === 'amount') {
-                $form['lines'][1]['amount'] = self::typedCents($value);
-            }
-        }
-
-        $this->askAndAnswerTwice($url, $form);
-        $document = $answer()->document_id;
-        $this->replayedMakes[$key] = new MadeFromSchedule($kind === 'bill' ? VendorBill::query()->findOrFail($document) : Expense::query()->findOrFail($document), $answer());
-        $kind === 'bill' ? $this->replayedBills[$key] = $document : $this->replayedExpenses[$key] = $document;
-        $this->assertSame(DueDates::requestKey($this->replayedSchedules[$event['schedule']]->id, $event['due_date'], $event['attempt']), $this->replayedMakes[$key]->document->request_key);
-    }
-
     /** @param array<string, mixed> $event */
     private function linkFromTheList(array $event): void
     {
@@ -332,35 +225,6 @@ class RecurringThroughThePagesTest extends TestCase
     {
         $url = $this->onTheList('recurring.skip', $event);
         $this->sendTwice($url, ['reason' => (string) $event['reason']] + $this->openForm($url));
-    }
-
-    /** @param array<string, mixed> $event */
-    private function discardOnItsPage(array $event): void
-    {
-        $draft = $this->replayedMakes[$event['draft_of']]->document->id;
-        $url = route('sales.drafts.update', $draft);
-        $form = ['action' => 'discard'] + $this->openForm(route('sales.drafts.edit', $draft));
-        $this->post($url, $form)->assertRedirect(route('sales'));
-        $before = $this->everyTable();
-        $this->post($url, $form)->assertNotFound();
-        $this->assertNothingSince($before);
-    }
-
-    /** The question of an unchanged draft, and its button. @param array<string, mixed> $event */
-    private function issueOnItsQuestion(array $event): void
-    {
-        $draft = $this->replayedMakes[$event['draft_of']]->document->id;
-        $this->get(route('sales.drafts.edit', $draft))->assertOk();
-        $url = route('sales.drafts.issue', $draft);
-        $this->sendTwice($url, $this->openForm(route('sales.drafts.confirm', $draft)));
-        $this->replayedInvoices[$event['key']] = Invoice::query()->findOrFail(InvoiceDraft::query()->findOrFail($draft)->issued_invoice_id)->id;
-    }
-
-    /** "Post" on the draft's own page. @param array<string, mixed> $event */
-    private function postOnItsPage(array $event): void
-    {
-        $draft = $this->replayedMakes[$event['draft_of']]->document->id;
-        $this->sendTwice(route('journal.update', $draft), ['action' => 'post'] + $this->openForm(route('journal.edit', $draft)));
     }
 
     /** An entry with "Reverse on": the form, the one question that shows both, "Post both". @param array<string, mixed> $event */
@@ -406,31 +270,10 @@ class RecurringThroughThePagesTest extends TestCase
     }
 
     /** @param array<string, mixed> $event */
-    private function payOnItsForm(array $event): void
-    {
-        $url = route('expenses.bills.payments.store');
-        $form = $this->updateForm($url, [
-            'key' => md5($event['key']), 'vendor' => (string) $this->customerIds[$event['vendor']], 'date' => $event['date'], 'amount' => self::typedCents($event['amount']), 'account' => (string) $this->accountId($event['account']), 'method' => $event['method'],
-        ] + $this->openForm($url));
-        $this->assertEquals([$this->replayedBills[$event['applications'][0]['bill']] => self::typedCents($event['amount'])], array_filter($form['apply']), 'the bill it pays is filled in');
-        $this->assertSame($event['reference'], $form['reference'], 'and the check\'s number');
-        $this->askAndAnswerTwice($url, $form);
-        $this->replayedBillPayments[$event['key']] = BillPayment::query()->where('request_key', md5($event['key']))->sole()->id;
-    }
-
-    /** @param array<string, mixed> $event */
     private function voidOnItsPage(array $event): void
     {
         $this->voidThroughThePages(route('expenses.bills.void', $this->replayedBills[$event['document']]), $event['date'], $event['reason'], md5($event['key']));
         $this->replayedVoids[$event['key']] = DocumentVoid::query()->where('request_key', md5($event['key']))->sole()->id;
-    }
-
-    /** @param array<string, mixed> $event */
-    private function transferOnItsForm(array $event): void
-    {
-        $url = route('expenses.transfers.store');
-        $this->askAndAnswerTwice($url, $this->typedTransfer($event, $event['key']) + $this->openForm(route('expenses.transfers.create')));
-        $this->replayedTransfers[$event['key']] = Transfer::query()->where('request_key', md5($event['key']))->sole()->id;
     }
 
     /** @param array<string, mixed> $event */
@@ -453,17 +296,5 @@ class RecurringThroughThePagesTest extends TestCase
         $match = BankMatch::query()->latest('id')->firstOrFail();
         $this->replayedExpenses[$event['key']] = (int) $match->document_id;
         $this->replayedMatches[$event['key']] = $match->id;
-    }
-
-    /** @param array<string, mixed> $event */
-    private function receiveOnItsForm(array $event): void
-    {
-        $url = route('sales.payments.store');
-        $form = $this->updateForm($url, [
-            'key' => md5($event['key']), 'customer' => (string) $this->customerIds[$event['contact']], 'date' => $event['date'], 'amount' => self::typedCents($event['amount']), 'method' => $event['method'], 'reference' => $event['reference'], 'account' => (string) $this->accountId($event['account']),
-        ] + $this->openForm(route('sales.payments.create')));
-        $this->assertEquals(array_combine(array_map(fn (array $of): int => $this->replayedInvoices[$of['invoice']], $event['applications']), array_map(static fn (array $of): string => self::typedCents($of['amount']), $event['applications'])), array_filter($form['apply']), 'the oldest invoices first');
-        $this->sendTwice($url, ['action' => 'record'] + $form);
-        $this->replayedPayments[$event['key']] = CustomerPayment::query()->where('request_key', md5($event['key']))->sole()->id;
     }
 }
