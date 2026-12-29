@@ -497,7 +497,9 @@ trait MakesRandomLedgers
                 $reason = Reasons::REVERSE_ON_NOT_AFTER_ENTRY;
                 break;
             case 'unbalanced':
-                $lines[] = new LineInput($this->accountOfSubtype('expense'), $this->nonZero(1, 9999));
+                // Every account of the subtype may be retired by now: then the first line's own account.
+                $expense = $this->accountOfSubtype('expense');
+                $lines[] = $expense !== 0 ? new LineInput($expense, $this->nonZero(1, 9999)) : new LineInput($lines[0]->account, $this->nonZero(1, 9999), $lines[0]->contactId);
                 $reason = Reasons::UNBALANCED;
                 break;
             case 'first_in_closed_books':

@@ -35,9 +35,10 @@
 #   nightly                    the checks and every test leg (SQLite, MySQL and MariaDB), but
 #                              only when main has a commit from the last 24 hours (the changes
 #                              job); otherwise nothing else runs. Never the browser job. The
-#                              PHP 8.4 MySQL and MariaDB legs also run the ledger's and
-#                              invoicing's generated books longer (four seeds of 1,000 steps
-#                              each).
+#                              PHP 8.4 MySQL and MariaDB legs also run the seven sets of
+#                              generated books longer (four seeds each: 1,000 steps for the
+#                              ledger, invoicing and expenses, 240 to 600 for the bank, bills,
+#                              recurring documents and estimates).
 #   a release build            everything, with the whole browser matrix:
 #                              .github/workflows/release.yml calls this workflow (workflow_call,
 #                              whole_browser_matrix: true) and builds nothing unless it passes.
@@ -410,13 +411,22 @@ jobs:
           DB_PASSWORD: ci-only-password
         run: php artisan test
 
-      # Nightly only, on the PHP 8.4 database legs: the three generated sets again, longer than
-      # the normal suite's (tests/Feature/Ledger/LedgerStressTest.php, eight seeds of 160 steps;
-      # tests/Feature/Invoicing/InvoicingStressTest.php and
-      # tests/Feature/Expenses/ExpensesStressTest.php, six seeds of 120 steps each). Four other
-      # seeds of 1,000 steps each; the seeds replace the fixed lists, so a failure names a seed
-      # that runs again by itself (ANVIL_STRESS_SEEDS=<seed>, ANVIL_INVOICING_SEEDS=<seed> or
-      # ANVIL_EXPENSES_SEEDS=<seed>).
+      # Nightly only, on the PHP 8.4 database legs: the seven generated sets again, longer than
+      # the normal suite's on these servers:
+      #   tests/Feature/Ledger/LedgerStressTest.php         eight seeds of 160 steps
+      #   tests/Feature/Invoicing/InvoicingStressTest.php   six seeds of 120 steps
+      #   tests/Feature/Expenses/ExpensesStressTest.php     six seeds of 120 steps
+      #   tests/Feature/Banking/BankBooksStressTest.php     two seeds of 40 steps
+      #   tests/Feature/Bills/BillBooksStressTest.php       two seeds of 40 steps
+      #   tests/Feature/Recurring/ScheduleBooksStressTest.php  three seeds of 60 steps
+      #   tests/Feature/Estimates/EstimateBooksStressTest.php  three seeds of 40 steps
+      # Four other seeds each: 1,000 steps for the first three, 300 for the bank and estimates,
+      # 240 for bills and 600 for recurring documents. The last four check the whole of the books
+      # as they go, so a step costs more the longer the books are; the bank's and bills' numbers
+      # are kept down for this leg's time limit. The seeds replace the fixed lists, so a failure
+      # names a seed that runs again by itself: ANVIL_STRESS_SEEDS=<seed> with the same
+      # ANVIL_STRESS_STEPS, and in the same way ANVIL_INVOICING_, ANVIL_EXPENSES_, ANVIL_BANK_,
+      # ANVIL_BILLS_, ANVIL_RECURRING_ and ANVIL_ESTIMATES_.
       - name: Longer generated books on MySQL 8.0 (nightly)
         if: github.event_name == 'schedule' && matrix.php == '8.4' && matrix.database == 'mysql'
         env:
@@ -433,10 +443,22 @@ jobs:
           ANVIL_INVOICING_STEPS: '1000'
           ANVIL_EXPENSES_SEEDS: '31,1023,5003,80021'
           ANVIL_EXPENSES_STEPS: '1000'
+          ANVIL_BANK_SEEDS: '7,131,4409,60013'
+          ANVIL_BANK_STEPS: '300'
+          ANVIL_BILLS_SEEDS: '41,977,3011,70009'
+          ANVIL_BILLS_STEPS: '240'
+          ANVIL_RECURRING_SEEDS: '17,643,5021,81001'
+          ANVIL_RECURRING_STEPS: '600'
+          ANVIL_ESTIMATES_SEEDS: '4,21,24,29'
+          ANVIL_ESTIMATES_STEPS: '300'
         run: |
           php artisan test --filter LedgerStressTest
           php artisan test --filter InvoicingStressTest
           php artisan test --filter ExpensesStressTest
+          php artisan test --filter BankBooksStressTest
+          php artisan test --filter BillBooksStressTest
+          php artisan test --filter ScheduleBooksStressTest
+          php artisan test --filter EstimateBooksStressTest
 
       - name: Longer generated books on MariaDB 11.8 (nightly)
         if: github.event_name == 'schedule' && matrix.php == '8.4' && matrix.database == 'mariadb'
@@ -454,10 +476,22 @@ jobs:
           ANVIL_INVOICING_STEPS: '1000'
           ANVIL_EXPENSES_SEEDS: '31,1023,5003,80021'
           ANVIL_EXPENSES_STEPS: '1000'
+          ANVIL_BANK_SEEDS: '7,131,4409,60013'
+          ANVIL_BANK_STEPS: '300'
+          ANVIL_BILLS_SEEDS: '41,977,3011,70009'
+          ANVIL_BILLS_STEPS: '240'
+          ANVIL_RECURRING_SEEDS: '17,643,5021,81001'
+          ANVIL_RECURRING_STEPS: '600'
+          ANVIL_ESTIMATES_SEEDS: '4,21,24,29'
+          ANVIL_ESTIMATES_STEPS: '300'
         run: |
           php artisan test --filter LedgerStressTest
           php artisan test --filter InvoicingStressTest
           php artisan test --filter ExpensesStressTest
+          php artisan test --filter BankBooksStressTest
+          php artisan test --filter BillBooksStressTest
+          php artisan test --filter ScheduleBooksStressTest
+          php artisan test --filter EstimateBooksStressTest
 
   # The standing browser tests, on the built app with SQLite: the behaviours test, then the
   # accessibility test's fixed sample (Harbor, Glacier, High contrast and Custom; light and
@@ -472,10 +506,13 @@ jobs:
   # (Playwright's "chrome" channel), so no browser is downloaded. The report is kept as an
   # artifact for 14 days.
   #
-  # The sample is 196 page states x 16 cells = 3,136 renders: 21.8 minutes on GitHub on
-  # December 23, 2026 (144 renders a minute). With the pages of bills in it, the run by hand of
-  # December 28, 2026 was stopped at the old limit of 45 minutes, and Recurring adds a sixth
-  # install to replay: the limit is 90 minutes.
+  # The sample is 520 page states x 16 cells = 8,320 renders (counted in the test on December
+  # 29, 2026). At the speeds on record on GitHub, 108 to 144 renders a minute, that is 58 to 77
+  # minutes, and the behaviours test runs before it in the same job. On December 23, 2026, with
+  # 196 page states, it took 21.8. With the pages of bills in it, the run by hand of December
+  # 28, 2026 was stopped at the old limit of 45 minutes, and Recurring adds a sixth install to
+  # replay: the limit is 90 minutes. The sample has not been timed with 520 page states: a slow
+  # runner (below about 92 renders a minute) would pass the limit.
   #
   # In a run called by the release workflow, github.event_name is the release's own event
   # (workflow_dispatch), and inputs.whole_browser_matrix is true. On a pull request the inputs
@@ -540,13 +577,14 @@ jobs:
           retention-days: 14
 
   # The whole matrix (every theme, light and dark, Terminal and Hearth dark only, at 320, 390,
-  # 768 and 1280 px: 196 page states x 120 cells = 23,520 renders), only when asked for: by hand
+  # 768 and 1280 px: 520 page states x 120 cells = 62,400 renders), only when asked for: by hand
   # with the whole_browser_matrix box ticked, and when release.yml calls this workflow. In 6
-  # parallel parts, each a run of 20 consecutive cells (--shard=i/6): 3,920 renders. GitHub's
+  # parallel parts, each a run of 20 consecutive cells (--shard=i/6): 10,400 renders. GitHub's
   # runner has done between 108 (December 21, 2026) and 144 (December 23) renders a minute of
-  # Books' pages, so a part is expected to take 27 to 37 minutes; at the slowest rate on record
-  # for either product (Anvil Keep's 49 a minute, December 8) it would take 80. In one job the
-  # whole would need 163 to 218 minutes, past the limit of 120.
+  # Books' pages, so a part is expected to take 72 to 96 minutes. A part could pass its limit of
+  # 120 minutes: it does below about 87 renders a minute, and at the slowest rate on record for
+  # either product (Anvil Keep's 49 a minute, December 8) it would need 212. In one job the whole
+  # would need 433 to 578 minutes.
   # A part that fails does not stop the others.
   browser-whole:
     name: Browser test (accessibility, whole matrix, part ${{ matrix.shard }} of 6)

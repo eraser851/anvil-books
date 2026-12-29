@@ -382,8 +382,8 @@ trait MakesRandomScheduleBooks
             return 'nothing changed';
         }
 
-        // Every date answered must stay a date of it, or lie before its first.
-        $dates = $this->datesOf(['last_date' => null, 'times' => null] + $form, '2030-12-31');
+        // Every date answered must stay a date of it, or lie before its first. A long run answers dates later than 2030.
+        $dates = $this->datesOf(['last_date' => null, 'times' => null] + $form, max(['2030-12-31', ...array_keys($schedule['answers'])]));
         $left = array_filter(array_keys(array_filter($schedule['answers'], static fn (array $answer): bool => $answer['stands'])), static fn (string $date): bool => $date >= $form['first_date'] && ! in_array($date, $dates, true));
         $change = static fn (): Schedule => app(Schedules::class)->change($id, $schedule['version'], $form);
 
