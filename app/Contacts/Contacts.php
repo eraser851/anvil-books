@@ -15,15 +15,17 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Customers and vendors (the framework plan's F17, minimal): a name, whether
- * the contact is a customer, a vendor or both, and an email, a phone, one
+ * the contact is a customer, a vendor, both or neither, and an email, a phone, one
  * address and a note, each optional. Adding, changing, retiring and bringing
  * back; never deleting (a contact named on a line is kept by the lines'
  * foreign key).
  *
- * Refused, with nothing written: no name (name_required), neither customer
- * nor vendor (customer_or_vendor, in the mockups' words: "Mark Brightwater
- * Mutual a customer, a vendor or both."), a field longer than its column
- * (too_long). A retired contact stays on every line and report, and posting
+ * A contact of neither kind is someone asked for an estimate who has bought
+ * nothing yet (R213). It is offered nowhere a customer or a vendor is picked,
+ * and is on no customers' or vendors' list, until it is marked one.
+ *
+ * Refused, with nothing written: no name (name_required), a field longer than
+ * its column (too_long). A retired contact stays on every line and report, and posting
  * may still name it (order step 7); retiring only takes it out of the lists
  * a person picks from. It is refused for two things only: a customer that
  * owes something on its invoices or holds credit (customer_has_balance; the
@@ -191,12 +193,6 @@ final class Contacts
 
         if ($values['name'] === '') {
             $refusals[] = Refusal::of(Reasons::NAME_REQUIRED, 'Give the contact a name.');
-        }
-
-        if (! $values['is_customer'] && ! $values['is_vendor']) {
-            $refusals[] = Refusal::of(Reasons::CUSTOMER_OR_VENDOR, $values['name'] === ''
-                ? Reasons::sentence(Reasons::CUSTOMER_OR_VENDOR)
-                : "Mark {$values['name']} a customer, a vendor or both.");
         }
 
         foreach (self::LIMITS as $field => $limit) {

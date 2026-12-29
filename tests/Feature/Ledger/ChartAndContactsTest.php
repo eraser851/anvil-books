@@ -260,9 +260,7 @@ class ChartAndContactsTest extends TestCase
     {
         $contacts = app(Contacts::class);
 
-        // BM25.
-        $this->assertSame([[Reasons::CUSTOMER_OR_VENDOR], 'Mark Brightwater Mutual a customer, a vendor or both.'], $this->refusedBy(static fn () => $contacts->create(['name' => 'Brightwater Mutual', 'is_customer' => false, 'is_vendor' => false])));
-        $this->assertSame([Reasons::NAME_REQUIRED, Reasons::CUSTOMER_OR_VENDOR], $this->refusedBy(static fn () => $contacts->create(['name' => ' ', 'is_customer' => false, 'is_vendor' => false]))[0]);
+        $this->assertSame([Reasons::NAME_REQUIRED], $this->refusedBy(static fn () => $contacts->create(['name' => ' ', 'is_customer' => false, 'is_vendor' => false]))[0]);
         $this->assertSame([Reasons::TOO_LONG], $this->refusedBy(static fn () => $contacts->create(['name' => 'Long', 'is_customer' => true, 'is_vendor' => false, 'phone' => str_repeat('5', 41)]))[0]);
 
         $contact = $contacts->create(['name' => ' Brightwater Mutual ', 'is_customer' => false, 'is_vendor' => true, 'email' => 'billing@example.test', 'phone' => '']);
@@ -270,7 +268,6 @@ class ChartAndContactsTest extends TestCase
 
         $contacts->change($contact, ['is_customer' => true]);
         $contacts->change($contact, ['is_customer' => true]);
-        $this->assertSame([Reasons::CUSTOMER_OR_VENDOR], $this->refusedBy(static fn () => $contacts->change($contact->id, ['is_customer' => false, 'is_vendor' => false]))[0]);
 
         $retired = $contacts->retire($contact);
         $this->assertNotNull($retired->retired_at);
@@ -281,5 +278,18 @@ class ChartAndContactsTest extends TestCase
         $changed = HistoryEntry::query()->where('action', Action::CONTACT_CHANGED)->sole();
         $this->assertSame([['is_customer' => false], ['is_customer' => true]], [$changed->old_values, $changed->new_values]);
         $this->assertSame(1, Contact::query()->count());
+    }
+
+    public function test_a_contact_may_be_neither_a_customer_nor_a_vendor_and_become_one_later(): void
+    {
+        $contacts = app(Contacts::class);
+        $contact = $contacts->create(['name' => 'Oxbrindle Town Hall', 'is_customer' => false, 'is_vendor' => false]);
+        $this->assertSame([false, false], [$contact->fresh()->is_customer, $contact->fresh()->is_vendor]);
+
+        $contacts->retire($contact);
+        $contacts->restore($contact);
+        $this->assertTrue($contacts->change($contact, ['is_customer' => true])->is_customer);
+        $contact = $contacts->change($contact->id, ['is_customer' => false]);
+        $this->assertSame([false, false], [$contact->is_customer, $contact->is_vendor], 'and back, with no document in the books');
     }
 }

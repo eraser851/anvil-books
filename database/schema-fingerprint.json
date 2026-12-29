@@ -1,5 +1,5 @@
 {
-  "fingerprint": "18674b9de99bdccd333a4b064e9e7983b33b12e2f8e9022b2f100c8cdf51517e",
+  "fingerprint": "68614f9f45548ce009eb4435d5363adf6092f20f622a6cbbae5448454096f139",
   "description": {
     "format": 1,
     "tables": [
@@ -2570,6 +2570,557 @@
             ],
             "references": {
               "table": "customer_payments",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "estimate_draft_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "draft_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "item_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "quantity",
+            "type": "decimal",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "taxable",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "unit_price_minor",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "draft_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "draft_id"
+            ],
+            "references": {
+              "table": "estimate_drafts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "cascade"
+          },
+          {
+            "columns": [
+              "item_id"
+            ],
+            "references": {
+              "table": "items",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "estimate_drafts",
+        "columns": [
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "estimate_date",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "form_key",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "good_until",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "introduction",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "issued_estimate_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "replaces_estimate_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "terms",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "version",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "form_key"
+          ],
+          [
+            "issued_estimate_id"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "issued_estimate_id"
+            ],
+            "references": {
+              "table": "estimates",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "replaces_estimate_id"
+            ],
+            "references": {
+              "table": "estimates",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "estimate_lines",
+        "columns": [
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "amount_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "estimate_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "item_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "quantity",
+            "type": "decimal",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "taxable",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "unit_price_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "estimate_id",
+            "line_no"
+          ]
+        ],
+        "indexes": [],
+        "foreign_keys": [
+          {
+            "columns": [
+              "account_id"
+            ],
+            "references": {
+              "table": "ledger_accounts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "estimate_id"
+            ],
+            "references": {
+              "table": "estimates",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          }
+        ]
+      },
+      {
+        "name": "estimates",
+        "columns": [
+          {
+            "name": "contact_id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "estimate_date",
+            "type": "date",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "exempt_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "good_until",
+            "type": "date",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "introduction",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "issued_at",
+            "type": "datetime",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "issued_by",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "pdf_sha256",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "replaces_estimate_id",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "seller_address",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "seller_name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "subtotal_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_exempt",
+            "type": "boolean",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_exempt_note",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "tax_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "tax_rate_millionths",
+            "type": "integer",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "tax_rate_name",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "taxable_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "terms",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "to_address",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "to_email",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "to_name",
+            "type": "string",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "total_minor",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "number"
+          ],
+          [
+            "replaces_estimate_id"
+          ]
+        ],
+        "indexes": [
+          [
+            "contact_id",
+            "estimate_date"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "contact_id"
+            ],
+            "references": {
+              "table": "contacts",
+              "columns": [
+                "id"
+              ]
+            },
+            "on_delete": "restrict"
+          },
+          {
+            "columns": [
+              "replaces_estimate_id"
+            ],
+            "references": {
+              "table": "estimates",
               "columns": [
                 "id"
               ]

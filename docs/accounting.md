@@ -133,7 +133,9 @@ A run of 12 to 19 digits in the bank's words, such as a card's number, is shown 
 
 ### Contacts
 
-The customers and vendors: a name, whether each is a customer, a vendor or both, and an email address, phone, address and note. The list shows what each owes the business or is owed. A contact's page shows the lines that name it. A vendor's has one field more, its default account: the account the first line of a new expense to it starts with. A contact can be retired and restored.
+The customers and vendors: a name, whether each is a customer, a vendor, both or neither, and an email address, phone, address and note. The list shows what each owes the business or is owed. A contact's page shows the lines that name it. A vendor's has one field more, its default account: the account the first line of a new expense to it starts with. A contact can be retired and restored.
+
+A contact who is neither is someone who has not bought or sold anything yet, such as a person who asked what a job would cost. They are in this list and are not offered where a customer or a vendor is chosen, or on a line of a journal entry, until they are marked one.
 
 ### Opening balances
 
@@ -402,7 +404,6 @@ Each refusal writes nothing and says what to do. In the words the pages use:
 | Retiring an account that has a bank start | "1020 Savings has a bank start, dated April 30, 2027. Take the bank start off first, then retire it." |
 | Making an account that has a bank start something other than a bank or card account | "1020 Savings has a bank start, dated April 30, 2027, so it stays a bank or card account. Take the bank start off first." |
 | Changing the type of an account that has lines | The type is shown, read-only. |
-| A contact that is neither a customer nor a vendor | "Mark Brightwater Mutual a customer, a vendor or both." |
 | A second opening entry | There is one opening entry; it is corrected, not added to. |
 | Closing a month that has not ended, or not later than the lock date | The page says which. |
 | Closing past the last day of a fiscal year that is not closed | The page says the date is after the last day of a fiscal year that is not closed: close the year first, which runs its checklist. |

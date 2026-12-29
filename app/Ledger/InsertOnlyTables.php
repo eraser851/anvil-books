@@ -24,7 +24,8 @@ final class InsertOnlyTables
      * the two settlement records that section D's apply-credit form and
      * refunds need; the expenses plan's section N its five; the bank import
      * plan's section M its thirteen; the bills plan's section I its
-     * eight; the recurring documents plan's section N one).
+     * eight; the recurring documents plan's section N one; the plan
+     * for 0.13 two).
      *
      * @var array<string, array{model: string, guarded: bool}>
      */
@@ -76,6 +77,9 @@ final class InsertOnlyTables
         'vendor_credit_draws' => ['model' => 'VendorCreditDraw', 'guarded' => true],
         // Schedules: the answers to their dates. The schedules themselves may change.
         'schedule_occurrences' => ['model' => 'ScheduleOccurrence', 'guarded' => true],
+        // Estimates: issued offers. Their drafts may change.
+        'estimates' => ['model' => 'Estimate', 'guarded' => true],
+        'estimate_lines' => ['model' => 'EstimateLine', 'guarded' => true],
     ];
 
     /** @return list<string> */

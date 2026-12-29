@@ -172,7 +172,7 @@ class LedgerDoneWhenTest extends TestCase
             'an account retired with a balance' => [static fn () => app(ChartOfAccounts::class)->retire($cash), Reasons::RETIRE_WITH_BALANCE],
             'an account type changed with lines' => [static fn () => app(ChartOfAccounts::class)->change($rent, ['type' => 'asset', 'subtype' => 'other_asset']), Reasons::TYPE_FIXED],
             'a role moved to an account with lines' => [static fn () => app(ChartOfAccounts::class)->change($cash, ['role' => 'receivables', 'type' => 'asset', 'subtype' => 'receivable']), Reasons::ROLE_NEEDS_UNUSED_ACCOUNT],
-            'a contact that is neither' => [static fn () => app(Contacts::class)->create(['name' => 'Nobody', 'is_customer' => false, 'is_vendor' => false]), Reasons::CUSTOMER_OR_VENDOR],
+            'a contact with no name' => [static fn () => app(Contacts::class)->create(['name' => '', 'is_customer' => true, 'is_vendor' => false]), Reasons::NAME_REQUIRED],
         ];
 
         foreach ($attempts as $what => [$attempt, $reason]) {

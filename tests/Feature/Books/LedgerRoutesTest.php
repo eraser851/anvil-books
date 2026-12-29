@@ -216,7 +216,7 @@ class LedgerRoutesTest extends TestCase
             'an account restored that is not retired' => ['accounts.restore', ['account' => $this->accountIds['1010']], [], 302, true],
             'a chart file with a refused row' => ['accounts.import.preview', [], ['file' => $csv('chart.csv', "code,name,type,subtype,role,description,contra,retired_on\n6091,,expense,expense,,,,\n")], 422, true],
             'a chart import confirmed while a row is refused' => ['accounts.import.confirm', [], [], 422, true],
-            'a contact neither customer nor vendor' => ['contacts.store', [], ['name' => 'Nobody'], 422, true],
+            'a new contact without a name' => ['contacts.store', [], ['name' => ''], 422, true],
             'a contact without a name' => ['contacts.update', ['contact' => $contact->id], ['name' => '', 'vendor' => '1'], 422, true],
             'a contact restored that is not retired' => ['contacts.restore', ['contact' => $contact->id], [], 302, true],
             'a close with no date' => ['close.store', [], [], 302, true],

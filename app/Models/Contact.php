@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A customer, a vendor or both (contacts). A contact named on a ledger line is
+ * A customer, a vendor, both or neither (contacts): neither is someone asked
+ * for an estimate who has bought nothing yet. A contact named on a ledger line is
  * never deleted (the lines' foreign key refuses it); it is retired.
  *
  * @property int $id

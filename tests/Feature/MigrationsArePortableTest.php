@@ -39,7 +39,7 @@ class MigrationsArePortableTest extends TestCase
         }
     }
 
-    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_invoicing_expenses_the_banks_side_bills_and_schedules(): void
+    public function test_the_tables_anvil_adds_are_the_fingerprint_table_the_ledger_invoicing_expenses_the_banks_side_bills_schedules_and_estimates(): void
     {
         $created = [];
 
@@ -78,6 +78,10 @@ class MigrationsArePortableTest extends TestCase
             'customer_refunds',
             'deposit_lines',
             'deposits',
+            'estimate_draft_lines',
+            'estimate_drafts',
+            'estimate_lines',
+            'estimates',
             'expense_lines',
             'expenses',
             'invoice_draft_lines',

@@ -2,16 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Contacts\Contacts;
-use App\Invoicing\InvoiceArithmetic;
 use App\Invoicing\InvoiceDrafts;
 use App\Invoicing\Invoices;
 use App\Invoicing\Receivables;
 use App\Invoicing\SalesTaxSummary;
-use App\Journal\JournalDrafts;
 use App\Ledger\Balances;
 use App\Ledger\Dates;
-use App\Ledger\Lock;
 use App\Ledger\Reasons;
 use App\Ledger\Refused;
 use App\Ledger\Reports\ByContact;
@@ -27,7 +23,7 @@ use App\Recurring\DueList;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\ComparesLarkspurBillsReadings;
-use Tests\Support\ReplaysLarkspurRecurring;
+use Tests\Support\ReplaysLarkspurEstimates;
 use Tests\TestCase;
 
 /**
@@ -35,124 +31,39 @@ use Tests\TestCase;
  * replayed through the services on top of every earlier one: each entry,
  * invoice and report of February and March 2028.
  *
- * The estimates themselves are not replayed: they have no services yet. An
- * estimate event does nothing here, a copy to an invoice is an invoice draft
- * typed with the estimate's lines, a new contact is a vendor until it is made a
- * customer by hand before its first invoice. What this shows is that the fixture's books are
- * what the app records, and that the estimates' figures are InvoiceArithmetic's.
+ * The estimates are written, changed and issued through their own services
+ * (ReplaysLarkspurEstimates says what is still stood in for: the answers, and the
+ * copies to an invoice); Tests\Feature\Estimates\LarkspurEstimatesReplayTest
+ * compares them. What this shows is that the fixture's books are what the app
+ * records with estimates among them.
  */
 class LarkspurEstimatesBooksReplayTest extends TestCase
 {
     use ComparesLarkspurBillsReadings;
-    use ReplaysLarkspurRecurring;
+    use ReplaysLarkspurEstimates;
     use RunsOnEngines;
-
-    /** @var array<string, int> the event that made an invoice or journal draft => its id */
-    private array $draftIds = [];
-
-    private static function fixture(string $file): array
-    {
-        return json_decode((string) file_get_contents(base_path("tests/Support/LarkspurEstimates/{$file}.json")), true, 512, JSON_THROW_ON_ERROR);
-    }
 
     public function test_the_books_of_the_two_months_are_what_the_services_record(): void
     {
-        $fixture = self::fixture('estimates');
-        $said = self::fixture('expected');
-        $this->replayLarkspurRecurring();
-        $this->travelTo("{$fixture['setup']['date']} 12:00:00");
-
-        foreach ($fixture['setup']['new_contacts'] as $contact) {
-            // The services refuse a contact who is neither a customer nor a vendor, which the fixture's are: a vendor stands in.
-            $this->customerIds[$contact['key']] = app(Contacts::class)->create(['is_vendor' => true] + array_diff_key($contact, ['key' => 0]))->id;
-        }
-
-        $estimates = array_column($said['estimates'], null, 'key');
-
-        foreach ($fixture['events'] as $event) {
-            $this->travelTo("{$event['done_on']} 12:00:00");
-            $this->replayTheBooksPart($event, $estimates);
-
-            foreach ($fixture['lock_changes'] as $change) {
-                if ($change['after_event'] === $event['key']) {
-                    $this->travelTo("{$change['changed_on']} 12:00:00");
-                    app(Lock::class)->close($change['closed_through']);
-                }
+        $said = self::estimatesFixture('expected');
+        // Dated in the closed month it is refused, and a contact who is not a customer is refused by the services as they are.
+        $this->replayLarkspurEstimates(after: function (array $event): void {
+            if ($event['type'] === 'change_invoice_draft') {
+                $draft = InvoiceDraft::query()->with('lines')->findOrFail($this->replayedDrafts[$event['draft_of']]);
+                $fields = ['contact_id' => $draft->contact_id, 'lines' => array_map($this->draftLine(...), $event['changes']['lines'])];
+                $this->assertRefused([Reasons::NOT_A_CUSTOMER], $draft->id);
+                $draft = app(InvoiceDrafts::class)->update($draft, $draft->version, $fields + ['issue_date' => '2028-02-29']);
+                $this->assertRefused([Reasons::DATE_IN_CLOSED_BOOKS, Reasons::NOT_A_CUSTOMER], $draft->id);
+                app(InvoiceDrafts::class)->update($draft, $draft->version, $fields + ['issue_date' => $event['done_on']]);
             }
-        }
+        });
 
-        $this->assertTheFiguresOfTheEstimates($estimates);
         $this->assertTheEntries($said);
         $this->assertTheInvoices($said);
         $this->assertTheReadings($said);
 
         foreach (['anvil:ledger:check', 'anvil:documents:check'] as $check) {
             $this->artisan($check)->assertExitCode(0);
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $event
-     * @param  array<string, array<string, mixed>>  $estimates
-     */
-    private function replayTheBooksPart(array $event, array $estimates): void
-    {
-        $key = $event['key'];
-        $drafts = [];
-        $service = app(InvoiceDrafts::class);
-
-        switch ($event['type']) {
-            case 'estimate_draft':
-            case 'change_estimate_draft':
-            case 'issue_estimate':
-            case 'answer':
-                return;
-            case 'copy_to_invoice':
-                $from = $estimates[$event['estimate']];
-                $this->draftIds[$key] = $service->create([
-                    'contact_id' => Contact::query()->where('name', $from['contact'])->sole()->id, 'issue_date' => $event['done_on'],
-                    'lines' => array_map(fn (int $line): array => $this->draftLine($from['lines'][$line - 1]), $event['lines']),
-                ])->id;
-
-                return;
-            case 'change_invoice_draft':
-                $draft = InvoiceDraft::query()->findOrFail($this->draftIds[$event['draft_of']]);
-                $fields = ['contact_id' => $draft->contact_id, 'lines' => array_map($this->draftLine(...), $event['changes']['lines'])];
-                // Dated in the closed month it is refused, and a contact who is not a customer is refused by the services as they are.
-                $draft = $service->update($draft, $draft->version, $fields + ['issue_date' => '2028-02-29']);
-                $this->assertRefused([Reasons::DATE_IN_CLOSED_BOOKS, Reasons::NOT_A_CUSTOMER], $draft->id);
-                $service->update($draft, $draft->version, $fields + ['issue_date' => $event['done_on']]);
-                $this->assertRefused([Reasons::NOT_A_CUSTOMER], $draft->id);
-                app(Contacts::class)->change($draft->contact_id, ['is_customer' => true]);
-
-                return;
-            case 'discard_draft':
-                $service->discard($this->draftIds[$event['draft_of']]);
-
-                return;
-            case 'issue_invoice':
-                $this->replayedInvoices[$key] = app(Invoices::class)->issue($this->draftIds[$event['draft_of']])->id;
-
-                return;
-            case 'post_draft':
-                app(JournalDrafts::class)->post($this->draftIds[$event['draft_of']]);
-
-                return;
-            case 'make':
-                $made = $this->makeFromTheFixture($event);
-                isset($event['draft']) ? $this->draftIds[$key] = $made->document->id : $this->replayedBills[$key] = $made->document->id;
-
-                return;
-            case 'bill_payment':
-                $this->billPaymentFromTheFixture($event, $key);
-
-                return;
-            case 'transfer':
-                $this->transferFromTheFixture($event, $key);
-
-                return;
-            default:
-                $this->replayEvent($event, $drafts);
         }
     }
 
@@ -169,20 +80,6 @@ class LarkspurEstimatesBooksReplayTest extends TestCase
         }
 
         $this->assertSame($before, LedgerEntry::query()->count());
-    }
-
-    /** @param array<string, array<string, mixed>> $estimates */
-    private function assertTheFiguresOfTheEstimates(array $estimates): void
-    {
-        foreach ($estimates as $estimate) {
-            $lines = array_map(static fn (array $line): array => ['quantity' => $line['quantity'], 'unit_price_minor' => $line['unit_price'], 'taxable' => $line['taxable'], 'account_id' => 1], $estimate['lines']);
-            $figures = InvoiceArithmetic::figures($lines, $estimate['tax_exempt'], $estimate['rate_millionths']);
-            $this->assertSame(
-                [$estimate['subtotal'], $estimate['taxable'], $estimate['exempt'], $estimate['tax'], $estimate['total'], array_column($estimate['lines'], 'amount')],
-                [$figures->subtotalMinor, $figures->taxableMinor, $figures->exemptMinor, $figures->taxMinor, $figures->totalMinor, $figures->lineAmounts],
-                $estimate['number'],
-            );
-        }
     }
 
     /** @param array<string, mixed> $said */

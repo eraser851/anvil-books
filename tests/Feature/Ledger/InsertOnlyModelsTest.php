@@ -24,6 +24,8 @@ use App\Models\CustomerRefund;
 use App\Models\Deposit;
 use App\Models\DepositLine;
 use App\Models\DocumentVoid;
+use App\Models\Estimate;
+use App\Models\EstimateLine;
 use App\Models\Expense;
 use App\Models\ExpenseLine;
 use App\Models\HistoryEntry;
@@ -56,6 +58,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsOnEngines;
 use Tests\Support\WritesBankRows;
 use Tests\Support\WritesBillRows;
+use Tests\Support\WritesEstimateRows;
 use Tests\Support\WritesExpenseRows;
 use Tests\Support\WritesInvoicingRows;
 use Tests\Support\WritesScheduleRows;
@@ -66,8 +69,8 @@ use Tests\TestCase;
  * The insert-only rule at the model level: a row of any table of the one
  * list (the ledger's, the lock changes, the history, invoicing's nine
  * document tables and its two settlement records, the five tables of
- * expenses, the thirteen of the bank's side, the eight of bills, and the
- * answers to schedules' dates) can be added through its model and never changed
+ * expenses, the thirteen of the bank's side, the eight of bills, the
+ * answers to schedules' dates, and issued estimates with their lines) can be added through its model and never changed
  * or deleted, whichever way Eloquent offers, events or no events. Every attempt
  * throws and leaves every row as it was.
  */
@@ -76,6 +79,7 @@ class InsertOnlyModelsTest extends TestCase
     use RunsOnEngines;
     use WritesBankRows;
     use WritesBillRows;
+    use WritesEstimateRows;
     use WritesExpenseRows;
     use WritesInvoicingRows;
     use WritesScheduleRows;
@@ -127,6 +131,8 @@ class InsertOnlyModelsTest extends TestCase
             'vendor credit refunds' => [VendorCreditRefund::class, 'vendor_credit_refunds', 'reference'],
             'vendor credit draws' => [VendorCreditDraw::class, 'vendor_credit_draws', 'amount_minor'],
             'schedule occurrences' => [ScheduleOccurrence::class, 'schedule_occurrences', 'reason'],
+            'estimates' => [Estimate::class, 'estimates', 'good_until'],
+            'estimate lines' => [EstimateLine::class, 'estimate_lines', 'amount_minor'],
         ];
     }
 
@@ -183,6 +189,7 @@ class InsertOnlyModelsTest extends TestCase
         $this->writeBankRows();
         $this->writeBillRows();
         $this->writeScheduleRows();
+        $this->writeEstimateRows();
         $before = $this->rowsOf($table);
 
         foreach (self::attempts() as $name => $attempt) {

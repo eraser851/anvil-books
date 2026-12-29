@@ -7,9 +7,12 @@ use Anvil\Core\Money;
 use Anvil\Platform\Branding;
 use Anvil\Platform\Pdf\PdfException;
 use Anvil\Platform\Pdf\PdfRenderer;
+use App\Estimates\EstimateDraftView;
 use App\Ledger\Dates;
 use App\Models\CreditNote;
 use App\Models\CreditNoteLine;
+use App\Models\Estimate;
+use App\Models\EstimateLine;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
 use Carbon\CarbonInterface;
@@ -29,6 +32,10 @@ use Carbon\CarbonInterface;
  *    not issued" in a band and across every page, with no number.
  *  - creditNote(): an issued credit note, from its rows, made once by
  *    CreditNotes::issue() inside its transaction and stored, as an invoice's.
+ *  - estimate(): an issued estimate (resources/views/estimates/pdf), from its
+ *    rows, made once by App\Estimates\Estimates::issue() inside its
+ *    transaction and stored, as an invoice's; estimatePreview() is its
+ *    draft's preview, never stored.
  *  - statement() and receipt(): a customer's statement and a payment's
  *    receipt, from what Statements and PaymentReceipts give, made each time
  *    they are asked for and never stored (no file, no fingerprint), with
@@ -43,6 +50,9 @@ class InvoicePdfs
 {
     /** The documents' language, as the template's lang attribute and the PDF's /Lang give it. */
     public const LANGUAGE = 'en-US';
+
+    /** On an estimate that shows sales tax, under its totals. */
+    public const ESTIMATE_TAX_SENTENCE = 'An invoice for this work uses the sales tax rate on the invoice\'s own date.';
 
     public int $renders = 0;
 
@@ -252,6 +262,101 @@ class InvoicePdfs
         };
 
         return $this->make($document, $creditNote->issued_at, 'invoicing.pdf.credit-note');
+    }
+
+    /**
+     * An issued estimate's PDF (the approved pdf-estimate sheet), from the
+     * estimate and its lines as they are about to be written. Made once, by
+     * App\Estimates\Estimates::issue(), and stored; never made again.
+     *
+     * @param  iterable<EstimateLine>  $lines
+     *
+     * @throws PdfException
+     */
+    public function estimate(Estimate $estimate, iterable $lines): string
+    {
+        $printed = [];
+
+        foreach ($lines as $line) {
+            $printed[] = [
+                'description' => $line->description,
+                'quantity' => $line->quantity,
+                'unit_price_minor' => $line->unit_price_minor,
+                'amount_minor' => $line->amount_minor,
+                'taxable' => (bool) $line->taxable,
+            ];
+        }
+
+        return $this->make(self::estimateSheet($this->document(
+            draft: false,
+            number: $estimate->number,
+            seller: ['name' => $estimate->seller_name, 'address' => $estimate->seller_address],
+            billTo: ['name' => $estimate->to_name, 'address' => $estimate->to_address, 'email' => $estimate->to_email],
+            issueDate: Dates::plain((string) $estimate->estimate_date),
+            dueDate: null,
+            termsDays: null,
+            lines: $printed,
+            subtotal: $estimate->subtotal_minor,
+            taxable: $estimate->taxable_minor,
+            tax: $estimate->tax_minor,
+            rateMillionths: $estimate->tax_rate_millionths,
+            exempt: (bool) $estimate->tax_exempt,
+            exemptNote: $estimate->tax_exempt_note,
+            total: $estimate->total_minor,
+            note: null,
+        ), $estimate->good_until === null ? null : Dates::plain((string) $estimate->good_until), $estimate->introduction, $estimate->notes, $estimate->terms), $estimate->issued_at, 'estimates.pdf.estimate');
+    }
+
+    /**
+     * An estimate draft's preview: what it would look like issued now, marked
+     * as a draft, with no number. Never stored.
+     *
+     * @throws PdfException
+     */
+    public function estimatePreview(EstimateDraftView $view, CarbonInterface $at): string
+    {
+        $contact = $view->contact;
+        $figures = $view->figures;
+
+        return $this->make(self::estimateSheet($this->document(
+            draft: true,
+            number: null,
+            seller: Seller::now(),
+            billTo: ['name' => $contact?->name, 'address' => $contact?->address, 'email' => $contact?->email],
+            issueDate: $view->estimateDate,
+            dueDate: null,
+            termsDays: null,
+            lines: array_map(static fn (array $line): array => ['description' => (string) $line['description']] + $line, $view->lines),
+            subtotal: $figures->subtotalMinor,
+            taxable: $figures->taxableMinor,
+            tax: $figures->taxMinor,
+            rateMillionths: $view->rate === null ? null : (int) $view->rate->rate_millionths,
+            exempt: (bool) $contact?->tax_exempt,
+            exemptNote: $contact?->tax_exempt_note,
+            total: $figures->totalMinor,
+            note: null,
+        ), $view->goodUntil, $view->draft->introduction, $view->draft->notes, $view->draft->terms), $at, 'estimates.pdf.estimate');
+    }
+
+    /**
+     * What an estimate's sheet has that an invoice's has not.
+     *
+     * @param  array<string, mixed>  $document  as document() gives it
+     * @return array<string, mixed>
+     */
+    private static function estimateSheet(array $document, ?string $goodUntil, ?string $introduction, ?string $notes, ?string $terms): array
+    {
+        $taxed = $document['tax'] !== null && $document['exempt_note'] === null;
+
+        return [
+            'title' => $document['draft'] ? 'Estimate draft preview' : "Estimate {$document['number']}",
+            'good_until' => $goodUntil === null ? null : Dates::words($goodUntil),
+            'introduction' => self::blankToNull($introduction),
+            'notes' => self::blankToNull($notes),
+            'terms' => self::blankToNull($terms),
+            // Only when sales tax is shown: an exempt contact's estimate, and one with no taxable line, promise none.
+            'tax_sentence' => $taxed ? self::ESTIMATE_TAX_SENTENCE : null,
+        ] + $document;
     }
 
     /**

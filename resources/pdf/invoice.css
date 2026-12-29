@@ -1,11 +1,11 @@
 /*
  * The print styles of invoicing's PDFs (US Letter, portrait). Drawn to the
  * 0.7 mockups (pdf-invoice, pdf-invoice-exempt, pdf-draft-preview,
- * pdf-credit-note, pdf-statement, pdf-receipt); every invoicing PDF shares
- * it. A table of lines repeats its heading on each page and keeps each line
- * whole, so a long statement breaks between lines. Every
- * colour and size is here, so the look can change in this one file. Fixed
- * paper colours, not the app's theme. dompdf reads
+ * pdf-credit-note, pdf-statement, pdf-receipt) and the 0.13 one
+ * (pdf-estimate); every invoicing PDF shares it. A table of lines repeats its
+ * heading on each page and keeps each line whole, so a long statement breaks
+ * between lines. Every colour and size is here, so the look can change in
+ * this one file. Fixed paper colours, not the app's theme. dompdf reads
  * tables and positioned boxes, not flex or grid, so the layout is tables.
  *
  * InvoicePdfs reads this file, puts the page count where {pages} is, and
@@ -49,6 +49,8 @@ h1, h2, p { margin: 0; }
 .p-totals td { padding: 3pt 6pt; }
 .p-totals .p-due td { padding: 6pt; border-top: 1.2pt solid #1b1b1b; background: #eef3f8; font-size: 11.5pt; font-weight: bold; }
 .p-note { margin-top: 18pt; padding: 9pt 10pt; border-left: 2.5pt solid #23507a; background: #f4f6f8; white-space: pre-line; }
+.p-intro { margin-bottom: 14pt; white-space: pre-line; }
+.p-sub { margin-bottom: 2pt; color: #4d4d4d; font-size: 8pt; font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; }
 .p-foot { position: fixed; bottom: -0.55in; left: 0; right: 0; height: 0.25in; padding-top: 6pt; border-top: 0.75pt solid #d6d6d6; color: #4d4d4d; font-size: 8.5pt; }
 .p-foot .p-page { text-align: right; }
 .p-foot .p-page span:after { content: "Page " counter(page) " of {pages}"; }

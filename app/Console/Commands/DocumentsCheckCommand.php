@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Bills\BillsCheck;
+use App\Estimates\EstimatesCheck;
 use App\Expenses\ReceiptsCheck;
 use App\Invoicing\DocumentsCheck;
 use App\Ledger\LedgerFault;
@@ -18,7 +19,8 @@ use Illuminate\Console\Command;
  * or a bill, vendor bills against their lines, what settled them and the
  * payables account (App\Bills\BillsCheck); then, once there is a schedule, the
  * answers to schedules' dates against the documents they name
- * (App\Recurring\SchedulesCheck). For each, plain lines, one per
+ * (App\Recurring\SchedulesCheck); then, once there is an estimate, estimates'
+ * figures, numbers, drafts and stored PDFs (App\Estimates\EstimatesCheck). For each, plain lines, one per
  * fault, then "PASS: ..." or "FAIL: ...". Last, a "NOTE" line for what is not a
  * fault: a stored file that nothing uses, and a vendor whose carried-in items
  * are not what payables held. Exit 0 when everything is whole, 1 when a fault
@@ -29,9 +31,9 @@ final class DocumentsCheckCommand extends Command
 {
     protected $signature = 'anvil:documents:check';
 
-    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF and every receipt\'s stored file is there and unchanged, that every invoice\'s and credit note\'s totals match its lines, that vendor bills agree with their lines, their payments and payables, and that the answers to schedules\' dates name documents that are there';
+    protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF and every receipt\'s stored file is there and unchanged, that every invoice\'s and credit note\'s totals match its lines, that vendor bills agree with their lines, their payments and payables, that the answers to schedules\' dates name documents that are there, and that estimates have their figures, their numbers and their stored PDFs';
 
-    public function handle(DocumentsCheck $documents, ReceiptsCheck $receipts, BillsCheck $bills, SchedulesCheck $schedules): int
+    public function handle(DocumentsCheck $documents, ReceiptsCheck $receipts, BillsCheck $bills, SchedulesCheck $schedules, EstimatesCheck $estimates): int
     {
         $faults = $documents->run();
         $counts = $documents->counts();
@@ -59,7 +61,14 @@ final class DocumentsCheckCommand extends Command
             $whole = $this->result($faults, $checked, "{$checked} checked; every answer names a document that is there, or a draft that was discarded, and no date and no document is answered twice over.") && $whole;
         }
 
-        foreach (['documents' => [$documents->unused(), 'invoice or credit note'], 'receipts' => [$receipts->unused(), 'receipt']] as $store => [$hashes, $what]) {
+        $faults = $estimates->run();
+
+        if ($estimates->covers()) {
+            $checked = $estimates->count().($estimates->count() === 1 ? ' estimate' : ' estimates');
+            $whole = $this->result($faults, $checked, "{$checked} checked; every total matches its lines, every number follows the one before, every stored PDF is there and matches its SHA-256, and every estimate has the draft it was issued from.") && $whole;
+        }
+
+        foreach (['documents' => [$documents->unused(), 'invoice, credit note or estimate'], 'receipts' => [$receipts->unused(), 'receipt']] as $store => [$hashes, $what]) {
             foreach ($hashes as $hash) {
                 $this->line("NOTE (unused_file): {$store}/{$hash}: no {$what} uses this file. It is not a fault, and it is left where it is.");
             }

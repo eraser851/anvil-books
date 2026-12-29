@@ -8,6 +8,8 @@ use App\History\History;
 use App\Ledger\Reasons;
 use App\Ledger\Refusal;
 use App\Ledger\Refused;
+use App\Models\EstimateDraftLine;
+use App\Models\EstimateLine;
 use App\Models\Item;
 use App\Models\LedgerAccount;
 use App\Models\ScheduleLine;
@@ -122,7 +124,7 @@ final class Items
 
     /**
      * Delete an item no line names (one added by mistake). Refused while any
-     * draft line, invoice line, credit note line or schedule names it.
+     * draft line, invoice line, credit note line, schedule or estimate names it.
      *
      * @throws Refused nothing was written
      */
@@ -137,6 +139,10 @@ final class Items
 
             if (ScheduleLine::query()->where('item_id', $item->id)->exists()) {
                 throw Refused::because(Reasons::ITEM_IN_USE, "{$item->name} is on a schedule, so it can't be deleted. Retire it instead.");
+            }
+
+            if (self::onAnEstimate($item->id)) {
+                throw Refused::because(Reasons::ITEM_IN_USE, "{$item->name} is on an estimate, so it can't be deleted. Retire it instead.");
             }
 
             $before = self::describe($item);
@@ -156,6 +162,12 @@ final class Items
         }
 
         return false;
+    }
+
+    /** Whether any line of an estimate or its draft names the item. */
+    private static function onAnEstimate(int $itemId): bool
+    {
+        return EstimateDraftLine::query()->where('item_id', $itemId)->exists() || EstimateLine::query()->where('item_id', $itemId)->exists();
     }
 
     /** @return array{name: string, description: string|null, unit_price_minor: int, account_id: int, taxable: bool} */

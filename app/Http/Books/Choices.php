@@ -9,7 +9,9 @@ use App\Models\LedgerAccount;
  * The lists a ledger form picks from (mockups/books-0.6, NOTES.md: "retired
  * accounts"): an entry's account list holds the accounts in use, and a
  * retired one only when the entry already names it, marked "(retired)"; a
- * report's account filter holds every account. Contacts likewise.
+ * report's account filter holds every account. Contacts likewise, and only
+ * customers and vendors: a contact of neither kind is asked for an estimate
+ * and has nothing in the books, so it is offered only when named already.
  */
 final class Choices
 {
@@ -42,7 +44,9 @@ final class Choices
     public static function contacts(array $named = []): array
     {
         return Contact::query()
-            ->where(static fn ($query) => $query->whereNull('retired_at')->orWhereIn('id', $named))
+            ->where(static fn ($query) => $query
+                ->where(static fn ($offered) => $offered->whereNull('retired_at')->where(static fn ($kind) => $kind->where('is_customer', true)->orWhere('is_vendor', true)))
+                ->orWhereIn('id', $named))
             ->orderBy('name')
             ->get()
             ->map(static fn (Contact $contact): array => [$contact->id, $contact->name.($contact->retired_at !== null ? ' (retired)' : '')])

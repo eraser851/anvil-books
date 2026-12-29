@@ -373,4 +373,20 @@ final class Action
 
     /** A schedule's date was answered (order step 4). The values hold the date, the attempt, the answer, the document it names and why it was skipped. The document's own line is beside it. */
     public const SCHEDULE_DATE_ANSWERED = 'schedule.date_answered';
+
+    // Estimates (the plan for 0.13, order step 3).
+
+    public const SUBJECT_ESTIMATE_DRAFT = 'estimate_draft';
+
+    public const SUBJECT_ESTIMATE = 'estimate';
+
+    public const ESTIMATE_DRAFT_CREATED = 'estimate_draft.created';
+
+    public const ESTIMATE_DRAFT_CHANGED = 'estimate_draft.changed';
+
+    /** A draft was discarded (deleted); the old values hold what it was. */
+    public const ESTIMATE_DRAFT_DISCARDED = 'estimate_draft.discarded';
+
+    /** An estimate was issued from a draft. The subject is the estimate. Nothing posts. */
+    public const ESTIMATE_ISSUED = 'estimate.issued';
 }

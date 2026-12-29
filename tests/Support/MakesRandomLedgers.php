@@ -719,7 +719,7 @@ trait MakesRandomLedgers
     private function stressContact(): string
     {
         if ($this->chance(25)) {
-            $this->expectRefused(static fn () => app(Contacts::class)->create(['name' => 'Neither', 'is_customer' => false, 'is_vendor' => false]), Reasons::CUSTOMER_OR_VENDOR, 'a contact that is neither customer nor vendor', $this->ledgerSnapshot());
+            $this->expectRefused(static fn () => app(Contacts::class)->create(['name' => ' ', 'is_customer' => true, 'is_vendor' => false]), Reasons::NAME_REQUIRED, 'a contact with no name', $this->ledgerSnapshot());
 
             return 'refused contact';
         }

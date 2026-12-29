@@ -269,9 +269,18 @@ class LedgerPagesTest extends TestCase
         $this->signInTheOwner();
         $this->assertPageSays((string) $this->get(route('contacts'))->assertOk()->getContent(), 'No contacts yet');
 
-        $html = (string) $this->post(route('contacts.store'), ['name' => 'Brightwater Mutual'])->assertStatus(422)->getContent();
-        $this->assertPageSays($html, "The contact wasn't saved.", 'Mark Brightwater Mutual a customer, a vendor or both.');
+        $html = (string) $this->post(route('contacts.store'), ['name' => ''])->assertStatus(422)->getContent();
+        $this->assertPageSays($html, "The contact wasn't saved.", 'Give the contact a name.');
         $this->assertStrictMarkup($html, 'contact refused');
+
+        // Neither a customer nor a vendor: someone asked for an estimate.
+        $this->post(route('contacts.store'), ['name' => 'Oxbrindle Town Hall'])->assertRedirect();
+        $neither = Contact::query()->where('name', 'Oxbrindle Town Hall')->sole();
+        $this->assertSame([false, false], [$neither->is_customer, $neither->is_vendor]);
+        $html = (string) $this->get(route('contacts.show', $neither))->assertOk()->getContent();
+        $this->assertPageSays($html, 'A customer, a vendor, or both. Neither, for someone who has not bought or sold anything yet.');
+        $this->assertStrictMarkup($html, 'a contact of neither kind');
+        $this->assertPageSays((string) $this->get(route('contacts'))->assertOk()->getContent(), 'Oxbrindle Town Hall');
 
         $this->post(route('contacts.store'), ['name' => 'Brightwater Mutual', 'vendor' => '1'])->assertRedirect();
         $contact = Contact::query()->where('name', 'Brightwater Mutual')->firstOrFail();

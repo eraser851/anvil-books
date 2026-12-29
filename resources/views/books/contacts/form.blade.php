@@ -47,7 +47,7 @@
                 <div class="field span-all"><label for="ct-name">Name</label><input id="ct-name" name="name" maxlength="200" value="{{ $values['name'] }}" {!! $problems->attributes('ct-name') !!}>@include('books.partials.field-error', ['id' => 'ct-name'])</div>
                 <fieldset class="field span-all" @if ($problems->field('ct-kind') !== null) aria-describedby="ct-kind-error" @endif><legend class="field-label">Kind</legend>
                     <div class="choice-row"><label class="choice"><input type="checkbox" id="ct-customer" name="customer" value="1" @checked($values['is_customer'])> Customer</label><label class="choice"><input type="checkbox" id="ct-vendor" name="vendor" value="1" @checked($values['is_vendor'])> Vendor</label></div>
-                    @if ($problems->field('ct-kind') === null)<p class="help">A customer, a vendor, or both.</p>@endif
+                    @if ($problems->field('ct-kind') === null)<p class="help">A customer, a vendor, or both. Neither, for someone who has not bought or sold anything yet.</p>@endif
                     @include('books.partials.field-error', ['id' => 'ct-kind'])
                 </fieldset>
                 <div class="field"><label for="ct-email">Email</label><input type="email" id="ct-email" name="email" maxlength="255" value="{{ $values['email'] }}" {!! $problems->attributes('ct-email') !!}>@include('books.partials.field-error', ['id' => 'ct-email'])</div>

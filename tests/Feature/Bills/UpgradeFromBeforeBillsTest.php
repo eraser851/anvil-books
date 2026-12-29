@@ -53,7 +53,7 @@ use Tests\TestCase;
  *
  * The books are the bank fixture's whole story, through September 30, 2027:
  * the ledger's year, invoicing, expenses and the bank. The migrations of bills,
- * and those of schedules that came after them, are then rolled back, which
+ * and those of schedules and of estimates that came after them, are then rolled back, which
  * leaves the schema the version before bills had (its committed fingerprint
  * says so), and "php artisan migrate" puts them all on, as an upgrade does.
  *
@@ -63,7 +63,7 @@ use Tests\TestCase;
  * payables_settings, and an expense recorded from a bank line reads
  * vendor_bills. So the test asserts that nothing of the story is in those
  * tables or those columns before they are taken away. The tables of schedules
- * came with the version after: nothing the story does reads them, and here they
+ * and of estimates came later: nothing the story does reads them, and here they
  * are only shown to arrive empty and to stay so.
  *
  * PayablesOnlyThroughBillsTest has the old way of keeping and paying a bill on
@@ -81,7 +81,7 @@ class UpgradeFromBeforeBillsTest extends TestCase
     /** database/schema-fingerprint.json as the version before bills has it. */
     private const FINGERPRINT_BEFORE = '826cf105ef116e7724d60030b5d54e826405ad60c786dd81779fa3b17a8dadd0';
 
-    /** Every migration since, in the order they run: those of bills, and those of schedules. */
+    /** Every migration since, in the order they run: those of bills, of schedules and of estimates. */
     private const MIGRATIONS = [
         '2026_12_26_100000_add_vendor_terms_days_to_contacts_table',
         '2026_12_26_100100_create_payables_settings_table',
@@ -93,9 +93,11 @@ class UpgradeFromBeforeBillsTest extends TestCase
         '2026_12_27_100000_create_schedules_tables',
         '2026_12_27_100100_create_schedule_occurrences_table',
         '2026_12_27_100200_add_reverse_on_to_journal_drafts_table',
+        '2026_12_28_100000_create_estimates_tables',
+        '2026_12_28_100100_create_estimate_drafts_tables',
     ];
 
-    private const NEW_TABLES = ['bill_applications', 'bill_payments', 'payables_settings', 'schedule_lines', 'schedule_occurrences', 'schedules', 'vendor_bill_lines', 'vendor_bills', 'vendor_credit_draws', 'vendor_credit_lines', 'vendor_credit_refunds', 'vendor_credits'];
+    private const NEW_TABLES = ['bill_applications', 'bill_payments', 'estimate_draft_lines', 'estimate_drafts', 'estimate_lines', 'estimates', 'payables_settings', 'schedule_lines', 'schedule_occurrences', 'schedules', 'vendor_bill_lines', 'vendor_bills', 'vendor_credit_draws', 'vendor_credit_lines', 'vendor_credit_refunds', 'vendor_credits'];
 
     /** Every column an upgrade adds to a table that was there. */
     private const NEW_COLUMNS = ['contacts' => ['vendor_terms_days'], 'journal_drafts' => ['reverse_on']];
@@ -159,7 +161,7 @@ class UpgradeFromBeforeBillsTest extends TestCase
         $this->assertSame([], array_intersect(self::NEW_TABLES, array_keys($this->columns())));
     }
 
-    /** No table of bills or of schedules holds a row, no vendor has terms, payables have no start date, no draft is to be reversed and nothing is due. */
+    /** No table of bills, of schedules or of estimates holds a row, no vendor has terms, payables have no start date, no draft is to be reversed and nothing is due. */
     private function assertNothingOfBills(string $after): void
     {
         foreach (self::NEW_TABLES as $table) {
@@ -254,17 +256,18 @@ class UpgradeFromBeforeBillsTest extends TestCase
             'reconciled through' => app(StatementReading::class)->accounts(),
             'finished statements' => $statements->map(static fn (Reconciliation $statement): ?string => app(StatementReading::class)->report($statement)?->csv())->all(),
             'the statements\' check' => app(StatementCheck::class)->run(),
-            'the invoices\' and credit notes\' check' => [app(DocumentsCheck::class)->run(), app(DocumentsCheck::class)->unused()],
+            'the invoices\' and credit notes\' check' => app(DocumentsCheck::class)->run(),
             'the receipts\' check' => [app(ReceiptsCheck::class)->run(), app(ReceiptsCheck::class)->unused()],
         ]);
     }
 
-    /** @return array<string, mixed> what an owner reads that today's code reads the tables of bills for as well */
+    /** @return array<string, mixed> what an owner reads that today's code reads the tables of bills, or of estimates, for as well */
     private function readingsThatAskForBills(): array
     {
         $filter = new ExpenseFilter(self::FROM, self::TO, showVoids: true);
 
         return self::plain([
+            'the stored PDFs that nothing uses' => app(DocumentsCheck::class)->unused(),
             'the expenses list' => app(ExpenseList::class)->read($filter),
             'the expenses list\'s CSV file' => app(ExpenseList::class)->csv($filter),
             'Year totals, 2026' => app(PaidToVendors::class)->in(2026),

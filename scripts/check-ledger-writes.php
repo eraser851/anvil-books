@@ -16,8 +16,8 @@ use App\Ledger\InsertOnlyTables;
  * bank's side (bank starts, imports with their bank lines, matches, finished
  * statements and deposits, with their lines and their removals), bills
  * (vendor bills and vendor credits with their lines, bill payments, what they
- * settled, and vendors' refunds with what they drew from) and the answers to
- * schedules' dates.
+ * settled, and vendors' refunds with what they drew from), the answers to
+ * schedules' dates, and issued estimates with their lines.
  * The models of those tables refuse it (App\Models\Concerns\InsertOnly),
  * but a query written with DB::table() does not go through a model. This script
  * refuses, anywhere in the code (the tables and models named below are those of
@@ -37,7 +37,8 @@ use App\Ledger\InsertOnlyTables;
  *     BankMatchLine, BankMatchRemoval, Reconciliation, ReconciliationUndo,
  *     Deposit, DepositLine, VendorBill, VendorBillLine, VendorCredit,
  *     VendorCreditLine, BillPayment, BillApplication, VendorCreditRefund,
- *     VendorCreditDraw, ScheduleOccurrence), and the model calls that change or delete:
+ *     VendorCreditDraw, ScheduleOccurrence, Estimate, EstimateLine), and the model
+ *     calls that change or delete:
  *     ::destroy(), ->updateQuietly(), ->deleteQuietly(),
  *     ->forceDeleteQuietly();
  *   - SQL in a string that does it: "UPDATE ledger_entries", "DELETE FROM

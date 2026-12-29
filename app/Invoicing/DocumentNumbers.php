@@ -12,7 +12,8 @@ use App\Models\Sequence;
  * from "INV-" and credit notes from "CN-", four digits, never restarting,
  * each number given when the document is issued (never to a draft), and
  * carried-in credits from their own short sequence, "CI-" (approved December
- * 19, 2026), given when one is entered (CarriedIn), all through
+ * 19, 2026), given when one is entered (CarriedIn), and estimates from
+ * "EST-" (App\Estimates\Estimates), given when one is issued, all through
  * the ledger's public numbering service, so the rule is the same gapless,
  * locked one. The prefixes are fixed (section K: numbers are a fixed prefix
  * and digits, so a unique key never meets a case-insensitive comparison).
@@ -28,16 +29,19 @@ final class DocumentNumbers
 
     public const CARRIED_IN_CREDIT = 'carried_in_credit';
 
+    public const ESTIMATE = 'estimate';
+
     /** Each document sequence: key => [prefix, padding]. */
     public const SEQUENCES = [
         self::INVOICE => ['INV-', 4],
         self::CREDIT_NOTE => ['CN-', 4],
         self::CARRIED_IN_CREDIT => ['CI-', 4],
+        self::ESTIMATE => ['EST-', 4],
     ];
 
     public function __construct(private readonly Numbering $numbering) {}
 
-    /** Add the three sequences to the install's list (from the service provider). */
+    /** Add the four sequences to the install's list (from the service provider). */
     public static function define(Sequences $sequences): void
     {
         foreach (self::SEQUENCES as $key => [$prefix, $padding]) {
@@ -48,7 +52,7 @@ final class DocumentNumbers
     /**
      * Take the next number of a document sequence ("INV-1045"), inside the
      * caller's transaction: the sequence's row stays locked until it ends, and
-     * the number goes back if it is rolled back. Only issuing a document and
+     * the number goes back if it is rolled back. Only issuing a document or an estimate and
      * entering a carried-in credit call this.
      */
     public function next(string $key): string
@@ -66,7 +70,7 @@ final class DocumentNumbers
         $this->numbering->holdSequence(self::known($key));
     }
 
-    /** The number the next invoice, credit note or carried-in credit would take, without taking it (for a screen). */
+    /** The number the next invoice, credit note, carried-in credit or estimate would take, without taking it (for a screen). */
     public function peek(string $key): string
     {
         return $this->numbering->peek(self::known($key));

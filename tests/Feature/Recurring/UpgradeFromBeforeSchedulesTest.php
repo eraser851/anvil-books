@@ -20,7 +20,8 @@ use Tests\TestCase;
  * unchanged, and works as before while there is no schedule.
  *
  * The books are the bills fixture's whole story, through November 30, 2027.
- * The three migrations of schedules are rolled back, which leaves the schema of
+ * The three migrations of schedules, and the two of estimates after them, are
+ * rolled back, which leaves the schema of
  * the version before (its committed fingerprint says so), and "php artisan
  * migrate" puts them on, as an upgrade does.
  *
@@ -44,13 +45,16 @@ class UpgradeFromBeforeSchedulesTest extends TestCase
     /** database/schema-fingerprint.json as the version before schedules has it. */
     private const FINGERPRINT_BEFORE = '12f2491ea6f6c3114c611e037009aedd6b3f2c8d6dd82368f32801723f154de2';
 
+    /** Every migration since, in the order they run: those of schedules and of estimates. */
     private const MIGRATIONS = [
         '2026_12_27_100000_create_schedules_tables',
         '2026_12_27_100100_create_schedule_occurrences_table',
         '2026_12_27_100200_add_reverse_on_to_journal_drafts_table',
+        '2026_12_28_100000_create_estimates_tables',
+        '2026_12_28_100100_create_estimate_drafts_tables',
     ];
 
-    private const NEW_TABLES = ['schedule_lines', 'schedule_occurrences', 'schedules'];
+    private const NEW_TABLES = ['estimate_draft_lines', 'estimate_drafts', 'estimate_lines', 'estimates', 'schedule_lines', 'schedule_occurrences', 'schedules'];
 
     /** What these books have nothing to open with: they have no schedule, and no receipt on a bill, a credit or a transfer. */
     private const NOTHING_TO_OPEN = ['recurring.schedules.show', 'recurring.schedules.edit', 'recurring.schedules.retire', 'recurring.link', 'recurring.make', 'recurring.skip', 'expenses.bills.receipt', 'expenses.bills.receipt.remove', 'expenses.bills.credits.receipt', 'expenses.bills.credits.receipt.remove', 'expenses.transfers.receipt', 'expenses.transfers.receipt.remove'];

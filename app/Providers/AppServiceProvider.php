@@ -42,7 +42,7 @@ class AppServiceProvider extends ServiceProvider
         // entry's source is called and where it links).
         $this->app->singleton(Sequences::class, static function (): Sequences {
             $sequences = new Sequences;
-            // Invoicing's own: INV- and CN-, given when a document is issued.
+            // Invoicing's own, and the estimates' EST-, given when a document is issued.
             DocumentNumbers::define($sequences);
 
             return $sequences;

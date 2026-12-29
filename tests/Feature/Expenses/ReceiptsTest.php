@@ -418,7 +418,7 @@ class ReceiptsTest extends TestCase
         $hashes = ['documents' => DocumentStore::store()->put('no invoice names this'), 'receipts' => ReceiptStore::store()->put('no receipt names this')];
         [$exit, $output] = $this->artisanRun('anvil:documents:check');
         $this->assertSame(0, $exit, 'an unused file is not a fault');
-        $this->assertStringContainsString("\nNOTE (unused_file): documents/{$hashes['documents']}: no invoice or credit note uses this file. It is not a fault, and it is left where it is.", str_replace("\r", '', $output));
+        $this->assertStringContainsString("\nNOTE (unused_file): documents/{$hashes['documents']}: no invoice, credit note or estimate uses this file. It is not a fault, and it is left where it is.", str_replace("\r", '', $output));
         $this->assertStringContainsString("\nNOTE (unused_file): receipts/{$hashes['receipts']}: no receipt uses this file.", str_replace("\r", '', $output));
         $this->assertTrue(DocumentStore::store()->has($hashes['documents']) && ReceiptStore::store()->has($hashes['receipts']));
     }
