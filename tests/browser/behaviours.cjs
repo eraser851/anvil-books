@@ -14,8 +14,8 @@
 //   - Follow Omarchy asks the server at most once a minute;
 //   - a page printed from a dark theme is dark ink on white, without the
 //     navigation and the buttons, with table rows kept whole;
-//   - on a phone the header is one row and the links, with Theme, Mode and Sign
-//     out in a menu that opens without JavaScript; a backup that failed stays in
+//   - on a phone the header is one row, the search box under it and the links, with Theme, Mode
+//     and Sign out in a menu that opens without JavaScript; a backup that failed stays in
 //     sight under the links;
 //   - the password: changing it signs the other browser out and not this one; a forgotten
 //     one is reset from a page that opens once, for one browser, after the menu's pass
@@ -28,6 +28,8 @@
 //     page, and without JavaScript does the same through the server, saving nothing;
 //     a double click on Post posts once; the reopen button names the date chosen;
 //     and at 320 px no ledger page scrolls sideways.
+//   - the search box of the top line: typed in and sent with Enter, without JavaScript; and at
+//     320 and 390 px, with the longest business name and "Lock now", nothing in it is cut.
 //   - expenses with the keyboard and no JavaScript: an expense with a receipt chosen on
 //     its last step, a refund of it, and a card's balance filled in by the server; its split
 //     lines added, moved between, filled from the account list and removed, with the focus on
@@ -383,7 +385,9 @@ function printedPage() {
       await go(page, '/');
       const closed = await page.evaluate(() => Math.round(document.querySelector('.top-line').getBoundingClientRect().height));
       check('phone header: closed, it is the menu and the buttons in one line, and the rail is not shown', (await page.locator('.phone-menu > summary').isVisible()) && (await page.locator('.app-shell > .sidebar').isHidden()) && (await page.locator('.phone-menu-panel').isHidden()) && (await page.locator('.utilities [data-theme-toggle]').isVisible()) && (await page.locator('.utilities form.sign-out button').isVisible()), `${closed} px tall`);
-      check('phone header: it is one line of 44 px buttons', closed <= 60, `${closed} px`);
+      check('phone header: it is one line of 44 px buttons and the search box under it', closed <= 110, `${closed} px`);
+      const box = await page.evaluate(() => { const of = (el) => el.getBoundingClientRect(); const line = of(document.querySelector('.top-line')); const form = of(document.querySelector('.top-search')); return { under: form.top >= of(document.querySelector('.utilities')).bottom, whole: Math.abs(form.width - line.width) < 2, tall: Math.round(Math.min(of(document.querySelector('.top-search button')).width, of(document.querySelector('.top-search button')).height)) }; });
+      check('phone header: the search box has the whole width, and its button is 44 px', box.under && box.whole && box.tall >= 44, JSON.stringify(box));
       const sizes = await page.evaluate(() => [...document.querySelectorAll('.utilities .icon-button')].map((b) => Math.round(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))));
       check('phone header: every button is at least 44 px', sizes.length >= 3 && sizes.every((s) => s >= 44), sizes.join(', '));
 
@@ -517,6 +521,45 @@ function printedPage() {
       check('app lock: off again, "Lock now" is gone', (await page.locator('form[action$="/lock/now"]').count()) === 0);
     });
 
+    // ---------- The search box of the top line ----------
+    await group('search', async () => {
+      await go(plain, '/');
+      const box = plain.locator('.top-line form[role="search"] input[name="q"]');
+      await box.focus();
+      await plain.keyboard.type('no such thing');
+      await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), plain.keyboard.press('Enter')]);
+      check('search: Enter in the box opens the search, without JavaScript', new URL(plain.url()).pathname + new URL(plain.url()).search === '/search?q=no+such+thing', plain.url());
+      check('search: its page says what was looked for, and has the one box', (await plain.locator('main').textContent()).includes('Nothing matches “no such thing”.') && (await plain.locator('input[type="search"]').count()) === 1 && (await plain.locator('#s-q').inputValue()) === 'no such thing');
+
+      // The fullest top line there is: a long name and "Lock now".
+      await go(page, '/settings/branding');
+      const was = await page.locator('main [name="name"]').inputValue();
+      await submit(page, 'Save business details', { name: 'Larkspur and Daughters Piano Tuning, Repair and Restoration Service of Upper Oxbrindle and District' });
+      await go(page, '/settings/security');
+      await page.locator('main input[name="lock"][value="60"]').check();
+      await submit(page, 'Save');
+      for (const width of [320, 390, 768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await go(page, '/');
+        const fits = await page.evaluate(() => {
+          const line = document.querySelector('.top-line');
+          const parts = [...line.querySelectorAll('.phone-menu > summary, .organization, .top-search input, .icon-button')].filter((el) => el.offsetParent !== null).map((el) => [el, el.getBoundingClientRect()]);
+          const over = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+          return {
+            inside: parts.every(([, r]) => r.left >= 0 && r.right <= innerWidth + 0.5), apart: parts.every(([, r], i) => parts.every(([, o], j) => i === j || !over(r, o))),
+            box: Math.round(line.querySelector('.top-search input').getBoundingClientRect().width), lock: line.querySelectorAll('.lock-now').length, tall: Math.round(line.getBoundingClientRect().height), scroll: document.documentElement.scrollWidth <= innerWidth,
+          };
+        });
+        check(`search: at ${width} px the box fits beside a long name and "Lock now"`, fits.inside && fits.apart && fits.scroll && fits.lock === 1 && fits.box >= 150 && (width > 760 || fits.tall <= 110), JSON.stringify(fits));
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await go(page, '/settings/security');
+      await page.locator('main input[name="lock"][value="off"]').check();
+      await submit(page, 'Save');
+      await go(page, '/settings/branding');
+      await submit(page, 'Save business details', { name: was });
+    });
+
     // ---------- The ledger's entry form, the reopen button, and phones ----------
     await group('ledger', async () => {
       await page.setViewportSize({ width: 1280, height: 900 });
@@ -570,9 +613,11 @@ function printedPage() {
       check('ledger: without JavaScript adding a line saves nothing', (await plain.locator('main a[href*="/journal/drafts/"]').count()) === 0);
 
       // Reopen: the button names the date chosen. The books start with an opening entry,
-      // and a month end that has passed is closed first.
+      // and a month end that has passed is closed first. They start a year before this one:
+      // from January 1 of this year no month end has passed until February, and on January 1
+      // yesterday, when the bank's account starts below, is before the books.
       await go(page, '/accounts/opening/form');
-      await page.locator('main [name="date"]').fill(`${new Date().getFullYear()}-01-01`);
+      await page.locator('main [name="date"]').fill(`${new Date().getFullYear() - 1}-01-01`);
       await pick(page, 1, 0);
       await pick(page, 2, 1);
       await page.locator('main [name="lines[1][debit]"]').fill('100.00');
@@ -935,6 +980,20 @@ function printedPage() {
       await press('main a[href*="/bank/import"]');
       await choose('#i-file', 'bank', { name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
       await press('main form button[type="submit"]');
+      // Written with two numbers up to 12, as on the first 12 days of a month, a date can be read two ways,
+      // and the page asks which, choosing neither; from the 13th it does not ask. When the two are the
+      // same number both ways are one day, and nothing hangs on whether it asks.
+      const asked = (await heading()) === 'How are the dates written?';
+      check('bank: how the dates are written is asked when they can be read two ways, and only then', month === date || asked === (Number(date) <= 12), `${month}/${date}/${year}: ${asked ? 'asked' : 'not asked'}`);
+      if (asked) {
+        if ((await plain.locator('main input[name="order"]:checked').count()) !== 0) throw new Error('an order of the dates was chosen for the person');
+        // Tab goes to the first of the choices; the arrow keys go on from there.
+        await tick('main input[name="order"]');
+        for (let i = 0; i < 3 && (await plain.locator('main input[name="order"]:checked').getAttribute('value')) !== 'MM/DD/YYYY'; i++) await plain.keyboard.press('ArrowDown');
+        const read = await plain.locator('main label.choice', { has: plain.locator('input[name="order"]:checked') }).locator('time').getAttribute('datetime');
+        if (read !== today) throw new Error(`the month first reads the file's date as ${read}, not ${today}`);
+        await press('main button[value="dates"]');
+      }
       check('bank: the file is read, and its columns are asked about', (await heading()) === 'Which column is which?', await heading());
       if ((await plain.locator('#c-format').inputValue()) === '') await type('#c-format', 'M');
       await press('main button[value="columns"]');

@@ -83,14 +83,14 @@ use Tests\TestCase;
         $this->assertFalse($menu->item(0)->hasAttribute('open'), 'the menu starts closed');
         $this->assertSame(config('anvil.name').': menu', trim($xpath->query('./summary', $menu->item(0))->item(0)->textContent));
 
-        // The menu, then the business's name, then the buttons.
+        // The menu, then the business's name, the search box, then the buttons.
         $order = [];
 
         foreach ($xpath->query('//header[@class="top-line"]/*') as $child) {
             $order[] = $child->nodeName.'.'.$child->getAttribute('class');
         }
 
-        $this->assertSame(['details.phone-menu', 'p.organization', 'div.utilities'], $order);
+        $this->assertSame(['details.phone-menu', 'p.organization', 'form.top-search', 'div.utilities'], $order);
 
         // The rail: the name, the links, then who is signed in.
         $order = [];

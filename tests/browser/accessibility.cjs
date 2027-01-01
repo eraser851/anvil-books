@@ -643,9 +643,8 @@ async function worker(w, sync, app) {
   await each(w, 'ledger: journal, reverse', cells, async (pg) => go(pg, `${await firstHref(pg, `/journal?from=${startOfYear}`, 'main a[href*="/journal/entries/"]', 'J-')}/reverse`));
   await each(w, 'ledger: journal, reverse with errors', cells, async (pg) => {
     await go(pg, `${await firstHref(pg, `/journal?from=${startOfYear}`, 'main a[href*="/journal/entries/"]', 'J-')}/reverse`);
-    // The first entry of the year is in closed books, and so is its own date.
-    const date = await pg.locator('main [name="date"]').getAttribute('min') || startOfYear;
-    return submit(pg, 'Reverse', { date });
+    // The fixture's first day: in closed books on whatever day this runs, so the reversal is always refused.
+    return submit(pg, 'Reverse', { date: '2026-01-01' });
   });
   await each(w, 'ledger: accounts', cells, at('/accounts'));
   await each(w, 'ledger: accounts, new account', cells, at('/accounts/new'));
@@ -1144,7 +1143,8 @@ async function recurringWorker(w, ids) {
  * clock on that day, with the books closed through February. The list; an estimate in each state,
  * its answer and its question; choosing the lines for an invoice, with a line on a draft already,
  * every line taken, and refused; the invoice drafts copied from an estimate, one of them to a
- * contact who is not a customer yet; and a customer's page and the contacts beside them.
+ * contact who is not a customer yet; a customer's page and the contacts beside them; and the
+ * search over all of these books: what it finds, nothing, and what it refuses.
  * Nothing here is saved, as above.
  */
 const ESTIMATES_TODAY = '2028-03-31';
@@ -1176,6 +1176,18 @@ async function estimatesWorker(w, ids) {
   await each(w, name('an invoice draft to someone not a customer, the question'), cells, at(`/sales/drafts/${hall}/issue`));
   await each(w, name('a customer with estimates'), cells, at(`/sales/customers/${ids.contacts['Pinecrest Senior Living']}`));
   await each(w, name('contacts, some of neither kind'), cells, at('/contacts'));
+
+  const search = (typed, rest = '') => at(`/search?q=${encodeURIComponent(typed)}${rest}`);
+  await each(w, name('search, nothing typed'), cells, at('/search'));
+  await each(w, name('search, an amount'), cells, search('178.84'));
+  await each(w, name('search, a name, with its contact'), cells, search('fennimore'));
+  await each(w, name('search, a name between two dates'), cells, search('lindqvist', '&from=2027-01-01&to=2028-03-31'));
+  await each(w, name('search, page 1 of 2'), cells, search('850'));
+  await each(w, name('search, page 2 of 2'), cells, search('850', '&page=2'));
+  await each(w, name('search, estimates in every state'), cells, search('EST-'));
+  await each(w, name('search, nothing found'), cells, search('412.00'));
+  await each(w, name('search, "From" after "To"'), cells, search('lindqvist', '&from=2028-03-31&to=2027-01-01'));
+  await each(w, name('search, too long a text'), cells, search('piano '.repeat(40)));
 }
 
 /**

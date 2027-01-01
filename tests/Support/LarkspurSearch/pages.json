@@ -1,0 +1,408 @@
+{
+  "about": "SYNTHETIC. What the search page shows for six searches of searches.json, on page 1: the sentence above the results, the contacts, and each group's rows, cell by cell. In the third cell the small second line stands after \" | \".",
+  "pages": [
+    {
+      "typed": "178.84",
+      "from": null,
+      "to": null,
+      "says": "2 results for “178.84”.",
+      "contacts": [],
+      "groups": [
+        {
+          "heading": "Invoices",
+          "rows": [
+            [
+              "INV-1065",
+              "Mar 10, 2028",
+              "Fennimore Dance Studio | Repair labor, per hour and 1 more line",
+              "Total 178.84",
+              "178.84"
+            ]
+          ]
+        },
+        {
+          "heading": "Money received",
+          "rows": [
+            [
+              "Payment 23",
+              "Mar 24, 2028",
+              "Fennimore Dance Studio | Check 207, paid INV-1065",
+              "Total 178.84",
+              "178.84"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "typed": "fennimore",
+      "from": null,
+      "to": null,
+      "says": "3 results and 1 contact for “fennimore”.",
+      "contacts": [
+        "Fennimore Dance Studio: customer"
+      ],
+      "groups": [
+        {
+          "heading": "Invoices",
+          "rows": [
+            [
+              "INV-1065",
+              "Mar 10, 2028",
+              "Fennimore Dance Studio | Repair labor, per hour and 1 more line",
+              "Name",
+              "178.84"
+            ]
+          ]
+        },
+        {
+          "heading": "Estimates",
+          "rows": [
+            [
+              "EST-0005 Accepted",
+              "Feb 18, 2028",
+              "Fennimore Dance Studio | Repair labor, per hour and 1 more line",
+              "Name",
+              "222.05"
+            ]
+          ]
+        },
+        {
+          "heading": "Money received",
+          "rows": [
+            [
+              "Payment 23",
+              "Mar 24, 2028",
+              "Fennimore Dance Studio | Check 207, paid INV-1065",
+              "Name",
+              "178.84"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "typed": "lindqvist",
+      "from": "2027-01-01",
+      "to": "2028-03-31",
+      "says": "7 results for “lindqvist” from January 1, 2027 to March 31, 2028.",
+      "contacts": [],
+      "groups": [
+        {
+          "heading": "Invoices",
+          "rows": [
+            [
+              "INV-1067 Void",
+              "Mar 20, 2028",
+              "Ravi and Mei Lindqvist | Action regulation and 2 more lines",
+              "Name",
+              "272.55"
+            ],
+            [
+              "INV-1053",
+              "Mar 25, 2027",
+              "Ravi and Mei Lindqvist | Action regulation, 2 hours and 1 more line",
+              "Name",
+              "194.83"
+            ],
+            [
+              "INV-1050",
+              "Feb 24, 2027",
+              "Ravi and Mei Lindqvist | Piano tuning and 1 more line",
+              "Name",
+              "208.20"
+            ],
+            [
+              "INV-1049 Void",
+              "Feb 22, 2027",
+              "Ravi and Mei Lindqvist | Piano tuning and 1 more line",
+              "Name",
+              "373.20"
+            ]
+          ]
+        },
+        {
+          "heading": "Estimates",
+          "rows": [
+            [
+              "EST-0007 Accepted",
+              "Mar 20, 2028",
+              "Ravi and Mei Lindqvist | Action regulation and 2 more lines",
+              "Name",
+              "272.55"
+            ]
+          ]
+        },
+        {
+          "heading": "Money received",
+          "rows": [
+            [
+              "Payment 6",
+              "Mar 10, 2027",
+              "Ravi and Mei Lindqvist | Check 1906, paid INV-1050",
+              "Name",
+              "208.20"
+            ]
+          ]
+        },
+        {
+          "heading": "Write-offs",
+          "rows": [
+            [
+              "Write-off of INV-1053",
+              "Apr 28, 2027",
+              "Ravi and Mei Lindqvist | The Lindqvists moved away; letters returned.",
+              "Name",
+              "194.83"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "typed": "INV-1062",
+      "from": null,
+      "to": null,
+      "says": "2 results for “INV-1062”.",
+      "contacts": [],
+      "groups": [
+        {
+          "heading": "Invoices",
+          "rows": [
+            [
+              "INV-1062",
+              "Feb 11, 2028",
+              "Pinecrest Senior Living | Hammers and dampers, per piano",
+              "Number",
+              "303.10"
+            ]
+          ]
+        },
+        {
+          "heading": "Money received",
+          "rows": [
+            [
+              "Payment 21",
+              "Feb 21, 2028",
+              "Pinecrest Senior Living | Check 51655, paid INV-1061, INV-1062",
+              "Invoice number",
+              "468.10"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "typed": "850",
+      "from": null,
+      "to": null,
+      "says": "30 results for “850”. Showing 1 to 25.",
+      "contacts": [],
+      "groups": [
+        {
+          "heading": "Expenses",
+          "rows": [
+            [
+              "Expense 22",
+              "Aug 3, 2027",
+              "Cedar Lane Properties | August rent",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Expense 17",
+              "Jul 1, 2027",
+              "Cedar Lane Properties | July rent",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Expense 11",
+              "Jun 1, 2027",
+              "Cedar Lane Properties | June rent",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Expense 1",
+              "May 3, 2027",
+              "Cedar Lane Properties | May rent and December's utilities bill",
+              "A line of 850.00",
+              "1,087.75"
+            ]
+          ]
+        },
+        {
+          "heading": "Bills",
+          "rows": [
+            [
+              "Bill 15 Their number WR-2028-03",
+              "Mar 1, 2028",
+              "Cedar Lane Properties | Workshop rent",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill 14 Their number WR-2028-02",
+              "Feb 1, 2028",
+              "Cedar Lane Properties | Workshop rent",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill 12 Their number WR-2028-01",
+              "Jan 1, 2028",
+              "Cedar Lane Properties | Workshop rent",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill 10 Their number WR-2027-12",
+              "Dec 1, 2027",
+              "Cedar Lane Properties | Workshop rent",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill 8 Their number WR-2027-11",
+              "Nov 10, 2027",
+              "Cedar Lane Properties | Workshop rent, November 2027",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill 2 Their number WR-2027-10",
+              "Oct 4, 2027",
+              "Cedar Lane Properties | Workshop rent, October 2027",
+              "Total 850.00",
+              "850.00"
+            ]
+          ]
+        },
+        {
+          "heading": "Bill payments",
+          "rows": [
+            [
+              "Bill payment 14",
+              "Mar 1, 2028",
+              "Cedar Lane Properties | Check 1217, paid Bill 15",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill payment 12",
+              "Feb 1, 2028",
+              "Cedar Lane Properties | Check 1215, paid Bill 14",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill payment 11",
+              "Jan 4, 2028",
+              "Cedar Lane Properties | Check 1214, paid Bill 12",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill payment 9",
+              "Dec 1, 2027",
+              "Cedar Lane Properties | Check 1212, paid Bill 10",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill payment 5",
+              "Nov 10, 2027",
+              "Cedar Lane Properties | Check 1211, paid Bill 8",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "Bill payment 2",
+              "Oct 8, 2027",
+              "Cedar Lane Properties | Check 1209, paid Bill 2",
+              "Total 850.00",
+              "850.00"
+            ]
+          ]
+        },
+        {
+          "heading": "Journal entries",
+          "rows": [
+            [
+              "J-0109",
+              "Jan 4, 2027",
+              "Cedar Lane Properties | Workshop rent, January 2027",
+              "Total 850.00",
+              "850.00"
+            ],
+            [
+              "J-0105",
+              "Dec 28, 2026",
+              "Cedar Lane Properties, Northgate Savings Bank, Keyline Parts Supply | Paid from checking, December",
+              "A line of 850.00",
+              "4,457.14"
+            ],
+            [
+              "J-0100",
+              "Nov 28, 2026",
+              "Cedar Lane Properties, Northgate Savings Bank, Keyline Parts Supply | Paid from checking, November",
+              "A line of 850.00",
+              "4,053.99"
+            ],
+            [
+              "J-0095",
+              "Oct 28, 2026",
+              "Cedar Lane Properties, Northgate Savings Bank, Keyline Parts Supply | Paid from checking, October",
+              "A line of 850.00",
+              "4,232.54"
+            ],
+            [
+              "J-0088",
+              "Sep 28, 2026",
+              "Cedar Lane Properties, Northgate Savings Bank, Keyline Parts Supply | Paid from checking, September",
+              "A line of 850.00",
+              "4,011.84"
+            ],
+            [
+              "J-0083",
+              "Aug 28, 2026",
+              "Cedar Lane Properties, Northgate Savings Bank, Keyline Parts Supply | Paid from checking, August",
+              "A line of 850.00",
+              "4,150.04"
+            ],
+            [
+              "J-0078",
+              "Jul 31, 2026",
+              "Tamsin Okafor, Pinecrest Senior Living, Ravi and Mei Lindqvist | Work billed, July",
+              "A line of 850.00",
+              "3,413.00"
+            ],
+            [
+              "J-0077",
+              "Jul 28, 2026",
+              "Cedar Lane Properties, Northgate Savings Bank, Keyline Parts Supply | Paid from checking, July",
+              "A line of 850.00",
+              "3,907.19"
+            ],
+            [
+              "J-0067",
+              "Jun 28, 2026",
+              "Cedar Lane Properties, Northgate Savings Bank, Keyline Parts Supply | Paid from checking, June",
+              "A line of 850.00",
+              "4,008.64"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "typed": "412.00",
+      "from": null,
+      "to": null,
+      "says": "Nothing matches “412.00”.",
+      "contacts": [],
+      "groups": []
+    }
+  ]
+}

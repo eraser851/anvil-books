@@ -17,7 +17,7 @@ class IconTest extends TestCase
     {
         $this->assertSame([
             'home', 'journal', 'accounts', 'contacts', 'reports', 'spending', 'budget', 'plan', 'taxes', 'lock', 'settings', 'design',
-            'menu', 'theme', 'mode', 'sign-out', 'check', 'cross', 'alert', 'info', 'plus', 'remove', 'download',
+            'menu', 'theme', 'mode', 'sign-out', 'check', 'cross', 'alert', 'info', 'plus', 'remove', 'download', 'search',
         ], Icon::names());
     }
 

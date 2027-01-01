@@ -16,7 +16,7 @@ use InvalidArgumentException;
  * The rail's glyphs (home, journal, accounts, contacts, reports, lock and
  * settings; and Anvil Keep's: spending, a card; budget, a circle cut in
  * shares; plan, a line that climbs; taxes, a form), the top line's controls
- * (menu, theme, mode, sign-out), and the components' marks (check, cross,
+ * (search, menu, theme, mode, sign-out), and the components' marks (check, cross,
  * alert, info, plus, remove, download).
  */
 final class Icon
@@ -46,6 +46,7 @@ final class Icon
         'plus' => '<path d="M12 5v14M5 12h14"/>',
         'remove' => '<path d="M5 7h14"/><path d="M10 7V5h4v2"/><path d="M7 7l1 13h8l1-13"/>',
         'download' => '<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>',
+        'search' => '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
     ];
 
     /** @return list<string> the names of every icon */

@@ -38,7 +38,8 @@
 
     The shape (see shell.css): the rail holds the mark and the name, the links as soft pills,
     and who is signed in pinned at its foot. The page starts with a slim top line: the
-    business's name, then three small controls, Theme (a plain <details> with the list),
+    business's name, then the search box of a product that names one (config('anvil.search'))
+    and three small controls, Theme (a plain <details> with the list),
     Mode and Sign out (and Lock now while the app lock is on). Up to 760 px the rail is not
     shown: the top line starts with a menu (a plain <details> again, so it opens and closes
     without JavaScript) that holds the same links and who is signed in. A backup line that
@@ -48,6 +49,7 @@
 @use('Anvil\Ui\Icon')
 @use('Anvil\Ui\Omarchy')
 @use('Anvil\Ui\Palettes')
+@use('Anvil\Ui\TopSearch')
 
 @section('body')
     <a class="skip-link" href="#main">Skip to the page</a>
@@ -107,7 +109,9 @@
                     <p class="organization">{{ $organizationName }}</p>
                 @endif
 
-                <div class="utilities">
+                {{-- The search of a product that names one (Anvil\Ui\TopSearch). Without it, not a space more is sent. --}}@if (($topSearch = TopSearch::here()) !== null)
+                    @include('anvil-ui::partials.top-search', ['search' => $topSearch])
+                @endif<div class="utilities">
                     <details class="util-menu">
                         <summary class="icon-button">{{ Icon::svg('theme') }}<span class="visually-hidden">Theme</span></summary>
                         <div class="util-panel">

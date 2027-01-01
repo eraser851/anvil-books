@@ -435,7 +435,7 @@ hr {
   max-width: 72rem;
 }
 
-/* The top line: the business's name, then Theme, Mode, (Lock now) and Sign out. */
+/* The top line: the business's name, a product's search box, then Theme, Mode, (Lock now) and Sign out. */
 .top-line {
   position: relative;
   display: flex;
@@ -459,12 +459,36 @@ hr {
   overflow-wrap: anywhere;
 }
 
+/* The search box (only a product that names a search has one; config('anvil.search')). */
+.top-search {
+  display: flex;
+  flex: 0 1 24rem;
+  align-items: center;
+  gap: 4px;
+  /* A long business name wraps before the box gets too small to read what is typed. */
+  min-width: 14rem;
+  margin: 0 0 0 auto;
+}
+
+.top-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.top-search .icon-button {
+  flex: none;
+}
+
 .utilities {
   position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
   margin-left: auto;
+}
+
+.top-search + .utilities {
+  margin-left: 12px;
 }
 
 .utilities form {
@@ -759,6 +783,32 @@ hr {
   .top-line > .phone-menu {
     display: block;
     min-width: 0;
+  }
+
+  /* The search box has a row of its own here, under the menu and the buttons. */
+  .top-line:has(> .top-search) {
+    flex-wrap: wrap;
+  }
+
+  /* The product's name gives way to the buttons, so that they stay on its row. */
+  .top-line:has(> .top-search) > .phone-menu {
+    flex: 1 1 0;
+  }
+
+  .top-line:has(> .top-search) > .phone-menu > summary {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .top-search {
+    order: 1;
+    flex: 1 1 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .top-search + .utilities {
+    margin-left: auto;
   }
 
   .phone-menu > summary {

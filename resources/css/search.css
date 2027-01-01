@@ -1,0 +1,71 @@
+/*
+ * What a search finds (Search; mockups/books-0.14: BM387 to BM392, BM405).
+ *
+ *   .find-controls     what to search for: the words take the room the two dates leave
+ *   .found-table       the results of one kind; the columns are as wide in every group
+ *   .found-table .why  what the document was for, under who it was with
+ */
+
+.app-shell .find-controls .field.wide {
+  flex: 1 1 16rem;
+}
+
+.app-shell .found-table .why {
+  display: block;
+  color: var(--look-muted-strong);
+  font-size: 0.8125rem;
+}
+
+.app-shell .found-table :is(.doc-ref, .chip) {
+  margin-top: 2px;
+}
+
+.app-shell .found-table .doc-ref {
+  display: block;
+}
+
+.app-shell .found-table :is(td, th) {
+  vertical-align: top;
+}
+
+.app-shell .found-table a {
+  display: inline-block;
+  min-height: 24px;
+}
+
+/* A sentence on two lines in the list of problems keeps its bullet beside the first. */
+.app-shell .error-summary:has(+ .find-controls) li > a {
+  vertical-align: top;
+}
+
+/* Stacked, every label stands above its value. */
+@media (max-width: 900px) {
+  .app-shell .rtable.found-table td[data-label]:not(.main-amount)::before {
+    content: attr(data-label);
+    display: block;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-shell .found-table td time {
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 901px) {
+  .app-shell .found-table .doc-ref {
+    white-space: nowrap;
+  }
+
+  .app-shell .found-table .w-no {
+    width: 10rem;
+  }
+
+  .app-shell .found-table .w-date {
+    width: 7rem;
+  }
+
+  .app-shell .found-table .w-amount {
+    width: 9rem;
+  }
+}

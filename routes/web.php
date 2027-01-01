@@ -35,6 +35,7 @@ use App\Http\Controllers\Books\JournalController;
 use App\Http\Controllers\Books\LedgerCheckController;
 use App\Http\Controllers\Books\OpeningController;
 use App\Http\Controllers\Books\ReportsController;
+use App\Http\Controllers\Books\SearchController;
 use App\Http\Controllers\BooksSettingsController;
 use App\Http\Controllers\DesignController;
 use App\Http\Controllers\Expenses\CardController;
@@ -112,6 +113,8 @@ Route::middleware('auth')->group(function (): void {
     // route asks its gate (App\Ledger\Gates; the owner only, today). Every change is a POST
     // with the page's token.
     Route::middleware('can:view-books')->group(function (): void {
+        Route::get('/search', SearchController::class)->name('search');
+
         Route::get('/journal', [JournalController::class, 'index'])->name('journal');
         Route::get('/journal/export', [JournalController::class, 'export'])->name('journal.export');
         Route::get('/journal/entries/{entry}', [EntryController::class, 'show'])->name('journal.entry')->whereNumber('entry');

@@ -108,7 +108,7 @@ The same page, Home, of the made-up business of the project's tests, in light mo
 
 ## On a phone
 
-Up to 760 pixels wide, the rail folds into a menu at the top of the page: its button shows the product's name, and opens, in place, the page links and who is signed in; it is a plain disclosure, so it opens and closes without JavaScript. The theme, the mode, Lock now and Sign out stay beside it as buttons of 44 px. A backup that is fine is said inside the menu; one that failed or is overdue stays in sight under the top line. On a wider screen the rail stays at the left with who is signed in at its foot.
+Up to 760 pixels wide, the rail folds into a menu at the top of the page: its button shows the product's name, and opens, in place, the page links and who is signed in; it is a plain disclosure, so it opens and closes without JavaScript. The theme, the mode, Lock now and Sign out stay beside it as buttons of 44 px, with the search box under them. A backup that is fine is said inside the menu; one that failed or is overdue stays in sight under the top line. On a wider screen the rail stays at the left with who is signed in at its foot.
 
 In a list whose rows stack into blocks, the row's main amount stands at the top right beside its name, when the table names that cell: see [tables on a phone](shared-platform.md#tables-on-a-phone).
 

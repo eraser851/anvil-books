@@ -77,4 +77,19 @@ return [
         'settings_navigation' => null,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | The search box of the top line
+    |--------------------------------------------------------------------------
+    |
+    | A product with a page that searches names it here, and the top line of
+    | every signed-in page then has a box that opens it: "route" is the page's
+    | route, which takes what was typed as ?q=; "label" the box's words; "gate"
+    | (or null) who has the box. The page itself has a box of its own, so the top
+    | line leaves it out there. Null: no box.
+    |
+    */
+
+    'search' => null,
+
 ];

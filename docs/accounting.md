@@ -21,6 +21,8 @@ The ledger's pages are the owner's: the first account made at setup. Anyone else
 
 ## The pages
 
+A box at the top of every page searches all of them: see [searching](searching.md).
+
 ### Home
 
 Before anything is posted, Home shows where the books stand (entries, accounts, the lock date) and three first steps: opening balances, contacts, and the first journal entry. Once entries are posted, it goes from what waits, to the figures, to the lists. At the top it offers New expense and New journal entry and, once invoicing is in use (its start date is set, or an invoice exists), New invoice and Record a payment; and, once bills have a start date, New bill.

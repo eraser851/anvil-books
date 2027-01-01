@@ -1,0 +1,1901 @@
+{
+  "about": "SYNTHETIC. Worked searches over the seven Larkspur books (tests/Support/Larkspur*, played one after the other) as they stand at the end of books_as_of. Each answer was worked out by hand from the books and the rules of the search, and then a second time, before the search was written: when the search gives another answer, the search is wrong. amount_minor is in cents, without a sign; pages are the names on each page of page_size; why says what the search is there for. pages.json beside it has what the page shows for six of them.",
+  "books_as_of": "2028-03-31",
+  "page_size": 25,
+  "searches": [
+    {
+      "no": 1,
+      "typed": "198.56",
+      "from": null,
+      "to": null,
+      "why": "A total typed plainly. An invoice and its payment by their totals, and a deposit by one line of its entry, so \"Total\" and \"A line of\" stand side by side.",
+      "contacts": [],
+      "count": 3,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1054",
+          "date": "2027-04-02",
+          "amount_minor": 19856,
+          "amount": "198.56",
+          "state": "",
+          "found_in": "Total 198.56"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 16",
+          "date": "2027-08-04",
+          "amount_minor": 19856,
+          "amount": "198.56",
+          "state": "",
+          "found_in": "Total 198.56"
+        },
+        {
+          "group": "Deposits",
+          "name": "Deposit 1",
+          "date": "2027-08-05",
+          "amount_minor": 54856,
+          "amount": "548.56",
+          "state": "",
+          "found_in": "A line of 198.56"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1054",
+          "Payment 16",
+          "Deposit 1"
+        ]
+      ]
+    },
+    {
+      "no": 2,
+      "typed": "$1,000.00",
+      "from": null,
+      "to": null,
+      "why": "An amount with a dollar sign and a comma. Three kinds of thing for the same round sum.",
+      "contacts": [],
+      "count": 3,
+      "results": [
+        {
+          "group": "Money received",
+          "name": "Payment 3",
+          "date": "2027-02-20",
+          "amount_minor": 100000,
+          "amount": "1,000.00",
+          "state": "",
+          "found_in": "Total 1,000.00"
+        },
+        {
+          "group": "Transfers",
+          "name": "Transfer 7",
+          "date": "2028-02-01",
+          "amount_minor": 100000,
+          "amount": "1,000.00",
+          "state": "",
+          "found_in": "Total 1,000.00"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0172",
+          "date": "2027-07-20",
+          "amount_minor": 100000,
+          "amount": "1,000.00",
+          "state": "",
+          "found_in": "Total 1,000.00"
+        }
+      ],
+      "pages": [
+        [
+          "Payment 3",
+          "Transfer 7",
+          "J-0172"
+        ]
+      ]
+    },
+    {
+      "no": 3,
+      "typed": "(187.4)",
+      "from": null,
+      "to": null,
+      "why": "An amount found only on a line, typed in brackets and with one decimal, as copied off a report. The bill's total is another figure.",
+      "contacts": [],
+      "count": 1,
+      "results": [
+        {
+          "group": "Bills",
+          "name": "Bill 3",
+          "date": "2027-10-06",
+          "amount_minor": 31240,
+          "amount": "312.40",
+          "state": "",
+          "found_in": "A line of 187.40"
+        }
+      ],
+      "pages": [
+        [
+          "Bill 3"
+        ]
+      ]
+    },
+    {
+      "no": 4,
+      "typed": "240",
+      "from": null,
+      "to": null,
+      "why": "An amount that is also part of an entry's number and of a check number. A void invoice and the estimate behind it are matched on a line. The estimate has no entry, so only its own line holds the 240.00. The reversal of the void invoice, with the same line, is not listed.",
+      "contacts": [],
+      "count": 6,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1067",
+          "date": "2028-03-20",
+          "amount_minor": 27255,
+          "amount": "272.55",
+          "state": "Void",
+          "found_in": "A line of 240.00"
+        },
+        {
+          "group": "Estimates",
+          "name": "EST-0007",
+          "date": "2028-03-20",
+          "amount_minor": 27255,
+          "amount": "272.55",
+          "state": "Accepted",
+          "found_in": "A line of 240.00"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 7",
+          "date": "2027-03-18",
+          "amount_minor": 60000,
+          "amount": "600.00",
+          "state": "",
+          "found_in": "Check or reference number"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0240",
+          "date": "2028-01-31",
+          "amount_minor": 5350,
+          "amount": "53.50",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0106",
+          "date": "2026-12-31",
+          "amount_minor": 211980,
+          "amount": "2,119.80",
+          "state": "",
+          "found_in": "A line of 240.00"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0004",
+          "date": "2026-01-09",
+          "amount_minor": 82680,
+          "amount": "826.80",
+          "state": "",
+          "found_in": "A line of 240.00"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1067",
+          "EST-0007",
+          "Payment 7",
+          "J-0240",
+          "J-0106",
+          "J-0004"
+        ]
+      ]
+    },
+    {
+      "no": 5,
+      "typed": "INV-1053",
+      "from": null,
+      "to": null,
+      "why": "A full number. The write-off is named after its invoice, so it comes too.",
+      "contacts": [],
+      "count": 2,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1053",
+          "date": "2027-03-25",
+          "amount_minor": 19483,
+          "amount": "194.83",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Write-offs",
+          "name": "Write-off of INV-1053",
+          "date": "2027-04-28",
+          "amount_minor": 19483,
+          "amount": "194.83",
+          "state": "",
+          "found_in": "Number"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1053",
+          "Write-off of INV-1053"
+        ]
+      ]
+    },
+    {
+      "no": 6,
+      "typed": "J-012",
+      "from": null,
+      "to": null,
+      "why": "Part of a number: entries J-0120 to J-0129 lead to their documents, and the two reversals among them (J-0120, J-0127) are left out.",
+      "contacts": [],
+      "count": 8,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1051",
+          "date": "2027-03-14",
+          "amount_minor": 60000,
+          "amount": "600.00",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Invoices",
+          "name": "INV-1050",
+          "date": "2027-02-24",
+          "amount_minor": 20820,
+          "amount": "208.20",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Credit notes",
+          "name": "CN-0001",
+          "date": "2027-03-05",
+          "amount_minor": 2570,
+          "amount": "25.70",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 8",
+          "date": "2027-03-19",
+          "amount_minor": 60000,
+          "amount": "600.00",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 7",
+          "date": "2027-03-18",
+          "amount_minor": 60000,
+          "amount": "600.00",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 6",
+          "date": "2027-03-10",
+          "amount_minor": 20820,
+          "amount": "208.20",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 5",
+          "date": "2027-03-08",
+          "amount_minor": 19501,
+          "amount": "195.01",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 4",
+          "date": "2027-03-03",
+          "amount_minor": 50000,
+          "amount": "500.00",
+          "state": "",
+          "found_in": "Number"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1051",
+          "INV-1050",
+          "CN-0001",
+          "Payment 8",
+          "Payment 7",
+          "Payment 6",
+          "Payment 5",
+          "Payment 4"
+        ]
+      ]
+    },
+    {
+      "no": 7,
+      "typed": "50902",
+      "from": null,
+      "to": null,
+      "why": "A check number, on a payment recorded to the wrong customer and voided, and on the right one.",
+      "contacts": [],
+      "count": 2,
+      "results": [
+        {
+          "group": "Money received",
+          "name": "Payment 10",
+          "date": "2027-04-10",
+          "amount_minor": 15500,
+          "amount": "155.00",
+          "state": "",
+          "found_in": "Check or reference number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 9",
+          "date": "2027-04-09",
+          "amount_minor": 15500,
+          "amount": "155.00",
+          "state": "Void",
+          "found_in": "Check or reference number"
+        }
+      ],
+      "pages": [
+        [
+          "Payment 10",
+          "Payment 9"
+        ]
+      ]
+    },
+    {
+      "no": 8,
+      "typed": "WR-2028-01",
+      "from": null,
+      "to": null,
+      "why": "A vendor's own bill number, on a void bill and the one that replaced it. Both have the same date, so the one recorded later comes first.",
+      "contacts": [],
+      "count": 2,
+      "results": [
+        {
+          "group": "Bills",
+          "name": "Bill 12",
+          "date": "2028-01-01",
+          "amount_minor": 85000,
+          "amount": "850.00",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Bills",
+          "name": "Bill 11",
+          "date": "2028-01-01",
+          "amount_minor": 95000,
+          "amount": "950.00",
+          "state": "Void",
+          "found_in": "Number"
+        }
+      ],
+      "pages": [
+        [
+          "Bill 12",
+          "Bill 11"
+        ]
+      ]
+    },
+    {
+      "no": 9,
+      "typed": "j-0195",
+      "from": null,
+      "to": null,
+      "why": "An entry's number, in small letters, that leads to a document: the check the bank took back.",
+      "contacts": [],
+      "count": 1,
+      "results": [
+        {
+          "group": "Deposits",
+          "name": "Return 3",
+          "date": "2027-09-09",
+          "amount_minor": 35000,
+          "amount": "350.00",
+          "state": "",
+          "found_in": "Number"
+        }
+      ],
+      "pages": [
+        [
+          "Return 3"
+        ]
+      ]
+    },
+    {
+      "no": 10,
+      "typed": "J-0120",
+      "from": null,
+      "to": null,
+      "why": "A reversal's own full number: the only way to it. The invoice it reversed (INV-1049) is not listed.",
+      "contacts": [],
+      "count": 1,
+      "results": [
+        {
+          "group": "Journal entries",
+          "name": "J-0120",
+          "date": "2027-02-24",
+          "amount_minor": 37320,
+          "amount": "373.20",
+          "state": "",
+          "found_in": "Number"
+        }
+      ],
+      "pages": [
+        [
+          "J-0120"
+        ]
+      ]
+    },
+    {
+      "no": 11,
+      "typed": "  Brightwater   Mutual ",
+      "from": null,
+      "to": null,
+      "why": "A name, with spaces too many before, between and after.",
+      "contacts": [
+        {
+          "name": "Brightwater Mutual",
+          "is": "vendor"
+        }
+      ],
+      "count": 3,
+      "results": [
+        {
+          "group": "Bills",
+          "name": "Bill 9",
+          "date": "2027-11-22",
+          "amount_minor": 64200,
+          "amount": "642.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Bill payments",
+          "name": "Bill payment 10",
+          "date": "2027-12-22",
+          "amount_minor": 64200,
+          "amount": "642.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0002",
+          "date": "2026-01-05",
+          "amount_minor": 228000,
+          "amount": "2,280.00",
+          "state": "",
+          "found_in": "Name"
+        }
+      ],
+      "pages": [
+        [
+          "Bill 9",
+          "Bill payment 10",
+          "J-0002"
+        ]
+      ]
+    },
+    {
+      "no": 12,
+      "typed": "oXbRiNdLe",
+      "from": null,
+      "to": null,
+      "why": "Part of a name, capitals mixed. The contact is neither a customer nor a vendor. Pinecrest's address is in Oxbrindle and must not be found.",
+      "contacts": [
+        {
+          "name": "Oxbrindle Village Hall",
+          "is": "contact"
+        }
+      ],
+      "count": 1,
+      "results": [
+        {
+          "group": "Estimates",
+          "name": "EST-0003",
+          "date": "2028-02-09",
+          "amount_minor": 45099,
+          "amount": "450.99",
+          "state": "Declined",
+          "found_in": "Name"
+        }
+      ],
+      "pages": [
+        [
+          "EST-0003"
+        ]
+      ]
+    },
+    {
+      "no": 13,
+      "typed": "owner's draw",
+      "from": null,
+      "to": null,
+      "why": "Words in memos, on expenses and on journal entries. The account \"Owner's draws\" and the schedule \"Owner's draw\" are not searched, so what is only posted there is not found.",
+      "contacts": [],
+      "count": 7,
+      "results": [
+        {
+          "group": "Expenses",
+          "name": "Expense 37",
+          "date": "2028-01-14",
+          "amount_minor": 20000,
+          "amount": "200.00",
+          "state": "",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Expenses",
+          "name": "Expense 36",
+          "date": "2028-01-01",
+          "amount_minor": 20000,
+          "amount": "200.00",
+          "state": "",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Expenses",
+          "name": "Expense 35",
+          "date": "2027-12-17",
+          "amount_minor": 15000,
+          "amount": "150.00",
+          "state": "",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Expenses",
+          "name": "Expense 9",
+          "date": "2027-05-28",
+          "amount_minor": 200000,
+          "amount": "2,000.00",
+          "state": "",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0048",
+          "date": "2026-03-27",
+          "amount_minor": 200000,
+          "amount": "2,000.00",
+          "state": "",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0032",
+          "date": "2026-02-27",
+          "amount_minor": 200000,
+          "amount": "2,000.00",
+          "state": "",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0015",
+          "date": "2026-01-30",
+          "amount_minor": 200000,
+          "amount": "2,000.00",
+          "state": "",
+          "found_in": "Words in it"
+        }
+      ],
+      "pages": [
+        [
+          "Expense 37",
+          "Expense 36",
+          "Expense 35",
+          "Expense 9",
+          "J-0048",
+          "J-0032",
+          "J-0015"
+        ]
+      ]
+    },
+    {
+      "no": 14,
+      "typed": "sticking keys",
+      "from": null,
+      "to": null,
+      "why": "Words in three places: an invoice's line, an estimate's introduction, a journal entry's memo.",
+      "contacts": [],
+      "count": 3,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1047",
+          "date": "2027-02-12",
+          "amount_minor": 22071,
+          "amount": "220.71",
+          "state": "",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Estimates",
+          "name": "EST-0005",
+          "date": "2028-02-18",
+          "amount_minor": 22205,
+          "amount": "222.05",
+          "state": "Accepted",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0036",
+          "date": "2026-03-06",
+          "amount_minor": 51500,
+          "amount": "515.00",
+          "state": "",
+          "found_in": "Words in it"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1047",
+          "EST-0005",
+          "J-0036"
+        ]
+      ]
+    },
+    {
+      "no": 15,
+      "typed": "two pianos",
+      "from": null,
+      "to": null,
+      "why": "Words in an introduction that two estimates share, one replaced by the other. The draft for the choir (\"The choir's two pianos.\") is a draft and is not found.",
+      "contacts": [],
+      "count": 3,
+      "results": [
+        {
+          "group": "Estimates",
+          "name": "EST-0002",
+          "date": "2028-02-07",
+          "amount_minor": 98310,
+          "amount": "983.10",
+          "state": "Accepted",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Estimates",
+          "name": "EST-0001",
+          "date": "2028-02-03",
+          "amount_minor": 102640,
+          "amount": "1,026.40",
+          "state": "Replaced",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0025",
+          "date": "2026-02-18",
+          "amount_minor": 34512,
+          "amount": "345.12",
+          "state": "",
+          "found_in": "Words in it"
+        }
+      ],
+      "pages": [
+        [
+          "EST-0002",
+          "EST-0001",
+          "J-0025"
+        ]
+      ]
+    },
+    {
+      "no": 16,
+      "typed": "not yet billed",
+      "from": null,
+      "to": null,
+      "why": "Entries that were reversed: marked Reversed, and their reversals not listed.",
+      "contacts": [],
+      "count": 2,
+      "results": [
+        {
+          "group": "Journal entries",
+          "name": "J-0226",
+          "date": "2027-12-31",
+          "amount_minor": 15000,
+          "amount": "150.00",
+          "state": "Reversed",
+          "found_in": "Words in it"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0070",
+          "date": "2026-06-30",
+          "amount_minor": 17470,
+          "amount": "174.70",
+          "state": "Reversed",
+          "found_in": "Words in it"
+        }
+      ],
+      "pages": [
+        [
+          "J-0226",
+          "J-0070"
+        ]
+      ]
+    },
+    {
+      "no": 17,
+      "typed": "hollis",
+      "from": "2027-02-10",
+      "to": "2027-06-10",
+      "why": "Two dates, with an invoice exactly on each. No contact is listed.",
+      "contacts": [],
+      "count": 5,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1056",
+          "date": "2027-06-10",
+          "amount_minor": 35000,
+          "amount": "350.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Invoices",
+          "name": "INV-1046",
+          "date": "2027-02-10",
+          "amount_minor": 106500,
+          "amount": "1,065.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 12",
+          "date": "2027-04-29",
+          "amount_minor": 50000,
+          "amount": "500.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 11",
+          "date": "2027-04-29",
+          "amount_minor": 30000,
+          "amount": "300.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 4",
+          "date": "2027-03-03",
+          "amount_minor": 50000,
+          "amount": "500.00",
+          "state": "",
+          "found_in": "Name"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1056",
+          "INV-1046",
+          "Payment 12",
+          "Payment 11",
+          "Payment 4"
+        ]
+      ]
+    },
+    {
+      "no": 18,
+      "typed": "keyline",
+      "from": null,
+      "to": null,
+      "why": "More results than fit: two pages. The contact stands on page 1 only and takes none of its 25 places. Vendor credits mix credits and a refund.",
+      "contacts": [
+        {
+          "name": "Keyline Parts Supply",
+          "is": "vendor"
+        }
+      ],
+      "count": 41,
+      "results": [
+        {
+          "group": "Expenses",
+          "name": "Refund 27",
+          "date": "2027-08-18",
+          "amount_minor": 2000,
+          "amount": "20.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Expenses",
+          "name": "Expense 25",
+          "date": "2027-08-11",
+          "amount_minor": 6420,
+          "amount": "64.20",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Expenses",
+          "name": "Expense 20",
+          "date": "2027-07-12",
+          "amount_minor": 12500,
+          "amount": "125.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Expenses",
+          "name": "Expense 16",
+          "date": "2027-06-18",
+          "amount_minor": 5535,
+          "amount": "55.35",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Expenses",
+          "name": "Refund 7",
+          "date": "2027-05-24",
+          "amount_minor": 6960,
+          "amount": "69.60",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Expenses",
+          "name": "Expense 4",
+          "date": "2027-05-10",
+          "amount_minor": 41860,
+          "amount": "418.60",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Expenses",
+          "name": "Expense 2",
+          "date": "2027-05-05",
+          "amount_minor": 28495,
+          "amount": "284.95",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Bills",
+          "name": "Bill 7",
+          "date": "2027-11-08",
+          "amount_minor": 8815,
+          "amount": "88.15",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Bills",
+          "name": "Bill 4",
+          "date": "2027-10-18",
+          "amount_minor": 9625,
+          "amount": "96.25",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Bills",
+          "name": "Bill 3",
+          "date": "2027-10-06",
+          "amount_minor": 31240,
+          "amount": "312.40",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Vendor credits",
+          "name": "Credit refund 1",
+          "date": "2027-11-18",
+          "amount_minor": 3000,
+          "amount": "30.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Vendor credits",
+          "name": "Vendor credit 2",
+          "date": "2027-11-15",
+          "amount_minor": 3000,
+          "amount": "30.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Vendor credits",
+          "name": "Vendor credit 1",
+          "date": "2027-10-14",
+          "amount_minor": 4680,
+          "amount": "46.80",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Bill payments",
+          "name": "Bill payment 8",
+          "date": "2027-11-22",
+          "amount_minor": 5000,
+          "amount": "50.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Bill payments",
+          "name": "Bill payment 4",
+          "date": "2027-11-03",
+          "amount_minor": 40000,
+          "amount": "400.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0105",
+          "date": "2026-12-28",
+          "amount_minor": 445714,
+          "amount": "4,457.14",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0104",
+          "date": "2026-12-26",
+          "amount_minor": 52424,
+          "amount": "524.24",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0100",
+          "date": "2026-11-28",
+          "amount_minor": 405399,
+          "amount": "4,053.99",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0099",
+          "date": "2026-11-26",
+          "amount_minor": 74514,
+          "amount": "745.14",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0095",
+          "date": "2026-10-28",
+          "amount_minor": 423254,
+          "amount": "4,232.54",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0094",
+          "date": "2026-10-26",
+          "amount_minor": 84199,
+          "amount": "841.99",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0088",
+          "date": "2026-09-28",
+          "amount_minor": 401184,
+          "amount": "4,011.84",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0087",
+          "date": "2026-09-26",
+          "amount_minor": 102054,
+          "amount": "1,020.54",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0083",
+          "date": "2026-08-28",
+          "amount_minor": 415004,
+          "amount": "4,150.04",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0082",
+          "date": "2026-08-26",
+          "amount_minor": 79984,
+          "amount": "799.84",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0077",
+          "date": "2026-07-28",
+          "amount_minor": 390719,
+          "amount": "3,907.19",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0076",
+          "date": "2026-07-26",
+          "amount_minor": 93804,
+          "amount": "938.04",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0067",
+          "date": "2026-06-28",
+          "amount_minor": 400864,
+          "amount": "4,008.64",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0066",
+          "date": "2026-06-26",
+          "amount_minor": 52049,
+          "amount": "520.49",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0062",
+          "date": "2026-05-28",
+          "amount_minor": 391559,
+          "amount": "3,915.59",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0061",
+          "date": "2026-05-26",
+          "amount_minor": 79664,
+          "amount": "796.64",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0057",
+          "date": "2026-04-28",
+          "amount_minor": 404309,
+          "amount": "4,043.09",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0056",
+          "date": "2026-04-26",
+          "amount_minor": 70359,
+          "amount": "703.59",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0047",
+          "date": "2026-03-26",
+          "amount_minor": 27630,
+          "amount": "276.30",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0040",
+          "date": "2026-03-12",
+          "amount_minor": 41260,
+          "amount": "412.60",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0038",
+          "date": "2026-03-10",
+          "amount_minor": 240000,
+          "amount": "2,400.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0031",
+          "date": "2026-02-27",
+          "amount_minor": 41260,
+          "amount": "412.60",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0019",
+          "date": "2026-02-09",
+          "amount_minor": 31840,
+          "amount": "318.40",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0011",
+          "date": "2026-01-23",
+          "amount_minor": 31840,
+          "amount": "318.40",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0003",
+          "date": "2026-01-08",
+          "amount_minor": 64210,
+          "amount": "642.10",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "OB-0001",
+          "date": "2026-01-01",
+          "amount_minor": 4425555,
+          "amount": "44,255.55",
+          "state": "",
+          "found_in": "Name"
+        }
+      ],
+      "pages": [
+        [
+          "Refund 27",
+          "Expense 25",
+          "Expense 20",
+          "Expense 16",
+          "Refund 7",
+          "Expense 4",
+          "Expense 2",
+          "Bill 7",
+          "Bill 4",
+          "Bill 3",
+          "Credit refund 1",
+          "Vendor credit 2",
+          "Vendor credit 1",
+          "Bill payment 8",
+          "Bill payment 4",
+          "J-0105",
+          "J-0104",
+          "J-0100",
+          "J-0099",
+          "J-0095",
+          "J-0094",
+          "J-0088",
+          "J-0087",
+          "J-0083",
+          "J-0082"
+        ],
+        [
+          "J-0077",
+          "J-0076",
+          "J-0067",
+          "J-0066",
+          "J-0062",
+          "J-0061",
+          "J-0057",
+          "J-0056",
+          "J-0047",
+          "J-0040",
+          "J-0038",
+          "J-0031",
+          "J-0019",
+          "J-0011",
+          "J-0003",
+          "OB-0001"
+        ]
+      ]
+    },
+    {
+      "no": 19,
+      "typed": "duplicate",
+      "from": null,
+      "to": null,
+      "why": "A word that stands only in the reason INV-1048 was voided. The voided invoice is found, its reversal is not. Payment 8, which the business paid back as a second payment, is \"duplicate\" only in the test book's own key and must not be found.",
+      "contacts": [],
+      "count": 1,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1048",
+          "date": "2027-02-18",
+          "amount_minor": 33000,
+          "amount": "330.00",
+          "state": "Void",
+          "found_in": "Words in it"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1048"
+        ]
+      ]
+    },
+    {
+      "no": 20,
+      "typed": "%",
+      "from": null,
+      "to": null,
+      "why": "A sign that means \"anything\" to a database. Here it is only itself: one line memo holds one. (\"_\" finds nothing at all.)",
+      "contacts": [],
+      "count": 1,
+      "results": [
+        {
+          "group": "Expenses",
+          "name": "Expense 12",
+          "date": "2027-06-02",
+          "amount_minor": 35000,
+          "amount": "350.00",
+          "state": "",
+          "found_in": "Words in it"
+        }
+      ],
+      "pages": [
+        [
+          "Expense 12"
+        ]
+      ]
+    },
+    {
+      "no": 21,
+      "typed": "INV-1047",
+      "from": null,
+      "to": null,
+      "why": "An invoice's number, which also leads to the credit note made for it and the payment that settled it. The invoice says \"Number\", the other two \"Invoice number\".",
+      "contacts": [],
+      "count": 3,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1047",
+          "date": "2027-02-12",
+          "amount_minor": 22071,
+          "amount": "220.71",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Credit notes",
+          "name": "CN-0001",
+          "date": "2027-03-05",
+          "amount_minor": 2570,
+          "amount": "25.70",
+          "state": "",
+          "found_in": "Invoice number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 5",
+          "date": "2027-03-08",
+          "amount_minor": 19501,
+          "amount": "195.01",
+          "state": "",
+          "found_in": "Invoice number"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1047",
+          "CN-0001",
+          "Payment 5"
+        ]
+      ]
+    },
+    {
+      "no": 22,
+      "typed": "660.00",
+      "from": null,
+      "to": null,
+      "why": "INV-1051 is found by its own line of 660.00: the ledger adds that line and the discount of 60.00 together and holds only 600.00. Beside it: totals of 660.00, one on a carried-in invoice, and journal entries by one line.",
+      "contacts": [],
+      "count": 9,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1057",
+          "date": "2027-06-22",
+          "amount_minor": 66000,
+          "amount": "660.00",
+          "state": "",
+          "found_in": "Total 660.00"
+        },
+        {
+          "group": "Invoices",
+          "name": "INV-1052",
+          "date": "2027-03-20",
+          "amount_minor": 66000,
+          "amount": "660.00",
+          "state": "",
+          "found_in": "Total 660.00"
+        },
+        {
+          "group": "Invoices",
+          "name": "INV-1051",
+          "date": "2027-03-14",
+          "amount_minor": 60000,
+          "amount": "600.00",
+          "state": "",
+          "found_in": "A line of 660.00"
+        },
+        {
+          "group": "Invoices",
+          "name": "1041",
+          "date": "2026-12-31",
+          "amount_minor": 66000,
+          "amount": "660.00",
+          "state": "",
+          "found_in": "Total 660.00"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 14",
+          "date": "2027-07-08",
+          "amount_minor": 66000,
+          "amount": "660.00",
+          "state": "",
+          "found_in": "Total 660.00"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0106",
+          "date": "2026-12-31",
+          "amount_minor": 211980,
+          "amount": "2,119.80",
+          "state": "",
+          "found_in": "A line of 660.00"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0060",
+          "date": "2026-05-22",
+          "amount_minor": 295700,
+          "amount": "2,957.00",
+          "state": "",
+          "found_in": "A line of 660.00"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0058",
+          "date": "2026-04-30",
+          "amount_minor": 295700,
+          "amount": "2,957.00",
+          "state": "",
+          "found_in": "A line of 660.00"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0044",
+          "date": "2026-03-20",
+          "amount_minor": 81000,
+          "amount": "810.00",
+          "state": "",
+          "found_in": "A line of 660.00"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1057",
+          "INV-1052",
+          "INV-1051",
+          "1041",
+          "Payment 14",
+          "J-0106",
+          "J-0060",
+          "J-0058",
+          "J-0044"
+        ]
+      ]
+    },
+    {
+      "no": 23,
+      "typed": "hollis",
+      "from": null,
+      "to": null,
+      "why": "The same name as search 17 with no dates: the contact is listed and there are two pages. The payment the bank took back (Return 3) is found by the customer of that payment, whose name is not on its entry. Deposit 1, which held the same check, is not found.",
+      "contacts": [
+        {
+          "name": "Hollis Academy of Music",
+          "is": "customer"
+        }
+      ],
+      "count": 30,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1056",
+          "date": "2027-06-10",
+          "amount_minor": 35000,
+          "amount": "350.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Invoices",
+          "name": "INV-1046",
+          "date": "2027-02-10",
+          "amount_minor": 106500,
+          "amount": "1,065.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Invoices",
+          "name": "1042",
+          "date": "2026-12-31",
+          "amount_minor": 79980,
+          "amount": "799.80",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Estimates",
+          "name": "EST-0004",
+          "date": "2028-02-14",
+          "amount_minor": 37000,
+          "amount": "370.00",
+          "state": "Out of date",
+          "found_in": "Name"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 19",
+          "date": "2027-10-08",
+          "amount_minor": 91480,
+          "amount": "914.80",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 15",
+          "date": "2027-08-04",
+          "amount_minor": 35000,
+          "amount": "350.00",
+          "state": "Void",
+          "found_in": "Name"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 12",
+          "date": "2027-04-29",
+          "amount_minor": 50000,
+          "amount": "500.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 11",
+          "date": "2027-04-29",
+          "amount_minor": 30000,
+          "amount": "300.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 4",
+          "date": "2027-03-03",
+          "amount_minor": 50000,
+          "amount": "500.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Deposits",
+          "name": "Return 3",
+          "date": "2027-09-09",
+          "amount_minor": 35000,
+          "amount": "350.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0106",
+          "date": "2026-12-31",
+          "amount_minor": 211980,
+          "amount": "2,119.80",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0103",
+          "date": "2026-12-22",
+          "amount_minor": 297440,
+          "amount": "2,974.40",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0101",
+          "date": "2026-11-30",
+          "amount_minor": 297440,
+          "amount": "2,974.40",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0098",
+          "date": "2026-11-22",
+          "amount_minor": 351780,
+          "amount": "3,517.80",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0096",
+          "date": "2026-10-31",
+          "amount_minor": 351780,
+          "amount": "3,517.80",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0093",
+          "date": "2026-10-22",
+          "amount_minor": 509140,
+          "amount": "5,091.40",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0089",
+          "date": "2026-09-30",
+          "amount_minor": 509140,
+          "amount": "5,091.40",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0086",
+          "date": "2026-09-22",
+          "amount_minor": 347460,
+          "amount": "3,474.60",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0084",
+          "date": "2026-08-31",
+          "amount_minor": 347460,
+          "amount": "3,474.60",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0075",
+          "date": "2026-07-22",
+          "amount_minor": 275100,
+          "amount": "2,751.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0068",
+          "date": "2026-06-30",
+          "amount_minor": 275100,
+          "amount": "2,751.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0065",
+          "date": "2026-06-22",
+          "amount_minor": 281892,
+          "amount": "2,818.92",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0063",
+          "date": "2026-05-31",
+          "amount_minor": 287380,
+          "amount": "2,873.80",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0060",
+          "date": "2026-05-22",
+          "amount_minor": 295700,
+          "amount": "2,957.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0058",
+          "date": "2026-04-30",
+          "amount_minor": 295700,
+          "amount": "2,957.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0053",
+          "date": "2026-04-22",
+          "amount_minor": 200464,
+          "amount": "2,004.64",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0041",
+          "date": "2026-03-13",
+          "amount_minor": 80000,
+          "amount": "800.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0023",
+          "date": "2026-02-13",
+          "amount_minor": 147964,
+          "amount": "1,479.64",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0020",
+          "date": "2026-02-10",
+          "amount_minor": 99000,
+          "amount": "990.00",
+          "state": "",
+          "found_in": "Name"
+        },
+        {
+          "group": "Journal entries",
+          "name": "J-0014",
+          "date": "2026-01-28",
+          "amount_minor": 99000,
+          "amount": "990.00",
+          "state": "",
+          "found_in": "Name"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1056",
+          "INV-1046",
+          "1042",
+          "EST-0004",
+          "Payment 19",
+          "Payment 15",
+          "Payment 12",
+          "Payment 11",
+          "Payment 4",
+          "Return 3",
+          "J-0106",
+          "J-0103",
+          "J-0101",
+          "J-0098",
+          "J-0096",
+          "J-0093",
+          "J-0089",
+          "J-0086",
+          "J-0084",
+          "J-0075",
+          "J-0068",
+          "J-0065",
+          "J-0063",
+          "J-0060",
+          "J-0058"
+        ],
+        [
+          "J-0053",
+          "J-0041",
+          "J-0023",
+          "J-0020",
+          "J-0014"
+        ]
+      ]
+    },
+    {
+      "no": 24,
+      "typed": "INV-1052",
+      "from": null,
+      "to": null,
+      "why": "An invoice settled three ways: by a carried-in credit, by the credit an earlier payment left (Payment 3, used later, so its own record does not name this invoice), and by a payment.",
+      "contacts": [],
+      "count": 4,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1052",
+          "date": "2027-03-20",
+          "amount_minor": 66000,
+          "amount": "660.00",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Credit notes",
+          "name": "CI-0001",
+          "date": "2026-12-22",
+          "amount_minor": 33000,
+          "amount": "330.00",
+          "state": "",
+          "found_in": "Invoice number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 10",
+          "date": "2027-04-10",
+          "amount_minor": 15500,
+          "amount": "155.00",
+          "state": "",
+          "found_in": "Invoice number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 3",
+          "date": "2027-02-20",
+          "amount_minor": 100000,
+          "amount": "1,000.00",
+          "state": "",
+          "found_in": "Invoice number"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1052",
+          "CI-0001",
+          "Payment 10",
+          "Payment 3"
+        ]
+      ]
+    },
+    {
+      "no": 25,
+      "typed": "INV-1048",
+      "from": null,
+      "to": null,
+      "why": "A void invoice. The carried-in credit that was put to it and given back when it was voided is still found.",
+      "contacts": [],
+      "count": 2,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1048",
+          "date": "2027-02-18",
+          "amount_minor": 33000,
+          "amount": "330.00",
+          "state": "Void",
+          "found_in": "Number"
+        },
+        {
+          "group": "Credit notes",
+          "name": "CI-0001",
+          "date": "2026-12-22",
+          "amount_minor": 33000,
+          "amount": "330.00",
+          "state": "",
+          "found_in": "Invoice number"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1048",
+          "CI-0001"
+        ]
+      ]
+    },
+    {
+      "no": 26,
+      "typed": "INV-1056",
+      "from": null,
+      "to": null,
+      "why": "The check that bounced is found by its invoice's number: Payment 15 is void and its money was given back, and it is still listed, beside the payment that came later. Tax payment 21 has the number in its words. The returned check itself (Return 3) is not found this way.",
+      "contacts": [],
+      "count": 4,
+      "results": [
+        {
+          "group": "Invoices",
+          "name": "INV-1056",
+          "date": "2027-06-10",
+          "amount_minor": 35000,
+          "amount": "350.00",
+          "state": "",
+          "found_in": "Number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 19",
+          "date": "2027-10-08",
+          "amount_minor": 91480,
+          "amount": "914.80",
+          "state": "",
+          "found_in": "Invoice number"
+        },
+        {
+          "group": "Money received",
+          "name": "Payment 15",
+          "date": "2027-08-04",
+          "amount_minor": 35000,
+          "amount": "350.00",
+          "state": "Void",
+          "found_in": "Invoice number"
+        },
+        {
+          "group": "Expenses",
+          "name": "Tax payment 21",
+          "date": "2027-07-15",
+          "amount_minor": 669,
+          "amount": "6.69",
+          "state": "",
+          "found_in": "Words in it"
+        }
+      ],
+      "pages": [
+        [
+          "INV-1056",
+          "Payment 19",
+          "Payment 15",
+          "Tax payment 21"
+        ]
+      ]
+    }
+  ]
+}
