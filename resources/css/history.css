@@ -1,0 +1,48 @@
+/*
+ * Settings > History and one change opened (HistoryController; mockups/books-0.14: BM393 to BM396, BM406).
+ *
+ *   .history-table    the changes, newest first
+ *   .history-facts    what was recorded; what was typed on several lines keeps them
+ *   .history-changes  what was there before and after
+ *   .history-with     the sentence of something recorded with it
+ */
+
+.app-shell .history-table a {
+  display: inline-block;
+  min-height: 24px;
+}
+
+.app-shell .history-table td time {
+  white-space: nowrap;
+}
+
+.app-shell .history-facts dd,
+.app-shell .history-changes td:not(.lead) {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .history-with {
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+.app-shell .history-changes :is(td, th) {
+  vertical-align: top;
+}
+
+/* Stacked, a change begins with what happened, and every label stands above its value. */
+@media (max-width: 900px) {
+  .app-shell .rtable.history-table td.lead {
+    order: -1;
+  }
+
+  .app-shell .rtable:is(.history-table, .history-changes) td:not(.lead) {
+    grid-column: 1 / -1;
+  }
+
+  .app-shell .rtable:is(.history-table, .history-changes) td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+  }
+}

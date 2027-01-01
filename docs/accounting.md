@@ -15,7 +15,7 @@ The ledger is double-entry bookkeeping. Every change to your books is a **journa
 - **Years close in order.** A year can be closed only once every year before it is closed. A plain close through a month end never passes the last day of a fiscal year that has not had its year close, so no year is locked without its checklist.
 - **Retained earnings are worked out, never posted.** At the end of a fiscal year nothing is moved: no closing entry is written. Every report works out retained earnings (the net income of the years before) on its own date.
 - **Each entry has a fingerprint,** chained to the one before: a SHA-256 over the entry, its lines and the fingerprint of the entry before it. The ledger check works every fingerprint out again and names any entry that was changed outside the app (a database tool, a bad restore). It is evidence, not a lock. Someone with access to the database who changes an entry and then writes every later fingerprint again, in order, is not detected by the chain. The check also does not stop a change: it finds it afterwards.
-- **Every change is recorded** in the activity history: who posted, reversed, closed or reopened, and when.
+- **Every change is recorded** in the activity history: who posted, reversed, closed or reopened, and when. Settings › History shows it: see [history](history.md).
 
 The ledger's pages are the owner's: the first account made at setup. Anyone else who signs in sees Home and Settings, and gets "forbidden" on every page of the ledger.
 

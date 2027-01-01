@@ -1144,7 +1144,8 @@ async function recurringWorker(w, ids) {
  * its answer and its question; choosing the lines for an invoice, with a line on a draft already,
  * every line taken, and refused; the invoice drafts copied from an estimate, one of them to a
  * contact who is not a customer yet; a customer's page and the contacts beside them; and the
- * search over all of these books: what it finds, nothing, and what it refuses.
+ * search over all of these books: what it finds, nothing, and what it refuses. Last the history:
+ * its list, narrowed, empty and refused, and changes opened.
  * Nothing here is saved, as above.
  */
 const ESTIMATES_TODAY = '2028-03-31';
@@ -1188,6 +1189,16 @@ async function estimatesWorker(w, ids) {
   await each(w, name('search, nothing found'), cells, search('412.00'));
   await each(w, name('search, "From" after "To"'), cells, search('lindqvist', '&from=2028-03-31&to=2027-01-01'));
   await each(w, name('search, too long a text'), cells, search('piano '.repeat(40)));
+
+  const march = '/settings/history?what=invoices&from=2028-03-01&to=2028-03-31';
+  const change = (list, text) => async (pg) => { await go(pg, list); return go(pg, new URL(await pg.locator('.history-table a', { hasText: text }).first().getAttribute('href'), pg.url()).pathname); };
+  await each(w, name('history, the newest'), cells, at('/settings/history'));
+  await each(w, name('history, page 2'), cells, at('/settings/history?page=2'));
+  await each(w, name('history, one kind in March'), cells, at(march));
+  await each(w, name('history, nothing in these dates'), cells, at('/settings/history?what=checks&from=2028-01-01&to=2028-01-31'));
+  await each(w, name('history, "From" after "To"'), cells, at('/settings/history?from=2028-03-31&to=2028-03-01'));
+  await each(w, name('a change, what was recorded and what with it'), cells, change(march, 'INV-1065 issued'));
+  await each(w, name('a change, before and after'), cells, change(march, 'made from EST-0005 changed'));
 }
 
 /**

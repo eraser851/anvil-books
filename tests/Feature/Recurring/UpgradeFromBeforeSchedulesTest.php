@@ -67,7 +67,7 @@ class UpgradeFromBeforeSchedulesTest extends TestCase
 
     /** The pages that read the tables of schedules, or of estimates. */
     private const ASKS_FOR_THE_TABLES = [
-        'close.year', 'expenses', 'expenses.bills', 'expenses.bills.show', 'expenses.bills.void', 'expenses.show', 'expenses.void', 'home', 'journal.entry', 'recurring', 'recurring.schedules', 'sales', 'sales.customer', 'sales.estimates', 'sales.invoice', 'sales.invoice.void',
+        'close.year', 'expenses', 'expenses.bills', 'expenses.bills.show', 'expenses.bills.void', 'expenses.show', 'expenses.void', 'history', 'history.show', 'home', 'journal.entry', 'recurring', 'recurring.schedules', 'sales', 'sales.customer', 'sales.estimates', 'sales.invoice', 'sales.invoice.void',
     ];
 
     /** The words of schedules an older page has while there is none: "Repeat this" on what can be repeated, "Reverse on" on the journal's form. */

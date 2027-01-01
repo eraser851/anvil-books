@@ -24,6 +24,7 @@ This is the index of the Anvil Books documentation. Anvil Books is a pre-release
 - [Estimates](estimates.md): built (unreleased): what an estimate is, its pages under Sales, a draft, issuing it, its number, figures and PDF, the answer to it, replacing it, what it reads, copying it to an invoice, what counts as invoiced and what is left, what is refused, and what it does not do.
 - [Recurring documents](recurring.md): what comes round (built, unreleased): a schedule for a bill, an expense, an invoice or a journal entry, what is due, making it, "This is the one" and skipping, the 29th to the 31st, what happens after a void, changing and retiring a schedule, every refusal, and what schedules do not do.
 - [Searching](searching.md): one box over the books (built, unreleased): what it finds, amounts, accents and dates, where it was found, and what is not searched.
+- [History](history.md): Settings › History (built, unreleased): what was recorded and changed, when and by whom, what was there before, and what is never shown.
 - [Sales tax](sales-tax.md): how Anvil Books works out sales tax on invoices and credit notes, the summary and its CSV, and what it does not do.
 - [Databases](databases.md): SQLite, MySQL 8 and MariaDB 11.8, which to choose, why a SQLite database belongs on the computer's own disk, what the database scaffold does so far, the ledger's tables, and the optional guard pack for MySQL and MariaDB.
 - [Configuration](configuration.md): the settings you can change, the data folder and the install's time zone.

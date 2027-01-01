@@ -1,0 +1,398 @@
+{
+    "about": "SYNTHETIC. Ten lines of the history over the seven Larkspur books (tests/Support/Larkspur*, played one after the other). Each was worked out by hand from the books and the rules of the history, and then a second time, before the page was written: when, who, the sentence, the choice of the filter it stands under, the records behind it and everything in the opened line. The test books hold the day a thing was recorded, not the time. Line 10 is no event of the books: the owner's password, reset from the menu item; its record had no name yet.",
+    "books_as_of": "2028-03-31",
+    "history": [
+        {
+            "no": 1,
+            "book": "LarkspurEstimates",
+            "event": "inv-fennimore",
+            "date": "2028-03-10",
+            "time": null,
+            "sentence": "INV-1065 issued to Fennimore Dance Studio, $178.84",
+            "who": "Odile Brandt",
+            "group": "Invoices and credit notes",
+            "records": [
+                "invoice.issued",
+                "ledger_entry.posted",
+                "contact.became_customer"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Invoice",
+                    "INV-1065"
+                ],
+                [
+                    "Customer",
+                    "Fennimore Dance Studio"
+                ],
+                [
+                    "Date",
+                    "March 10, 2028"
+                ],
+                [
+                    "Due",
+                    "April 9, 2028"
+                ],
+                [
+                    "Total",
+                    "$178.84"
+                ],
+                [
+                    "Sales tax in it",
+                    "$3.83"
+                ],
+                [
+                    "Entry",
+                    "J-0252"
+                ]
+            ],
+            "recorded_with_it": [
+                {
+                    "what": "Fennimore Dance Studio became a customer",
+                    "change": [
+                        [
+                            "Customer",
+                            "No",
+                            "Yes"
+                        ]
+                    ]
+                }
+            ]
+        },
+        {
+            "no": 2,
+            "book": "LarkspurInvoicing",
+            "event": "void-inv-1048",
+            "date": "2027-03-16",
+            "time": null,
+            "sentence": "INV-1048 voided",
+            "who": "Odile Brandt",
+            "group": "Invoices and credit notes",
+            "records": [
+                "invoice.voided",
+                "ledger_entry.reversed"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Invoice",
+                    "INV-1048"
+                ],
+                [
+                    "Date of the void",
+                    "March 16, 2027"
+                ],
+                [
+                    "Reason",
+                    "Visit already billed; duplicate invoice."
+                ],
+                [
+                    "Reversed by",
+                    "J-0127"
+                ],
+                [
+                    "Credit given back",
+                    "$330.00 from CI-0001"
+                ]
+            ],
+            "recorded_with_it": []
+        },
+        {
+            "no": 3,
+            "book": "LarkspurInvoicing",
+            "event": "pay-pinecrest-feb",
+            "date": "2027-02-20",
+            "time": null,
+            "sentence": "Payment 3 of $1,000.00 from Pinecrest Senior Living recorded",
+            "who": "Odile Brandt",
+            "group": "Money received",
+            "records": [
+                "customer_payment.recorded",
+                "ledger_entry.posted"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Payment",
+                    "Payment 3"
+                ],
+                [
+                    "Customer",
+                    "Pinecrest Senior Living"
+                ],
+                [
+                    "Date",
+                    "February 20, 2027"
+                ],
+                [
+                    "Amount",
+                    "$1,000.00"
+                ],
+                [
+                    "How",
+                    "Check 50817"
+                ],
+                [
+                    "Into",
+                    "1010 Checking"
+                ],
+                [
+                    "Paid",
+                    "1038: $330.00; 1044: $495.00"
+                ],
+                [
+                    "Kept as credit",
+                    "$175.00"
+                ],
+                [
+                    "Entry",
+                    "J-0118"
+                ]
+            ],
+            "recorded_with_it": []
+        },
+        {
+            "no": 4,
+            "book": "LarkspurEstimates",
+            "event": "decline-est-0003",
+            "date": "2028-02-17",
+            "time": null,
+            "sentence": "EST-0003 recorded as declined",
+            "who": "Odile Brandt",
+            "group": "Estimates",
+            "records": [
+                "estimate.answered"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Estimate",
+                    "EST-0003"
+                ],
+                [
+                    "Answer",
+                    "Declined"
+                ],
+                [
+                    "Date of the answer",
+                    "February 16, 2028"
+                ],
+                [
+                    "Note",
+                    "By email: they buy a digital piano instead."
+                ]
+            ],
+            "recorded_with_it": []
+        },
+        {
+            "no": 5,
+            "book": "LarkspurBills",
+            "event": "pay-keyline-nov",
+            "date": "2027-11-03",
+            "time": null,
+            "sentence": "Bill payment 4 of $400.00 to Keyline Parts Supply recorded",
+            "who": "Odile Brandt",
+            "group": "Expenses and bills",
+            "records": [
+                "bill_payment.recorded",
+                "ledger_entry.posted"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Bill payment",
+                    "Bill payment 4"
+                ],
+                [
+                    "Vendor",
+                    "Keyline Parts Supply"
+                ],
+                [
+                    "Date",
+                    "November 3, 2027"
+                ],
+                [
+                    "Amount",
+                    "$400.00"
+                ],
+                [
+                    "How",
+                    "Check 1210"
+                ],
+                [
+                    "From",
+                    "1010 Checking"
+                ],
+                [
+                    "Paid",
+                    "Bill 3: $265.60; Bill 4: $96.25"
+                ],
+                [
+                    "Kept as credit",
+                    "$38.15"
+                ],
+                [
+                    "Entry",
+                    "J-0209"
+                ]
+            ],
+            "recorded_with_it": []
+        },
+        {
+            "no": 6,
+            "book": "LarkspurInvoicing",
+            "event": "rate-825",
+            "date": "2027-03-30",
+            "time": null,
+            "sentence": "Sales tax rate of 8.25% added, from April 1, 2027",
+            "who": "Odile Brandt",
+            "group": "Settings and security",
+            "records": [
+                "sales_tax_rate.added"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Name",
+                    "Sales tax"
+                ],
+                [
+                    "Rate",
+                    "8.25%"
+                ],
+                [
+                    "From",
+                    "April 1, 2027"
+                ]
+            ],
+            "recorded_with_it": []
+        },
+        {
+            "no": 7,
+            "book": "LarkspurEstimates",
+            "event": "change-inv-fennimore",
+            "date": "2028-03-10",
+            "time": null,
+            "sentence": "Invoice draft made from EST-0005 changed",
+            "who": "Odile Brandt",
+            "group": "Invoices and credit notes",
+            "records": [
+                "invoice_draft.changed"
+            ],
+            "before_and_after": [
+                [
+                    "Line 1, quantity",
+                    "2",
+                    "1.5"
+                ]
+            ],
+            "recorded": [],
+            "recorded_with_it": []
+        },
+        {
+            "no": 8,
+            "book": "LarkspurEstimates",
+            "event": "post-insurance-mar",
+            "date": "2028-03-31",
+            "time": null,
+            "sentence": "Journal entry J-0258 posted: Insurance used",
+            "who": "Odile Brandt",
+            "group": "Transfers and journal",
+            "records": [
+                "journal_draft.posted",
+                "ledger_entry.posted"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Entry",
+                    "J-0258"
+                ],
+                [
+                    "Date",
+                    "March 31, 2028"
+                ],
+                [
+                    "Memo",
+                    "Insurance used"
+                ],
+                [
+                    "Total",
+                    "$53.50"
+                ]
+            ],
+            "recorded_with_it": []
+        },
+        {
+            "no": 9,
+            "book": "LarkspurBank",
+            "event": "rec-checking-aug",
+            "date": "2027-09-01",
+            "time": null,
+            "sentence": "Statement of 1010 Checking to August 31, 2027 finished, closing balance $3,746.71",
+            "who": "Odile Brandt",
+            "group": "Bank",
+            "records": [
+                "reconciliation.finished"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Account",
+                    "1010 Checking"
+                ],
+                [
+                    "Statement to",
+                    "August 31, 2027"
+                ],
+                [
+                    "Closing balance",
+                    "$3,746.71"
+                ],
+                [
+                    "Balance in the books",
+                    "$3,626.71"
+                ],
+                [
+                    "Bank lines",
+                    "12"
+                ],
+                [
+                    "Not yet at the bank",
+                    "1, −$120.00"
+                ]
+            ],
+            "recorded_with_it": []
+        },
+        {
+            "no": 10,
+            "book": "none",
+            "event": "password reset (from the approved mockup)",
+            "date": "2028-03-29",
+            "time": "9:14 AM",
+            "sentence": "Password reset from this computer's menu",
+            "who": "Nobody signed in",
+            "group": "Settings and security",
+            "records": [
+                "new in 0.14, not yet named"
+            ],
+            "before_and_after": [],
+            "recorded": [
+                [
+                    "Whose password",
+                    "Odile Brandt"
+                ],
+                [
+                    "How",
+                    "From this computer's menu"
+                ],
+                [
+                    "Browsers signed out",
+                    "All of them"
+                ]
+            ],
+            "recorded_with_it": []
+        }
+    ]
+}

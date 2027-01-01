@@ -67,6 +67,14 @@ class NavigationTest extends TestCase
         $this->assertTrue((new Navigation)->onSettingsPage());
     }
 
+    public function test_the_history_is_not_listed_or_opened_for_someone_who_may_not_see_the_books(): void
+    {
+        $this->nobodyIsTheOwner();
+
+        $this->get('/settings/appearance')->assertOk()->assertDontSee('>History<', false);
+        $this->get('/settings/history')->assertForbidden();
+    }
+
     public function test_home_has_no_settings_list(): void
     {
         $this->get('/')->assertOk()->assertDontSee('settings-nav', false);

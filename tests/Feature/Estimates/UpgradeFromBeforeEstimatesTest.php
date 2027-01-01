@@ -73,13 +73,14 @@ class UpgradeFromBeforeEstimatesTest extends TestCase
     ];
 
     /** The pages that read the tables of estimates. */
-    private const ASKS_FOR_THE_TABLES = ['sales.customer', 'sales.estimates'];
+    private const ASKS_FOR_THE_TABLES = ['history', 'history.show', 'sales.customer', 'sales.estimates'];
 
     /** Every word of estimates an older page has while there is none. The menu of Sales has the tab "Estimates" on each of its pages, which is asserted by itself. */
     private const WORDS_OF_ITS_OWN = [
         'branding.edit' => ['Printed under the address on invoices, credit notes and estimates issued from now on, and on statements.'],
         'contacts.create' => ['A customer, a vendor, or both. Neither, for someone who has not bought or sold anything yet.'],
         'contacts.show' => ['A customer, a vendor, or both. Neither, for someone who has not bought or sold anything yet.'],
+        'history' => ['Estimates'],
         'sales.customer' => ['New estimate'],
         'sales.customers.edit' => ['Up to 200 characters, printed on every estimate and invoice to them. The taxable lines of their invoices are reported as exempt sales.'],
     ];

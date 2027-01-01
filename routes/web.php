@@ -31,6 +31,7 @@ use App\Http\Controllers\Books\CloseController;
 use App\Http\Controllers\Books\ContactsController;
 use App\Http\Controllers\Books\DraftsController;
 use App\Http\Controllers\Books\EntryController;
+use App\Http\Controllers\Books\HistoryController;
 use App\Http\Controllers\Books\JournalController;
 use App\Http\Controllers\Books\LedgerCheckController;
 use App\Http\Controllers\Books\OpeningController;
@@ -114,6 +115,9 @@ Route::middleware('auth')->group(function (): void {
     // with the page's token.
     Route::middleware('can:view-books')->group(function (): void {
         Route::get('/search', SearchController::class)->name('search');
+
+        Route::get('/settings/history', [HistoryController::class, 'index'])->name('history');
+        Route::get('/settings/history/{record}', [HistoryController::class, 'show'])->name('history.show')->where('record', '[0-9]{1,18}');
 
         Route::get('/journal', [JournalController::class, 'index'])->name('journal');
         Route::get('/journal/export', [JournalController::class, 'export'])->name('journal.export');

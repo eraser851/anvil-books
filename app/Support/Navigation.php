@@ -59,6 +59,7 @@ final class Navigation
         'security.edit' => ['Security', null],
         'appearance.edit' => ['Appearance', null],
         'branding.edit' => ['Branding', 'manage-branding'],
+        'history' => ['History', 'view-books'],
         'export.show' => ['Export', 'manage-export'],
         'backups.show' => ['Backups', 'manage-backups'],
         'updates.show' => ['Updates', 'manage-updates'],

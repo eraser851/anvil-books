@@ -47,6 +47,8 @@ trait OpensEveryAddress
             'entry' => [...$ends('ledger_entries'), ...$ends('ledger_entries', "kind = 'journal' and reverses_entry_id is null and id not in (select reverses_entry_id from ledger_entries where reverses_entry_id is not null)")], 'creditNote' => $ends('credit_notes'), 'invoice' => $ends('invoices'), 'item' => $ends('items'), 'writeOff' => $ends('write_offs'),
             'schedule' => $all('schedules'),
             'estimate' => $all('estimates'), 'estimateDraft' => $all('estimate_drafts'),
+            // One record of each kind the books have.
+            'record' => array_map(intval(...), DB::table('activity_history')->groupBy('action')->orderBy('action')->selectRaw('min(id) as id')->pluck('id')->all()),
             'icons.show file' => ProductIcons::files(), 'path' => ['nothing'], 'fallbackPlaceholder' => ['no-such-page'],
         ];
     }

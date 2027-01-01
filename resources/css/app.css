@@ -4,8 +4,9 @@
  * components, then the print rules) from packages/ui, with the Sales pages'
  * own components (invoicing.css), the expense pages' (expenses.css), the bank
  * pages' (banking.css), the lists of dates due (recurring.css), what a search
- * finds (search.css) and the space between their parts (books.css) before the print rules. Everything is
- * hand-written CSS on custom properties.
+ * finds (search.css), the history (history.css) and the space between their
+ * parts (books.css) before the print rules. Everything is hand-written CSS on
+ * custom properties.
  */
 
 @import '@fontsource/inter/latin-400.css';
@@ -35,5 +36,6 @@
 @import './banking.css';
 @import './recurring.css';
 @import './search.css';
+@import './history.css';
 @import './books.css';
 @import '../../packages/ui/resources/css/print.css';

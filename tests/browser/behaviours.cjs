@@ -30,6 +30,8 @@
 //     and at 320 px no ledger page scrolls sideways.
 //   - the search box of the top line: typed in and sent with Enter, without JavaScript; and at
 //     320 and 390 px, with the longest business name and "Lock now", nothing in it is cut.
+//   - the history without JavaScript: narrowed with its button, a change opened to what was there
+//     before and after, and at 320 px neither page scrolls sideways.
 //   - expenses with the keyboard and no JavaScript: an expense with a receipt chosen on
 //     its last step, a refund of it, and a card's balance filled in by the server; its split
 //     lines added, moved between, filled from the account list and removed, with the focus on
@@ -558,6 +560,27 @@ function printedPage() {
       await submit(page, 'Save');
       await go(page, '/settings/branding');
       await submit(page, 'Save business details', { name: was });
+    });
+
+    // ---------- The history ----------
+    await group('history', async () => {
+      // The business's name, changed and put back by the group before this one.
+      await go(plain, '/settings/history');
+      await plain.locator('main select[name="what"]').selectOption('settings');
+      await submit(plain, 'Show');
+      const lines = plain.locator('.history-table td.lead a');
+      check('history: the filter is sent with its button, without JavaScript', new URL(plain.url()).searchParams.get('what') === 'settings' && (await lines.count()) > 1 && /changes to settings and security/.test(await plain.locator('#h-changes').textContent()), plain.url());
+      const line = lines.filter({ hasText: /business/i }).first();
+      const said = (await line.textContent()).trim();
+      await Promise.all([plain.waitForNavigation({ waitUntil: 'load' }), line.click()]);
+      const row = plain.locator('.history-changes tbody tr', { hasText: 'of Upper Oxbrindle and District' });
+      check('history: a line opens to what was there before and after', (await plain.locator('h1').textContent()).trim() === said && (await row.count()) === 1, `${said} | ${await plain.locator('main').textContent()}`.replace(/\s+/g, ' ').slice(0, 300));
+      await plain.setViewportSize({ width: 320, height: 800 });
+      for (const [what, url] of [['a change', plain.url()], ['the list', '/settings/history']]) {
+        await go(plain, url);
+        check(`history: at 320 px ${what} does not scroll sideways`, await plain.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      }
+      await plain.setViewportSize({ width: 1280, height: 900 });
     });
 
     // ---------- The ledger's entry form, the reopen button, and phones ----------
