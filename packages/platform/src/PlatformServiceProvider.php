@@ -18,6 +18,7 @@ use Anvil\Platform\Console\Commands\BackupRestoreCommand;
 use Anvil\Platform\Console\Commands\BackupVerifyCommand;
 use Anvil\Platform\Console\Commands\ExportCommand;
 use Anvil\Platform\Console\Commands\ImportCommand;
+use Anvil\Platform\Console\Commands\PasswordResetCommand;
 use Anvil\Platform\Console\Commands\SchedulerCommand;
 use Anvil\Platform\Console\Commands\SchemaFingerprintCommand;
 use Anvil\Platform\Console\Commands\SetupCodeCommand;
@@ -28,6 +29,8 @@ use Anvil\Platform\Console\Commands\UpdateFinishCommand;
 use Anvil\Platform\Console\Commands\UpdateStatusCommand;
 use Anvil\Platform\Http\Middleware\EnsureInstallStep;
 use Anvil\Platform\Lock\AppLock;
+use Anvil\Platform\Password\ResetPass;
+use Anvil\Platform\Password\ResetPassPage;
 use Anvil\Platform\Support\BrandLogo;
 use Anvil\Platform\Support\LiveConfiguration;
 use Anvil\Platform\Support\Owner;
@@ -136,6 +139,7 @@ class PlatformServiceProvider extends ServiceProvider
             BackupVerifyCommand::class,
             ExportCommand::class,
             ImportCommand::class,
+            PasswordResetCommand::class,
             SchedulerCommand::class,
             SchemaFingerprintCommand::class,
             SetupCodeCommand::class,
@@ -357,7 +361,15 @@ class PlatformServiceProvider extends ServiceProvider
      *    unpacks a whole package and installing restarts the app.
      *  - app-lock: the password on the lock page, 10 a minute per signed-in
      *    person (wrong passwords are also counted per account: five in 15
-     *    minutes sign the person out; see Anvil\Platform\Lock\AppLock).
+     *    minutes sign the person out; see Anvil\Platform\Lock\AppLock). Changing
+     *    the password (Settings > Security) shares the limit, as it shares the count.
+     *  - password-reset: the desktop app's page that resets a forgotten password, 30
+     *    a minute, pages and forms together. The browser that was let in has a count of
+     *    its own, and so have requests that another site's page made (the browser marks
+     *    them), so neither a web page nor another program can use up the owner's.
+     *  - password-reset-open: the address the local page sends its one-time pass to, 30
+     *    a minute, for wrong ones only. The right one is always let through: it is too
+     *    long to guess, so this limit is about the work, not about guessing.
      */
     private function defineRateLimits(): void
     {
@@ -373,6 +385,13 @@ class PlatformServiceProvider extends ServiceProvider
         RateLimiter::for('backup-key-copy', fn (Request $request) => Limit::perMinute(5)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('backup-key-saved', fn (Request $request) => Limit::perMinute(10)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('update', fn (Request $request) => Limit::perMinute(3)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinute(30)->by(implode('|', [
+            ResetPass::current($request) === null ? 'anyone '.$request->ip() : 'let in '.$request->session()->getId(),
+            in_array($request->headers->get('Sec-Fetch-Site'), ['cross-site', 'same-site'], true) ? 'from a page elsewhere' : 'own',
+        ])));
+        RateLimiter::for('password-reset-open', fn (Request $request) => ResetPass::isGood($request, $request->post(ResetPassPage::FIELD))
+            ? Limit::none()
+            : Limit::perMinute(30)->by((string) $request->ip()));
         RateLimiter::for('app-lock', fn (Request $request) => Limit::perMinute(10)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }

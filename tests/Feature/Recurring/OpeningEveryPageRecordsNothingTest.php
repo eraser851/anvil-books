@@ -82,6 +82,7 @@ class OpeningEveryPageRecordsNothingTest extends TestCase
         'install.welcome' => 'the install is set up',
         'install.database' => 'the same', 'install.restore' => 'the same', 'install.import' => 'the same', 'install.owner' => 'the same', 'install.business' => 'the same', 'install.currency' => 'the same', 'install.fiscal-year' => 'the same', 'install.chart' => 'the same', 'install.done' => 'the same',
         'login' => 'the owner is signed in', 'lock.show' => 'and the app is not locked',
+        'password.reset' => 'the desktop app only, with a pass from its menu',
         'opening.form' => 'the opening entry is posted', 'opening.import' => 'the same',
         'sales.write-off' => 'it leads to its invoice',
         'appearance.custom' => 'no style of the owner\'s own', 'appearance.everyone' => 'the same', 'appearance.omarchy' => 'not that desktop', 'branding.logo' => 'no logo',

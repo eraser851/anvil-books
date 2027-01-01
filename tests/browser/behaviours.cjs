@@ -15,6 +15,9 @@
 //   - on a phone the header is one row and the links, with Theme, Mode and Sign
 //     out in a menu that opens without JavaScript; a backup that failed stays in
 //     sight under the links;
+//   - the password: changing it signs the other browser out and not this one; a forgotten
+//     one is reset from a page that opens once, for one browser, after the menu's pass
+//     was made, and the first sign-in afterwards says so once;
 //   - the app lock: with JavaScript a page moves to the lock page when its time is
 //     up (the browser's clock moved on), focus starts in the password field; without
 //     JavaScript the next click finds the lock, and the right password goes back to
@@ -33,7 +36,7 @@
 //     statement finished.
 //
 //   npm run test:behaviours
-//   options: --port=48190   the server's port
+//   options: --port=48190   the server's port (the next one is used too)
 //            --keep         keep the temporary data folder for a look afterwards
 //   environment: ANVIL_PHP, ANVIL_CHROME, ANVIL_BROWSER_DATA_DIR (see app.cjs).
 //
@@ -46,6 +49,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { fileURLToPath } = require('node:url');
 const { chromium } = require('playwright');
 const App = require('./app.cjs');
 
@@ -402,6 +406,54 @@ function printedPage() {
         plain.locator('.utilities form.sign-out button[type="submit"]').click(),
       ]);
       check('phone header: without JavaScript Sign out signs out', pathOf(plain) === '/login', pathOf(plain));
+    });
+    // ---------- The password: changed, and forgotten ----------
+    await group('password', async () => {
+      const desktop = await App.startDesktop(app, PORT + 1);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await signIn(plain);
+
+      await go(page, '/settings/security');
+      await submit(page, 'Change password', { current_password: OWNER.password, password: 'a new one for the test', password_confirmation: 'a new one for the test' });
+      check('password: changing it says so, and this browser stays signed in', pathOf(page) === '/settings/security' && await page.getByText('Your password was changed.').isVisible());
+      check('password: its boxes are empty afterwards', (await page.locator('main input[type="password"]').evaluateAll((boxes) => boxes.every((b) => b.value === ''))));
+      await go(plain, '/');
+      check('password: the other browser is at the sign-in page', pathOf(plain) === '/login', pathOf(plain));
+
+      // Forgotten, without JavaScript: the sign-in page says where to go, and the page there needs the menu's pass.
+      await go(plain, `${desktop.base}/login`);
+      await plain.locator('main details.disclosure > summary').click();
+      check('password: "Forgot your password?" opens without JavaScript', await plain.locator('main details.disclosure', { hasText: 'reset my password' }).isVisible());
+      check('password: the page to reset it refuses a visit of its own', (await go(plain, `${desktop.base}/password/reset`)) === 403);
+      const local = App.makeResetPass(desktop);
+      check('password: asking for the page takes nothing, whoever asks first', (await go(page, `${desktop.base}/password/reset`)) === 403 && fs.existsSync(fileURLToPath(local)));
+      await plain.goto(local, { waitUntil: 'load' });
+      check('password: without JavaScript the local page waits, with a button', await plain.getByRole('button', { name: 'Choose a new password' }).isVisible());
+      const secret = await plain.locator('input[name="pass"]').getAttribute('value');
+      await submit(plain, 'Choose a new password');
+      check('password: opened from the menu, it opens', plain.url() === `${desktop.base}/password/reset` && await plain.getByRole('button', { name: 'Set the new password' }).isVisible(), plain.url());
+      check('password: the local page is gone', !fs.existsSync(fileURLToPath(local)));
+      const again = (context) => context.request.post(`${desktop.base}/password/reset/open`, { form: { pass: secret }, maxRedirects: 0 });
+      check('password: another browser cannot use the same pass', (await again(page.context())).status() === 403 && (await go(page, `${desktop.base}/password/reset`)) === 403);
+      check('password: nor the same one twice', (await again(plain.context())).status() === 403);
+      check('password: loaded again, it is still open', (await go(plain, `${desktop.base}/password/reset`)) === 200);
+      await submit(plain, 'Set the new password', { password: OWNER.password, password_confirmation: OWNER.password });
+      check('password: a reset goes to the sign-in page, not in', pathOf(plain) === '/login' && await plain.getByText('Your password was changed.').isVisible(), pathOf(plain));
+      check('password: it works once', (await go(plain, `${desktop.base}/password/reset`)) === 403);
+      await go(page, '/');
+      check('password: a reset signs every browser out', pathOf(page) === '/login', pathOf(page));
+      await signIn(page);
+      check('password: the first sign-in afterwards says so', await page.getByText('Your password was reset').isVisible());
+      await go(page, '/');
+      check('password: and only once', (await page.getByText('Your password was reset').count()) === 0);
+
+      // The window as it is, with its script: from the local file straight to the page, in a browser that was signed in.
+      await App.openResetPass(page, App.makeResetPass(desktop));
+      check('password: the local page goes on by itself', page.url() === `${desktop.base}/password/reset` && await page.getByRole('button', { name: 'Set the new password' }).isVisible(), page.url());
+      await page.goBack({ waitUntil: 'load' }).catch(() => {});
+      check('password: going back and loading it again keeps it open', (await go(page, `${desktop.base}/password/reset`)) === 200);
+      await submit(page, 'Set the new password', { password: OWNER.password, password_confirmation: OWNER.password });
+      await signIn(page);
     });
     // ---------- The app lock ----------
     await group('app lock', async () => {

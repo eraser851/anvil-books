@@ -94,6 +94,7 @@ package_files_intact() {
 nothing_left() {
     [ ! -e "/opt/$app_id" ] && [ ! -e "/usr/bin/$app_id-run" ] && [ ! -e "/usr/bin/$app_id-launch" ] &&
         [ ! -e "/usr/lib/systemd/user/$app_id.service" ] && [ ! -e "/usr/share/applications/$app_id.desktop" ] &&
+        [ ! -e "/usr/share/applications/$app_id-reset-password.desktop" ] &&
         it_no_icons_in /usr/share/icons/hicolor "$app_id" && ! pacman -Q "$package" > /dev/null 2>&1
 }
 
@@ -142,6 +143,8 @@ it_check "the program folder is in /opt/$app_id, with its runner, launcher and s
 it_check "the commands $app_id-run and $app_id-launch are on the PATH" test -x "/usr/bin/$app_id-run" -a -x "/usr/bin/$app_id-launch"
 it_check "the user service runs /opt/$app_id/$app_id-run" grep -qx "ExecStart=/opt/$app_id/$app_id-run" "/usr/lib/systemd/user/$app_id.service"
 it_check "the menu entry runs $app_id-launch" grep -qx "Exec=$app_id-launch" "/usr/share/applications/$app_id.desktop"
+it_check "the menu entry \"reset my password\" runs $app_id-launch with --reset-password" \
+    grep -qx "Exec=$app_id-launch --reset-password" "/usr/share/applications/$app_id-reset-password.desktop"
 if [ -n "${product_icon_folder:-}" ]; then
     it_check "the menu entry's icon is Icon=$app_id" grep -qx "Icon=$app_id" "/usr/share/applications/$app_id.desktop"
     it_check "the icons are in /usr/share/icons/hicolor, named $app_id: a PNG at each of the theme's sizes, and the SVG" \

@@ -20,8 +20,8 @@ In this folder, in a terminal:
 
 It copies the program folder to ~/.local/opt/{{APP_ID}}, adds the user service
 (~/.config/systemd/user/{{APP_ID}}.service), the menu entry
-(~/.local/share/applications/{{APP_ID}}.desktop) and its icon (in
-~/.local/share/icons/hicolor). It asks whether the app should
+(~/.local/share/applications/{{APP_ID}}.desktop), a second one beside it for a
+forgotten password, and their icon (in ~/.local/share/icons/hicolor). It asks whether the app should
 start when you sign in; the answer is no unless you type y (or give
 --start-at-sign-in). Then open {{APP_NAME}} from your applications menu. The
 first time, it opens the setup pages with the setup code already entered.
@@ -35,6 +35,17 @@ keybinding that opens the app.
 
 Without installing it, you can also run the program folder from here:
 {{APP_ID}}/{{APP_ID}}-run starts the app in the foreground (Ctrl+C stops it).
+
+If you forget your password
+---------------------------
+Choose "{{APP_NAME}}: reset my password" from your applications menu. A page opens
+where you choose a new one. It works once, for 15 minutes, and only on this
+computer. (If the menu has no such entry, run
+~/.local/opt/{{APP_ID}}/{{APP_ID}}-launch --reset-password.) A browser installed as a
+snap or from Flatpak cannot open that page. Then run this in a terminal; it asks for
+the new password twice:
+
+    ~/.local/opt/{{APP_ID}}/{{APP_ID}}-run --artisan anvil:password:reset
 
 Your data
 ---------
@@ -60,8 +71,8 @@ Removing it
 
     ~/.local/opt/{{APP_ID}}-uninstall.sh
 
-It stops the app and removes the program, the service, the menu entry and its
-icon. Your data folder is kept. Add --delete-data to delete it as well.
+It stops the app and removes the program, the service, the menu entries and
+their icon. Your data folder is kept. Add --delete-data to delete it as well.
 
 License
 -------

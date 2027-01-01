@@ -29,10 +29,12 @@
 #   1. A's installer, silently: the program folder in %LOCALAPPDATA%\Programs, exactly
 #      the ZIP's, with the app's icon <id>.ico; the uninstaller beside it; the entry in
 #      Installed apps, with that icon; the Start-menu shortcut runs the launcher and
-#      has that icon; no desktop shortcut and no sign-in task unless asked; no data
+#      has that icon, and the one for a forgotten password is beside it; no desktop shortcut and no sign-in task unless asked; no data
 #      folder yet;
 #   2. the shortcut's command starts the app; it answers on 127.0.0.1 only, with its
-#      scheduler; setup and sign-in pass the smoke test; a backup key and a backup;
+#      scheduler; setup and sign-in pass the smoke test; the page for a
+#      forgotten password opens once, with the app stopped and with it running, and not
+#      while another program holds the app's port; a backup key and a backup;
 #   3. the update to B with the portable ZIP (launcher.ps1 -Update): B is in place, A is
 #      kept as .previous, the uninstaller and the Installed apps entry still work,
 #      the data, the keys and the sign-in are kept;
@@ -41,7 +43,7 @@
 #      runs its migrations and keeps the data;
 #   5. the sign-in task: on with /TASKS=signin, off again with /MERGETASKS=!signin;
 #   6. the uninstaller, silently: the app is stopped; the program folder, its copies,
-#      the uninstaller, the shortcut, the Installed apps entry and the sign-in task
+#      the uninstaller, the shortcuts, the Installed apps entry and the sign-in task
 #      are gone; the data folder is kept whole, and its log says so;
 #   7. C installed again over the kept data: the owner signs in;
 #   8. the uninstaller with /DELETEDATA: the data folder is gone too, and its log says so.
@@ -170,8 +172,9 @@ entry_gone() {
 }
 
 # The Start-menu (or desktop) shortcut's target, arguments and icon ("path,index"), one per line, or nothing.
+# With a second argument, the shortcut of that name instead of the app's own.
 shortcut() {
-    T_FOLDER="$1" T_NAME="$product_name" ps '
+    T_FOLDER="$1" T_NAME="${2:-$product_name}" ps '
         $path = Join-Path ([Environment]::GetFolderPath($env:T_FOLDER)) ($env:T_NAME + ".lnk")
         if (Test-Path -LiteralPath $path) {
             $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
@@ -179,6 +182,55 @@ shortcut() {
             $link.Arguments
             $link.IconLocation
         }' 2> /dev/null | tr -d '\r'
+}
+
+# The shortcut for a forgotten password runs the same launcher with its switch.
+reset_shortcut_runs_launcher() {
+    same_path "$(printf '%s\n' "$reset_link" | sed -n 2p)" "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"$(w "$inst/launcher.ps1")\" -ResetPassword"
+}
+
+# The app's port held by a program that is not this install's server, which answers as the app's health page does
+# (the install's own php.exe with its small web server): no pass.
+reset_refuses_another_program() {
+    local answer=0 other
+    stop_app
+    port_free || return 1
+    mkdir -p "$work/port" && printf '<?php echo "ok";\n' > "$work/port/answer.php" || return 1
+    "$inst/php.exe" -S "127.0.0.1:$port" "$(w "$work/port/answer.php")" > "$work/logs/port.log" 2>&1 &
+    other=$!
+    it_wait_up "$base" 20 > /dev/null || { answer=1; echo "the other program did not start"; }
+    if powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(w "$inst/launcher.ps1")" -ResetPassword -NoOpen > "$work/logs/reset-port.log" 2>&1; then
+        answer=1
+    fi
+    kill "$other" 2> /dev/null || true
+    wait "$other" 2> /dev/null || true
+    port_free || answer=1
+    [ "$answer" = 0 ] && grep -qF 'which is not this app' "$data/logs/launcher.log" && [ ! -e "$data/password-reset.html" ]
+}
+
+# With the app stopped, the launcher starts it first, and the port it then looks at is the app's own.
+reset_starts_the_app() {
+    stop_app
+    port_free || return 1
+    powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(w "$inst/launcher.ps1")" -ResetPassword -NoOpen > "$work/logs/reset-start.log" 2>&1 &&
+        [ -s "$data/password-reset.html" ] && it_wait_up "$base" 20 > /dev/null
+}
+
+# What that shortcut does, without opening a window: the launcher leaves a one-time pass in a local page, and the
+# page for the new password opens once, for who has read that file. (No password is set: the trial goes on with
+# the owner's.) The pass goes into files of the trial's own, so it is on no command line.
+reset_page_opens_once() {
+    powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(w "$inst/launcher.ps1")" -ResetPassword -NoOpen > "$work/logs/reset-password.log" 2>&1 &&
+        sed -n 's/.*name="pass" value="\([0-9a-f]\{64\}\)".*/\1/p' "$data/password-reset.html" | tr -d '\r\n' > "$work/reset-pass" && [ -s "$work/reset-pass" ] &&
+        { printf 'pass=' && cat "$work/reset-pass"; } > "$work/reset-form" &&
+        ! grep -qF -f "$work/reset-pass" "$work/logs/reset-password.log" "$data/logs/launcher.log" &&
+        [ "$(curl --silent --max-time 20 --output "$work/reset-0.html" --write-out '%{http_code}' "$base/password/reset")" = 403 ] &&
+        [ "$(curl --silent --max-time 20 --location --cookie "$work/reset-jar" --cookie-jar "$work/reset-jar" --data "@$work/reset-form" --output "$work/reset-1.html" --write-out '%{http_code}' "$base/password/reset/open")" = 200 ] &&
+        grep -q 'Set the new password' "$work/reset-1.html" && [ ! -e "$data/password-reset.html" ] &&
+        [ "$(curl --silent --max-time 20 --data "@$work/reset-form" --output "$work/reset-2.html" --write-out '%{http_code}' "$base/password/reset/open")" = 403 ]
+    local answer=$?
+    rm -f "$work/reset-pass" "$work/reset-form" "$work/reset-jar"
+    return "$answer"
 }
 
 # The app's icon, <id>.ico in the program folder (package.sh puts it there from the product's icons).
@@ -310,6 +362,8 @@ step_run() {
     it_check "its uninstall command is the uninstaller beside the program folder" uninstall_command_beside
     link="$(shortcut Programs)"
     it_check "the Start-menu shortcut runs the launcher through Windows PowerShell, hidden" shortcut_runs_launcher
+    reset_link="$(shortcut Programs "$product_name - reset my password")"
+    it_check "beside it, \"$product_name - reset my password\" runs the launcher with -ResetPassword" reset_shortcut_runs_launcher
     if [ -n "$product_icon_folder" ]; then
         it_check "the program folder holds the app's icon, $app_id.ico" test -s "$inst/$app_id.ico"
         it_check "the Start-menu shortcut's icon is the program folder's $app_id.ico" shortcut_has_app_icon
@@ -338,6 +392,9 @@ step_run() {
         grep '^FAIL:' "$work/logs/smoke.log" || tail -n 20 "$work/logs/smoke.log"
         it_stop_here "setup and sign-in pass the smoke test"
     fi
+    it_check "a forgotten password: with another program on the app's port the launcher makes no pass" reset_refuses_another_program
+    it_check "with the app stopped, the launcher starts it and leaves a one-time pass" reset_starts_the_app
+    it_check "with the app running, the launcher leaves a one-time pass, in no log, and the page opens once" reset_page_opens_once
     powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(w "$inst/launcher.ps1")" -Artisan anvil:backup:key > "$work/logs/backup-key.log" 2>&1 &&
         powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(w "$inst/launcher.ps1")" -Artisan anvil:backup > "$work/logs/backup.log" 2>&1 ||
         it_stop_here "a backup key and a backup are made with the launcher's -Artisan"
@@ -401,7 +458,7 @@ step_run() {
     it_check "the app was stopped (nothing answers)" port_free
     it_check "the program folder, its .previous and the uninstaller are gone" test ! -e "$inst" -a ! -e "$inst.previous" -a ! -e "$inst.uninstall"
     it_check "the Installed apps entry is gone" entry_gone
-    it_check "the Start-menu shortcut is gone" test -z "$(shortcut Programs)"
+    it_check "the Start-menu shortcuts are gone" test -z "$(shortcut Programs)$(shortcut Programs "$product_name - reset my password")"
     it_check "there is no sign-in task" no_task
     it_check "the data folder is kept: the database, install.json and the backups" data_kept
     it_check "the keys are unchanged" keys_unchanged

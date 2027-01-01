@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use Anvil\Platform\Lock\AppLock;
+use Anvil\Platform\Lock\PasswordTry;
 use Anvil\Platform\SettingsStore;
 use Anvil\Platform\Transfer\Exporter;
 use App\Models\User;
@@ -190,6 +191,65 @@ class AppLockTest extends TestCase
         $this->get(route('home'))->assertRedirect(route('login'));
 
         Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => ($context['event'] ?? null) === 'lock.signed_out' && $context['user'] === 1 && ! str_contains(json_encode($context), 'olive'));
+    }
+
+    /** Each of twelve requests has started before the one before it is done, as when they are sent together. */
+    public function test_of_many_passwords_at_the_same_moment_five_are_looked_at(): void
+    {
+        $lock = app(AppLock::class);
+        $looked = 0;
+        $answers = [];
+        $start = function (int $left) use (&$start, &$looked, &$answers, $lock): void {
+            if ($left === 0) {
+                return;
+            }
+
+            $done = false;
+            $answers[] = $lock->tryPassword($this->owner, static function () use (&$looked, &$done, $start, $left): bool {
+                $looked++;
+                $done = true;
+                $start($left - 1);
+
+                return false;
+            });
+
+            if (! $done) {
+                $start($left - 1);
+            }
+        };
+
+        $start(12);
+
+        $this->assertSame(5, $looked);
+        $this->assertSame(range(1, 12), collect($answers)->map(static fn (PasswordTry $try): int => $try->right ? 0 : $try->count)->sort()->values()->all());
+        $this->assertSame(12, $lock->wrongTries($this->owner));
+    }
+
+    public function test_on_the_lock_page_the_count_stays_after_the_fifth_until_the_person_signs_in(): void
+    {
+        $this->lockAfter(5);
+        $this->get(route('home'));
+        $this->minutesPass(6);
+        $this->get(route('home'));
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('lock.unlock'), ['password' => 'wrong']);
+        }
+
+        $this->assertGuest();
+        $this->assertSame(5, app(AppLock::class)->wrongTries($this->owner));
+
+        // A request of that moment, in the session the person had: the right password is not looked at.
+        $this->actingAs($this->owner);
+        $this->get(route('home'));
+        $this->minutesPass(6);
+        $this->get(route('home'));
+        $this->post(route('lock.unlock'), ['password' => self::PASSWORD])->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        $this->post(route('login.store'), ['email' => $this->owner->email, 'password' => self::PASSWORD])->assertRedirect();
+        $this->assertAuthenticatedAs($this->owner);
+        $this->assertSame(0, app(AppLock::class)->wrongTries($this->owner));
     }
 
     public function test_the_count_of_wrong_passwords_is_for_15_minutes_and_a_right_one_clears_it(): void
@@ -392,7 +452,8 @@ class AppLockTest extends TestCase
         $this->assertNull(app(SettingsStore::class)->lockMinutes());
 
         $this->actingAs($this->other);
-        $this->get(route('security.edit'))->assertForbidden();
+        // The page is for everyone, for their own password; the lock on it is the owner's.
+        $this->get(route('security.edit'))->assertOk()->assertSee('Your password')->assertDontSee('Lock after')->assertDontSee('name="lock"', false);
         $this->post(route('security.update'), ['lock' => '5'])->assertForbidden();
         $this->assertNull(app(SettingsStore::class)->lockMinutes());
     }

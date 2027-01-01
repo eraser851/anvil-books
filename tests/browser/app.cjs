@@ -22,6 +22,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const crypto = require('node:crypto');
 const http = require('node:http');
 const net = require('node:net');
@@ -198,6 +199,39 @@ async function start({ count = 1, port = 48180, today = null } = {}) {
   return { data, env, servers };
 }
 
+/**
+ * One more server on the same install, told that it is the desktop app, as the launchers tell
+ * theirs (ANVIL_INSTALL_DIR): the pages for a forgotten password exist only there. stop()
+ * stops it with the others.
+ */
+async function startDesktop(app, port) {
+  await assertPortFree(port);
+  const views = path.join(app.data, 'storage', 'framework', 'views-desktop');
+  fs.mkdirSync(views, { recursive: true });
+  const env = { ...app.env, APP_URL: `http://127.0.0.1:${port}`, ANVIL_INSTALL_DIR: path.join(app.data, 'program') };
+  const server = startServer({ ...env, VIEW_COMPILED_PATH: views }, port, path.join(app.data, 'server-desktop.log'));
+  app.servers.push(server);
+  await waitUp(server.base);
+  if (server.child.exitCode !== null) throw new Error(`The server for port ${port} stopped; see its log in ${app.data}.`);
+  return { env, base: server.base };
+}
+
+/**
+ * What the menu item "reset my password" does before it opens a window: leave a one-time pass
+ * in a local page. Gives back that page's file: address, which is what the launcher opens.
+ */
+function makeResetPass(desktop) {
+  artisan(desktop.env, ['anvil:password:reset', '--launcher']);
+  return pathToFileURL(path.join(desktop.env.ANVIL_DATA_DIR, 'password-reset.html')).href;
+}
+
+/** Open that local page, and wait for the page its script goes on to. */
+async function openResetPass(page, address) {
+  // The script leaves the local page while it is still loading, so that load itself may be cut short.
+  await page.goto(address, { waitUntil: 'commit' });
+  await page.waitForURL(/^http:.*\/password\/reset(\/open)?$/, { waitUntil: 'load' });
+}
+
 async function stop({ servers, data, keep = false }) {
   for (const s of servers) {
     if (s.child.exitCode === null) {
@@ -215,7 +249,7 @@ async function stop({ servers, data, keep = false }) {
 /** A throwaway password, never printed. */
 const password = () => crypto.randomBytes(18).toString('base64url');
 
-module.exports = { REPO, PRODUCT, start, stop, artisan, helper, password, waitUp };
+module.exports = { REPO, PRODUCT, start, startDesktop, makeResetPass, openResetPass, stop, artisan, helper, password, waitUp };
 
 if (require.main === module) {
   (async () => {

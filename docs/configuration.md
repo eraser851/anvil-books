@@ -14,6 +14,8 @@ These files can be in it. Each is written in one step, so a file is either the o
 |---|---|
 | `setup-code.txt` | The setup code the setup wizard asks for, such as `7KQ2-M9XD-4TBW-HC3F`. It is made on the first visit to the wizard (or by `php artisan anvil:setup-code`, which also shows it) and deleted when setup finishes. Only someone who can read this folder, or run commands on the server, can see it. It is entered in the form on the setup page; no web address takes it. |
 | `setup-open.txt` | Desktop app only, and only for a moment: a copy of the setup code that the launcher writes just before it opens the app's window, readable only by you. The setup page reads it once, for a request from the same computer, deletes it, and opens setup without the code being typed. It is ignored when it is more than two minutes old, and removed when setup finishes. |
+| `password-reset.html` | Desktop app only, and only for a moment: a small page with the one-time pass for resetting a forgotten password, written when you choose "Anvil Books: reset my password" from the menu, readable only by you (on Windows, where the drive has access lists). The app's window opens it, it sends the pass to the app, and the app deletes it. It is worth nothing once it was opened, 15 minutes after it was made, or once the password was changed; one that was never opened is removed when the app is started from its menu more than 15 minutes after it was made. See [the security model](security-model.md#when-it-is-forgotten). |
+| `password-reset-notice-1.json` | After a password was reset, until that person's next look at Home: when and how it was done. The number is the account's. It holds no password and no secret, and it is in no backup and no export. |
 | `app.key` | The application key, for installs whose environment does not set `APP_KEY`. The first page visit makes it: `base64:` followed by 32 random bytes. It is never replaced; a damaged one is left as it is, because a new key could not read what the old one protected. Back it up with the rest of the folder. The desktop app keeps its key here too. |
 | `install.json` | When setup finished and for which product: `installed_at` (UTC, like `2026-10-16T12:00:00Z`) and `product` (`books`). The site counts as installed only if this file exists, can be read as JSON, has both fields and names this product. Until then, every page goes to `/install`. |
 | `settings.json` | The answers from the wizard, and nothing else (see below). Settings > Branding can change the business name and address in it later, and Settings > General the time zone. |
@@ -123,6 +125,10 @@ These two settings are empty for the desktop app and for ordinary web hosting. T
 | `ANVIL_TRUSTED_PROXIES` | The addresses, or ranges of addresses, of the reverse proxies in front of the app, such as `172.18.0.1` or `172.16.0.0/12`. Only they are believed about the address a request really came from, which is what the sign-in limit and the other limits count by. `*` and the ranges that hold every address are left out: there is no "trust everyone". | not set: no one is believed |
 
 **How big a request may be.** 10 MB, on every install, except at the three addresses that take a large file: the restore page and the import page of setup, and Settings > Updates. A bigger request anywhere else is refused with "413", like one over PHP's own `post_max_size`. This is not a setting.
+
+## A forgotten password
+
+`php artisan anvil:password:reset`, in a terminal, says whose password it is and asks for a new one twice; what you type is not shown. When there are several accounts it asks for `--account=NAME` (a sign-in name or an email address). There is no option for the password itself, and without a terminal the command refuses. It works before anyone can sign in, and it has no settings. (`--launcher` is for the desktop app's own launcher.) See [the security model](security-model.md#when-it-is-forgotten).
 
 ## The database
 

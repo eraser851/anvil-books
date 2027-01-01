@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Anvil\Core\Clock;
 use Anvil\Core\Money;
 use Anvil\Platform\Backup\KeyCopy;
+use Anvil\Platform\Password\ResetNotice;
 use App\Banking\AccountsAtTheBank;
 use App\Banking\UndepositedFunds;
 use App\Bills\BillsHome;
@@ -26,6 +27,7 @@ use App\Recurring\DueList;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -52,6 +54,9 @@ use Illuminate\Support\Facades\Gate;
  * set up: no backup key yet, or a key file whose copy has not been confirmed
  * (see Anvil\Platform\Backup\KeyCopy). The desktop app has no terminal, so this is where a
  * desktop owner is told.
+ *
+ * Before all of it, once, at the first visit after a forgotten password was
+ * reset: that it was, when and how (Anvil\Platform\Password\ResetNotice).
  */
 class HomeController extends Controller
 {
@@ -80,14 +85,15 @@ class HomeController extends Controller
         ],
     ];
 
-    public function __invoke(KeyCopy $copy, Lock $lock): View
+    public function __invoke(Request $request, KeyCopy $copy, Lock $lock): View
     {
         $entries = self::orNothing(static fn (): int => LedgerEntry::query()->count()) ?? 0;
         $closedThrough = self::orNothing(static fn (): ?string => $lock->closedThrough());
         $backupReminder = Gate::allows('manage-backups') ? $copy->reminder() : null;
+        $reset = ResetNotice::take($request);
 
         if ($entries > 0 && Gate::allows('view-books')) {
-            return view('home-figures', $this->figures($closedThrough) + ['backupReminder' => $backupReminder]);
+            return view('home-figures', $this->figures($closedThrough) + ['backupReminder' => $backupReminder, 'reset' => $reset]);
         }
 
         $steps = array_map(static fn (array $step): array => [...$step, 'exists' => Gate::allows($step['gate'])], self::FIRST_STEPS);
@@ -98,6 +104,7 @@ class HomeController extends Controller
             'closedThrough' => $closedThrough,
             'steps' => $steps,
             'backupReminder' => $backupReminder,
+            'reset' => $reset,
         ]);
     }
 

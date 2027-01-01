@@ -12,7 +12,8 @@
 #   the program folder  ~/.local/opt/{{APP_ID}}   (a copy of the {{APP_ID}} folder beside
 #                       this script: the same folder as the portable ZIP)
 #   the user service    ~/.config/systemd/user/{{APP_ID}}.service   (systemd --user)
-#   the menu entry      ~/.local/share/applications/{{APP_ID}}.desktop
+#   the menu entries    ~/.local/share/applications/{{APP_ID}}.desktop, and beside it
+#                       {{APP_ID}}-reset-password.desktop ("reset my password")
 #   the icons           ~/.local/share/icons/hicolor/<size>/apps/{{APP_ID}}.png and
 #                       .../hicolor/scalable/apps/{{APP_ID}}.svg (the menu entry's icon)
 #   the uninstaller     ~/.local/opt/{{APP_ID}}-uninstall.sh
@@ -100,7 +101,7 @@ apps_dir="$data_home/applications"
 icons_dir="$data_home/icons/hicolor"
 data="$data_home/{{APP_DIR_NAME}}"
 
-for needed in "$app_id/$app_id-run" "$app_id/$app_id-launch" "$app_id/$app_id.desktop" "$app_id/frankenphp" \
+for needed in "$app_id/$app_id-run" "$app_id/$app_id-launch" "$app_id/$app_id.desktop" "$app_id/$app_id-reset-password.desktop" "$app_id/frankenphp" \
     "$app_id/anvil-update.json" "$app_id/app/RELEASE.json" "$service" uninstall.sh; do
     [ -e "$here/$needed" ] || die "$needed is missing beside this script. Run it from the unpacked tarball."
 done
@@ -288,16 +289,19 @@ cp -f "$here/uninstall.sh" "$uninstaller.new"
 chmod 755 "$uninstaller.new"
 mv -f "$uninstaller.new" "$uninstaller"
 
-# ---- the menu entry ----------------------------------------------------------------------
+# ---- the menu entries --------------------------------------------------------------------
 
+# Each Exec= line gets the launcher's full path; what follows the launcher's name stays.
 mkdir -p "$apps_dir"
-while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in
-        Exec=*) printf 'Exec=%s\n' "$quoted_launch" ;;
-        *) printf '%s\n' "$line" ;;
-    esac
-done < "$program_dir/$app_id.desktop" > "$apps_dir/$app_id.desktop.new"
-mv -f "$apps_dir/$app_id.desktop.new" "$apps_dir/$app_id.desktop"
+for entry in "$app_id.desktop" "$app_id-reset-password.desktop"; do
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "Exec=$app_id-launch"*) printf 'Exec=%s%s\n' "$quoted_launch" "${line#"Exec=$app_id-launch"}" ;;
+            *) printf '%s\n' "$line" ;;
+        esac
+    done < "$program_dir/$entry" > "$apps_dir/$entry.new"
+    mv -f "$apps_dir/$entry.new" "$apps_dir/$entry"
+done
 if command -v update-desktop-database > /dev/null 2>&1; then
     update-desktop-database "$apps_dir" > /dev/null 2>&1 || true
 fi
@@ -359,6 +363,7 @@ case "$mode" in
     replace) say "Installed $app_name $version in $program_dir, in place of version $installed (kept as $program_dir.previous)." ;;
 esac
 say "Menu entry: $apps_dir/$app_id.desktop"
+say "Menu entry for a forgotten password: $apps_dir/$app_id-reset-password.desktop"
 if [ "$have_systemd" = yes ]; then
     say "User service: $unit_dir/$service ($([ "$sign_in" = yes ] && echo 'starts when you sign in' || echo 'starts when you open the app'))."
     [ "$started" = no ] || say "It is starting now."

@@ -26,7 +26,7 @@
 #             file, not the single program with the app embedded). The package
 #             holds it as "frankenphp", and beside it the Caddyfile, the runner
 #             (<id>-run, anvil-books-run for Books), the launcher and the menu
-#             entry, README.txt, LICENSE and app/.
+#             entries, README.txt, LICENSE and app/.
 #   <version> the release version, MAJOR.MINOR.PATCH with an optional label (0.3.0,
 #             0.3.1-beta.1); it goes into app/RELEASE.json, the runner, the manifest
 #             and the file name.
@@ -171,7 +171,7 @@ render() {
     fi
 }
 
-# The menu entry: a line whose words product.json leaves out (desktop.menu) is left out.
+# A menu entry: a line whose words product.json leaves out (desktop.menu) is left out.
 render_menu_entry() {
     render "$1" "$2"
     sed -i -e '/^GenericName=$/d' -e '/^Categories=$/d' -e '/^Keywords=$/d' "$2"
@@ -238,6 +238,7 @@ else
     render "$desktop/linux/run.sh.template" "$folder/$app_id-run"
     render "$desktop/linux/launch.sh.template" "$folder/$app_id-launch"
     render_menu_entry "$desktop/linux/app.desktop.template" "$folder/$app_id.desktop"
+    render_menu_entry "$desktop/linux/app-reset.desktop.template" "$folder/$app_id-reset-password.desktop"
     render "$desktop/linux/README.txt.template" "$folder/README.txt"
     chmod 755 "$folder/frankenphp" "$folder/$app_id-run" "$folder/$app_id-launch"
     executables=(frankenphp "$app_id-run" "$app_id-launch")

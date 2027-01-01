@@ -56,7 +56,7 @@ final class Navigation
         'general.edit' => ['General', 'manage-general'],
         'invoicing-settings.edit' => ['Invoicing', 'manage-sales'],
         'bills-settings.edit' => ['Bills', 'record-expenses'],
-        'security.edit' => ['Security', 'manage-security'],
+        'security.edit' => ['Security', null],
         'appearance.edit' => ['Appearance', null],
         'branding.edit' => ['Branding', 'manage-branding'],
         'export.show' => ['Export', 'manage-export'],

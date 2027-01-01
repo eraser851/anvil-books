@@ -398,4 +398,14 @@ final class Action
 
     /** Lines of an estimate were copied to a new invoice draft. The subject is the estimate; the values hold the draft and the lines' numbers. The draft's own line is beside it. Nothing posts. */
     public const ESTIMATE_COPIED_TO_INVOICE = 'estimate.copied_to_invoice';
+
+    // Passwords (the plan for 0.14, order step 3).
+
+    public const SUBJECT_USER = 'user';
+
+    /** Someone signed in changed their own password. The values hold whose it is and that their other browsers were signed out ("others"), never a password or a hash. */
+    public const PASSWORD_CHANGED = 'password.changed';
+
+    /** A forgotten password was reset, by nobody who was signed in. The values hold whose it is, how ("menu": the desktop app's menu item, "server": the command on a server, "computer": the command on a computer with the desktop app) and that every browser was signed out ("all"). */
+    public const PASSWORD_RESET = 'password.reset';
 }

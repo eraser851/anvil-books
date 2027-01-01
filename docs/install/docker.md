@@ -45,6 +45,7 @@ MariaDB keeps your books in a volume of its own; the app's volume keeps the sett
 - **Stop and start:** `docker compose down` and `docker compose up -d`. `down` keeps the volume; **`down -v` deletes it, and your data with it.**
 - **Backups:** Settings › Backups, as on any install. The backups are in the volume (`/var/lib/anvil-books/backups`); copy them out with `docker compose cp app:/var/lib/anvil-books/backups ./backups`, and keep a copy of your backup key somewhere else.
 - **A command by hand:** `docker compose exec app anvil-books artisan <command>`, for example `anvil:backup:key`, with the same settings the server has.
+- **A forgotten password:** `docker compose exec app anvil-books artisan anvil:password:reset`. It asks for the new one twice; what you type is not shown.
 - **Logs:** `docker compose logs app`, and `logs/` in the volume.
 - **Updating:** a new version is a new image. Make a backup, load the new image, change the version in `compose.yml`'s `image:` line, and `docker compose up -d`: the first start runs the migrations. The app's own Settings › Updates does not apply to a container, and says so.
 

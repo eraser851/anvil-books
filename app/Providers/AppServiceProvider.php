@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use Anvil\Core\Currency;
+use Anvil\Platform\Password\PasswordWasChanged;
+use Anvil\Platform\Password\PasswordWasReset;
 use App\Banking\DepositSources;
 use App\Banking\EntriesAtTheBank;
 use App\Banking\PaymentsInDeposits;
@@ -12,6 +14,7 @@ use App\Bills\PayablesOnlyThroughBills;
 use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Expenses\ExpenseSources;
+use App\History\PasswordLines;
 use App\Invoicing\DocumentNumbers;
 use App\Invoicing\InvoicingSources;
 use App\Invoicing\ReceivablesOnlyThroughDocuments;
@@ -102,6 +105,10 @@ class AppServiceProvider extends ServiceProvider
         foreach (DB::getConnections() as $connection) {
             LockingReads::seeNewestRows($connection);
         }
+
+        // A password changed or reset has its line in the history.
+        Event::listen(PasswordWasChanged::class, [PasswordLines::class, 'changed']);
+        Event::listen(PasswordWasReset::class, [PasswordLines::class, 'reset']);
 
         // The books' one currency, as setup saved it (US dollars when none was saved; see BooksSettings).
         Currency::currencyFrom(static fn (): string => (new BooksSettings)->currency());

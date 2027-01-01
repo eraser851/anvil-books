@@ -7,7 +7,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
@@ -68,16 +67,16 @@ class LockController
             return redirect()->route('lock.show')->withErrors(['password' => 'Type your password to unlock.']);
         }
 
-        if (! Hash::check($password, (string) $user->getAuthPassword())) {
-            $tries = $this->lock->wrongTry($user);
+        $try = $this->lock->tryPassword($user, static fn (): bool => Hash::check($password, (string) $user->getAuthPassword()));
 
-            if ($tries >= AppLock::MAX_WRONG) {
+        if (! $try->right) {
+            if ($try->signsOut()) {
                 return $this->signOut($request);
             }
 
-            Log::info('A wrong password was typed on the lock page.', ['event' => 'lock.wrong_password', 'user' => $user->getAuthIdentifier(), 'tries' => $tries]);
+            Log::info('A wrong password was typed on the lock page.', ['event' => 'lock.wrong_password', 'user' => $user->getAuthIdentifier(), 'tries' => $try->count]);
 
-            $left = AppLock::MAX_WRONG - $tries;
+            $left = AppLock::MAX_WRONG - $try->count;
 
             return redirect()->route('lock.show')->withErrors([
                 'password' => sprintf("That password isn't right. %d more %s, then %s signs you out.", $left, $left === 1 ? 'try' : 'tries', config('anvil.name')),
@@ -128,14 +127,9 @@ class LockController
     /** The fifth wrong password: signed out, as "Sign out" does, and told so on the sign-in page. */
     private function signOut(Request $request): RedirectResponse
     {
-        $user = $request->user();
-        $id = $user->getAuthIdentifier();
+        $id = $request->user()->getAuthIdentifier();
 
-        $this->lock->forgetWrongTries($user);
-
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $this->lock->signOut($request);
 
         Log::warning('Five wrong passwords on the lock page signed someone out.', ['event' => 'lock.signed_out', 'user' => $id]);
 

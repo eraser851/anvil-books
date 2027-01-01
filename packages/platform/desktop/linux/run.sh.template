@@ -252,6 +252,10 @@ mkdir -p \
     "$data/xdg/config"
 log "First run: storage folders are in place."
 
+# The one-time page for a forgotten password works for 15 minutes ({{APP_ID}}-launch
+# --reset-password). One from before that was never opened; it goes.
+find "$data/password-reset.html" -maxdepth 0 -mmin +15 -exec rm -f {} + 2> /dev/null || true
+
 # 2b. The SQLite file. Laravel will not create it.
 database="$data/database.sqlite"
 database_created=no

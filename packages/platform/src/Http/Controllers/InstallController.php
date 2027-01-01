@@ -17,6 +17,7 @@ use Anvil\Platform\Install\SetupSteps;
 use Anvil\Platform\Install\Wizard;
 use Anvil\Platform\SetupCode;
 use Anvil\Platform\StorageException;
+use Anvil\Platform\Support\DesktopApp;
 use Anvil\Platform\Support\TimeZoneList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -66,7 +67,7 @@ class InstallController
 
         // The desktop app runs on the person's own computer (its launcher names the program
         // folder), so its welcome page says nothing about a server or a database.
-        $desktop = self::isTheDesktopApp();
+        $desktop = DesktopApp::isThis();
 
         return view('anvil-platform::install.welcome', [
             'writable' => DataDirectory::isWritable(),
@@ -276,14 +277,6 @@ class InstallController
             : 'Enter the setup code.';
 
         return redirect()->route('install.welcome')->withErrors(['code' => $message]);
-    }
-
-    /** Whether this is the desktop app: its launcher names the program folder (ANVIL_INSTALL_DIR). */
-    private static function isTheDesktopApp(): bool
-    {
-        $folder = config('anvil.update.install_dir');
-
-        return is_string($folder) && $folder !== '';
     }
 
     /**

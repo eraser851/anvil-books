@@ -13,8 +13,9 @@
 #   1. stops the app (the user service, or a server started by hand from the
 #      program folder) and its scheduler;
 #   2. removes the user service (~/.config/systemd/user/{{APP_ID}}.service, and its
-#      "start when I sign in"), the menu entry
-#      (~/.local/share/applications/{{APP_ID}}.desktop), its icons
+#      "start when I sign in"), the menu entries
+#      (~/.local/share/applications/{{APP_ID}}.desktop and
+#      {{APP_ID}}-reset-password.desktop), the icons
 #      (~/.local/share/icons/hicolor/*/apps/{{APP_ID}}.png and .svg), the keybinding
 #      install-omarchy.sh added if there is one, the program folder
 #      (~/.local/opt/{{APP_ID}}) with the copies an update keeps beside it
@@ -76,6 +77,7 @@ config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 unit_file="$config_home/systemd/user/$service"
 menu_entry="$data_home/applications/$app_id.desktop"
+reset_entry="$data_home/applications/$app_id-reset-password.desktop"
 icons_dir="$data_home/icons/hicolor"
 bindings="$config_home/hypr/bindings.conf"
 data="$data_home/{{APP_DIR_NAME}}"
@@ -100,7 +102,7 @@ if [ -e "$program_dir" ] && { [ ! -f "$program_dir/anvil-update.json" ] || [ ! -
 fi
 
 anything=no
-for path in "$program_dir" "$program_dir.previous" "$program_dir.failed" "$program_dir.next" "$unit_file" "$menu_entry" "$uninstaller"; do
+for path in "$program_dir" "$program_dir.previous" "$program_dir.failed" "$program_dir.next" "$unit_file" "$menu_entry" "$reset_entry" "$uninstaller"; do
     [ ! -e "$path" ] || anything=yes
 done
 
@@ -170,7 +172,7 @@ if [ -n "$scheduler" ] && kill -0 "$scheduler" 2> /dev/null; then
     rm -f "$data/scheduler.stop"
 fi
 
-# 2. The service, the menu entry, the keybinding, the program and the uninstaller.
+# 2. The service, the menu entries, the keybinding, the program and the uninstaller.
 if [ -e "$unit_file" ]; then
     rm -f "$unit_file"
     if command -v systemctl > /dev/null 2>&1 && systemctl --user show-environment > /dev/null 2>&1; then
@@ -178,8 +180,8 @@ if [ -e "$unit_file" ]; then
         systemctl --user reset-failed "$service" > /dev/null 2>&1 || true
     fi
 fi
-if [ -e "$menu_entry" ]; then
-    rm -f "$menu_entry"
+if [ -e "$menu_entry" ] || [ -e "$reset_entry" ]; then
+    rm -f "$menu_entry" "$reset_entry"
     if command -v update-desktop-database > /dev/null 2>&1; then
         update-desktop-database "$data_home/applications" > /dev/null 2>&1 || true
     fi

@@ -1,7 +1,8 @@
 @extends('anvil-ui::layouts.app')
 
 {{--
-    Settings > Security: the app lock, for the owner only (see
+    Settings > Security: changing one's own password, for everyone signed in (see
+    Auth\PasswordController), and the app lock, for the owner only (see
     Anvil\Platform\Lock\AppLock and SecurityController).
 
     Given by SecurityController:
@@ -20,8 +21,43 @@
             </div>
         @endif
 
-        @include('anvil-ui::partials.error-summary', ['title' => 'The lock needs fixing', 'fields' => ['lock' => 'field-lock-off']])
+        @if (session(\Anvil\Platform\Http\Controllers\Auth\PasswordController::CHANGED_FLASH))
+            <div class="notice success" role="status">
+                <strong>Your password was changed.</strong>
+                Every other browser signed in as you has been signed out. Each one asks for the new password at its next page.
+            </div>
+        @endif
 
+        {{-- The summary's words are shorter than the field's, so they are in a bag of their own. --}}
+        @include('anvil-ui::partials.error-summary', ['title' => 'Your password was not changed', 'fields' => ['save' => null], 'bag' => \Anvil\Platform\Http\Controllers\Auth\PasswordController::SUMMARY_BAG])
+
+        @error('lock')
+            @include('anvil-ui::partials.error-summary', ['title' => 'The lock needs fixing', 'fields' => ['lock' => 'field-lock-off']])
+        @enderror
+
+        <section class="panel" aria-labelledby="pw-title">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="pw-title">Your password</h2>
+                </div>
+            </div>
+
+            <form method="post" action="{{ route('security.password.update') }}" class="stack" novalidate>
+                @csrf
+
+                <p>When you change it, every other browser signed in as you is signed out. This browser stays signed in.</p>
+
+                <x-anvil-ui::field name="current_password" label="Current password" type="password" :secret="true" autocomplete="current-password" required />
+                <x-anvil-ui::field name="password" label="New password" type="password" :secret="true" help="Use at least 12 characters. A few ordinary words in a row works well." autocomplete="new-password" required />
+                <x-anvil-ui::field name="password_confirmation" label="Type the new password again" type="password" :secret="true" autocomplete="new-password" required />
+
+                <div class="cluster">
+                    <button type="submit" class="button primary">Change password</button>
+                </div>
+            </form>
+        </section>
+
+        @can('manage-security')
         <section class="panel" aria-labelledby="lock-title">
             <div class="panel-heading">
                 <div>
@@ -51,7 +87,7 @@
                     </fieldset>
 
                     <div class="cluster">
-                        <button type="submit" class="button primary">Save</button>
+                        <button type="submit" class="button secondary">Save</button>
                     </div>
                 </form>
 
@@ -65,5 +101,6 @@
                 </ul>
             </div>
         </section>
+        @endcan
     </div>
 @endsection

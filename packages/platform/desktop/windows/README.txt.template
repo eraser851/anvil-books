@@ -19,6 +19,13 @@ It listens only on this computer (127.0.0.1, port {{PORT}}); other computers
 cannot reach it. It sends nothing anywhere by itself and never checks for
 updates by itself.
 
+If you forget your password
+---------------------------
+Run in PowerShell, in this folder:  .\launcher.ps1 -ResetPassword
+A page opens where you choose a new one. It works once, for 15 minutes, and only
+on this computer. (The installer adds this to the Start menu, as "{{APP_NAME}} -
+reset my password".)
+
 Your data
 ---------
 Your {{DATA_NOUN}}, settings, keys and backups are in your own data folder,
@@ -41,7 +48,7 @@ puts the new version in this folder's place and keeps this one beside it as
 and your {{DATA_NOUN}} are put back by themselves.
 
 Other options of the launcher: -Port, -NoOpen, -Artisan (run a command of the
-app with its data), -RegisterSignInTask (start it when you sign in).
+app with its data), -ResetPassword, -RegisterSignInTask (start it when you sign in).
 
 License
 -------

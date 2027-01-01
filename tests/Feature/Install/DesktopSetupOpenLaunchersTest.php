@@ -51,7 +51,9 @@ class DesktopSetupOpenLaunchersTest extends TestCase
         $this->assertStringNotContainsString('unlock?', $code);
         $this->assertStringNotContainsString('?code', $code);
         $this->assertDoesNotMatchRegularExpression('~[?&]code=~i', $code);
-        $this->assertStringNotContainsString('EscapeDataString', $code);
+
+        // Escaping is for the folder names in a local file's address (Get-FileUrl), and for nothing else.
+        $this->assertStringNotContainsString('EscapeDataString', str_replace('else { [System.Uri]::EscapeDataString($part) }', '', $code));
     }
 
     public function test_the_linux_launcher_never_holds_the_setup_code_in_a_variable_or_an_argument(): void
@@ -67,9 +69,12 @@ class DesktopSetupOpenLaunchersTest extends TestCase
         // The file is made so that only its owner can read it, and a file left before is not written through.
         $this->assertMatchesRegularExpression('~umask 077\s+rm -f "\$data/setup-open\.txt"\s+cat "\$data/setup-code\.txt" > "\$data/setup-open\.txt"~', $code);
 
-        // What the browser is started with is the app's address or its /install page, and nothing more.
+        // What the browser is started with is the app's address, its /install page or the local page for
+        // a forgotten password, and nothing more.
         preg_match_all('~^\s*open_url=(.+)$~m', $code, $matches);
         $this->assertSame(['"$url"', '"$url/install"'], $matches[1]);
+        $this->assertSame(1, substr_count($code, '0) open_url="$(file_url "$pass_file")" ;;'));
+        $this->assertSame(3, substr_count($code, 'open_url='));
         $this->assertStringContainsString('exec "$browser" "--app=$open_url"', $code);
         $this->assertStringContainsString('exec xdg-open "$open_url"', $code);
     }

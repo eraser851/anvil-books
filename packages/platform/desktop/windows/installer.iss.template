@@ -15,8 +15,8 @@
 ;   php.ini, the Caddyfile, the launcher and the app folder; see "The Windows folder"
 ;   in packages/platform/desktop/README.md), exactly as the portable ZIP holds it,
 ;   in %LOCALAPPDATA%\Programs\{{APP_NAME}};
-; - a Start-menu shortcut that runs the launcher, and a desktop shortcut if asked,
-;   both with the app's own icon ({{APP_ID}}.ico, which package/package.sh puts in
+; - a Start-menu shortcut that runs the launcher, another that runs it for a
+;   forgotten password, and a desktop shortcut if asked, all with the app's own icon ({{APP_ID}}.ico, which package/package.sh puts in
 ;   the program folder; the installer, the uninstaller and the Installed apps entry
 ;   use it too);
 ; - only if the person ticks the box, a scheduled task that starts the app at
@@ -113,6 +113,10 @@ Source: "{{STAGING_DIR}}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdi
 ; The shortcut runs the launcher, not the program itself. The launcher starts the
 ; program if needed, waits for it, then opens the app window. Its icon is the app's.
 Name: "{autoprograms}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{APP_ID}}.ico"; Comment: "{{APP_SUMMARY}}"
+; For a forgotten password: the same launcher with a switch, beside the app's own shortcut, with the same icon.
+; A shortcut is a file, and Windows allows no colon in a file's name, so here a dash stands where the Linux
+; menu entry has one ("{{APP_NAME}}: reset my password").
+Name: "{autoprograms}\{{APP_NAME}} - reset my password"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"" -ResetPassword"; IconFilename: "{app}\{{APP_ID}}.ico"; Comment: "Choose a new password when you have forgotten it"
 Name: "{autodesktop}\{{APP_NAME}}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\launcher.ps1"""; IconFilename: "{app}\{{APP_ID}}.ico"; Comment: "{{APP_SUMMARY}}"; Tasks: desktopicon
 
 [Run]

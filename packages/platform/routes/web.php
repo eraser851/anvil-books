@@ -2,6 +2,8 @@
 
 use Anvil\Platform\Http\Controllers\AboutController;
 use Anvil\Platform\Http\Controllers\Auth\LockController;
+use Anvil\Platform\Http\Controllers\Auth\PasswordController;
+use Anvil\Platform\Http\Controllers\Auth\PasswordResetController;
 use Anvil\Platform\Http\Controllers\Auth\SignInController;
 use Anvil\Platform\Http\Controllers\BackupsController;
 use Anvil\Platform\Http\Controllers\BrandingController;
@@ -84,6 +86,20 @@ Route::middleware('web')->group(function (): void {
         Route::post('/login', [SignInController::class, 'store'])->name('login.store')->middleware('throttle:sign-in');
     });
 
+    // A forgotten password, on the desktop app only: the page its menu item leads to, with a one-time
+    // pass from this computer (see Anvil\Platform\Password\ResetPass). On a server these addresses
+    // answer 404; there it is reset with "php artisan anvil:password:reset". Nothing on the web
+    // makes a pass. Open to someone signed in or locked too (see EndOldSessions, LockWhenIdle).
+    Route::middleware('throttle:password-reset')->prefix('password/reset')->name('password.')->controller(PasswordResetController::class)->group(function (): void {
+        Route::get('/', 'show')->name('reset');
+        Route::post('/', 'store')->name('reset.store');
+    });
+
+    // Where the launcher's local page sends the pass. The pass proves the request, so there is no
+    // forgery token; and no session, which the controller starts only for the right one.
+    Route::post('/password/reset/open', [PasswordResetController::class, 'open'])->name('password.reset.open')->middleware('throttle:password-reset-open')
+        ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
+
     Route::post('/logout', [SignInController::class, 'destroy'])->name('logout')->middleware('auth');
 
     // The app lock (Settings > Security; see Anvil\Platform\Lock\AppLock): the lock page, the
@@ -112,12 +128,13 @@ Route::middleware('web')->group(function (): void {
             Route::post('/settings/general', [GeneralController::class, 'update'])->name('general.update');
         });
 
-        // Security: the app lock, for the owner only, because it is one setting for everyone.
-        // Anyone else gets a 403.
-        Route::middleware('can:manage-security')->group(function (): void {
-            Route::get('/settings/security', [SecurityController::class, 'edit'])->name('security.edit');
-            Route::post('/settings/security', [SecurityController::class, 'update'])->name('security.update');
-        });
+        // Security: everyone signed in changes their own password there. The app lock on the same
+        // page is for the owner only, because it is one setting for everyone: the page leaves it
+        // out for anyone else, and saving it answers 403. A wrong current password is counted with
+        // the lock page's, so the form has the lock page's limit too.
+        Route::get('/settings/security', [SecurityController::class, 'edit'])->name('security.edit');
+        Route::post('/settings/security', [SecurityController::class, 'update'])->name('security.update')->middleware('can:manage-security');
+        Route::post('/settings/security/password', [PasswordController::class, 'update'])->name('security.password.update')->middleware('throttle:app-lock');
 
         // Branding: the business name and address, the logo and the accent color, for the
         // owner only, because everyone sees them. Anyone else gets a 403. Each part has

@@ -120,6 +120,8 @@ A restore brings a backup into **an install of the same version that holds no da
 4. Restore it: `php artisan anvil:backup:restore path/to/backup.anvilbak --key-file=path/to/backup.key`. For a passphrase, use `--passphrase-file=path/to/file`, or leave the option out and type it when asked. To go on making backups with the same key file, add `--keep-key` (see [keeping the key file after a restore](#keeping-the-key-file-after-a-restore)).
 5. Sign in with an account from the install the backup came from. The password hashes came with the rows.
 
+<a id="after-a-restore-the-password-is-the-old-one"></a>**After a restore the password is the old one:** the one the account had when the backup was made. If nobody remembers it, reset it as any forgotten password: on the desktop app from the menu ("Anvil Books: reset my password"), on a server with `php artisan anvil:password:reset` (see [passwords](security-model.md#when-it-is-forgotten)). A backup carries no right to reset a password and no notice about one.
+
 The backup is opened and checked completely first. Then it is imported by the same code as `anvil:import`, so **every refusal of an import applies** (see [what an import refuses](#what-an-import-refuses)), and so does everything it does and how it behaves afterwards (see [what an import does](#what-an-import-does)). A restore also refuses, and changes nothing:
 
 - a file that is not a backup, or is cut short, or has bytes added, or whose checksum does not match;
@@ -398,7 +400,7 @@ Some tables are left out on purpose, because they hold the state of one running 
 | `sessions` | A browser session belongs to one browser on one server. Moved, it would only sign people out of a place they are no longer using. |
 | `cache`, `cache_locks` | A cache holds copies that the application rebuilds by itself. Locks protect work that is running right now on one server. |
 | `jobs`, `job_batches`, `failed_jobs` | Queued work belongs to the install that queued it. Moved, the same job could run twice. |
-| `password_reset_tokens` | A reset link is a short-lived secret for one site. |
+| `password_reset_tokens` | The right to reset a forgotten password is a short-lived secret for one install. |
 | `migrations` | Laravel's log of which migrations ran. The manifest records their names, and the install that imports keeps its own log. |
 | `anvil_schema_fingerprint` | The history of one database's layout. Each database keeps its own. |
 
@@ -546,7 +548,7 @@ If anything fails, the transaction is rolled back and every file written is put 
 
 ### After an import
 
-- Sign in with an account from the old install. The password hashes came with the rows.
+- Sign in with an account from the old install. The password hashes came with the rows. A forgotten password is reset as on any install (see [passwords](security-model.md#when-it-is-forgotten)).
 - The install keeps its own database settings. The export never carried any.
 - Files the export did not have are left alone. An import adds what it brings and removes nothing it did not write.
 - The next automatic number of a table continues after the highest number imported. A number that was used and then deleted in the old install may be used again.

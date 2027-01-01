@@ -24,12 +24,13 @@ final class History
      *
      * @param  array<string, mixed>|null  $before  what the subject was (only what changed, for a change)
      * @param  array<string, mixed>|null  $after  what it became
+     * @param  bool  $byNobody  nobody who was signed in did it, whoever this browser belongs to
      */
-    public static function record(string $action, string $subjectType, ?int $subjectId, ?array $before, ?array $after, ?string $batch = null): HistoryEntry
+    public static function record(string $action, string $subjectType, ?int $subjectId, ?array $before, ?array $after, ?string $batch = null, bool $byNobody = false): HistoryEntry
     {
         return HistoryEntry::query()->create([
             'happened_at' => Clock::utc(),
-            'user_id' => auth()->id(),
+            'user_id' => $byNobody ? null : auth()->id(),
             'action' => $action,
             'subject_type' => $subjectType,
             'subject_id' => $subjectId,

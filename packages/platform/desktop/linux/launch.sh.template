@@ -25,6 +25,24 @@
 #   file system or in a folder a sync program copies, where a database can be
 #   damaged (the runner leaves the reason in location-warning.txt).
 #
+# With --reset-password (the menu entry "{{APP_NAME}}: reset my password" runs it so),
+# for a forgotten password: step 4 opens the page where a new one is chosen. Before that
+# it runs "{{APP_ID}}-run --artisan anvil:password:reset --launcher", which leaves a
+# one-time pass in password-reset.html in the data folder, readable only by you. That file
+# is what the browser opens: a small page that sends the pass to the app, which then
+# deletes the file and shows the page for the new password. The pass is never in an
+# address, on a command line or in a log. Until setup has finished there is no password
+# yet, and the app opens as usual. It does nothing while an update is being installed. A
+# file left from more than 15 minutes ago is removed at any start.
+#   Right before the pass is made it looks at who listens on the app's port (see
+# port_is_ours). If that is a program of another account, or it cannot be told, no pass is
+# made and nothing opens.
+#   A browser installed as a snap or from Flatpak cannot open a file in a hidden folder,
+# which the data folder is in. Where this launcher can tell (see boxed_browser), it makes
+# no pass and says which command to run in a terminal instead. It cannot tell when a
+# program of another kind starts such a browser, or when something else (a security
+# profile, a policy) keeps a browser from local files.
+#
 # It talks only to 127.0.0.1. It needs no administrator rights.
 
 set -euo pipefail
@@ -37,6 +55,17 @@ settings_file="${XDG_CONFIG_HOME:-$HOME/.config}/{{APP_DIR_NAME}}/settings.env"
 data="${XDG_DATA_HOME:-$HOME/.local/share}/{{APP_DIR_NAME}}"
 browser="${ANVIL_BROWSER:-$default_browser}"
 wait_tries=120
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+
+reset_password=no
+case "${1:-}" in
+    '') ;;
+    --reset-password) reset_password=yes ;;
+    *)
+        echo "unknown option: $1 (the only one is --reset-password)" >&2
+        exit 2
+        ;;
+esac
 
 fail() {
     echo "$app_name: $1" >&2
@@ -45,6 +74,99 @@ fail() {
     fi
     exit 1
 }
+
+# The address of a file on this computer, as a browser takes it: every byte that is not plain
+# is escaped, so a space, "#", "%" or a letter outside ASCII in a folder's name stays part of it.
+file_url() {
+    local LC_ALL=C path="$1" url='file://' byte code i
+    for ((i = 0; i < ${#path}; i++)); do
+        byte="${path:i:1}"
+        case "$byte" in
+            [A-Za-z0-9/._~-]) url+="$byte" ;;
+            *)
+                printf -v code '%d' "'$byte"
+                printf -v byte '%%%02X' "$((code & 255))"
+                url+="$byte"
+                ;;
+        esac
+    done
+    printf '%s\n' "$url"
+}
+
+# Whether a program or a menu entry ($1, a path) is a snap or a Flatpak, by where it is or, for
+# a small script or a menu entry, by what it starts.
+is_boxed() {
+    local at
+    for at in "$1" "$(readlink -f "$1" 2> /dev/null || true)"; do
+        case "$at" in
+            /snap/* | */snapd/* | /usr/bin/snap | */flatpak/exports/* | */flatpak/app/* | */bin/flatpak) return 0 ;;
+        esac
+    done
+    [ -r "$1" ] || return 1
+    case "$1" in
+        *.desktop) ;;
+        *) [ "$(head -c 2 "$1" 2> /dev/null | tr -d '\0')" = '#!' ] || return 1 ;;
+    esac
+    [ -n "$(head -c 65536 "$1" | tr -d '\0' | grep -v '^[[:space:]]*#' | grep -E '/snap/bin/|(^|[^[:alnum:]_])snap run |flatpak([[:space:]]+-[^[:space:]]+)*[[:space:]]+run|/flatpak/exports/' || true)" ]
+}
+
+# Whether the browser step 4 will open cannot read the data folder (see the top of this file).
+boxed_browser() {
+    local entry folder
+    if command -v "$browser" > /dev/null 2>&1; then
+        is_boxed "$(command -v "$browser")"
+        return
+    fi
+    # xdg-open takes the program set for HTML files.
+    command -v xdg-mime > /dev/null 2>&1 || return 1
+    entry="$(xdg-mime query default text/html 2> /dev/null || true)"
+    [ -n "$entry" ] || return 1
+    local IFS=:
+    for folder in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
+        if [ -f "$folder/applications/$entry" ]; then
+            is_boxed "$folder/applications/$entry"
+            return
+        fi
+    done
+    return 1
+}
+
+# Whether every program that listens on the app's port ($1) is this person's own, as the
+# kernel lists them ($2, and $3 where the computer has IPv6): column 2 is the address and
+# port, column 4 is 0A for a listener, column 8 is the user's number. No when nothing
+# listens there, and no when it cannot be told.
+port_is_ours() {
+    local port_hex me list lines at state owner found=no
+    printf -v port_hex '%04X' "$1"
+    me="$(id -u)" || return 1
+    [ -r "$2" ] || return 1
+    for list in "$2" "$3"; do
+        [ -e "$list" ] || continue
+        lines="$(cat "$list" 2> /dev/null)" || return 1
+        while read -r _ at _ state _ _ _ owner _; do
+            if [ "$state" = 0A ] && [ "${at##*:}" = "$port_hex" ]; then
+                [ "$owner" = "$me" ] || return 1
+                found=yes
+            fi
+        done <<< "$lines"
+    done
+    [ "$found" = yes ]
+}
+
+# A pass works for 15 minutes. A file from before that was never opened; it goes.
+pass_file="$data/password-reset.html"
+find "$pass_file" -maxdepth 0 -mmin +15 -exec rm -f {} + 2> /dev/null || true
+
+# Before anything is started for a forgotten password: not while the update helper swaps the
+# program folders, and not for a browser that could not open the page.
+if [ "$reset_password" = yes ]; then
+    if [ -n "$(find "$data/update/applying" -maxdepth 0 -type f -mmin -30 2> /dev/null)" ]; then
+        fail "an update is being installed right now. Try again in a minute."
+    fi
+    if [ -e "$data/install.json" ] && boxed_browser; then
+        fail "your browser is a snap or Flatpak package, which cannot open the page that resets your password. Run this in a terminal instead: \"$here/{{APP_ID}}-run\" --artisan anvil:password:reset"
+    fi
+fi
 
 # The port comes from the same settings file the service reads, so the two agree.
 port="$default_port"
@@ -117,9 +239,34 @@ if [ ! -e "$data/install.json" ]; then
     fi
 fi
 
+# A forgotten password: make the one-time pass, then open the local page that holds it (see the
+# top of this file). The command answers 3 when there is no password to reset yet; then
+# the address above stays. Nothing it prints is kept.
+#   The page sends the pass to the app's port, and "/up" answered there, but any program can
+# answer that. So first: is it this person's own app that listens there, and not a program
+# of another account that took the port before the app started?
+if [ "$reset_password" = yes ]; then
+    if ! port_is_ours "$port" /proc/net/tcp /proc/net/tcp6; then
+        fail "another program is using the app's port ($port), so the page to reset your password was not opened. Nothing was changed. When that program is closed, try again."
+    fi
+    code=0
+    ANVIL_DATA_DIR="$data" ANVIL_PORT="$port" "$here/{{APP_ID}}-run" --artisan anvil:password:reset --launcher > /dev/null 2>&1 || code=$?
+    case "$code" in
+        0) open_url="$(file_url "$pass_file")" ;;
+        3) ;;
+        *)
+            rm -f "$pass_file"
+            fail "the page to reset your password could not be opened. Nothing was changed. See logs/launcher.log in the data folder."
+            ;;
+    esac
+fi
+
 if command -v "$browser" >/dev/null 2>&1; then
     exec "$browser" "--app=$open_url"
 fi
 
-command -v xdg-open >/dev/null 2>&1 || fail "no browser found. Open $url yourself."
+if ! command -v xdg-open >/dev/null 2>&1; then
+    rm -f "$pass_file"
+    fail "no browser found. Open $url yourself."
+fi
 exec xdg-open "$open_url"

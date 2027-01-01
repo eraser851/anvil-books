@@ -4,8 +4,12 @@ namespace Anvil\Platform\Lock;
 
 use Anvil\Core\Clock;
 use Anvil\Platform\SettingsStore;
+use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -23,8 +27,9 @@ use Illuminate\Support\Facades\RateLimiter;
  *  - the time is the shared clock's (Anvil\Core\Clock), in whole seconds;
  *  - the session belongs to one browser, so each browser has its own lock.
  *
- * Wrong passwords are counted per account for 15 minutes; the fifth signs the
- * person out (UnlockController). The page script (resources/js/lock.js) only
+ * Wrong passwords are counted per account for 15 minutes, on the lock page and
+ * where a password is changed (Settings > Security) together; the fifth signs the
+ * person out (LockController, PasswordController). The page script (resources/js/lock.js) only
  * moves to the lock page sooner: without script, the page already on screen
  * stays visible until the next click, which then finds the lock.
  */
@@ -38,7 +43,7 @@ final class AppLock
     /** Flashed for the page after unlocking, when a form sent while locked was held. */
     public const RESEND_FLASH = 'anvil_lock_resend';
 
-    /** Flashed for the sign-in page after five wrong passwords. */
+    /** Flashed for the sign-in page after five wrong passwords: true from the lock page, "security" from Settings > Security. */
     public const SIGNED_OUT_FLASH = 'anvil_lock_signed_out';
 
     /** Session keys. They hold times, a flag, an address of this site and a form's text: nothing secret. */
@@ -217,22 +222,62 @@ final class AppLock
         ];
     }
 
-    /** Count one wrong password; returns how many there have been in the last 15 minutes. */
-    public function wrongTry(Authenticatable $user): int
+    /**
+     * Look at one password this person typed: right or wrong, and how many wrong ones there
+     * have been in the last 15 minutes.
+     *
+     * It is counted before it is looked at, so of any number of requests at the same moment
+     * only MAX_WRONG are. After that no password is looked at, right or wrong, until the
+     * count is forgotten: by a right one, by signing in, by a reset, or after the 15 minutes.
+     *
+     * A right one forgets the count, whatever the caller does next. Its own try is not taken
+     * off again: the count may have been forgotten meanwhile (by signing in, in another
+     * browser), the rate limiter cannot subtract only when something is there, and the count
+     * would be left below zero.
+     *
+     * Where the count cannot be kept (the cache is switched off, or drops what it is given), a right
+     * password is still right, and one wrong one is treated as the last: nobody can go on
+     * guessing without being counted, and the log says why.
+     *
+     * @param  Closure(): bool  $isRight
+     */
+    public function tryPassword(Authenticatable $user, Closure $isRight): PasswordTry
     {
-        RateLimiter::hit(self::wrongKey($user), self::WRONG_MINUTES * 60);
+        $count = $this->countOne($user);
 
-        return $this->wrongTries($user);
+        if (($count === null || $count <= self::MAX_WRONG) && $isRight() === true) {
+            $this->forgetWrongTries($user);
+
+            return PasswordTry::right();
+        }
+
+        if ($count === null) {
+            Log::error('Wrong passwords cannot be counted, because the cache keeps nothing. Each one signs the person out.', ['event' => 'lock.not_counted', 'user' => $user->getAuthIdentifier()]);
+        }
+
+        return PasswordTry::wrong($count ?? self::MAX_WRONG);
     }
 
     public function wrongTries(Authenticatable $user): int
     {
-        return RateLimiter::attempts(self::wrongKey($user));
+        return max(0, RateLimiter::attempts(self::wrongKey($user)));
     }
 
     public function forgetWrongTries(Authenticatable $user): void
     {
         RateLimiter::clear(self::wrongKey($user));
+    }
+
+    /**
+     * The fifth wrong password signs the person out, as "Sign out" does. The sign-in page says
+     * so (SIGNED_OUT_FLASH). The count stays, for requests that are still on their way, until
+     * the person signs in with the right password (see SignInRequest).
+     */
+    public function signOut(Request $request): void
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
     }
 
     /** A path of this site (starting with one slash), never another site's address. */
@@ -250,6 +295,23 @@ final class AppLock
         }
 
         return $last['at'];
+    }
+
+    /**
+     * Count one try: how many there are now, or null when they are not being kept. A count
+     * that was forgotten in this same moment is begun again, so it is asked for twice.
+     */
+    private function countOne(Authenticatable $user): ?int
+    {
+        for ($i = 0; $i < 2; $i++) {
+            $count = (int) RateLimiter::hit(self::wrongKey($user), self::WRONG_MINUTES * 60);
+
+            if ($count > 0) {
+                return $count;
+            }
+        }
+
+        return null;
     }
 
     private static function wrongKey(Authenticatable $user): string

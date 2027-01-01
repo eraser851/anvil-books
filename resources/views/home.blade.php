@@ -6,6 +6,7 @@
       entries        how many entries are posted
       accounts       how many accounts the chart has
       closedThrough  the date the books are closed through (YYYY-MM-DD), or null
+      reset          when and how a forgotten password was reset (Anvil\Platform\Password\ResetNotice), once, or null
       steps          the first steps: title, text, route, button, exists (whether this person may open its page)
 --}}
 
@@ -21,6 +22,8 @@
     @endif
 
     <div class="stack-lg">
+        {{-- Once, at the first visit after a forgotten password was reset. --}}
+        @include('anvil-platform::partials.password-reset-notice', ['reset' => $reset])
         @if (session('status'))
             <div class="notice success" role="status">
                 <strong>{{ session('status') }}</strong>

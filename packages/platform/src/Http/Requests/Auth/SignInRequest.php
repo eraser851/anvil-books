@@ -2,8 +2,12 @@
 
 namespace Anvil\Platform\Http\Requests\Auth;
 
+use Anvil\Platform\Lock\AppLock;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -17,12 +21,15 @@ use Illuminate\Validation\ValidationException;
  *
  * Five wrong tries for one name or address from one network address lock that
  * pair out for a minute. A wrong name and a wrong password get the same
- * answer, so the form does not tell anyone which accounts exist.
+ * answer, so the form does not tell anyone which accounts exist. Signing in also
+ * forgets the wrong passwords typed on the lock page and in Settings > Security.
  */
 final class SignInRequest extends FormRequest
 {
     /** Wrong tries allowed per sign-in name or email address and network address, per minute. */
     public const ATTEMPTS = 5;
+
+    private const SECONDS = 60;
 
     public function authorize(): bool
     {
@@ -74,7 +81,10 @@ final class SignInRequest extends FormRequest
         ];
 
         if (! Auth::attempt($credentials)) {
-            RateLimiter::hit($key, 60);
+            // It is refused whatever the count says. A count that is not kept limits nothing, so the log says it.
+            if ((int) RateLimiter::hit($key, self::SECONDS) < 1) {
+                Log::error('Wrong passwords on the sign-in page cannot be counted, because the cache keeps nothing.', ['event' => 'sign_in.not_counted']);
+            }
 
             throw ValidationException::withMessages([
                 'email' => 'That sign-in name or email address and password do not match an account.',
@@ -82,10 +92,41 @@ final class SignInRequest extends FormRequest
         }
 
         RateLimiter::clear($key);
+        app(AppLock::class)->forgetWrongTries(Auth::user());
+    }
+
+    /**
+     * Forget the wrong tries for one name or address, from every network address (its
+     * password was changed or reset). The counts are kept under a name this cannot list,
+     * so it starts new ones: the old counts are never looked at again, and are gone after
+     * their minute.
+     */
+    public static function forgetTries(string $email): void
+    {
+        self::counts()->put(self::startedKey($email), bin2hex(random_bytes(8)), self::SECONDS * 2);
     }
 
     private function throttleKey(): string
     {
-        return 'sign-in|'.Str::transliterate(Str::lower((string) $this->input('email'))).'|'.$this->ip();
+        $email = (string) $this->input('email');
+        $started = self::counts()->get(self::startedKey($email));
+
+        return 'sign-in|'.self::plain($email).'|'.$this->ip().(is_string($started) ? '|'.$started : '');
+    }
+
+    private static function startedKey(string $email): string
+    {
+        return 'sign-in-started|'.hash('sha256', self::plain($email));
+    }
+
+    private static function plain(string $email): string
+    {
+        return Str::transliterate(Str::lower($email));
+    }
+
+    /** Where the rate limiter keeps its counts. */
+    private static function counts(): Repository
+    {
+        return Cache::store(config('cache.limiter'));
     }
 }

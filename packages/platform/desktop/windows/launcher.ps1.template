@@ -85,6 +85,19 @@
     Stop the scheduler and the server program that live next to this launcher,
     then exit.
 
+.PARAMETER ResetPassword
+    For a forgotten password; the Start menu's "{{APP_NAME}}: reset my password" runs
+    this. It starts the app if it is not running, runs "php.exe artisan
+    anvil:password:reset --launcher", which leaves a one-time pass in
+    password-reset.html in the data folder (readable by this person only), and
+    opens that file. It is a small page that sends the pass to the app, which then
+    deletes the file and shows the page where a new password is chosen. The pass is
+    never in an address, never on a command line and never in a log. Until setup has
+    finished there is no password yet, and the app opens as usual. A file left from
+    more than 15 minutes ago is removed at any start. Right before the pass is made,
+    it looks at which program listens on the app's port. If that is not this install's
+    own server program, or it cannot be told, no pass is made and nothing opens.
+
 .PARAMETER Artisan
     Run an artisan command with the same environment the server has (the data
     folder, the SQLite file, the application key), after the first-run steps. The
@@ -143,6 +156,7 @@
 param(
     [switch]$NoOpen,
     [switch]$Stop,
+    [switch]$ResetPassword,
     [switch]$Artisan,
     [string]$Update = '',
     [switch]$ApplyUpdate,
@@ -686,6 +700,101 @@ function Get-OpenUrl {
     return ($BaseUrl + '/install')
 }
 
+# The address of a file on this computer, as a browser takes it: every part of the path is
+# escaped, so a space, "#", "%" or a letter outside ASCII in a folder's name stays part of it.
+function Get-FileUrl {
+    param([string]$Path)
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $start = 'file:///'
+    if ($full.StartsWith('\\')) {
+        $start = 'file://'
+        $full = $full.Substring(2)
+    }
+    $parts = foreach ($part in $full.Split('\')) {
+        if ($part -match '^[A-Za-z]:$') { $part } else { [System.Uri]::EscapeDataString($part) }
+    }
+    return ($start + ($parts -join '/'))
+}
+
+# A one-time pass works for 15 minutes. A file from before that was never opened; it goes.
+function Remove-OldResetFile {
+    param([string]$DataDirectory)
+    $passFile = Join-Path $DataDirectory 'password-reset.html'
+    $item = Get-Item -LiteralPath $passFile -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LastWriteTime -lt (Get-Date).AddMinutes(-15)) {
+        Remove-Item -LiteralPath $passFile -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Whether everything that listens on the app's port is this install's own server program, by
+# its full path. "/up" answering is not enough: any program can answer that, and a program of
+# another account may have taken the port before the app started. Windows gives the path of
+# another account's program to an administrator only, so a path that cannot be read is not
+# ours. No when nothing listens there, and no when it cannot be told.
+function Test-PortIsOurs {
+    param([int]$PortNumber, [string]$Server)
+    try {
+        $owners = @(Get-NetTCPConnection -State Listen -LocalPort $PortNumber -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique)
+        foreach ($owner in $owners) {
+            $path = (Get-Process -Id $owner -ErrorAction Stop).Path
+            if ([string]::IsNullOrEmpty($path) -or -not (Test-SamePath -A $path -B $Server)) {
+                Write-LauncherLog -Message "Reset password: port $PortNumber is held by process $owner, which is not this app's server."
+                return $false
+            }
+        }
+        return ($owners.Count -gt 0)
+    } catch {
+        Write-LauncherLog -Message ("Reset password: cannot tell which program holds port $PortNumber" + ': ' + $_.Exception.Message)
+        return $false
+    }
+}
+
+# "-ResetPassword": what the window opens, after making the one-time pass: the local page
+# that holds it. The file is made first, empty and readable by this person only
+# where Windows allows; then the port is looked at (see Test-PortIsOurs), as late as
+# that can be; then the command writes the page into the file. Nothing the command
+# prints is logged, only how it ended. Exit code 3 means there is no password to reset
+# (setup has not finished), and the app opens as usual. The environment must be set (see
+# Invoke-FirstRun) before this is called.
+function Get-ResetUrl {
+    param(
+        $Paths,
+        [string]$BaseUrl,
+        [string]$DataDirectory,
+        [int]$PortNumber
+    )
+    $passFile = Join-Path $DataDirectory 'password-reset.html'
+    $exitCode = -1
+    $portIsOurs = $null
+    try {
+        if (Test-Path -LiteralPath $passFile) {
+            Remove-Item -LiteralPath $passFile -Force
+        }
+        New-Item -ItemType File -Path $passFile | Out-Null
+        [void](Set-PrivateFileAcl -Path $passFile)
+        $portIsOurs = Test-PortIsOurs -PortNumber $PortNumber -Server $Paths.Server
+        if ($portIsOurs) {
+            $result = Invoke-ProcessCapture -FilePath $Paths.Php -Arguments 'artisan anvil:password:reset --launcher' -WorkingDirectory $Paths.App -LimitSeconds 60
+            $exitCode = $result.ExitCode
+        }
+    } catch {
+        Write-LauncherLog -Message ('Reset password: ' + $_.Exception.Message)
+    }
+    if ($exitCode -eq 0) {
+        Write-LauncherLog -Message 'Reset password: a one-time pass is ready; opening the page.'
+        return (Get-FileUrl -Path $passFile)
+    }
+    Remove-Item -LiteralPath $passFile -Force -ErrorAction SilentlyContinue
+    if ($portIsOurs -eq $false) {
+        throw "Another program is using the app's port ($PortNumber), so the page to reset your password was not opened. Nothing was changed. When that program is closed, try again."
+    }
+    if ($exitCode -eq 3) {
+        Write-LauncherLog -Message 'Reset password: there is no password to reset yet; opening the app as usual.'
+        return (Get-OpenUrl -BaseUrl $BaseUrl -DataDirectory $DataDirectory)
+    }
+    throw "The page to reset your password could not be opened (exit code $exitCode). Nothing was changed. Details are in the log folder: $(Join-Path $DataDirectory 'logs')"
+}
+
 # Everything that has to be true before the server starts. Each step can be
 # repeated safely, so this runs at every start.
 function Invoke-FirstRun {
@@ -801,6 +910,24 @@ function Find-Edge {
     return $null
 }
 
+# The program of the default browser, for a local page: Windows would open a file with
+# whatever ".html" files are set to open with, which can be an editor. Null when Windows
+# does not say (a browser from the Microsoft Store has no such command).
+function Find-DefaultBrowser {
+    try {
+        $choice = (Get-ItemProperty -LiteralPath 'HKCU:\SOFTWARE\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice' -ErrorAction Stop).ProgId
+        $command = (Get-ItemProperty -LiteralPath "Registry::HKEY_CLASSES_ROOT\$choice\shell\open\command" -ErrorAction Stop).'(default)'
+        if ($command -match '^\s*"([^"]+\.exe)"' -or $command -match '^\s*(\S+\.exe)') {
+            if (Test-Path -LiteralPath $Matches[1]) {
+                return $Matches[1]
+            }
+        }
+    } catch {
+        # Not set.
+    }
+    return $null
+}
+
 function Open-AppWindow {
     param([string]$Url)
     $edge = Find-Edge
@@ -810,6 +937,13 @@ function Open-AppWindow {
             return
         } catch {
             # Fall through to the default browser.
+        }
+    }
+    if ($Url.StartsWith('file:')) {
+        $browser = Find-DefaultBrowser
+        if ($browser) {
+            Start-Process -FilePath $browser -ArgumentList @($Url)
+            return
         }
     }
     Start-Process -FilePath $Url
@@ -1516,6 +1650,7 @@ function Invoke-Launcher {
     $portNumber = Get-PortNumber
     $dataDirectory = Get-DataDirectory
     $baseUrl = "http://127.0.0.1:$portNumber"
+    Remove-OldResetFile -DataDirectory $dataDirectory
 
     $lock = Enter-LauncherLock
     try {
@@ -1536,12 +1671,29 @@ function Invoke-Launcher {
                 throw "An update of $AppName is being installed right now. Try again in a minute."
             }
             Start-App -Paths $paths -DataDirectory $dataDirectory -PortNumber $portNumber -BaseUrl $baseUrl
+        } elseif ($ResetPassword) {
+            # The app was running already, so this launcher has not set the environment the command below needs.
+            if (Test-UpdateAtWork -DataDirectory $dataDirectory) {
+                throw "An update of $AppName is being installed right now. Try again in a minute."
+            }
+            Invoke-FirstRun -Paths $paths -DataDirectory $dataDirectory -PortNumber $portNumber
         }
     } finally {
         Exit-LauncherLock -Lock $lock
     }
 
-    if (-not $NoOpen) {
+    if ($ResetPassword) {
+        $resetUrl = Get-ResetUrl -Paths $paths -BaseUrl $baseUrl -DataDirectory $dataDirectory -PortNumber $portNumber
+        if (-not $NoOpen) {
+            try {
+                Open-AppWindow -Url $resetUrl
+            } catch {
+                # Nothing opened, so nobody will use the pass.
+                Remove-Item -LiteralPath (Join-Path $dataDirectory 'password-reset.html') -Force -ErrorAction SilentlyContinue
+                throw
+            }
+        }
+    } elseif (-not $NoOpen) {
         Open-AppWindow -Url (Get-OpenUrl -BaseUrl $baseUrl -DataDirectory $dataDirectory)
     }
     return 0

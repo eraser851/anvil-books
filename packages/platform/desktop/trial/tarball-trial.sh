@@ -40,7 +40,9 @@
 #      this computer into setup and is used up, and the next one is asked for the
 #      code; the server runs as the service, listens on 127.0.0.1 only, and its
 #      scheduler runs in the service's control group;
-#   4. setup through smoke.sh, then the menu entry opens the home page;
+#   4. setup through smoke.sh, then the menu entry opens the home page, and the one for a
+#      forgotten password the page that resets it, once, with the app stopped and with it
+#      running, and not while another account's program holds the app's port;
 #   5. a backup key and a backup, and the update to B through Settings > Updates,
 #      under the service: the helper runs as a systemd unit of its own, the service
 #      comes back with B, the data, the keys and the sign-in are kept;
@@ -235,6 +237,81 @@ one_time_file_is_private() {
     [ -f "$data/setup-open.txt" ] && [ ! -L "$data/setup-open.txt" ] && [ "$(stat -c %a "$data/setup-open.txt")" = 600 ]
 }
 
+# The local page the menu entry "reset my password" leaves, with a one-time pass in it: for its owner only. The pass
+# goes into a file of the trial's own, as the form the page sends, so it is on no command line.
+reset_pass_is_private() {
+    [ -s "$data/password-reset.html" ] && [ ! -L "$data/password-reset.html" ] && [ "$(stat -c %a "$data/password-reset.html")" = 600 ] &&
+        (
+            umask 077
+            sed -n 's/.*name="pass" value="\([0-9a-f]\{64\}\)".*/\1/p' "$data/password-reset.html" > "$work/secrets/reset-pass"
+            printf 'pass=%s' "$(cat "$work/secrets/reset-pass")" > "$work/secrets/reset-form"
+        ) && [ -s "$work/secrets/reset-pass" ]
+}
+
+# It is in no file named here (grep reads it from its own file, so it is on no command line).
+reset_pass_not_in() {
+    local file
+    for file in "$@"; do
+        [ ! -f "$file" ] || ! grep -qF -f "$work/secrets/reset-pass" "$file" || return 1
+    done
+}
+
+# One request for the reset page, as "<status>": reset_page COOKIES OUTPUT [more for curl].
+reset_page() {
+    curl --silent --max-time 20 --cookie "$1" --cookie-jar "$1" --output "$2" --write-out '%{http_code}' "${@:3}"
+}
+
+# Asking for the page gives nobody anything, before or after: only who has read the file can open it, once.
+# (No password is set here: the trial goes on with the owner's.)
+reset_page_opens_once() {
+    [ "$(reset_page "$work/secrets/jar-other" "$work/reset-0.html" "$base/password/reset")" = 403 ] && [ -s "$data/password-reset.html" ] &&
+        [ "$(reset_page "$work/secrets/jar-window" "$work/reset-1.html" --location --data "@$work/secrets/reset-form" "$base/password/reset/open")" = 200 ] &&
+        grep -q 'Set the new password' "$work/reset-1.html" && [ ! -e "$data/password-reset.html" ] &&
+        [ "$(reset_page "$work/secrets/jar-other" "$work/reset-2.html" --data "@$work/secrets/reset-form" "$base/password/reset/open")" = 403 ] &&
+        [ "$(reset_page "$work/secrets/jar-other" "$work/reset-3.html" "$base/password/reset")" = 403 ] &&
+        ! grep -q 'Set the new password' "$work/reset-0.html" "$work/reset-2.html" "$work/reset-3.html"
+}
+
+# A browser that is a snap: the launcher opens nothing, leaves no pass and says what to run.
+reset_refuses_a_boxed_browser() {
+    mkdir -p "$work/snap-browser" &&
+        printf '#!/bin/sh\nexec /snap/bin/some-browser "$@"\n' > "$work/snap-browser/boxed" && chmod 700 "$work/snap-browser/boxed" || return 1
+    ! ANVIL_BROWSER="$work/snap-browser/boxed" "$opt/$app_id-launch" --reset-password > "$work/logs/reset-boxed.log" 2>&1 &&
+        grep -qF -- '--artisan anvil:password:reset' "$work/logs/reset-boxed.log" && [ ! -e "$data/password-reset.html" ]
+}
+
+# Nor while an update is at work.
+reset_refuses_during_an_update() {
+    local answer=0
+    mkdir -p "$data/update" && : > "$data/update/applying" || return 1
+    "$opt/$app_id-launch" --reset-password > "$work/logs/reset-update.log" 2>&1 && answer=1
+    rm -f "$data/update/applying"
+    [ "$answer" = 0 ] && grep -qF 'an update is being installed right now' "$work/logs/reset-update.log" && [ ! -e "$data/password-reset.html" ]
+}
+
+# The app's port held by a program of another account, which answers as the app's health page does: no pass, and
+# nothing opens. (Another account is what sudo gives; the program is python3's small web server.)
+reset_refuses_a_foreign_listener() {
+    local answer=0 other folder
+    # In /tmp: the trial's own folder may be in a home folder that no other account can enter.
+    folder="$(mktemp -d /tmp/port-trial.XXXXXX)" && printf 'ok\n' > "$folder/up" && chmod 755 "$folder" && chmod 644 "$folder/up" || return 1
+    systemctl --user stop "$service" && port_free || return 1
+    sudo -n -u nobody python3 -m http.server "$port" --bind 127.0.0.1 --directory "$folder" > "$work/logs/squat.log" 2>&1 &
+    other=$!
+    it_wait_up "$base" 20 > /dev/null || { answer=1; echo "the other account's program did not start"; }
+    rm -f "$work/browser-args"
+    if ANVIL_BROWSER="$work/browser-stub" timeout 300 "$opt/$app_id-launch" --reset-password > "$work/logs/reset-squat.log" 2>&1; then
+        answer=1
+    fi
+    sudo -n pkill -u nobody -f "http.server $port" || true
+    wait "$other" 2> /dev/null || true
+    rm -rf "$folder"
+    systemctl --user stop "$service" || true
+    port_free || answer=1
+    [ "$answer" = 0 ] && grep -qF "another program is using the app's port" "$work/logs/reset-squat.log" &&
+        [ ! -e "$data/password-reset.html" ] && [ ! -e "$work/browser-args" ]
+}
+
 # A browser with no cookies asks for /install: where it is sent, as "<status> <address>".
 install_answer() {
     curl --silent --max-time 10 --output /dev/null --write-out '%{http_code} %{redirect_url}' "$base/install" 2> /dev/null || true
@@ -323,6 +400,7 @@ step_run() {
     export XDG_CONFIG_HOME="${manager_config:-$HOME/.config}"
     data="$XDG_DATA_HOME/$product_data_folder"
     local opt="$HOME/.local/opt/$app_id" unit="$XDG_CONFIG_HOME/systemd/user/$service"
+    local reset_menu="$XDG_DATA_HOME/applications/$app_id-reset-password.desktop"
     local menu="$XDG_DATA_HOME/applications/$app_id.desktop" uninstaller="$HOME/.local/opt/$app_id-uninstall.sh"
     [ ! -e "$opt" ] && [ ! -e "$data" ] && ! unit_known || it_stop_here "the account has no install of $product_name and no data folder of it"
 
@@ -373,8 +451,12 @@ step_run() {
     fi
     it_check "the menu entry is in ~/.local/share/applications and runs the launcher by its real path" \
         grep -qxF "Exec=\"$opt/$app_id-launch\"" "$menu"
+    it_check "the menu entry \"reset my password\" is beside it, and runs the same launcher with --reset-password" \
+        grep -qxF "Exec=\"$opt/$app_id-launch\" --reset-password" "$reset_menu"
+    it_check "it is called \"$product_name: reset my password\"" grep -qxF "Name=$product_name: reset my password" "$reset_menu"
     if command -v desktop-file-validate > /dev/null 2>&1; then
         it_check "desktop-file-validate accepts the menu entry" desktop-file-validate "$menu"
+        it_check "desktop-file-validate accepts the menu entry for a forgotten password" desktop-file-validate "$reset_menu"
     fi
     it_check "the menu entry's generic name, categories and keywords are product.json's (desktop.menu)" menu_words "$menu"
     if [ -n "$product_icon_folder" ]; then
@@ -437,6 +519,27 @@ step_run() {
     fi
     open_from_menu "$menu" || true
     it_check "the menu entry now opens the app itself, not setup" test "$(opened)" = "--app=$base"
+
+    # A forgotten password: the second entry leaves a one-time pass in a local page, and opens that.
+    it_check "\"reset my password\" does nothing while an update is at work" reset_refuses_during_an_update
+    it_check "with a browser that cannot open the local page it says what to run in a terminal" reset_refuses_a_boxed_browser
+    if sudo -n -u nobody true 2> /dev/null && command -v python3 > /dev/null 2>&1; then
+        it_check "another account's program on the app's port gets no pass, and nothing opens" reset_refuses_a_foreign_listener
+    else
+        echo "SKIP: a program of another account on the app's port (this needs sudo without a password, and python3)"
+    fi
+    # Once with the app stopped, so the launcher starts it, and once with the app running.
+    systemctl --user stop "$service" && port_free || true
+    open_from_menu "$reset_menu" || tail -n 5 "$work/logs/launch-$launches.log"
+    it_check "\"reset my password\" starts the app when it is not running, and then opens the local page" \
+        test "$(opened)" = "--app=file://$data/password-reset.html" -a -s "$data/password-reset.html"
+    open_from_menu "$reset_menu" || true
+    it_check "\"reset my password\" opens the local page, with nothing after it, when the app is running" test "$(opened)" = "--app=file://$data/password-reset.html"
+    it_check "its one-time pass is readable by its owner only" reset_pass_is_private
+    it_check "the pass is in no log and not in what the browser was started with" \
+        reset_pass_not_in "$work/browser-args" "$work/logs/launch-$launches.log" "$data"/logs/*.log "$data"/storage/logs/*.log
+    it_check "the page opens once, and only for who has the local page" reset_page_opens_once
+    rm -f "$work/secrets/reset-pass" "$work/secrets/reset-form"
 
     # 5. A backup key and a backup, then the update to B through Settings > Updates, under the service.
     "$opt/$app_id-run" --artisan anvil:backup:key > "$work/logs/backup-key.log" 2>&1 &&
@@ -537,8 +640,8 @@ step_run() {
         it_fail "the uninstaller runs"
     fi
     it_check "the service is stopped, gone, and systemd no longer knows it" service_gone
-    it_check "the menu entry, the program folder, its .previous and the uninstaller are gone" \
-        test ! -e "$menu" -a ! -e "$opt" -a ! -e "$opt.previous" -a ! -e "$uninstaller"
+    it_check "the menu entries, the program folder, its .previous and the uninstaller are gone" \
+        test ! -e "$menu" -a ! -e "$reset_menu" -a ! -e "$opt" -a ! -e "$opt.previous" -a ! -e "$uninstaller"
     it_check "the Omarchy keybinding is gone, and the rest of the file kept" bindings_unchanged
     if [ -n "$product_icon_folder" ]; then
         it_check "the icons are gone from ~/.local/share/icons/hicolor" it_no_icons_in "$XDG_DATA_HOME/icons/hicolor" "$app_id"
@@ -574,7 +677,7 @@ step_run() {
         cat "$work/logs/uninstall-delete.log"
         it_fail "uninstall.sh --delete-data runs"
     fi
-    it_check "the program, the service and the menu entry are gone" test ! -e "$opt" -a ! -e "$unit" -a ! -e "$menu"
+    it_check "the program, the service and the menu entries are gone" test ! -e "$opt" -a ! -e "$unit" -a ! -e "$menu" -a ! -e "$reset_menu"
     if [ -n "$product_icon_folder" ]; then
         it_check "the icons are gone too" it_no_icons_in "$XDG_DATA_HOME/icons/hicolor" "$app_id"
     fi

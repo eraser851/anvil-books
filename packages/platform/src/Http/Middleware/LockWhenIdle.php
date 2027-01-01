@@ -14,7 +14,10 @@ use Symfony\Component\HttpFoundation\Response;
  *    icons and stylesheets): nothing to do, never locked.
  *  - The lock's own addresses and signing out: always let through, and not
  *    counted as use (the page script's status question must not keep the app
- *    open).
+ *    open). The page that resets a forgotten password is let through too: a locked
+ *    app is where a forgotten password is usually noticed. It opens only with a
+ *    one-time pass from this computer's menu, and shows nothing of the books (see
+ *    Anvil\Platform\Password\ResetPass).
  *  - Locked: nothing the request asks is done. A page goes to the lock page,
  *    which takes the person back to it after the right password. A form is
  *    held, not carried out (the person is asked to send it again after
@@ -25,7 +28,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class LockWhenIdle
 {
     /** Route names that are never locked and never count as use. */
-    private const OPEN = ['lock.show', 'lock.unlock', 'lock.now', 'lock.status', 'logout'];
+    private const OPEN = ['lock.show', 'lock.unlock', 'lock.now', 'lock.status', 'logout', 'password.reset', 'password.reset.store'];
 
     public function __construct(private readonly AppLock $lock) {}
 

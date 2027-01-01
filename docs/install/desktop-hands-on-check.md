@@ -228,6 +228,14 @@ Sign out and back in (or restart). Without opening anything, in a terminal: `cur
 
 **Pass:** it prints `OK`. Then turn it off again: `./install.sh --no-start-at-sign-in`.
 
+### T5b. A forgotten password (0.14)
+
+1. Choose **Anvil Books: reset my password** from the menu. **Pass:** the app's window opens "Choose a new password", with your name and a time 15 minutes from now.
+2. Choose a new one. **Pass:** the sign-in page says it was changed; the new one works, the old one does not, and Home says once that it was reset.
+3. Do it once more with the app stopped first (`systemctl --user stop anvil-books.service`). **Pass:** the same page opens. Close it without choosing anything.
+4. Look in the data folder (`ls ~/.local/share/anvil-books`). **Pass:** there is no `password-reset.html`.
+5. Only if your browser is a snap or from Flatpak: choose the menu item. **Pass:** a notification says so and names a command for the terminal; no window opens, and that command asks for a new password twice.
+
 ### T6. Remove it, keeping the data
 
 ```bash
@@ -236,7 +244,7 @@ Sign out and back in (or restart). Without opening anything, in a terminal: `cur
 
 Answer **y**.
 
-**Pass:** it says it removed Anvil Books and that your data is still in `~/.local/share/anvil-books`; that folder is there; the menu entry is gone (some menus need you to sign out and in to notice).
+**Pass:** it says it removed Anvil Books and that your data is still in `~/.local/share/anvil-books`; that folder is there; both menu entries are gone (some menus need you to sign out and in to notice).
 
 ### T7. Install again over the data
 
@@ -285,6 +293,12 @@ As W3 and W4 above.
 Close the window, then open **Anvil Books** from the Start menu.
 
 **Pass:** it opens straight to the app; no console window stays in the way.
+
+### I3b. A forgotten password (0.14)
+
+1. Choose **Anvil Books - reset my password** from the Start menu. **Pass:** it has the app's icon, and the app's window opens "Choose a new password", with your name and a time 15 minutes from now.
+2. Choose a new one. **Pass:** the sign-in page says it was changed; the new one works, the old one does not, and Home says once that it was reset.
+3. Look in the data folder (`%LOCALAPPDATA%\anvil-books`). **Pass:** there is no `password-reset.html`.
 
 ### I4. Uninstall, keeping the data
 

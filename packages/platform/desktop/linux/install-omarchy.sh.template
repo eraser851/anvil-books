@@ -14,8 +14,9 @@
 #   1. makes sure the generic install is there: the tarball's (./install.sh beside
 #      this script is run first if it is not), or the AUR package's ({{APP_ID}}-launch
 #      on the PATH). Either gives the program folder, the user service and the menu
-#      entry, and Omarchy's app launcher lists the menu entry, so {{APP_NAME}} is in
-#      the launcher from then on;
+#      entries (the app's, and "reset my password" for a forgotten password), and
+#      Omarchy's app launcher lists them, so {{APP_NAME}} is in the launcher from
+#      then on;
 #   2. offers a keybinding that opens {{APP_NAME}} (no unless you say yes, or give
 #      --keybinding): one line in Omarchy's own bindings file,
 #      ~/.config/hypr/bindings.conf, between two marker comments, so it can be
@@ -123,7 +124,7 @@ if [ ! -x "$launcher" ]; then
 fi
 [ -x "$launcher" ] || die "the generic install did not finish; see above."
 if [ -f "$data_home/applications/$app_id.desktop" ] || [ -f "/usr/share/applications/$app_id.desktop" ]; then
-    echo "The menu entry is in place: Omarchy's launcher lists $app_name."
+    echo "The menu entry is in place: Omarchy's launcher lists $app_name, and \"$app_name: reset my password\" for a forgotten password."
 fi
 
 # 2. The keybinding.

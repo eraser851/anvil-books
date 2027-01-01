@@ -179,7 +179,7 @@ These tables hold the books. They exist and are migrated on all three engines, a
 | `ledger_lines` | The lines of each entry: account, signed amount, optional contact and memo, and the entry's date | **Insert-only.** Line numbers are unique within an entry; never zero on MySQL and MariaDB (guard pack) |
 | `journal_drafts`, `journal_draft_lines` | A journal entry being written, and its lines; a draft copied from a posted entry names it (`copied_from_entry_id`); a draft made by the new-entry form keeps the form's key (`form_key`, unique; a random UUID in lower case, and a key of any other shape is replaced), so the same form sent twice makes one draft. Once posted, a draft names its entry and no longer changes | Deleting a draft deletes its lines |
 | `lock_changes` | Every change of the date the books are closed through: closing, closing a year, reopening, with the reason and checklist | **Insert-only** |
-| `activity_history` | The history of every change that matters, one line per change | **Insert-only** |
+| `activity_history` | The history of every change that matters, one line per change (a password changed or reset too, without the password or its hash) | **Insert-only** |
 
 Nothing that a line names can be deleted: an account, a contact or an entry with lines is kept by a foreign key on every engine.
 

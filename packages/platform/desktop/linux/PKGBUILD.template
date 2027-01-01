@@ -14,7 +14,9 @@
 #                                                folder's own (the runner finds the program
 #                                                beside itself, so it is not linked)
 #   /usr/lib/systemd/user/{{APP_ID}}.service     the user service, run by /opt/{{APP_ID}}
-#   /usr/share/applications/{{APP_ID}}.desktop   the menu entry
+#   /usr/share/applications/{{APP_ID}}.desktop   the menu entry, and beside it
+#                                                {{APP_ID}}-reset-password.desktop
+#                                                ("reset my password")
 #   /usr/share/icons/hicolor/<size>/apps/{{APP_ID}}.png, .../scalable/apps/{{APP_ID}}.svg
 #                                                its icon (pacman's own hooks refresh the
 #                                                icon cache where the cache's tool is installed)
@@ -68,6 +70,7 @@ package() {
     sed 's|^ExecStart=.*|ExecStart=/opt/{{APP_ID}}/{{APP_ID}}-run|' "$folder/{{APP_ID}}.service" > "$srcdir/{{APP_ID}}.service"
     install -Dm644 "$srcdir/{{APP_ID}}.service" "$pkgdir/usr/lib/systemd/user/{{APP_ID}}.service"
     install -Dm644 "$folder/{{APP_ID}}/{{APP_ID}}.desktop" "$pkgdir/usr/share/applications/{{APP_ID}}.desktop"
+    install -Dm644 "$folder/{{APP_ID}}/{{APP_ID}}-reset-password.desktop" "$pkgdir/usr/share/applications/{{APP_ID}}-reset-password.desktop"
     # The icons, as the tarball keeps them for the hicolor icon theme, named by the app id.
     if [ -d "$folder/icons/hicolor" ]; then
         local icon

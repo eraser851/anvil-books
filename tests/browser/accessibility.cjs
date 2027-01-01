@@ -44,8 +44,9 @@
 // The app runs from this working tree: PHP's built-in server, SQLite and a new data
 // folder under the system's temporary folder (see app.cjs). It needs the front-end
 // build (npm run build), PHP with pdo_sqlite, and Chrome. Nothing is downloaded.
-// The run walks the setup wizard (checking each step on the way), finishes setup,
-// signs in as the owner (the ledger's pages empty, then with the ledger fixture posted up
+// The run walks the setup wizard (checking each step on the way), finishes setup, opens the
+// pages for a forgotten password (on one more server of the same install that is told it is
+// the desktop app), signs in as the owner (the ledger's pages empty, then with the ledger fixture posted up
 // to today by tests/browser/helper.php), then as a second person who is not the owner,
 // and last puts the app in maintenance mode for the 503 page. Then a second throwaway app
 // (on the ports after the first's) has the invoicing fixture replayed into it by
@@ -456,7 +457,40 @@ async function worker(w, sync, app) {
   // Signed out.
   await each(w, 'sign in', cells, at('/login'));
   await each(w, 'sign in, with errors', cells, async (pg) => { await go(pg, '/login'); return submit(pg, 'Sign in', { email: OWNER.email, password: 'not the password' }); });
-  await signIn(page, OWNER);
+  const forgotten = (base) => async (pg) => {
+    const status = await go(pg, `${base}/login`);
+    await pg.locator('main details.disclosure > summary').click();
+    return status;
+  };
+  await each(w, 'sign in, forgot the password, on a server', cells, forgotten(w.base));
+  await each(w, 'sign in, forgot the password, on the desktop', cells, forgotten(app.desktop.base));
+
+  // A forgotten password on the desktop app. First the one page without a good pass; then the
+  // pages with one, by the first worker
+  // alone, because an account has one pass at a time and a reset ends every session.
+  await each(w, 'reset password: can no longer be used', cells, at(`${app.desktop.base}/password/reset`));
+  await sync();
+  if (w.index === 0) {
+    const choosing = async (pg) => {
+      // Asked for outside the page first (with its cookies), so a pass that is used up is not a console error.
+      const open = await w.context.request.get(`${app.desktop.base}/password/reset`);
+      if (open.status() !== 200) await App.openResetPass(pg, App.makeResetPass(app.desktop));
+      return go(pg, `${app.desktop.base}/password/reset`);
+    };
+    const reset = async (pg) => {
+      await choosing(pg);
+      await submit(pg, 'Set the new password', { password: OWNER.password, password_confirmation: OWNER.password });
+      await expectPath(pg, '/login', 'resetting the password');
+    };
+    await each(w, 'reset password: choose a new one', CELLS, choosing);
+    await each(w, 'reset password: choose a new one, with errors', CELLS, async (pg) => { await choosing(pg); return submit(pg, 'Set the new password', { password: 'short', password_confirmation: 'other' }); });
+    await each(w, 'reset password: changed, at sign in', CELLS, async (pg) => { await reset(pg); return 200; });
+    await each(w, 'home, after a reset password', CELLS, async (pg) => { await reset(pg); return submit(pg, 'Sign in', { email: OWNER.email, password: OWNER.password }); });
+  }
+  await sync();
+  await go(page, '/');
+  // (The first worker is signed in already when it looked at Home after a reset.)
+  if (new URL(page.url()).pathname === '/login') await signIn(page, OWNER);
 
   // The owner's pages.
   await each(w, 'home', cells, at('/'));
@@ -485,6 +519,20 @@ async function worker(w, sync, app) {
     await pg.evaluate(() => { const radio = document.querySelector('main input[name="lock"][value="60"]'); radio.value = '30'; radio.checked = true; });
     return submit(pg, 'Save');
   });
+  await each(w, 'settings: security, the password with errors', cells, async (pg) => {
+    await go(pg, '/settings/security');
+    return submit(pg, 'Change password', { current_password: 'not the password', password: 'short', password_confirmation: 'other' });
+  });
+  // Every worker is signed in as the owner, and a change signs the others out: the first worker alone.
+  await sync();
+  if (w.index === 0) {
+    await each(w, 'settings: security, the password changed', CELLS, async (pg) => {
+      await go(pg, '/settings/security');
+      return submit(pg, 'Change password', { current_password: OWNER.password, password: OWNER.password, password_confirmation: OWNER.password });
+    });
+  }
+  await sync();
+  if (w.index !== 0 && wanted('settings: security, the password changed')) await signIn(page, OWNER);
 
   // The app lock: on (60 minutes, so nothing locks by itself) for these states only, each
   // worker's own session locked with "Lock now". (Wrong passwords are not counted here: the
@@ -1473,6 +1521,7 @@ function summarise(meta) {
     if (wantsBills) billsApp = await App.start({ count: WORKERS, port: PORT + 4 * WORKERS, today: BILLS_TODAY });
     if (wantsRecurring) recurringApp = await App.start({ count: WORKERS, port: PORT + 5 * WORKERS, today: RECURRING_TODAY });
     if (wantsEstimates) estimatesApp = await App.start({ count: WORKERS, port: PORT + 6 * WORKERS, today: ESTIMATES_TODAY });
+    app.desktop = await App.startDesktop(app, PORT + 7 * WORKERS);
     const customCookie = App.helper(app.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
     browser = await chromium.launch(process.env.ANVIL_CHROME ? { executablePath: process.env.ANVIL_CHROME } : { channel: 'chrome' });
     const workers = [];

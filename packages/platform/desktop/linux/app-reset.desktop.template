@@ -1,0 +1,15 @@
+[Desktop Entry]
+# Status: built; installed beside the app's own menu entry by the tarball's install.sh
+# and by the AUR package. Template: replace every double-brace placeholder first (list:
+# packages/platform/desktop/README.md).
+#
+# For a forgotten password: the launcher with --reset-password (see launch.sh). Exec, Icon
+# and Categories are as in the app's own entry (see app.desktop.template).
+Type=Application
+Name={{APP_NAME}}: reset my password
+Comment=Choose a new password when you have forgotten it
+Exec={{APP_ID}}-launch --reset-password
+Icon={{APP_ID}}
+Terminal=false
+Categories={{MENU_CATEGORIES}}
+Keywords=password;forgotten;

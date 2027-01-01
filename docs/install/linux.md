@@ -26,12 +26,14 @@ Do not use `sudo`: it installs for you alone and refuses to run as root. It puts
 
 - the program folder in `~/.local/opt/anvil-books` (the same folder as the portable ZIP);
 - the user service in `~/.config/systemd/user/anvil-books.service` (a systemd `--user` service: a background service of your own, with no administrator rights);
-- the menu entry in `~/.local/share/applications/anvil-books.desktop`, and its icon in `~/.local/share/icons/hicolor` (`anvil-books.png` at each size, and `anvil-books.svg`);
+- the menu entry in `~/.local/share/applications/anvil-books.desktop`, one more for a forgotten password (`anvil-books-reset-password.desktop`), and their icon in `~/.local/share/icons/hicolor` (`anvil-books.png` at each size, and `anvil-books.svg`);
 - the uninstaller in `~/.local/opt/anvil-books-uninstall.sh`.
 
 It asks whether the app should **start when you sign in**. The answer is no unless you type `y`; `--start-at-sign-in` or `--no-start-at-sign-in` answer without asking, and running `./install.sh` again changes it. Without it, the app starts when you open it from the menu.
 
 Then open **Anvil Books** from your applications menu. The menu entry starts the service if it is not running, waits for the app to answer, and opens it in its own window (Chromium in app mode, or your default browser). The first time, it opens the setup pages with the setup code already entered. It needs systemd and curl.
+
+**If you forget your password:** choose **Anvil Books: reset my password** from your applications menu. A page opens where you choose a new one; it works once, for 15 minutes, on this computer only. With a browser from a snap or Flatpak (Ubuntu's Firefox and Chromium are snaps) the page cannot open; the app says so, and you run `~/.local/opt/anvil-books/anvil-books-run --artisan anvil:password:reset` in a terminal, which asks for the new password twice. When the menu has no such entry, run `~/.local/opt/anvil-books/anvil-books-launch --reset-password`. An update from Settings > Updates changes the program folder only, so the entry comes when you run `./install.sh` from a newer tarball. In the portable folder, which has no service, run `./anvil-books-run --artisan anvil:password:reset` in a terminal.
 
 ### Updating it
 
@@ -45,7 +47,7 @@ Running a newer tarball's `install.sh` over an install is refused, and says to u
 ~/.local/opt/anvil-books-uninstall.sh
 ```
 
-It stops the app, and removes the service, the menu entry and its icon, the program folder (with the copies an update keeps beside it) and itself. **Your data folder is kept.** Add `--delete-data` to delete it too, with `~/.config/anvil-books`; it asks again first, and cannot be undone. `uninstall.sh` in any unpacked tarball does the same.
+It stops the app, and removes the service, the menu entries and their icon, the program folder (with the copies an update keeps beside it) and itself. **Your data folder is kept.** Add `--delete-data` to delete it too, with `~/.config/anvil-books`; it asks again first, and cannot be undone. `uninstall.sh` in any unpacked tarball does the same.
 
 ## The AUR package (Arch Linux, Omarchy)
 
@@ -56,7 +58,7 @@ tar -xzf anvil-books-<version>-aur-recipe.tar.gz
 makepkg --syncdeps --install
 ```
 
-It installs the program folder in `/opt/anvil-books`, the commands `anvil-books-launch` and `anvil-books-run`, the user service, the menu entry with its icon (in `/usr/share/icons/hicolor`) and the Omarchy helper. It never starts or enables anything: open the app from the menu, and to start it when you sign in, run `systemctl --user enable --now anvil-books.service`. Your data is in your own `~/.local/share/anvil-books`, never in `/opt`.
+It installs the program folder in `/opt/anvil-books`, the commands `anvil-books-launch` and `anvil-books-run`, the user service, the menu entries with their icon (in `/usr/share/icons/hicolor`) and the Omarchy helper. It never starts or enables anything: open the app from the menu, and to start it when you sign in, run `systemctl --user enable --now anvil-books.service`. Your data is in your own `~/.local/share/anvil-books`, never in `/opt`.
 
 Updates come from a newer package. The app's own Settings › Updates does not replace `/opt/anvil-books` (only root can write there) and says so. Removing the package (`sudo pacman -R anvil-books-bin`) leaves every person's data folder alone; stop the app first with `systemctl --user disable --now anvil-books.service`.
 

@@ -11,8 +11,10 @@ use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
 /**
- * Settings > Security, for the owner only (the "manage-security" gate, applied
- * in the routes): the app lock (see Anvil\Platform\Lock\AppLock). Off, or 5, 15
+ * Settings > Security. The page is for everyone signed in, who change their own
+ * password there (see Anvil\Platform\Http\Controllers\Auth\PasswordController).
+ * Its other part, and saving it, is for the owner only (the "manage-security" gate):
+ * the app lock (see Anvil\Platform\Lock\AppLock). Off, or 5, 15
  * or 60 minutes without use. It is one setting for everyone who uses the
  * install, kept as "lock_minutes" in settings.json in the data folder; each
  * person unlocks with their own password.

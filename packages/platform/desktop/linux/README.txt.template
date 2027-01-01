@@ -21,6 +21,15 @@ The menu entry ({{APP_ID}}.desktop) and {{APP_ID}}-launch start the app as a
 systemd user service, which the later Linux packages install. In this portable
 folder, start it with {{APP_ID}}-run as above.
 
+If you forget your password
+---------------------------
+In a terminal, run in this folder:
+
+    ./{{APP_ID}}-run --artisan anvil:password:reset
+
+It says whose password it is and asks for a new one twice. What you type is not
+shown.
+
 Your data
 ---------
 Your {{DATA_NOUN}}, settings, keys and backups are in your own data folder,

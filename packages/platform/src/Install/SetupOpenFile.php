@@ -4,6 +4,7 @@ namespace Anvil\Platform\Install;
 
 use Anvil\Platform\DataDirectory;
 use Anvil\Platform\SetupCode;
+use Anvil\Platform\Support\OneTimeFile;
 use Illuminate\Http\Request;
 
 /**
@@ -46,9 +47,6 @@ final class SetupOpenFile
     /** How long after the launcher wrote the file it still opens setup. */
     public const SECONDS = 120;
 
-    /** The file holds one short line. A larger one is not ours. */
-    private const MAX_BYTES = 256;
-
     private const PROXY_HEADERS = ['Forwarded', 'X-Forwarded-For', 'X-Forwarded-Host', 'X-Real-IP', 'Via'];
 
     private const LOOPBACK_NAMES = ['127.0.0.1', 'localhost', '[::1]', '::1'];
@@ -68,7 +66,7 @@ final class SetupOpenFile
             return false;
         }
 
-        $held = $this->take();
+        $held = OneTimeFile::take(self::path(), self::SECONDS);
 
         return $held !== null && $code->matches($held);
     }
@@ -76,13 +74,7 @@ final class SetupOpenFile
     /** Delete the file. Setup calls this when it finishes (see SetupCode::forget()). */
     public static function remove(): void
     {
-        $path = self::path();
-
-        clearstatcache(true, $path);
-
-        if (is_file($path) || is_link($path)) {
-            @unlink($path);
-        }
+        OneTimeFile::remove(self::path());
     }
 
     /** Whether the request came from this computer, straight to the app. */
@@ -116,33 +108,5 @@ final class SetupOpenFile
             : explode(':', $host, 2)[0];
 
         return in_array($name, self::LOOPBACK_NAMES, true);
-    }
-
-    /**
-     * What the file holds, or null when there is no usable file. The file is
-     * deleted either way: it is for one use.
-     */
-    private function take(): ?string
-    {
-        $path = self::path();
-
-        clearstatcache(true, $path);
-
-        if (is_link($path) || ! is_file($path)) {
-            return null;
-        }
-
-        $age = time() - (int) @filemtime($path);
-        $size = (int) @filesize($path);
-        $text = $size >= 1 && $size <= self::MAX_BYTES ? @file_get_contents($path) : false;
-
-        @unlink($path);
-
-        // A little slack for a clock that was set back while the app was starting.
-        if ($text === false || $age > self::SECONDS || $age < -5) {
-            return null;
-        }
-
-        return $text;
     }
 }

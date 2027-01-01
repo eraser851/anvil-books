@@ -70,6 +70,10 @@ If the database cannot be reached, if the tables cannot be made (for example bec
 - Until setup has finished, the debug error page is switched off whatever `APP_DEBUG` says, so an error never shows what was typed. Keep `APP_DEBUG` set to `false` on a real site afterwards too.
 - Signing in allows five wrong passwords a minute for one sign-in name or email address from one network address, and 20 sign-in attempts a minute from one network address.
 
+## A forgotten password
+
+Run `php artisan anvil:password:reset` where you can run commands (a terminal in your host's control panel, or SSH). It says whose password it is and asks for a new one twice; what you type is not shown. No web page can do this, so nobody who only reaches the site can. On a host without a terminal there is no way to reset a password yet.
+
 ## Backups on a web host
 
 Backups are built (see [backup and restore](../backup-restore.md)); the ZIP and the installer around them are not. Once setup has finished:

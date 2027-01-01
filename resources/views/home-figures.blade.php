@@ -11,6 +11,7 @@
       check          LedgerCheckRecord::last(), or null; showCheck whether a passed or missing one is said
       byContact      App\Ledger\Reports\ByContactReport today
       latest         the three entries posted last; totals their debits by id
+      reset          when and how a forgotten password was reset (Anvil\Platform\Password\ResetNotice), once, or null
       backupReminder for the owner, while backups need something
       sales          App\Invoicing\SalesHome::on(today) once invoicing is in use, or null
       issued         whether any invoice has been issued (carried-in ones aside)
@@ -56,6 +57,8 @@
 @section('content')
     <p class="page-lead">Where the books stand on <time datetime="{{ $today }}">{{ Figures::words($today) }}</time>.</p>
     <div class="stack-lg">
+        {{-- Once, at the first visit after a forgotten password was reset. --}}
+        @include('anvil-platform::partials.password-reset-notice', ['reset' => $reset])
         @if (session('status'))
             <div class="notice success" role="status"><strong>{{ session('status') }}</strong></div>
         @endif

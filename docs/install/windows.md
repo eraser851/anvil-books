@@ -26,6 +26,8 @@ Then start **Anvil Books** from the Start menu. The shortcut runs the launcher, 
 
 Silent install, for scripts: `anvil-books-<version>-windows-x86_64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` (add `/TASKS=signin` for the start at sign-in).
 
+**If you forget your password:** choose **Anvil Books - reset my password** from the Start menu. A page opens where you choose a new one; it works once, for 15 minutes, on this computer only. With the portable ZIP, or when the menu has no such entry, run `.\launcher.ps1 -ResetPassword` in PowerShell in the program folder. An update from Settings > Updates changes the program folder only, so the entry comes with the next installer you run.
+
 ### Updating it
 
 Two ways, both keeping your data:
