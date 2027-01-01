@@ -1,5 +1,5 @@
 {
-  "fingerprint": "eed4ee83844dbdfc3052e60217fe12ef241ef5dab080c3ab6ad658e35043d4a8",
+  "fingerprint": "9031a36ddc4538851a304ed3fd3a4ca45faea981b161ac80b5f1886bdb9319b4",
   "description": {
     "format": 1,
     "tables": [
@@ -1979,9 +1979,21 @@
             "default": null
           },
           {
+            "name": "seller_email",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
             "name": "seller_name",
             "type": "string",
             "nullable": false,
+            "default": null
+          },
+          {
+            "name": "seller_phone",
+            "type": "string",
+            "nullable": true,
             "default": null
           },
           {
@@ -3165,9 +3177,21 @@
             "default": null
           },
           {
+            "name": "seller_email",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
             "name": "seller_name",
             "type": "string",
             "nullable": false,
+            "default": null
+          },
+          {
+            "name": "seller_phone",
+            "type": "string",
+            "nullable": true,
             "default": null
           },
           {
@@ -4073,9 +4097,21 @@
             "default": null
           },
           {
+            "name": "seller_email",
+            "type": "string",
+            "nullable": true,
+            "default": null
+          },
+          {
             "name": "seller_name",
             "type": "string",
             "nullable": false,
+            "default": null
+          },
+          {
+            "name": "seller_phone",
+            "type": "string",
+            "nullable": true,
             "default": null
           },
           {

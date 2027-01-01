@@ -120,7 +120,6 @@ final class Estimates
 
             /** @var Contact $contact the view refused a draft without one */
             $contact = $view->contact;
-            $seller = Seller::now();
             $figures = $view->figures;
 
             $estimate = new Estimate([
@@ -132,8 +131,7 @@ final class Estimates
                 'to_name' => mb_substr($contact->name, 0, 200),
                 'to_address' => self::blankToNull($contact->address),
                 'to_email' => self::blankToNull($contact->email),
-                'seller_name' => $seller['name'],
-                'seller_address' => $seller['address'],
+                ...Seller::copies(),
                 'tax_rate_name' => $view->rate?->name,
                 'tax_rate_millionths' => $view->rate === null ? null : (int) $view->rate->rate_millionths,
                 'tax_exempt' => (bool) $contact->tax_exempt,

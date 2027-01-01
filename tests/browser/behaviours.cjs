@@ -8,6 +8,8 @@
 //   - Settings > Appearance stays in step with the sidebar's Theme list and Mode
 //     button, so Save never posts an older choice back;
 //   - choosing Custom after a dark-only theme gives the mode choice back;
+//   - Settings > Branding refuses an email that is no address in the app's own words, keeps
+//     what was typed, and saves and clears the phone and the email;
 //   - "Use the look for everyone" is a posted form, not a link;
 //   - Follow Omarchy asks the server at most once a minute;
 //   - a page printed from a dark theme is dark ink on white, without the
@@ -261,6 +263,21 @@ function printedPage() {
     });
 
     // ---------- Leaving a dark-only theme gives the mode choice back (item 10) ----------
+    await group('business details', async () => {
+      await go(page, '/settings/branding');
+      const name = await page.locator('main [name="name"]').inputValue();
+      await submit(page, 'Save business details', { phone: '+44 20 5550 0142 ext. 7', email: 'office at example' });
+      const typed = await page.evaluate(() => ['phone', 'email'].map((n) => document.querySelector(`main [name="${n}"]`).value));
+      check('business details: an email that is no address is refused by the app in its own words, and what was typed is kept', typed[0] === '+44 20 5550 0142 ext. 7' && typed[1] === 'office at example' && await page.locator('#field-email-error').innerText() === 'Type the email as one address, such as office@example.com, or leave it empty.', typed.join(' | '));
+      await page.locator('a[href="#field-email"]').first().click();
+      check('business details: the list of problems leads to the field', await page.evaluate(() => document.activeElement?.id) === 'field-email');
+      await submit(page, 'Save business details', { email: 'office@example.com' });
+      const kept = await page.evaluate(() => ['name', 'phone', 'email'].map((n) => document.querySelector(`main [name="${n}"]`).value));
+      check('business details: put right, they are saved and shown', await page.getByText('The business details were saved.').isVisible() && kept.join('|') === `${name}|+44 20 5550 0142 ext. 7|office@example.com`, kept.join(' | '));
+      await submit(page, 'Save business details', { phone: '', email: '' });
+      check('business details: both can be cleared again', await page.evaluate(() => ['phone', 'email'].every((n) => document.querySelector(`main [name="${n}"]`).value === '')));
+    });
+
     await group('dark only', async () => {
       await go(page, '/settings/appearance');
       await page.locator('label.palette-card', { has: page.locator('#palette-terminal') }).click();

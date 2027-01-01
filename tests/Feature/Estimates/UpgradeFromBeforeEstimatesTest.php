@@ -52,13 +52,17 @@ class UpgradeFromBeforeEstimatesTest extends TestCase
     /** database/schema-fingerprint.json as the version before estimates has it. */
     private const FINGERPRINT_BEFORE = '18674b9de99bdccd333a4b064e9e7983b33b12e2f8e9022b2f100c8cdf51517e';
 
-    /** The migrations of estimates, in the order they run. */
+    /** Every migration since, in the order they run: those of estimates and of the seller's phone and email. */
     private const MIGRATIONS = [
         '2026_12_28_100000_create_estimates_tables',
         '2026_12_28_100100_create_estimate_drafts_tables',
         '2026_12_28_100200_create_estimate_answers_table',
         '2026_12_29_100000_create_estimate_invoicings_table',
+        '2026_12_31_100000_add_seller_phone_and_email_to_issued_documents',
     ];
+
+    /** Every column an upgrade adds to a table that was there; empty in every row. */
+    private const NEW_COLUMNS = ['invoices' => ['seller_phone', 'seller_email'], 'credit_notes' => ['seller_phone', 'seller_email']];
 
     private const NEW_TABLES = ['estimate_answers', 'estimate_draft_lines', 'estimate_drafts', 'estimate_invoicings', 'estimate_lines', 'estimates'];
 
@@ -73,6 +77,7 @@ class UpgradeFromBeforeEstimatesTest extends TestCase
 
     /** Every word of estimates an older page has while there is none. The menu of Sales has the tab "Estimates" on each of its pages, which is asserted by itself. */
     private const WORDS_OF_ITS_OWN = [
+        'branding.edit' => ['Printed under the address on invoices, credit notes and estimates issued from now on, and on statements.'],
         'contacts.create' => ['A customer, a vendor, or both. Neither, for someone who has not bought or sold anything yet.'],
         'contacts.show' => ['A customer, a vendor, or both. Neither, for someone who has not bought or sold anything yet.'],
         'sales.customer' => ['New estimate'],
@@ -198,7 +203,11 @@ class UpgradeFromBeforeEstimatesTest extends TestCase
     {
         $after = $this->columns();
         $this->assertSame(self::NEW_TABLES, array_values(array_diff(array_keys($after), array_keys($before))));
-        $this->assertSame($before, array_intersect_key($after, $before), 'no older table gained, lost or moved a column');
+
+        foreach ($before as $table => $columns) {
+            $this->assertSame([...$columns, ...self::NEW_COLUMNS[$table] ?? []], $after[$table] ?? [], "the columns of {$table}");
+        }
+
         [$exit, $output] = $this->artisanRun('anvil:schema:fingerprint', ['--check' => true]);
         $this->assertSame(0, $exit, $output);
     }
@@ -210,6 +219,13 @@ class UpgradeFromBeforeEstimatesTest extends TestCase
         // The two tables that say what was migrated gain what says so, and keep the rest.
         $this->assertSame(self::MIGRATIONS, array_column(array_splice($after['migrations'], count($before['migrations'])), 'migration'));
         $this->assertCount(1, array_splice($after[SchemaFingerprint::TABLE], count($before[SchemaFingerprint::TABLE])));
+
+        foreach (self::NEW_COLUMNS as $table => $columns) {
+            foreach ($after[$table] as $index => $row) {
+                $this->assertSame(array_fill_keys($columns, null), array_intersect_key($row, array_flip($columns)), "{$table}: a new column is empty in every row");
+                $after[$table][$index] = array_diff_key($row, array_flip($columns));
+            }
+        }
 
         foreach ($before as $table => $rows) {
             $this->assertSame($rows, $after[$table], "the rows of {$table}");

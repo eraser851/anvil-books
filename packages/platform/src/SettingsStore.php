@@ -3,6 +3,7 @@
 namespace Anvil\Platform;
 
 use Anvil\Core\Clock;
+use Anvil\Core\Product;
 use Anvil\Platform\Install\SetupSteps;
 use InvalidArgumentException;
 use JsonException;
@@ -18,7 +19,9 @@ use JsonException;
  *                         driver (sqlite, mysql or mariadb), then
  *                           for sqlite: file (a file name in the data folder)
  *                           for the others: host, port, database, username, password
- *     business            name, address (optional): the business or household
+ *     business            name, address (optional): the business or household; in a
+ *                         product that prints documents also phone and email, each only
+ *                         when there is one (see BusinessContact for what they may be)
  *     timezone            the install's time zone, as PHP names it ("America/Chicago"):
  *                         what "today" and "this month" mean, and the clock times are
  *                         shown on (see Anvil\Core\Clock). Without it the install is on UTC.
@@ -36,7 +39,7 @@ use JsonException;
  *
  * Writes are atomic: the file is either the old one or the whole new one.
  * Setup writes the whole file once (write()); afterwards Settings > Branding
- * can change the business name and address (updateBusiness()), Settings >
+ * can change the business details (updateBusiness()), Settings >
  * General the time zone (updateTimezone()) and Settings > Security the app lock
  * (updateLockMinutes()), without touching anything else in it.
  */
@@ -53,8 +56,6 @@ final class SettingsStore
         'mysql' => self::SERVER_FIELDS,
         'mariadb' => self::SERVER_FIELDS,
     ];
-
-    private const BUSINESS_FIELDS = ['name', 'address'];
 
     /** The app lock's choices, in minutes without use. No field means off. */
     public const LOCK_MINUTES = [5, 15, 60];
@@ -129,7 +130,10 @@ final class SettingsStore
     /**
      * The saved business section, or null when there is none or it is not usable.
      *
-     * @return array{name: string, address: string|null}|null
+     * Its phone and email are there only when they are set, and only in a product
+     * that prints documents.
+     *
+     * @return array{name: string, address: string|null, phone?: string, email?: string}|null
      */
     public function business(): ?array
     {
@@ -248,7 +252,7 @@ final class SettingsStore
     }
 
     /**
-     * Change the business name and address and nothing else.
+     * Change the business details and nothing else.
      *
      * The saved file is read, only its `business` section is replaced, and the
      * whole file is written again through write(), so every other field, the
@@ -261,14 +265,16 @@ final class SettingsStore
      * that. The same goes for a file with a field write() would refuse.
      *
      * @param  string|null  $address  null or empty for no address
+     * @param  array{phone?: string|null, email?: string|null}  $contact  null or empty for none; one that is left out stays as it is saved
      *
-     * @throws InvalidArgumentException the name or address is not usable, or the saved file holds something write() refuses
+     * @throws InvalidArgumentException one of them is not usable, or the saved file holds something write() refuses
      * @throws StorageException the saved file cannot be read, or the new file could not be written
      */
-    public function updateBusiness(string $name, ?string $address): void
+    public function updateBusiness(string $name, ?string $address, array $contact = []): void
     {
         $saved = $this->readForUpdate();
-        $saved['business'] = ['name' => $name, 'address' => $address];
+        $kept = is_array($saved['business'] ?? null) ? array_intersect_key($saved['business'], array_flip(self::contactFields())) : [];
+        $saved['business'] = ['name' => $name, 'address' => $address, ...$kept, ...$contact];
 
         $this->write($saved);
     }
@@ -440,7 +446,7 @@ final class SettingsStore
     /**
      * The business section, checked as write() checks it (OrganizationStep uses this).
      *
-     * @return array{name: string, address: string|null}
+     * @return array{name: string, address: string|null, phone?: string, email?: string}
      *
      * @throws InvalidArgumentException
      */
@@ -478,14 +484,24 @@ final class SettingsStore
         return array_diff_key(SetupSteps::settingFields(), ['business' => true, 'timezone' => true, 'lock_minutes' => true]);
     }
 
-    /** @return array<string, string|null> */
+    /**
+     * The fields of the business that only a product that prints documents has.
+     *
+     * @return list<string>
+     */
+    private static function contactFields(): array
+    {
+        return Product::printedOn() === null ? [] : BusinessContact::FIELDS;
+    }
+
+    /** @return array{name: string, address: string|null, phone?: string, email?: string} */
     private function validatedBusiness(mixed $business): array
     {
         if (! is_array($business)) {
             throw new InvalidArgumentException('The setting "business" must be a list of fields.');
         }
 
-        $this->onlyKeys($business, self::BUSINESS_FIELDS, 'business');
+        $this->onlyKeys($business, ['name', 'address', ...self::contactFields()], 'business');
 
         if (! is_string($business['name'] ?? null) || $business['name'] === '') {
             throw new InvalidArgumentException('The setting "business.name" must be text.');
@@ -497,7 +513,29 @@ final class SettingsStore
             throw new InvalidArgumentException('The setting "business.address" must be text or empty.');
         }
 
-        return ['name' => $business['name'], 'address' => $address === '' ? null : $address];
+        $clean = ['name' => $business['name'], 'address' => $address === '' ? null : $address];
+
+        foreach (self::contactFields() as $field) {
+            $value = $business[$field] ?? null;
+
+            if ($value !== null && ! is_string($value)) {
+                throw new InvalidArgumentException("The setting \"business.{$field}\" must be text or empty.");
+            }
+
+            $value = BusinessContact::clean($value);
+
+            if ($value === null) {
+                continue;
+            }
+
+            if (BusinessContact::problem($field, $value) !== null) {
+                throw new InvalidArgumentException("The setting \"business.{$field}\" is not one that can be kept: it is too long, is more than one line, or is not an address.");
+            }
+
+            $clean[$field] = $value;
+        }
+
+        return $clean;
     }
 
     /**

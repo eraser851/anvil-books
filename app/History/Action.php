@@ -408,4 +408,11 @@ final class Action
 
     /** A forgotten password was reset, by nobody who was signed in. The values hold whose it is, how ("menu": the desktop app's menu item, "server": the command on a server, "computer": the command on a computer with the desktop app) and that every browser was signed out ("all"). */
     public const PASSWORD_RESET = 'password.reset';
+
+    // The business's details (the plan for 0.14, order step 4).
+
+    public const SUBJECT_BUSINESS = 'business';
+
+    /** The business's name, address, phone or email changed (Settings › Branding). There is one business, so the subject has no id; the values hold only what changed, null where there was or is none. */
+    public const BUSINESS_DETAILS_CHANGED = 'business.changed';
 }

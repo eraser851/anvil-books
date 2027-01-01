@@ -50,7 +50,7 @@ Issuing gives the estimate its number and its PDF, and from then on it never cha
 - **A tax-exempt contact,** customer or not, is shown no sales tax. The PDF says "Tax-exempt customer." and gives the note.
 - **Closed books don't matter to it.** An estimate may be dated in a closed month, or before invoicing started, because nothing is posted.
 
-It keeps its own copy of the contact's name, address, email and exemption and of your business's name and address, as they are on the day it is issued.
+It keeps its own copy of the contact's name, address, email and exemption and of your business's name, address, phone and email, as they are on the day it is issued.
 
 ### What an issue is refused for
 

@@ -291,6 +291,43 @@ class SettingsStoreTest extends TestCase
         $this->assertSame(['business' => ['name' => 'First Name', 'address' => null]], $this->store()->read());
     }
 
+    public function test_a_phone_and_an_email_are_kept_only_when_there_is_one(): void
+    {
+        $business = ['name' => 'Name', 'address' => null];
+        $this->store()->write(['business' => $business + ['phone' => ' 555-0142 ', 'email' => '']]);
+        $this->assertSame($business + ['phone' => '555-0142'], $this->store()->business());
+
+        // One that is not named stays; one that is null or empty goes.
+        $this->store()->updateBusiness('New Name', null);
+        $this->assertSame('555-0142', $this->store()->business()['phone']);
+        $this->store()->updateBusiness('Name', null, ['phone' => null, 'email' => 'office@example.com']);
+        $this->assertSame($business + ['email' => 'office@example.com'], $this->store()->business());
+        $this->store()->updateBusiness('Name', null, ['email' => '']);
+        $this->assertSame(['business' => $business], $this->store()->read());
+    }
+
+    public function test_a_phone_or_an_email_the_page_would_refuse_is_refused_in_the_file_too(): void
+    {
+        foreach ([['phone' => "555\n0142"], ['phone' => str_repeat('5', 41)], ['phone' => 5550142], ['email' => 'office'], ['email' => ['a@example.com']]] as $contact) {
+            try {
+                $this->store()->write(['business' => ['name' => 'Name', 'address' => null] + $contact]);
+                $this->fail(json_encode($contact).' should have been refused.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('"business.'.array_key_first($contact).'"', $exception->getMessage());
+            }
+        }
+
+        $this->assertFileDoesNotExist($this->store()->path());
+    }
+
+    public function test_a_product_that_prints_no_documents_takes_neither(): void
+    {
+        config(['anvil.documents.printed_on' => null]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->store()->write(['business' => ['name' => 'Name', 'address' => null, 'phone' => '555-0142']]);
+    }
+
     public function test_updating_the_business_is_checked_like_any_write(): void
     {
         $this->store()->write($this->serverSettings());

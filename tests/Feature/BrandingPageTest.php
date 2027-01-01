@@ -9,18 +9,21 @@ use Anvil\Ui\ThemeDeriver;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\ActsAsTheOwner;
+use Tests\Concerns\RunsOnEngines;
 use Tests\Support\AssertsStrictMarkup;
 use Tests\Support\MakesImages;
 use Tests\TestCase;
 
 /**
  * Settings > Branding: the business name and address, the logo, and the accent color.
+ * The phone and the email have a test of their own, BusinessContactTest.
  */
 class BrandingPageTest extends TestCase
 {
     use ActsAsTheOwner;
     use AssertsStrictMarkup;
     use MakesImages;
+    use RunsOnEngines;
 
     private const SECRET = 'Zx9-database-pass-Qw3';
 
@@ -140,7 +143,7 @@ class BrandingPageTest extends TestCase
 
         $this->post('/settings/branding/business', ['name' => 'Harbor Light Studio', 'address' => "9 Dock Road\nHarbor Town"])
             ->assertRedirect(route('branding.edit'))
-            ->assertSessionHas('status', 'Business details saved.')
+            ->assertSessionHas('status', 'The business details were saved.')
             ->assertSessionHasNoErrors();
 
         $after = (string) file_get_contents($this->settings()->path());

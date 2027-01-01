@@ -46,7 +46,7 @@ Settings › Invoicing shows the next number of each and lets you **move it forw
 ### Terms and the note
 
 - **Payment terms** for a customer with none of their own: net 30 until you change it. Terms are a whole number of days from 0 (due on receipt) to 365. A customer can have their own; an invoice takes the customer's, or this default, and works out the due date from the issue date. The due date can be changed on the draft, but not to before the issue date.
-- **The note on new invoices**: printed on every new invoice (for example how to pay). Each draft starts with it and can change it; an issued invoice keeps the note it was issued with.
+- **The note on new invoices**: printed on every new invoice (for example how to pay). Each draft starts with it and can change it; an issued invoice keeps the note it was issued with. Statements print it too, as it is on the day they are made.
 
 ### Customers
 
@@ -87,7 +87,7 @@ A new invoice is a draft: the customer, the issue date (today unless you change 
 
 1. the draft is checked: a customer who is not retired, at least one line, no line of $0.00, each line's account an income account in the chart and not retired, quantities above zero, a total above $0.00, taxable lines not adding up to less than zero, a rate in force on the issue date when a line is taxable for a customer who is not exempt, a due date on or after the issue date, and an issue date after the date the books are closed through, not before the books' start and not before the invoicing start date;
 2. the next number is taken;
-3. the invoice is written with copies of everything that must not change later: the customer's billing details and exemption, the business's name and address, the sales tax rate in force on the issue date, every line and total;
+3. the invoice is written with copies of everything that must not change later: the customer's billing details and exemption, the business's name, address, phone and email, the sales tax rate in force on the issue date, every line and total;
 4. the entry is posted (below);
 5. the PDF is made from the issued invoice and stored.
 
@@ -191,14 +191,16 @@ CN-0001 in the example: a part ($23.80, taxable) returned on INV-1047, tax at th
 - **Overdue** means past the due date with something open. An invoice due today is not overdue; it is overdue from the next day.
 - **Aging** (Sales › Receivables, on any date): each customer's open balances by days past due (current, 1 to 30, 31 to 60, 61 to 90, over 90), their credit as its own column, and the total, which equals accounts receivable on that date; the page says so, or names the difference. Download CSV gives it as a file.
 - **A customer's page** shows what they owe, how much of it is overdue, their credit and their oldest due date, with what can be done next. Their [estimates](estimates.md) are listed apart, and count in none of these.
-- **A statement** (from the customer's page): one customer and two dates, with the balance before, every invoice, payment, credit note, refund, write-off and void between them with the balance after each, and the balance at the end; a balance in brackets is credit the customer holds. It is made as a PDF when you ask, not stored, and says the day it was made.
+- **A statement** (from the customer's page): one customer and two dates, with the balance before, every invoice, payment, credit note, refund, write-off and void between them with the balance after each, and the balance at the end; a balance in brackets is credit the customer holds. The PDF carries your business's name, address, phone and email as they are today, and the note of Settings › Invoicing (how to pay you) in a box at the end, when there is one. It is made as a PDF when you ask, not stored, and says the day it was made.
 - **Home**, once invoicing is in use, says what is owed to you, how much of it is overdue and any credits taken off, puts the invoices overdue under To do, and lists the five most overdue.
 
 ## The stored PDF
 
 Each issued invoice and credit note has its PDF made once, when it is issued, and stored in the **documents** store, a folder of the [data folder](configuration.md#the-data-folder) where each file is named by the SHA-256 of its bytes. The document keeps that SHA-256. **Download PDF** and **Print** send the stored file after checking its bytes against it.
 
-**It is never made again**: no page, command or update draws an issued document a second time. So a later change of logo, address or layout changes only documents issued after it, and the PDF you sent is the PDF you have. Statements and receipts are different: they are made when asked and not stored.
+**It is never made again**: no page, command or update draws an issued document a second time. So a later change of logo, address, phone, email or layout changes only documents issued after it, and the PDF you sent is the PDF you have. Statements and receipts are different: they are made when asked and not stored.
+
+**Your phone and email** are printed under the address on invoices, credit notes, [estimates](estimates.md) and statements, the phone first, each only if you gave one in Settings › Branding. An invoice, a credit note or an estimate keeps what there was on the day it was issued; those issued before the two existed have neither. A receipt for a payment has the name and the address only. The message to copy does not name them.
 
 **"Missing or changed."** If the stored file is gone, or its bytes no longer match the SHA-256 kept at issue (after a restore from an incomplete backup, or a file changed outside Anvil Books), the document's page says "The stored PDF of INV-1045 is missing or has changed." and Download and Print are off. Anvil Books does not make a new one, because a new one would not be the document you sent. Put the file back from a backup (see [backup and restore](backup-restore.md#checking-the-documents-after-a-restore)).
 

@@ -119,6 +119,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Documents
+    |--------------------------------------------------------------------------
+    |
+    | Books prints documents, so Settings > Branding asks for the business's
+    | phone and email too, and says what they are printed on.
+    |
+    */
+
+    'documents' => [
+        'printed_on' => 'invoices, credit notes and estimates issued from now on, and on statements',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Icons
     |--------------------------------------------------------------------------
     |

@@ -255,7 +255,6 @@ final class CreditNotes
 
         $contact = Contact::query()->findOrFail($invoice->contact_id);
         $applied = max(0, min($total, $this->settlements->lowestOpenBalanceFrom($invoice, $date)));
-        $seller = Seller::now();
 
         $creditNote = new CreditNote([
             'kind' => CreditNote::KIND_CREDIT_NOTE,
@@ -267,8 +266,7 @@ final class CreditNotes
             'bill_to_name' => mb_substr($contact->name, 0, 200),
             'bill_to_address' => self::blankToNull($contact->address),
             'bill_to_email' => self::blankToNull($contact->email),
-            'seller_name' => $seller['name'],
-            'seller_address' => $seller['address'],
+            ...Seller::copies(),
             'tax_rate_name' => $invoice->tax_rate_name,
             'tax_rate_millionths' => $rate,
             'tax_exempt' => $exempt,

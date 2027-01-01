@@ -45,7 +45,7 @@ trait WritesInvoicingRows
 
         $copies = [
             'contact_id' => $contact, 'bill_to_name' => 'Westbrook Community Choir', 'bill_to_address' => "12 Elm Street\nLarkspur", 'bill_to_email' => null,
-            'seller_name' => 'Larkspur Piano Service', 'seller_address' => null, 'tax_rate_name' => 'Sales tax', 'tax_rate_millionths' => 80000,
+            'seller_name' => 'Larkspur Piano Service', 'seller_address' => null, 'seller_phone' => '(555) 555-0142', 'seller_email' => 'office@example.com', 'tax_rate_name' => 'Sales tax', 'tax_rate_millionths' => 80000,
             'tax_exempt' => false, 'tax_exempt_note' => null,
         ];
 
@@ -53,7 +53,7 @@ trait WritesInvoicingRows
             'kind' => 'carried_in', 'number' => '1041', 'issue_date' => '2026-12-31', 'due_date' => '2027-01-30', 'terms_days' => null,
             'subtotal_minor' => 66000, 'taxable_minor' => 0, 'exempt_minor' => 0, 'tax_minor' => 0, 'total_minor' => 66000,
             'note' => null, 'memo' => null, 'entry_id' => null, 'pdf_sha256' => null, 'issued_at' => $at, 'issued_by' => 1,
-        ] + array_merge($copies, ['tax_rate_name' => null, 'tax_rate_millionths' => null]));
+        ] + array_merge($copies, ['seller_phone' => null, 'seller_email' => null, 'tax_rate_name' => null, 'tax_rate_millionths' => null]));
 
         $issued = $entry('J-9101', '2027-02-03', 'invoice', 'invoice', 2, 'issued');
         $invoice = DB::table('invoices')->insertGetId([

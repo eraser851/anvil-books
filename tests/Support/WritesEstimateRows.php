@@ -29,7 +29,7 @@ trait WritesEstimateRows
 
         $estimate = static fn (int $number, array $row): int => (int) DB::table('estimates')->insertGetId($row + [
             'number' => sprintf('EST-%04d', $number), 'contact_id' => $contact, 'estimate_date' => '2027-05-20', 'good_until' => '2027-06-19', 'replaces_estimate_id' => null,
-            'to_name' => 'Pinecrest Senior Living', 'to_address' => "1 Pinecrest Drive\nOxbrindle", 'to_email' => 'office@pinecrest-living.test', 'seller_name' => 'Larkspur Piano Service', 'seller_address' => null,
+            'to_name' => 'Pinecrest Senior Living', 'to_address' => "1 Pinecrest Drive\nOxbrindle", 'to_email' => 'office@pinecrest-living.test', 'seller_name' => 'Larkspur Piano Service', 'seller_address' => null, 'seller_phone' => '(555) 555-0142', 'seller_email' => 'office@example.com',
             'tax_rate_name' => 'Sales tax', 'tax_rate_millionths' => 80000, 'tax_exempt' => false, 'tax_exempt_note' => null,
             'subtotal_minor' => 48000, 'taxable_minor' => 14000, 'exempt_minor' => 0, 'tax_minor' => 1120, 'total_minor' => 49120,
             'introduction' => 'Work on the piano in the day room.', 'notes' => null, 'terms' => null, 'pdf_sha256' => hash('sha256', "estimate {$number}"), 'issued_at' => $at, 'issued_by' => 1,
@@ -44,7 +44,7 @@ trait WritesEstimateRows
 
         $first = $estimate(1, []);
         $second = $estimate(2, ['replaces_estimate_id' => $first]);
-        $exempt = $estimate(3, ['good_until' => null, 'tax_exempt' => true, 'tax_exempt_note' => 'A school.', 'subtotal_minor' => 14000, 'taxable_minor' => 0, 'exempt_minor' => 14000, 'tax_minor' => 0, 'total_minor' => 14000]);
+        $exempt = $estimate(3, ['seller_phone' => null, 'seller_email' => null, 'good_until' => null, 'tax_exempt' => true, 'tax_exempt_note' => 'A school.', 'subtotal_minor' => 14000, 'taxable_minor' => 0, 'exempt_minor' => 14000, 'tax_minor' => 0, 'total_minor' => 14000]);
 
         foreach ([$first, $second] as $id) {
             $line('estimate_lines', 'estimate_id', $id, 1, ['item_id' => $item, 'description' => 'Action regulation', 'unit_price_minor' => 34000, 'amount_minor' => 34000, 'taxable' => false]);

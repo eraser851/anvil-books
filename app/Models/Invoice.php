@@ -30,6 +30,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $bill_to_email
  * @property string $seller_name
  * @property string|null $seller_address
+ * @property string|null $seller_phone
+ * @property string|null $seller_email
  * @property string|null $tax_rate_name
  * @property int|null $tax_rate_millionths
  * @property bool $tax_exempt

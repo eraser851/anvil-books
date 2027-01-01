@@ -20,7 +20,8 @@ use Carbon\CarbonInterface;
 /**
  * Makes invoicing's PDFs (the invoicing plan's section H) with the shared
  * PdfRenderer, from the print templates in resources/views/invoicing/pdf
- * (invoice, credit-note) and their one stylesheet, resources/pdf/invoice.css: US
+ * (invoice, credit-note) and their one stylesheet, resources/pdf/invoice.css
+ * (and seller-contact.css when the business's phone or email is printed): US
  * Letter portrait, a real text layer, the title and the document language
  * (the template's lang, and /Lang in the PDF, which PdfLanguage adds),
  * the logo as a data: URI when there is one, and "Page 1 of N" on every page.
@@ -83,7 +84,7 @@ class InvoicePdfs
         return $this->make($this->document(
             draft: false,
             number: $invoice->number,
-            seller: ['name' => $invoice->seller_name, 'address' => $invoice->seller_address],
+            seller: Seller::keptBy($invoice),
             billTo: ['name' => $invoice->bill_to_name, 'address' => $invoice->bill_to_address, 'email' => $invoice->bill_to_email],
             issueDate: Dates::plain((string) $invoice->issue_date),
             dueDate: Dates::plain((string) $invoice->due_date),
@@ -141,7 +142,7 @@ class InvoicePdfs
      * The document as the template reads it: every figure already written as
      * text, so the template does no arithmetic.
      *
-     * @param  array{name: string|null, address: string|null}  $seller
+     * @param  array{name: string, address: string|null, phone: string|null, email: string|null}  $seller
      * @param  array{name: string|null, address: string|null, email: string|null}  $billTo
      * @param  list<array{description: string, quantity: string|null, unit_price_minor: int|null, amount_minor: int|null, taxable: bool}>  $lines
      * @return array<string, mixed>
@@ -182,7 +183,7 @@ class InvoicePdfs
             'draft' => $draft,
             'number' => $number,
             'logo' => $logo === null ? null : 'data:image/png;base64,'.base64_encode($logo),
-            'seller' => ['name' => (string) $seller['name'], 'address' => self::blankToNull($seller['address'])],
+            'seller' => self::printedSeller($seller),
             'bill_to' => ['name' => $billTo['name'], 'address' => self::blankToNull($billTo['address']), 'email' => self::blankToNull($billTo['email'])],
             'issue_date' => $issueDate === null ? null : Dates::words($issueDate),
             'due_date' => $dueDate === null ? null : Dates::words($dueDate),
@@ -233,7 +234,7 @@ class InvoicePdfs
         $document = $this->document(
             draft: false,
             number: $creditNote->number,
-            seller: ['name' => $creditNote->seller_name, 'address' => $creditNote->seller_address],
+            seller: Seller::keptBy($creditNote),
             billTo: ['name' => $creditNote->bill_to_name, 'address' => $creditNote->bill_to_address, 'email' => $creditNote->bill_to_email],
             issueDate: Dates::plain((string) $creditNote->credit_date),
             dueDate: null,
@@ -290,7 +291,7 @@ class InvoicePdfs
         return $this->make(self::estimateSheet($this->document(
             draft: false,
             number: $estimate->number,
-            seller: ['name' => $estimate->seller_name, 'address' => $estimate->seller_address],
+            seller: Seller::keptBy($estimate),
             billTo: ['name' => $estimate->to_name, 'address' => $estimate->to_address, 'email' => $estimate->to_email],
             issueDate: Dates::plain((string) $estimate->estimate_date),
             dueDate: null,
@@ -363,7 +364,9 @@ class InvoicePdfs
      * A customer's statement (the approved pdf-statement sheet), from what
      * Statements::for() gives, made when asked and never stored. Its lines
      * run over as many pages as they need: the table's heading is printed
-     * again on each page, and no line is split between two.
+     * again on each page, and no line is split between two. Since it is made
+     * when asked, it names the business as it is now and carries the default
+     * note of Settings › Invoicing as it is now (how to pay).
      *
      * @param  array<string, mixed>  $statement  as Statements::for() gives it
      *
@@ -396,7 +399,7 @@ class InvoicePdfs
         $document = [
             'title' => sprintf('Statement, %s, %s to %s', $statement['customer']['name'], Dates::words($statement['from']), Dates::words($statement['to'])),
             'logo' => $logo === null ? null : 'data:image/png;base64,'.base64_encode($logo),
-            'seller' => ['name' => (string) $seller['name'], 'address' => self::blankToNull($seller['address'])],
+            'seller' => self::printedSeller($seller),
             'bill_to' => ['name' => $statement['customer']['name'], 'address' => $statement['customer']['address']],
             'from' => Dates::words($statement['from']),
             'to' => Dates::words($statement['to']),
@@ -414,6 +417,7 @@ class InvoicePdfs
                 'days' => $invoice['days_past_due'] === 0 ? 'Not yet due' : (string) $invoice['days_past_due'],
                 'open' => Money::ofMinor($invoice['open_minor'])->plain(),
             ], $statement['open_invoices']),
+            'note' => self::blankToNull(app(InvoicingSettings::class)->note()),
             'made_on' => Dates::words(Clock::local($at)->format('Y-m-d')),
         ];
 
@@ -475,11 +479,12 @@ class InvoicePdfs
     private function make(array $document, CarbonInterface $at, string $view = 'invoicing.pdf.invoice'): string
     {
         $html = view($view, ['doc' => $document])->render();
-        $pdf = $this->render($html, self::styles(1), $at);
+        $contact = ($document['seller']['phone'] ?? $document['seller']['email'] ?? null) !== null;
+        $pdf = $this->render($html, self::styles(1, $contact), $at);
         $pages = self::pageCount($pdf);
 
         if ($pages > 1) {
-            $pdf = $this->render($html, self::styles($pages), $at);
+            $pdf = $this->render($html, self::styles($pages, $contact), $at);
         }
 
         return PdfLanguage::add($pdf, self::LANGUAGE);
@@ -497,10 +502,12 @@ class InvoicePdfs
         return (new PdfRenderer)->render($html, $css, PdfRenderer::DEFAULT_PAPER, PdfRenderer::DEFAULT_ORIENTATION, $at);
     }
 
-    /** The print styles (resources/pdf/invoice.css), with the page count each page's footer gives. */
-    private static function styles(int $pages): string
+    /** The print styles (resources/pdf/invoice.css), with the page count each page's footer gives; with those of the business's phone and email when one is printed. */
+    private static function styles(int $pages, bool $contact): string
     {
-        return str_replace('{pages}', (string) $pages, (string) file_get_contents(resource_path('pdf/invoice.css')));
+        $styles = str_replace('{pages}', (string) $pages, (string) file_get_contents(resource_path('pdf/invoice.css')));
+
+        return $contact ? $styles.(string) file_get_contents(resource_path('pdf/seller-contact.css')) : $styles;
     }
 
     /** How many pages a PDF has, counted from its page objects. */
@@ -515,6 +522,15 @@ class InvoicePdfs
         $money = Money::ofMinor($minor);
 
         return ($money->isNegative() ? Money::MINUS : '').$money->plain();
+    }
+
+    /**
+     * @param  array{name: string, address: string|null, phone: string|null, email: string|null}  $seller
+     * @return array{name: string, address: string|null, phone: string|null, email: string|null}
+     */
+    private static function printedSeller(array $seller): array
+    {
+        return ['name' => $seller['name'], 'address' => self::blankToNull($seller['address']), 'phone' => self::blankToNull($seller['phone']), 'email' => self::blankToNull($seller['email'])];
     }
 
     private static function blankToNull(?string $text): ?string

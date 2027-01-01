@@ -50,6 +50,19 @@ final class Product
     }
 
     /**
+     * The documents this product prints the business's details on, as the words after
+     * "on" ("invoices, and on statements"), or null when it prints none. Only a product
+     * that prints documents has a phone and an email among its details (Settings ›
+     * Branding, settings.json).
+     */
+    public static function printedOn(): ?string
+    {
+        $words = config('anvil.documents.printed_on');
+
+        return is_string($words) && $words !== '' ? $words : null;
+    }
+
+    /**
      * Tables of the product's own that exports and backups leave out, each with the reason.
      *
      * @return array<string, string>

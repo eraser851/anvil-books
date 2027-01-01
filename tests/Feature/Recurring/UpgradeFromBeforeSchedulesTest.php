@@ -45,7 +45,7 @@ class UpgradeFromBeforeSchedulesTest extends TestCase
     /** database/schema-fingerprint.json as the version before schedules has it. */
     private const FINGERPRINT_BEFORE = '12f2491ea6f6c3114c611e037009aedd6b3f2c8d6dd82368f32801723f154de2';
 
-    /** Every migration since, in the order they run: those of schedules and of estimates. */
+    /** Every migration since, in the order they run: those of schedules, of estimates and of the seller's phone and email. */
     private const MIGRATIONS = [
         '2026_12_27_100000_create_schedules_tables',
         '2026_12_27_100100_create_schedule_occurrences_table',
@@ -54,7 +54,11 @@ class UpgradeFromBeforeSchedulesTest extends TestCase
         '2026_12_28_100100_create_estimate_drafts_tables',
         '2026_12_28_100200_create_estimate_answers_table',
         '2026_12_29_100000_create_estimate_invoicings_table',
+        '2026_12_31_100000_add_seller_phone_and_email_to_issued_documents',
     ];
+
+    /** Every column an upgrade adds to a table that was there; empty in every row. */
+    private const NEW_COLUMNS = ['journal_drafts' => ['reverse_on'], 'invoices' => ['seller_phone', 'seller_email'], 'credit_notes' => ['seller_phone', 'seller_email']];
 
     private const NEW_TABLES = ['estimate_answers', 'estimate_draft_lines', 'estimate_drafts', 'estimate_invoicings', 'estimate_lines', 'estimates', 'schedule_lines', 'schedule_occurrences', 'schedules'];
 
@@ -159,7 +163,7 @@ class UpgradeFromBeforeSchedulesTest extends TestCase
         $this->assertSame([], array_diff(array_keys($before), array_keys($after)));
 
         foreach ($before as $table => $columns) {
-            $this->assertSame([...$columns, ...$table === 'journal_drafts' ? ['reverse_on'] : []], $after[$table], "the columns of {$table}");
+            $this->assertSame([...$columns, ...self::NEW_COLUMNS[$table] ?? []], $after[$table], "the columns of {$table}");
         }
 
         [$exit, $output] = $this->artisanRun('anvil:schema:fingerprint', ['--check' => true]);
@@ -174,9 +178,11 @@ class UpgradeFromBeforeSchedulesTest extends TestCase
         $this->assertSame(self::MIGRATIONS, array_column(array_splice($after['migrations'], count($before['migrations'])), 'migration'));
         $this->assertCount(1, array_splice($after[SchemaFingerprint::TABLE], count($before[SchemaFingerprint::TABLE])));
 
-        foreach ($after['journal_drafts'] as $index => $draft) {
-            $this->assertNull($draft['reverse_on']);
-            unset($after['journal_drafts'][$index]['reverse_on']);
+        foreach (self::NEW_COLUMNS as $table => $columns) {
+            foreach ($after[$table] as $index => $row) {
+                $this->assertSame(array_fill_keys($columns, null), array_intersect_key($row, array_flip($columns)), "{$table}: a new column is empty in every row");
+                $after[$table][$index] = array_diff_key($row, array_flip($columns));
+            }
         }
 
         foreach ($before as $table => $rows) {

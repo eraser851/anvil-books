@@ -35,7 +35,7 @@ class EstimatesTablesTest extends TestCase
 
     /** The tables and their columns; "?" marks one that may be empty. */
     private const COLUMNS = [
-        'estimates' => ['id', 'number', 'contact_id', 'estimate_date', 'good_until?', 'replaces_estimate_id?', 'to_name', 'to_address?', 'to_email?', 'seller_name', 'seller_address?', 'tax_rate_name?', 'tax_rate_millionths?', 'tax_exempt', 'tax_exempt_note?', 'subtotal_minor', 'taxable_minor', 'exempt_minor', 'tax_minor', 'total_minor', 'introduction?', 'notes?', 'terms?', 'pdf_sha256', 'issued_at', 'issued_by?'],
+        'estimates' => ['id', 'number', 'contact_id', 'estimate_date', 'good_until?', 'replaces_estimate_id?', 'to_name', 'to_address?', 'to_email?', 'seller_name', 'seller_address?', 'tax_rate_name?', 'tax_rate_millionths?', 'tax_exempt', 'tax_exempt_note?', 'subtotal_minor', 'taxable_minor', 'exempt_minor', 'tax_minor', 'total_minor', 'introduction?', 'notes?', 'terms?', 'pdf_sha256', 'issued_at', 'issued_by?', 'seller_phone?', 'seller_email?'],
         'estimate_lines' => ['id', 'estimate_id', 'line_no', 'item_id?', 'description', 'quantity', 'unit_price_minor', 'amount_minor', 'account_id', 'taxable'],
         'estimate_drafts' => ['id', 'contact_id?', 'estimate_date?', 'good_until?', 'introduction?', 'notes?', 'terms?', 'replaces_estimate_id?', 'version', 'issued_estimate_id?', 'form_key?', 'created_by?', 'created_at?', 'updated_at?'],
         'estimate_draft_lines' => ['id', 'draft_id', 'line_no', 'item_id?', 'description?', 'quantity?', 'unit_price_minor?', 'account_id?', 'taxable'],
@@ -43,7 +43,7 @@ class EstimatesTablesTest extends TestCase
         'estimate_invoicings' => ['id', 'estimate_line_id', 'invoice_draft_id', 'draft_line_no', 'request_key', 'recorded_at', 'recorded_by?'],
     ];
 
-    private const MIGRATIONS = ['2026_12_28_100000_create_estimates_tables', '2026_12_28_100100_create_estimate_drafts_tables', '2026_12_28_100200_create_estimate_answers_table', '2026_12_29_100000_create_estimate_invoicings_table'];
+    private const MIGRATIONS = ['2026_12_28_100000_create_estimates_tables', '2026_12_28_100100_create_estimate_drafts_tables', '2026_12_28_100200_create_estimate_answers_table', '2026_12_29_100000_create_estimate_invoicings_table', '2026_12_31_100000_add_seller_phone_and_email_to_issued_documents'];
 
     /** @return array<string, int> */
     private function books(): array

@@ -32,6 +32,7 @@
 @if ($doc['seller']['address'] !== null)
 <p class="p-address">{{ $doc['seller']['address'] }}</p>
 @endif
+@include('invoicing.pdf.seller-contact', ['seller' => $doc['seller']])
 </td>
 <td class="p-title">
 <h1>Invoice</h1>

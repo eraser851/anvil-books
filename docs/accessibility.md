@@ -55,7 +55,7 @@ Every page with the rail starts the same way: Skip to the page · Anvil Books ·
 | Settings: About | Check the ledger now · On a server · Settings › Updates · Read the license · The source code of this version |
 | Settings: Security | Current password · New password · Type the new password again · Change password · then, for the owner: Lock after (one group) · Save |
 | Settings: Appearance | Just for you · Preview · Fonts · For everyone · Use the look for everyone (a button) · Light or dark (one group) · Theme (one group) · Headings · Body text · Save appearance · Cancel · then, for the owner: Theme · Light or dark (one group) · Headings · Body text · Save for everyone · On a server |
-| Settings: Branding | Business name · Address · Save business details · Choose a picture · Upload logo · Pick the accent color · Accent color · Save accent color |
+| Settings: Branding | Business name · Address · Phone · Email · Save business details · Choose a picture · Upload logo · Pick the accent color · Accent color · Save accent color |
 | Settings: Export | Download an export · On a server |
 | Settings: Backups (no key yet) | Create a key file · On a server |
 | Settings: Updates | Settings > Backups · From a command line |

@@ -40,7 +40,7 @@
             <h2 class="field-label settings-part">New invoices</h2>
             <div class="form-grid">
                 <div class="field"><label for="s-terms">Payment terms, in days</label><input id="s-terms" name="terms_days" inputmode="numeric" autocomplete="off" value="{{ $values['terms'] }}" {!! $problems->attributesWithHelp('s-terms') !!}><p class="help" id="s-terms-help">For customers with no terms of their own. 0: due on receipt.</p>@include('books.partials.field-error', ['id' => 's-terms'])</div>
-                <div class="field span-all"><label for="s-note">Note printed on new invoices</label><textarea id="s-note" name="note" rows="2" {!! $problems->attributesWithHelp('s-note') !!}>{{ $values['note'] }}</textarea><p class="help" id="s-note-help">Each new draft starts with it, and it can be changed on the draft.</p>@include('books.partials.field-error', ['id' => 's-note'])</div>
+                <div class="field span-all"><label for="s-note">Note printed on new invoices</label><textarea id="s-note" name="note" rows="3" {!! $problems->attributesWithHelp('s-note') !!}>{{ $values['note'] }}</textarea><p class="help" id="s-note-help">This is where to say how to pay you. Each new invoice starts with it and it can be changed on the draft. Statements print it too.</p>@include('books.partials.field-error', ['id' => 's-note'])</div>
             </div>
 
             <h2 class="field-label settings-part">Numbering</h2>

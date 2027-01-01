@@ -487,7 +487,7 @@ An abbreviated example:
 
 ### The data files
 
-- `data/settings.json` has the same fields as the install's own `settings.json` (see [configuration](configuration.md#the-data-folder)) except `database`, which is never exported: the business name and address, and the chart-of-accounts choice.
+- `data/settings.json` has the same fields as the install's own `settings.json` (see [configuration](configuration.md#the-data-folder)) except `database`, which is never exported: the business name, address, phone and email, and the chart-of-accounts choice.
 - `data/branding.json` holds only `accent`, written the way the app writes it.
 - `data/branding/logo.png` is the logo exactly as the app keeps it: a PNG of at most 1024 pixels on its longest side.
 

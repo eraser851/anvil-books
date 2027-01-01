@@ -132,7 +132,7 @@ class InvoicingSettingsController extends Controller
             return $this->page($values, $problems, 422);
         }
 
-        return redirect()->route('invoicing-settings.edit')->with('status', 'Saved.');
+        return redirect()->route('invoicing-settings.edit')->with('status', 'The invoicing settings were saved.');
     }
 
     /** @param array<string, string> $values */

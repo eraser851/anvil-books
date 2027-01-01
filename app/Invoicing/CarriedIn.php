@@ -211,7 +211,6 @@ final class CarriedIn
 
     private function writeInvoice(Contact $contact, string $number, string $issueDate, string $dueDate, int $amount): Invoice
     {
-        $seller = Seller::now();
         $invoice = new Invoice([
             'kind' => Invoice::KIND_CARRIED_IN,
             'number' => $number,
@@ -219,7 +218,7 @@ final class CarriedIn
             'issue_date' => $issueDate,
             'due_date' => $dueDate,
             'terms_days' => null,
-            ...self::copies($contact, $seller),
+            ...self::copies($contact),
             'tax_rate_name' => null,
             'tax_rate_millionths' => null,
             'subtotal_minor' => $amount,
@@ -253,7 +252,6 @@ final class CarriedIn
 
     private function writeCredit(Contact $contact, string $date, int $amount, string $note, string $requestKey): CreditNote
     {
-        $seller = Seller::now();
         $credit = new CreditNote([
             'kind' => CreditNote::KIND_CARRIED_IN,
             'number' => $this->numbers->next(DocumentNumbers::CARRIED_IN_CREDIT),
@@ -261,7 +259,7 @@ final class CarriedIn
             'invoice_id' => null,
             'credit_date' => $date,
             'reason' => $note,
-            ...self::copies($contact, $seller),
+            ...self::copies($contact),
             'tax_rate_name' => null,
             'tax_rate_millionths' => null,
             'subtotal_minor' => $amount,
@@ -294,12 +292,12 @@ final class CarriedIn
 
     /**
      * The copies an issued document keeps: the customer's billing details and
-     * exemption, and the business's name and address, as they stand now.
+     * exemption, and the business's name, address, phone and email, as they
+     * stand now.
      *
-     * @param  array{name: string, address: string|null}  $seller
      * @return array<string, mixed>
      */
-    private static function copies(Contact $contact, array $seller): array
+    private static function copies(Contact $contact): array
     {
         $blankToNull = static fn (?string $text): ?string => $text === null || trim($text) === '' ? null : trim($text);
 
@@ -307,8 +305,7 @@ final class CarriedIn
             'bill_to_name' => mb_substr($contact->name, 0, 200),
             'bill_to_address' => $blankToNull($contact->address),
             'bill_to_email' => $blankToNull($contact->email),
-            'seller_name' => $seller['name'],
-            'seller_address' => $seller['address'],
+            ...Seller::copies(),
             'tax_exempt' => (bool) $contact->tax_exempt,
             'tax_exempt_note' => $contact->tax_exempt ? $contact->tax_exempt_note : null,
         ];

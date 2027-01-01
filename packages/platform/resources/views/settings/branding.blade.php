@@ -1,14 +1,17 @@
 @extends('anvil-ui::layouts.app')
 
 @use('Anvil\Core\Product')
+@use('Anvil\Platform\BusinessContact')
 @use('Anvil\Platform\Support\ProductIcons')
 
 {{--
-    Settings > Branding: the business name and address, the logo, and the
-    accent color. Each part is its own form with its own save button.
+    Settings > Branding: the business name and address (with a phone and an
+    email in a product that prints documents), the logo, and the accent color.
+    Each part is its own form with its own save button.
 
     Given by BrandingController:
-      values           name, address, accent (what is typed or saved) and accent_picker (a full #rrggbb)
+      values           name, address, phone, email, accent (what is typed or saved) and accent_picker (a full #rrggbb)
+      printedOn        what the product prints these details on, or null: then there is no phone and no email
       defaultAccent    the accent used when none is saved
       uploadedLogo     the address of the uploaded logo, or null
       configuredLogo   the address of the logo named by ANVIL_LOGO, or null
@@ -29,7 +32,7 @@
 
         @include('anvil-ui::partials.error-summary', ['title' => 'Some choices need fixing', 'fields' => ['accent' => 'accent', 'business' => null]])
 
-        {{-- Business name and address --}}
+        {{-- Business details --}}
         <section class="panel" aria-labelledby="business-title">
             <div class="panel-heading">
                 <div>
@@ -56,6 +59,14 @@
                         <p class="error" id="field-address-error">{{ $message }}</p>
                     @enderror
                 </div>
+
+                @if ($printedOn !== null)
+                    <x-anvil-ui::field name="phone" label="Phone" type="tel" :value="$values['phone']" optional autocomplete="tel" :maxlength="BusinessContact::PHONE_LIMIT"
+                             :help="'Printed under the address on '.$printedOn.'.'" />
+
+                    <x-anvil-ui::field name="email" label="Email" type="email" :value="$values['email']" optional autocomplete="email" :maxlength="BusinessContact::EMAIL_LIMIT"
+                             help="Printed with the phone. Documents already issued keep what they had. Leave either empty to print nothing." />
+                @endif
 
                 <div class="cluster">
                     <button type="submit" class="button primary">Save {{ Product::word('organization') }} details</button>

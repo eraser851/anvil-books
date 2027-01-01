@@ -81,7 +81,7 @@ class UpgradeFromBeforeBillsTest extends TestCase
     /** database/schema-fingerprint.json as the version before bills has it. */
     private const FINGERPRINT_BEFORE = '826cf105ef116e7724d60030b5d54e826405ad60c786dd81779fa3b17a8dadd0';
 
-    /** Every migration since, in the order they run: those of bills, of schedules and of estimates. */
+    /** Every migration since, in the order they run: those of bills, of schedules, of estimates and of the seller's phone and email. */
     private const MIGRATIONS = [
         '2026_12_26_100000_add_vendor_terms_days_to_contacts_table',
         '2026_12_26_100100_create_payables_settings_table',
@@ -97,12 +97,13 @@ class UpgradeFromBeforeBillsTest extends TestCase
         '2026_12_28_100100_create_estimate_drafts_tables',
         '2026_12_28_100200_create_estimate_answers_table',
         '2026_12_29_100000_create_estimate_invoicings_table',
+        '2026_12_31_100000_add_seller_phone_and_email_to_issued_documents',
     ];
 
     private const NEW_TABLES = ['bill_applications', 'bill_payments', 'estimate_answers', 'estimate_draft_lines', 'estimate_drafts', 'estimate_invoicings', 'estimate_lines', 'estimates', 'payables_settings', 'schedule_lines', 'schedule_occurrences', 'schedules', 'vendor_bill_lines', 'vendor_bills', 'vendor_credit_draws', 'vendor_credit_lines', 'vendor_credit_refunds', 'vendor_credits'];
 
     /** Every column an upgrade adds to a table that was there. */
-    private const NEW_COLUMNS = ['contacts' => ['vendor_terms_days'], 'journal_drafts' => ['reverse_on']];
+    private const NEW_COLUMNS = ['contacts' => ['vendor_terms_days'], 'journal_drafts' => ['reverse_on'], 'invoices' => ['seller_phone', 'seller_email'], 'credit_notes' => ['seller_phone', 'seller_email']];
 
     private const FROM = '2027-01-01';
 

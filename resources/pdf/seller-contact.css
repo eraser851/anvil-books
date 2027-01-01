@@ -1,0 +1,9 @@
+/*
+ * The business's phone and email under its address. Added after invoice.css, and
+ * only for a document that prints one of them, so a document with neither is made
+ * from exactly the styles it always was (a PDF's identifier is worked out from
+ * them). An address is one long word, so it may be broken anywhere; the title
+ * beside it keeps its own lines, however long the address is.
+ */
+.p-contact { overflow-wrap: anywhere; }
+.p-title h1, .p-title p { white-space: nowrap; }

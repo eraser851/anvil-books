@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Anvil\Core\Currency;
+use Anvil\Platform\BusinessDetailsWereChanged;
 use Anvil\Platform\Password\PasswordWasChanged;
 use Anvil\Platform\Password\PasswordWasReset;
 use App\Banking\DepositSources;
@@ -14,6 +15,7 @@ use App\Bills\PayablesOnlyThroughBills;
 use App\Console\Commands\DocumentsCheckCommand;
 use App\Console\Commands\LedgerCheckCommand;
 use App\Expenses\ExpenseSources;
+use App\History\BusinessLines;
 use App\History\PasswordLines;
 use App\Invoicing\DocumentNumbers;
 use App\Invoicing\InvoicingSources;
@@ -109,6 +111,9 @@ class AppServiceProvider extends ServiceProvider
         // A password changed or reset has its line in the history.
         Event::listen(PasswordWasChanged::class, [PasswordLines::class, 'changed']);
         Event::listen(PasswordWasReset::class, [PasswordLines::class, 'reset']);
+
+        // So has a change of the business's details.
+        Event::listen(BusinessDetailsWereChanged::class, [BusinessLines::class, 'changed']);
 
         // The books' one currency, as setup saved it (US dollars when none was saved; see BooksSettings).
         Currency::currencyFrom(static fn (): string => (new BooksSettings)->currency());

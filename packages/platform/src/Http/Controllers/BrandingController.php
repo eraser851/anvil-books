@@ -4,6 +4,7 @@ namespace Anvil\Platform\Http\Controllers;
 
 use Anvil\Core\Product;
 use Anvil\Platform\Branding;
+use Anvil\Platform\ChangeBusinessDetails;
 use Anvil\Platform\Http\Requests\Settings\AccentRequest;
 use Anvil\Platform\Http\Requests\Settings\BusinessDetailsRequest;
 use Anvil\Platform\Http\Requests\Settings\LogoRequest;
@@ -20,11 +21,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use InvalidArgumentException;
+use PDOException;
 
 /**
  * Settings > Branding, for the owner only (the "manage-branding" gate, applied
- * in the routes): the business name and address, the logo, and the accent
- * color. See Anvil\Platform\Branding for where each is kept.
+ * in the routes): the business name and address (with a phone and an email in a
+ * product that prints documents), the logo, and the accent color. See Anvil\Platform\Branding for where each is kept.
  *
  * Each of the three has its own form and its own save, so a mistake in one
  * never holds back another. The logo itself is served by logo(), which needs
@@ -52,10 +54,13 @@ class BrandingController
             'values' => [
                 'name' => $this->typed('name', $business['name'] ?? ''),
                 'address' => $this->typed('address', $business['address'] ?? ''),
+                'phone' => $this->typed('phone', $business['phone'] ?? ''),
+                'email' => $this->typed('email', $business['email'] ?? ''),
                 'accent' => $accent,
                 // The color picker cannot be empty, so it shows the color in use.
                 'accent_picker' => Color::isHex($accent) ? Color::normalize($accent) : ($saved ?? $default),
             ],
+            'printedOn' => Product::printedOn(),
             'defaultAccent' => $default,
             'uploadedLogo' => BrandLogo::uploadedUrl(),
             'configuredLogo' => BrandLogo::configuredUrl(),
@@ -63,11 +68,11 @@ class BrandingController
         ]);
     }
 
-    /** Save the business name and address, changing nothing else in settings.json. */
-    public function updateBusiness(BusinessDetailsRequest $request): RedirectResponse
+    /** Save the business details, changing nothing else in settings.json. */
+    public function updateBusiness(BusinessDetailsRequest $request, ChangeBusinessDetails $details): RedirectResponse
     {
         try {
-            $this->settings->updateBusiness($request->validated('name'), $request->validated('address'));
+            $details->save($request->validated('name'), $request->validated('address'), $request->contact());
         } catch (StorageException|InvalidArgumentException) {
             // Neither message names a value, but one of them can name a field of
             // the file, so a plain sentence is shown instead.
@@ -75,9 +80,20 @@ class BrandingController
                 ->route('branding.edit')
                 ->withInput()
                 ->withErrors(['business' => 'The '.Product::word('organization').' details could not be saved. The settings file in the data folder cannot be read or written, so it was left as it is.']);
+        } catch (PDOException $exception) {
+            report($exception);
+
+            return redirect()
+                ->route('branding.edit')
+                ->withInput()
+                ->withErrors(['business' => 'The '.Product::word('organization').' details could not be saved, because the database could not be written to. Nothing was changed. Try again.']);
         }
 
-        return redirect()->route('branding.edit')->with('status', Product::capitalized('organization').' details saved.');
+        $saved = Product::printedOn() === null
+            ? Product::capitalized('organization').' details saved.'
+            : 'The '.Product::word('organization').' details were saved.';
+
+        return redirect()->route('branding.edit')->with('status', $saved);
     }
 
     /** Check the picture, redraw it as a small PNG and keep that as the logo. */

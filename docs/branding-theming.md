@@ -1,14 +1,21 @@
 # Branding and themes
 
-Status: built. [Settings > Branding](#settings--branding) (business name and address, logo, accent color) and [Settings > Appearance](#settings--appearance) (themes, Custom, the dark-only presets, following Omarchy, light and dark, fonts, the look for everyone, the accent ramp) work in the app today and are covered by the project's automated tests and its browser test. What is still to come is under [Planned](#planned). Anvil Books is a pre-release and nothing is installable yet, so none of this has been used by anyone outside the project.
+Status: built. [Settings > Branding](#settings--branding) (business details, logo, accent color) and [Settings > Appearance](#settings--appearance) (themes, Custom, the dark-only presets, following Omarchy, light and dark, fonts, the look for everyone, the accent ramp) work in the app today and are covered by the project's automated tests and its browser test. Anvil Books is a pre-release and nothing is installable yet, so none of this has been used by anyone outside the project.
 
 ## Settings > Branding
 
 Open it from Settings, then "Branding" in the settings list. You need to be signed in as the owner: what is set here is what everyone sees, so anyone else does not see the page in the list and gets a 403. It has three parts, each with its own form and its own save button, so a mistake in one never holds back another. Nothing here leaves your computer or your server: there are no remote images and nothing is fetched from another site.
 
-### Business name and address
+### Business details
 
-This is the name (and the optional address) you gave in the setup wizard. You can change both here. The name is shown at the top of each page on a wide screen, and at the top of a printed page.
+This is the name (and the optional address) you gave in the setup wizard, and a phone and an email, each optional, which are asked for only here. You can change them all. The name is shown at the top of each page on a wide screen, and at the top of a printed page.
+
+The name, the address, the phone and the email are printed at the top of invoices, credit notes, [estimates](estimates.md) and statements, the phone and the email under the address. A document that was issued keeps what it was issued with, so a change reaches only those issued from now on, and statements, which are made when you ask. An empty one prints nothing. A receipt for a payment has the name and the address only.
+
+- **Phone:** one line of at most 40 characters, written as you like, with a country code or an extension.
+- **Email:** one address of at most 255 characters, such as `office@example.com`. Anvil Books sends nothing to it.
+
+Each save that changes something is one line in the history, with what changed, before and after.
 
 Saving changes only the `business` part of `settings.json` in the data folder. Every other field in that file, including the database section and its password, is written back exactly as it was, and the file is replaced in one step. If the settings file is damaged, or holds something unexpected, the page says so and leaves the file as it is, because it may hold the only copy of the database password. The product name that shows in the sidebar and in browser tabs is a different thing: it is set with `ANVIL_PRODUCT_NAME` in the environment file.
 
@@ -45,7 +52,7 @@ A color picker, with the hex value beside it. This is the install's own accent: 
 
 | What | Where |
 |---|---|
-| Business name and address | `business` in `settings.json` (the data folder) |
+| Business name, address, phone and email | `business` in `settings.json` (the data folder) |
 | Accent color | `branding.json` in the data folder |
 | Logo | `branding/logo.png` in the data folder |
 
@@ -116,9 +123,5 @@ A page printed from any theme, light or dark, is dark ink on white paper, in the
 ## The app's icon
 
 Each product carries its icon in `resources/icons` (the icon, a small variant for 16 to 32 px and the mark without its tile, as SVG; PNGs from 16 to 512 px; a Windows `.ico` and the favicon), named in `product.json`'s `icons` and checked when the app starts. The app serves them at `/favicon.ico`, `/icons/<file>` and `/manifest.webmanifest`, also before setup, so a browser tab and an app window show the icon. The mark sits beside the product name on the sign-in, setup and error pages, and the small icon beside the name at the top of the rail; a business's uploaded logo takes the rail's place. The desktop installs show it too: the Windows installer, its Start-menu and desktop shortcuts and the Installed apps entry use the program folder's `.ico`, and on Linux the tarball's `install.sh` and the AUR package put the PNGs and the SVG in the hicolor icon theme, named by the app id, which is the icon the menu entry names. (The desktop trials check the files are installed and named; that check waits for the desktop trial's next run on GitHub.)
-
-## Planned
-
-- The business name and address on invoices and other documents, once those exist.
 
 See also: [accessibility](accessibility.md), [configuration](configuration.md), [security model](security-model.md).

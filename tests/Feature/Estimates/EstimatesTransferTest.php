@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * Estimates travel: a backup of an install with a row in every one of their
- * tables, restored into a new, empty install, holds exactly the same rows in
+ * tables, and with the business's phone and email in its settings, restored into a new, empty install, holds exactly the same rows in
  * every table, and so does an export imported into one. On MySQL and MariaDB
  * the same holds with the guard pack applied before the restore, and the pack
  * still refuses a change of an issued estimate, of an answer and of what was
@@ -30,10 +30,12 @@ class EstimatesTransferTest extends TestCase
     use WritesEstimateRows;
     use WritesTheLarkspurLedger;
 
+    private const BUSINESS = ['name' => 'Larkspur Piano Service', 'address' => null, 'phone' => '(555) 555-0142', 'email' => 'office@example.com'];
+
     /** @return array<string, mixed> every exported table's rows */
     private function anInstall(): array
     {
-        app(SettingsStore::class)->write(['business' => ['name' => 'Larkspur Piano Service', 'address' => null], 'timezone' => 'America/Chicago', 'chart_of_accounts' => 'empty']);
+        app(SettingsStore::class)->write(['business' => self::BUSINESS, 'timezone' => 'America/Chicago', 'chart_of_accounts' => 'empty']);
         DB::table('users')->insert(['id' => 1, 'name' => 'Owner', 'email' => 'owner@example.test', 'password' => 'not-a-real-hash', 'created_at' => '2026-01-01 12:00:00', 'updated_at' => '2026-01-01 12:00:00']);
         $this->writeTheLarkspurLedger();
         $counts = $this->writeEstimateRows();
@@ -58,6 +60,9 @@ class EstimatesTransferTest extends TestCase
     private function assertItAllCameBack(array $before): void
     {
         $this->assertSame($before, $this->snapshot());
+        $this->assertSame(self::BUSINESS, app(SettingsStore::class)->business(), 'the phone and the email of the settings file');
+
+        $this->assertContains('(555) 555-0142', array_column($before['estimates'], 'seller_phone'), 'there was a copy to carry');
     }
 
     /** @return array<string, array{bool}> */

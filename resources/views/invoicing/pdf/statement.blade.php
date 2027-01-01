@@ -30,6 +30,7 @@
 @if ($doc['seller']['address'] !== null)
 <p class="p-address">{{ $doc['seller']['address'] }}</p>
 @endif
+@include('invoicing.pdf.seller-contact', ['seller' => $doc['seller']])
 </td>
 <td class="p-title">
 <h1>Statement</h1>
@@ -94,6 +95,9 @@
 </table>
 @endif
 
+@if ($doc['note'] !== null)
+<p class="p-note">{{ $doc['note'] }}</p>
+@endif
 <p class="p-note">A balance in brackets is credit held for you.</p>
 </body>
 </html>

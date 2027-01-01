@@ -581,6 +581,10 @@ async function worker(w, sync, app) {
     await pg.locator('main input[name="accent"][type="text"]').fill('not a color');
     return submit(pg, 'Save accent color');
   });
+  await each(w, 'settings: branding, details with errors', cells, async (pg) => {
+    await go(pg, '/settings/branding');
+    return submit(pg, 'Save business details', { phone: 'W'.repeat(40), email: `${'a'.repeat(120)} at example.com` });
+  });
   await each(w, 'settings: export', cells, at('/settings/export'));
   await each(w, 'settings: backups, no key yet', cells, at('/settings/backups'));
   await each(w, 'settings: updates', cells, at('/settings/updates'));

@@ -34,6 +34,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Documents
+    |--------------------------------------------------------------------------
+    |
+    | "printed_on": what the product prints the business's name and address on,
+    | as the words after "Printed under the address on". With them, Settings >
+    | Branding also asks for a phone and an email, and settings.json keeps
+    | them. Null, the default: the product prints no documents, and neither is
+    | shown or accepted.
+    |
+    */
+
+    'documents' => [
+        'printed_on' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Logo
     |--------------------------------------------------------------------------
     |
