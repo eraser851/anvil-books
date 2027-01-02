@@ -170,7 +170,7 @@ What you owe adds up your bills and compares the total with accounts payable in 
 
 - **The date is before the start date.** Only the ledger knows what you owed then. This is expected.
 - **The carried-in bills don't match.** Something is missing or too much among them, or an entry from before the start date was reversed since. The page names the vendors and leads to the check. Carry in what is missing, or cancel what is too much with its opposite.
-- **Neither.** The records and the ledger have come apart, which should not happen. Whoever looks after the install runs `php artisan anvil:documents:check`, which names where.
+- **Neither.** The records and the ledger have come apart, which should not happen. Choose **Check stored documents and files** in Settings › About, which names where (on a server, `php artisan anvil:documents:check` does the same).
 
 ### The CSV files
 

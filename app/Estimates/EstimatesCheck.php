@@ -4,11 +4,12 @@ namespace App\Estimates;
 
 use App\History\Action;
 use App\Invoicing\DocumentNumbers;
+use App\Invoicing\DocumentsCheck;
 use App\Invoicing\InvoiceArithmetic;
-use App\Invoicing\StoredDocumentFault;
-use App\Invoicing\StoredDocuments;
 use App\Ledger\Dates;
+use App\Ledger\FaultPlace;
 use App\Ledger\LedgerFault;
+use App\Models\Contact;
 use App\Models\Estimate;
 use App\Models\EstimateAnswer;
 use App\Models\EstimateDraft;
@@ -84,10 +85,10 @@ final class EstimatesCheck
         $named = EstimateDraft::query()->whereNotNull('issued_estimate_id')->pluck('issued_estimate_id')->map(static fn (mixed $id): int => (int) $id)->flip()->all();
 
         foreach ($estimates as $estimate) {
-            array_push($faults, ...self::figures($estimate), ...self::file($estimate));
+            array_push($faults, ...self::figures($estimate), ...DocumentsCheck::file($estimate->pdf_sha256, $estimate->number, 'estimate', $estimate->id, 'estimate'));
 
             if (! isset($named[$estimate->id])) {
-                $faults[] = new LedgerFault('no_draft', "{$estimate->number}: no draft names it as the estimate it became.");
+                $faults[] = new LedgerFault('no_draft', "{$estimate->number}: no draft names it as the estimate it became.", self::at($estimate));
             }
         }
 
@@ -95,7 +96,7 @@ final class EstimatesCheck
         $this->replaced = $replacing->count();
         array_push($faults, ...self::replacements($estimates->keyBy('id'), $replacing), ...$this->answers($estimates->keyBy('id'), $replacing), ...$this->invoicings($estimates->keyBy('id'), $replacing), ...self::newCustomers());
 
-        return [...$faults, ...self::numbers($estimates->pluck('number')->all())];
+        return [...$faults, ...self::numbers($estimates->pluck('number', 'id')->all())];
     }
 
     /** @return list<LedgerFault> */
@@ -112,14 +113,14 @@ final class EstimatesCheck
 
         foreach ($lines as $index => $line) {
             if ($figures->lineAmounts[$index] !== $line->amount_minor) {
-                $faults[] = new LedgerFault('line_amount_differs', "{$estimate->number}: line {$line->line_no}'s amount is not its quantity times its unit price.");
+                $faults[] = new LedgerFault('line_amount_differs', "{$estimate->number}: line {$line->line_no}'s amount is not its quantity times its unit price.", self::at($estimate, $line->line_no));
             }
         }
 
         $kept = [$estimate->subtotal_minor, $estimate->taxable_minor, $estimate->exempt_minor, $estimate->tax_minor, $estimate->total_minor];
 
         if ($kept !== [$figures->subtotalMinor, $figures->taxableMinor, $figures->exemptMinor, $figures->taxMinor, $figures->totalMinor]) {
-            $faults[] = new LedgerFault('totals_differ', "{$estimate->number}: its totals are not what its lines add up to.");
+            $faults[] = new LedgerFault('totals_differ', "{$estimate->number}: its totals are not what its lines add up to.", self::at($estimate));
         }
 
         return $faults;
@@ -139,12 +140,12 @@ final class EstimatesCheck
             $label = $old->number ?? "estimate {$oldId}, which is not there";
 
             if ($by->count() > 1) {
-                $faults[] = new LedgerFault('replaced_twice', "{$label}: it is replaced by ".$by->pluck('number')->implode(' and ').'. An estimate is replaced once.');
+                $faults[] = new LedgerFault('replaced_twice', "{$label}: it is replaced by ".$by->pluck('number')->implode(' and ').'. An estimate is replaced once.', self::at($old));
             }
 
             foreach ($by as $new) {
                 if ($new->contact_id !== $old?->contact_id) {
-                    $faults[] = new LedgerFault('replacement_differs', "{$new->number}: it replaces {$label}, and is not for the same contact.");
+                    $faults[] = new LedgerFault('replacement_differs', "{$new->number}: it replaces {$label}, and is not for the same contact.", self::at($new));
                 }
             }
         }
@@ -170,19 +171,19 @@ final class EstimatesCheck
             $estimate = $estimates->get($answer->estimate_id);
 
             if ($estimate === null) {
-                $faults[] = new LedgerFault('answer_without_estimate', "Answer {$answer->id}: the estimate it names is not there.");
+                $faults[] = new LedgerFault('answer_without_estimate', "Answer {$answer->id}: the estimate it names is not there.", self::at(null));
 
                 continue;
             }
 
             if (Dates::plain((string) $answer->answer_date) < Dates::plain((string) $estimate->estimate_date)) {
-                $faults[] = new LedgerFault('answer_before_estimate', "{$estimate->number}: answer {$answer->id} is dated before it.");
+                $faults[] = new LedgerFault('answer_before_estimate', "{$estimate->number}: answer {$answer->id} is dated before it.", self::at($estimate));
             }
 
             $by = $replacing->get($estimate->id)?->first();
 
             if ($by !== null && $answer->recorded_at->greaterThan($by->issued_at)) {
-                $faults[] = new LedgerFault('answer_after_replacement', "{$estimate->number}: answer {$answer->id} was recorded after {$by->number} replaced it.");
+                $faults[] = new LedgerFault('answer_after_replacement', "{$estimate->number}: answer {$answer->id} was recorded after {$by->number} replaced it.", self::at($estimate));
             }
         }
 
@@ -204,7 +205,7 @@ final class EstimatesCheck
         }
 
         foreach (EstimateInvoicing::query()->whereNotIn('estimate_line_id', EstimateLine::query()->select('id'))->orderBy('id')->get() as $row) {
-            $faults[] = new LedgerFault('invoicing_without_line', "Copy {$row->id}: the estimate line it names is not there.");
+            $faults[] = new LedgerFault('invoicing_without_line', "Copy {$row->id}: the estimate line it names is not there.", self::at(null));
         }
 
         foreach ($estimates->chunk(500) as $some) {
@@ -217,11 +218,11 @@ final class EstimatesCheck
                 $words = implode(' and ', array_map(static fn (LinePlace $place): string => $place->words(), $standing));
 
                 if (count($standing) > $times) {
-                    $faults[] = new LedgerFault('line_counted_twice', "{$where} is on {$words}, and was not taken again.");
+                    $faults[] = new LedgerFault('line_counted_twice', "{$where} is on {$words}, and was not taken again.", self::at($estimates->get($line->estimate_id), $line->line_no));
                 }
 
                 if ($standing !== [] && $replacing->has($line->estimate_id)) {
-                    $faults[] = new LedgerFault('replaced_once_invoiced', "{$where} is on {$words}, and the estimate was replaced.");
+                    $faults[] = new LedgerFault('replaced_once_invoiced', "{$where} is on {$words}, and the estimate was replaced.", self::at($estimates->get($line->estimate_id), $line->line_no));
                 }
             }
         }
@@ -238,25 +239,21 @@ final class EstimatesCheck
             $invoice = $line->new_values['invoice_id'] ?? null;
 
             if (! Invoice::query()->whereKey($invoice)->where('contact_id', $line->subject_id)->exists()) {
-                $faults[] = new LedgerFault('customer_by_no_invoice', "Contact {$line->subject_id}: the history says invoice ".($line->new_values['number'] ?? '?').' made it a customer, and that invoice is not there or is for someone else.');
+                $faults[] = new LedgerFault('customer_by_no_invoice', "Contact {$line->subject_id}: the history says invoice ".($line->new_values['number'] ?? '?').' made it a customer, and that invoice is not there or is for someone else.', new FaultPlace('contact', $line->subject_id, Contact::query()->find($line->subject_id)?->name));
             }
         }
 
         return $faults;
     }
 
-    /** @return list<LedgerFault> */
-    private static function file(Estimate $estimate): array
+    /** An estimate, or one that is not there. */
+    private static function at(?Estimate $estimate, ?int $line = null): FaultPlace
     {
-        return match (StoredDocuments::fault($estimate->pdf_sha256)) {
-            null => [],
-            StoredDocumentFault::MISSING => [new LedgerFault(StoredDocumentFault::MISSING, "{$estimate->number}: its stored PDF is missing from the documents store.")],
-            default => [new LedgerFault(StoredDocumentFault::CHANGED, "{$estimate->number}: its stored PDF no longer matches the SHA-256 the estimate keeps.")],
-        };
+        return new FaultPlace('estimate', $estimate?->id, $estimate?->number, line: $line);
     }
 
     /**
-     * @param  list<string>  $numbers  in the order they were given
+     * @param  array<int, string>  $numbers  estimate id => number, in the order they were given
      * @return list<LedgerFault>
      */
     private static function numbers(array $numbers): array
@@ -279,17 +276,17 @@ final class EstimatesCheck
         $faults = [];
         $next = 1;
 
-        foreach ($numbers as $number) {
+        foreach ($numbers as $id => $number) {
             $given = $digits($number);
 
             if ($given < $next) {
-                $faults[] = new LedgerFault('number_repeated', "{$number}: it was given after ".$words($next - 1).', so its number was used before or is out of order.');
+                $faults[] = new LedgerFault('number_repeated', "{$number}: it was given after ".$words($next - 1).', so its number was used before or is out of order.', new FaultPlace('estimate', $id, $number));
 
                 continue;
             }
 
             if ($given > $next && ! isset($setTo[$given])) {
-                $faults[] = new LedgerFault('number_left_out', "{$number}: the number before it is not there. ".$words($next).' was the next one.');
+                $faults[] = new LedgerFault('number_left_out', "{$number}: the number before it is not there. ".$words($next).' was the next one.', new FaultPlace('estimate', $id, $number));
             }
 
             $next = $given + 1;
@@ -298,7 +295,7 @@ final class EstimatesCheck
         $sequence = Sequence::query()->where('key', DocumentNumbers::ESTIMATE)->value('next_number');
 
         if ((int) $sequence < $next) {
-            $faults[] = new LedgerFault('next_number_used', 'The next estimate would be '.$words((int) $sequence).', which is given already.');
+            $faults[] = new LedgerFault('next_number_used', 'The next estimate would be '.$words((int) $sequence).', which is given already.', self::at(null));
         }
 
         return $faults;

@@ -34,6 +34,9 @@ use Illuminate\Support\Facades\DB;
  */
 class ContactsController extends Controller
 {
+    /** How many of the lines that name a contact its page shows at a time (R293). */
+    public const LINES_PER_PAGE = 50;
+
     /** The fields of the form, by the id each has on the page. */
     private const FIELDS = ['name' => 'ct-name', 'email' => 'ct-email', 'phone' => 'ct-phone', 'address' => 'ct-address', 'note' => 'ct-note'];
 
@@ -86,9 +89,12 @@ class ContactsController extends Controller
         return redirect()->route('contacts.show', $contact)->with('status', "{$contact->name} is added.");
     }
 
-    public function show(Contact $contact): Response
+    /** A contact, with the lines that name it: LINES_PER_PAGE to a page, ?page=2. A page past the end is the last; what is not a page is the first. */
+    public function show(Request $request, Contact $contact): Response
     {
-        return $this->form($contact, self::values($contact), new Problems);
+        $asked = $request->query('page');
+
+        return $this->form($contact, self::values($contact), new Problems, page: is_string($asked) && preg_match('/^\d{1,9}$/D', $asked) === 1 ? (int) $asked : 1);
     }
 
     public function update(Request $request, Contact $contact): Response|RedirectResponse
@@ -206,23 +212,28 @@ class ContactsController extends Controller
      * @param  string|null  $account  the default account as sent, on a form sent back
      * @param  string|null  $terms  the payment terms as sent, on a form sent back
      */
-    private function form(?Contact $contact, array $values, Problems $problems, int $code = 200, ?string $account = null, ?string $terms = null): Response
+    private function form(?Contact $contact, array $values, Problems $problems, int $code = 200, ?string $account = null, ?string $terms = null, int $page = 1): Response
     {
         $today = Clock::date();
         $owes = null;
         $owed = null;
         $lines = collect();
+        [$count, $pages] = [0, 1];
 
         if ($contact !== null) {
             $report = $this->byContact->on($today);
             $owes = self::amounts($report->receivables['rows'])[$contact->id] ?? null;
             $owed = self::amounts($report->payables['rows'])[$contact->id] ?? null;
+            $count = LedgerLine::query()->where('contact_id', $contact->id)->count();
+            $pages = max(1, (int) ceil($count / self::LINES_PER_PAGE));
+            $page = min(max(1, $page), $pages);
+            // One order on every engine: no two lines of an entry have the same number.
             $lines = LedgerLine::query()
                 ->where('ledger_lines.contact_id', $contact->id)
                 ->join('ledger_entries', 'ledger_entries.id', '=', 'ledger_lines.entry_id')
                 ->with('account')
                 ->orderByDesc('ledger_lines.entry_date')->orderByDesc('ledger_entries.id')->orderBy('ledger_lines.line_no')
-                ->limit(200)
+                ->offset(($page - 1) * self::LINES_PER_PAGE)->limit(self::LINES_PER_PAGE)
                 ->get(['ledger_lines.*', 'ledger_entries.number', 'ledger_entries.memo as entry_memo']);
         }
 
@@ -234,6 +245,10 @@ class ContactsController extends Controller
             'owes' => $owes,
             'owed' => $owed,
             'lines' => $lines,
+            'lineCount' => $count,
+            'page' => $page,
+            'pages' => $pages,
+            'perPage' => self::LINES_PER_PAGE,
             // Terms give a bill its due date, so they are asked for once bills have a start date.
             'terms' => $values['is_vendor'] || $terms !== null ? ($terms ?? (string) $contact?->vendor_terms_days) : null,
             'asksTerms' => $this->payables->startDate() !== null,

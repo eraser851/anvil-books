@@ -29,6 +29,7 @@ use App\Http\Controllers\Books\AccountsController;
 use App\Http\Controllers\Books\ChartImportController;
 use App\Http\Controllers\Books\CloseController;
 use App\Http\Controllers\Books\ContactsController;
+use App\Http\Controllers\Books\DocumentsCheckController;
 use App\Http\Controllers\Books\DraftsController;
 use App\Http\Controllers\Books\EntryController;
 use App\Http\Controllers\Books\HistoryController;
@@ -449,6 +450,10 @@ Route::middleware('auth')->group(function (): void {
     // Settings › About: "Check the ledger now" (the result is kept; see App\Ledger\LedgerCheckRecord).
     Route::post('/settings/about/ledger-check', LedgerCheckController::class)
         ->name('ledger.check')
+        ->middleware('can:view-books');
+    // And "Check stored documents and files" (see App\Checks\StoredCheckRecord).
+    Route::post('/settings/about/documents-check', DocumentsCheckController::class)
+        ->name('documents.check')
         ->middleware('can:view-books');
 
     // The design page lists every component. It is off in production unless asked for.

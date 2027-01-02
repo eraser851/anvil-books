@@ -370,7 +370,7 @@ class LedgerPagesTest extends TestCase
     {
         $this->books();
         $this->on('2026-01-10');
-        $this->assertPageSays((string) $this->get(route('about.show'))->assertOk()->getContent(), 'Ledger check', 'The ledger check has not been run here yet.', 'Check the ledger now');
+        $this->assertPageSays((string) $this->get(route('about.show'))->assertOk()->getContent(), 'Checks of your books', 'The ledger check has not been run here yet.', 'Check the ledger now');
         $this->post(route('ledger.check'))->assertRedirect(route('about.show').'#ledger-check');
         $this->assertPageSays((string) $this->get(route('about.show'))->getContent(), 'The ledger check passed.', 'Passed', 'Debits 44,255.55 = credits 44,255.55');
 

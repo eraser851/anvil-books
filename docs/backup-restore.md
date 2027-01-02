@@ -165,9 +165,13 @@ php artisan anvil:ledger:check
 php artisan anvil:documents:check
 ```
 
+**In the app**, sign in as the owner and open Settings › About. "Checks of your books" has a button for each: **Check the ledger now**, and **Check stored documents and files**, which checks what the second command does. It changes nothing but the activity history, which keeps the result. The page names each problem in plain words, such as "INV-1062: its stored PDF has changed since it was issued.", and links to the document. When there are more than 50 problems it lists 50, with at least one of every kind, and says how many more there are. The command lists them all.
+
+**Use the command when there are many files.** The button reads every stored file while the page waits. On a made-up set of 10,000 invoices and 3,000 receipts (1.8 GB, on one Windows computer with SQLite) it took 69 seconds the first time and about 9 seconds when the computer still had the files in memory, and used less than 80 MB of memory. Many web servers stop waiting after 30 to 60 seconds and show an error of their own. The check is not meant to stop then: open About again a few minutes later to see its result. If the date there has not changed, the server stopped it, and the command is the way to run it.
+
 Receipts kept with expenses and transfers are stored the same way in the `receipts` store and travel the same way.
 
-The documents check reads every issued invoice and credit note and every receipt, and changes nothing. It checks that each invoice's and credit note's stored PDF is in the store and matches the SHA-256 the document keeps, and that its totals are what its lines add up to; and that each receipt's stored file is there and matches the SHA-256 the receipt keeps. It has a part for vendor bills too: that what each is worth, what was applied to it and its entry agree. It says nothing while there is no payables start date and no bill (see [bills' tables](databases.md#bills-tables)). And it has a part for schedules: that each answer of a due date names a document that is there, and that no date is answered twice. It says nothing while there is no schedule (see [schedules' tables](databases.md#schedules-tables)). And it has a part for estimates, with their figures, their numbers, their stored PDFs, the answers and replacements, and the lines copied to invoices, which says nothing while there is none (see [estimates' tables](databases.md#estimates-tables)).
+The check reads every issued invoice and credit note and every receipt, and changes nothing. It checks that each invoice's and credit note's stored PDF is in the store and matches the SHA-256 the document keeps, and that its totals are what its lines add up to; and that each receipt's stored file is there and matches the SHA-256 the receipt keeps. It has a part for vendor bills too: that what each is worth, what was applied to it and its entry agree. It says nothing while there is no payables start date and no bill (see [bills' tables](databases.md#bills-tables)). And it has a part for schedules: that each answer of a due date names a document that is there, and that no date is answered twice. It says nothing while there is no schedule (see [schedules' tables](databases.md#schedules-tables)). And it has a part for estimates, with their figures, their numbers, their stored PDFs, the answers and replacements, and the lines copied to invoices, which says nothing while there is none (see [estimates' tables](databases.md#estimates-tables)).
 
 - **A pass** is one line, starting with `PASS:` and naming how many invoices and credit notes it checked; when there are receipts, a second line starting with `PASS:` names how many. It exits 0.
 - **A fault** is one line for each problem, then a line starting with `FAIL:`; it exits 1. Invoices and receipts each have their own `PASS:` or `FAIL:` line, so read both, or the exit code. The faults are:
@@ -185,10 +189,25 @@ The document's own page says the same: "The stored PDF of INV-1045 is missing or
 
 1. Keep the install and the backup as they are. Do not void or reissue documents to make the check pass.
 2. Restore an earlier backup into another new install of the same version and run both checks there. The newest backup on which both pass is the one to use.
-3. A PDF alone that is missing or changed can be put back from an export: in the ZIP it is `files/documents/<sha256>`, the same name it has in the store. Copy that file, as it is, into the `documents` folder of the data folder, and run the check again.
+3. A PDF alone that is missing or changed can be put back from an export: in the ZIP it is `files/documents/<sha256>`, the same name it has in the store. Copy that file, as it is, into the `documents` folder of the data folder, and run the check again. To take it from a backup, see [below](#putting-back-one-file-from-a-backup).
 4. A `totals_differ` or `line_amount_differs` fault means rows were changed outside the app, as a ledger fault does: use an earlier backup, and ask your accountant if no backup passes.
 
 A test backs up the invented sample business's three months of invoicing, restores it into a new install, and checks that every PDF is there byte for byte under the same name, that the rows are the same, and that both checks pass; another does the same with an export and an import. They pass on SQLite, and on MySQL 8.0 and MariaDB 11.8 in CI on GitHub (first on December 21, 2026).
+
+#### Putting back one file from a backup
+
+Anvil Books has no command or button that takes one file out of a backup, and a backup can't be opened with a ZIP program: it is encrypted. There is a longer way, which puts back the files and leaves the books as they are:
+
+1. Keep the damaged install as it is, and choose a backup made before the file changed or went missing.
+2. Make another, empty install of **the same version as the backup**, with a data folder and a database of its own, and restore the backup into it (see [restoring](#restoring-a-backup)). Never restore into the install you use: that is refused while it has books.
+3. Run both checks there. If they find a problem, this backup holds the damage too: try an earlier one.
+4. Copy the files in the `documents` folder of that install's data folder into the `documents` folder of your own data folder, and replace those of the same name. For a file attached to an expense, a bill or a transfer, do the same with the `receipts` folder. This is safe: a file's name is the checksum of what is in it, so a good file of that name can only be the right one. Files that are in your folder only are left alone.
+5. Run **Check stored documents and files** again in your own install.
+6. Delete the other install with its data folder. It holds all your books.
+
+The desktop app keeps one install for each person who signs in to the computer, so there this needs another computer or another user account.
+
+A test does this with a made-up backup on SQLite: an invoice's PDF is damaged, the backup is restored into an empty install, the one file is copied back, and the check passes with the books unchanged.
 
 #### Restoring on the setup pages
 

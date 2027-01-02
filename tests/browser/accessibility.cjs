@@ -672,9 +672,10 @@ async function worker(w, sync, app) {
   if (w.index === 0 && wanted('ledger: settings')) {
     await go(page, '/settings/about');
     await submit(page, 'Check the ledger now');
+    await submit(page, 'Check stored documents and files');
   }
   await sync();
-  await each(w, 'ledger: settings, about with the ledger check', cells, at('/settings/about'));
+  await each(w, 'ledger: settings, about with both checks', cells, at('/settings/about'));
   await each(w, 'ledger: settings, general with the start date', cells, at('/settings/general'));
   await sync();
 
@@ -1145,13 +1146,14 @@ async function recurringWorker(w, ids) {
  * every line taken, and refused; the invoice drafts copied from an estimate, one of them to a
  * contact who is not a customer yet; a customer's page and the contacts beside them; and the
  * search over all of these books: what it finds, nothing, and what it refuses. Last the history:
- * its list, narrowed, empty and refused, and changes opened.
- * Nothing here is saved, as above.
+ * its list, narrowed, empty and refused, and changes opened; a contact's lines in pages; and the
+ * check of stored documents and files when nothing is wrong, one thing is and several are.
+ * Nothing here is saved, as above, but the results of that check.
  */
 const ESTIMATES_TODAY = '2028-03-31';
 const ESTIMATES_PREFIX = 'estimates, fixture: ';
 
-async function estimatesWorker(w, ids) {
+async function estimatesWorker(w, ids, estimatesApp, sync) {
   const cells = CELLS.filter((_, i) => i % WORKERS === w.index);
   const at = (p) => async (pg) => go(pg, p);
   const name = (s) => ESTIMATES_PREFIX + s;
@@ -1199,6 +1201,29 @@ async function estimatesWorker(w, ids) {
   await each(w, name('history, "From" after "To"'), cells, at('/settings/history?from=2028-03-31&to=2028-03-01'));
   await each(w, name('a change, what was recorded and what with it'), cells, change(march, 'INV-1065 issued'));
   await each(w, name('a change, before and after'), cells, change(march, 'made from EST-0005 changed'));
+
+  const lines = (rest = '') => at(`/contacts/${ids.contacts['Cedar Lane Properties']}${rest}`);
+  await each(w, name('a contact, page 1 of 2 of its lines'), cells, lines());
+  await each(w, name('a contact, page 2 of 2 of its lines'), cells, lines('?page=2'));
+
+  // The checks: every stored file is whole; then, as the last thing here, some are not, in this app's own throwaway folder.
+  const check = async (damage) => {
+    await sync();
+    if (w.index === 0) {
+      damage();
+      await go(w.page, '/settings/about');
+      await submit(w.page, 'Check stored documents and files');
+    }
+    await sync();
+  };
+  const stored = (folder) => fs.readdirSync(path.join(estimatesApp.data, folder)).filter((file) => /^[0-9a-f]{64}$/.test(file)).sort().map((file) => path.join(estimatesApp.data, folder, file));
+  await check(() => {});
+  await each(w, name('about, the documents checked and the ledger not yet'), cells, at('/settings/about'));
+  await check(() => { fs.appendFileSync(stored('documents')[0], 'x'); });
+  await each(w, name('about, one problem found'), cells, at('/settings/about'));
+  await check(() => { fs.unlinkSync(stored('documents')[1]); fs.writeFileSync(stored('receipts')[0], 'x'); });
+  await each(w, name('about, several problems found'), cells, at('/settings/about'));
+  await each(w, name('a change, the check that found them'), cells, change('/settings/history?what=checks', 'problems found'));
 }
 
 /**
@@ -1606,8 +1631,9 @@ function summarise(meta) {
       const ids = JSON.parse(App.helper(estimatesApp.env, ['replay-estimates'], { ANVIL_BROWSER_PASSWORD: OWNER.password }));
       const estimatesCookie = App.helper(estimatesApp.env, ['custom-cookie', JSON.stringify(CUSTOM)]);
       const estimatesWorkers = [];
+      const estimatesSync = barrier(WORKERS);
       for (let index = 0; index < WORKERS; index++) estimatesWorkers.push(await makeWorker(browser, index, estimatesApp.servers[index].base, estimatesCookie));
-      await Promise.all(estimatesWorkers.map((w) => estimatesWorker(w, ids)));
+      await Promise.all(estimatesWorkers.map((w) => estimatesWorker(w, ids, estimatesApp, estimatesSync)));
     }
     const finishedAt = new Date();
     const pageStates = new Set(findings.map((f) => f.page)).size;

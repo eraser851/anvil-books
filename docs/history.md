@@ -14,7 +14,7 @@ Anvil Books has kept this record from the first day of your books, so what happe
 
 ## Finding a change
 
-- **What** narrows the list to one kind: invoices and credit notes, estimates, money received, expenses and bills, transfers and journal, bank, accounts and contacts, settings and security, or checks of the books.
+- **What** narrows the list to one kind: invoices and credit notes, estimates, money received, expenses and bills, transfers and journal, bank, accounts and contacts, settings and security, or checks of the books (the ledger check, and the check of stored documents and files, each time its button in Settings › About was used).
 - **From** and **To** are the days on which something was recorded, in the time zone of your settings. Both days count, and each can be used alone. This is not the date on the document: an invoice dated March 1 and issued on March 3 is under March 3.
 - **Show everything** takes all of it off again.
 

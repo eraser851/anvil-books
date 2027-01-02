@@ -199,7 +199,7 @@ Nothing is written, and all the reasons are given at once.
 
 ## Checking them
 
-`php artisan anvil:documents:check` has a part for estimates. It checks that each one's figures are what its lines add up to, that no number is used twice or left out, that its stored PDF is there and unchanged, and that one issued draft names it. It checks too that each answer belongs to an estimate, is not dated before it and was not recorded after it was replaced, and that an estimate was replaced once at most, by one for the same contact. Of the lines copied to invoices it checks that each is an estimate's, that none is on more drafts and invoices than it was copied times, that no estimate was replaced while a line of it stands on one, and that a contact an invoice made a customer has that invoice. It says nothing while there is no estimate.
+"Check stored documents and files" in Settings › About, and the command `php artisan anvil:documents:check`, have a part for estimates. It checks that each one's figures are what its lines add up to, that no number is used twice or left out, that its stored PDF is there and unchanged, and that one issued draft names it. It checks too that each answer belongs to an estimate, is not dated before it and was not recorded after it was replaced, and that an estimate was replaced once at most, by one for the same contact. Of the lines copied to invoices it checks that each is an estimate's, that none is on more drafts and invoices than it was copied times, that no estimate was replaced while a line of it stands on one, and that a contact an invoice made a customer has that invoice. It says nothing while there is no estimate.
 
 ## See also
 

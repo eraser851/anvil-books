@@ -879,6 +879,13 @@ function printedPage() {
       await press('main button[name="step"][value="confirm"]');
       check('expenses: a sales tax payment is asked about, then recorded, by keyboard', asked && /^\/expenses\/\d+$/.test(pathOf(plain)) && (await says()).includes('was recorded'), pathOf(plain));
 
+      // The check of stored documents and files, by keyboard: its message, and the result kept on the page.
+      await go(plain, '/settings/about');
+      await press('main form[action$="/documents-check"] button');
+      check('checks: "Check stored documents and files" by keyboard says the result at once', pathOf(plain) === '/settings/about' && (await plain.locator('main [role="status"]').textContent()).includes('Nothing is wrong.'), pathOf(plain));
+      await go(plain, '/settings/about');
+      check('checks: the result stays on the page, and the message does not', (await says()).includes('Attached files') && !(await says()).includes('Nothing is wrong.'), await says());
+
       await go(plain, `${refunded}/void`);
       await type('#v-reason', 'Not given back');
       await press('main button[type="submit"]:not([tabindex="-1"])');

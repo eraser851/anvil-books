@@ -2,12 +2,9 @@
 
 namespace App\Console\Commands;
 
-use App\Bills\BillsCheck;
-use App\Estimates\EstimatesCheck;
-use App\Expenses\ReceiptsCheck;
-use App\Invoicing\DocumentsCheck;
+use App\Checks\CheckedPart;
+use App\Checks\StoredCheck;
 use App\Ledger\LedgerFault;
-use App\Recurring\SchedulesCheck;
 use Illuminate\Console\Command;
 
 /**
@@ -26,7 +23,9 @@ use Illuminate\Console\Command;
  * fault: a stored file that nothing uses, and a vendor whose carried-in items
  * are not what payables held. Exit 0 when everything is whole, 1 when a fault
  * is found. It only reads and never makes, replaces or deletes a file, so it
- * is safe to run at any time, for example after a restore.
+ * is safe to run at any time, for example after a restore. The parts and their
+ * order are App\Checks\StoredCheck's, which Settings › About runs too and keeps
+ * the result of; this keeps nothing.
  */
 final class DocumentsCheckCommand extends Command
 {
@@ -34,52 +33,61 @@ final class DocumentsCheckCommand extends Command
 
     protected $description = 'Check that every issued invoice\'s and credit note\'s stored PDF and every receipt\'s stored file is there and unchanged, that every invoice\'s and credit note\'s totals match its lines, that vendor bills agree with their lines, their payments and payables, that the answers to schedules\' dates name documents that are there, and that estimates have their figures, their numbers, their stored PDFs, answers that fit them and no line invoiced twice unless it was taken again';
 
-    public function handle(DocumentsCheck $documents, ReceiptsCheck $receipts, BillsCheck $bills, SchedulesCheck $schedules, EstimatesCheck $estimates): int
+    public function handle(StoredCheck $check): int
     {
-        $faults = $documents->run();
-        $counts = $documents->counts();
-        $checked = sprintf('%d %s and %d credit %s', $counts['invoices'], $counts['invoices'] === 1 ? 'invoice' : 'invoices', $counts['credit_notes'], $counts['credit_notes'] === 1 ? 'note' : 'notes');
-        $whole = $this->result($faults, $checked, "{$checked} checked; every stored PDF is there and matches its SHA-256, and every invoice's and credit note's totals match its lines.");
+        $whole = true;
 
-        $faults = $receipts->run();
+        foreach (StoredCheck::PARTS as $name) {
+            $part = $check->part($name);
 
-        if ($receipts->count() > 0) {
-            $checked = $receipts->count().($receipts->count() === 1 ? ' receipt' : ' receipts');
-            $whole = $this->result($faults, $checked, "{$checked} checked; every stored file is there and matches its SHA-256.") && $whole;
+            if ($part->covers) {
+                [$checked, $pass] = $this->words($part, $check);
+                $whole = $this->result($part->faults, $checked, "{$checked} checked; {$pass}") && $whole;
+            }
         }
 
-        $faults = $bills->run();
-
-        if ($bills->covers()) {
-            $checked = $bills->count().($bills->count() === 1 ? ' bill, bill payment, vendor credit or refund' : ' bills, bill payments, vendor credits and refunds');
-            $whole = $this->result($faults, $checked, "{$checked} checked; every total matches its lines, nothing is applied twice over, and payables by vendor match them.") && $whole;
-        }
-
-        $faults = $schedules->run();
-
-        if ($schedules->covers()) {
-            $checked = sprintf('%d %s and %d answered %s', $schedules->schedules(), $schedules->schedules() === 1 ? 'schedule' : 'schedules', $schedules->count(), $schedules->count() === 1 ? 'date' : 'dates');
-            $whole = $this->result($faults, $checked, "{$checked} checked; every answer names a document that is there, or a draft that was discarded, and no date and no document is answered twice over.") && $whole;
-        }
-
-        $faults = $estimates->run();
-
-        if ($estimates->covers()) {
-            $checked = $estimates->count().($estimates->count() === 1 ? ' estimate' : ' estimates');
-            $whole = $this->result($faults, $checked, "{$checked} checked; every total matches its lines, every number follows the one before, every stored PDF is there and matches its SHA-256, and every estimate has the draft it was issued from.".($estimates->followed() ? ' Every answer and every replacement fits its estimate.' : '').($estimates->invoiced() ? ' Every line copied to an invoice is an estimate\'s, and is on no more invoices than it was copied times.' : '')) && $whole;
-        }
-
-        foreach (['documents' => [$documents->unused(), 'invoice, credit note or estimate'], 'receipts' => [$receipts->unused(), 'receipt']] as $store => [$hashes, $what]) {
+        foreach (['documents' => [$check->documents->unused(), 'invoice, credit note or estimate'], 'receipts' => [$check->receipts->unused(), 'receipt']] as $store => [$hashes, $what]) {
             foreach ($hashes as $hash) {
                 $this->line("NOTE (unused_file): {$store}/{$hash}: no {$what} uses this file. It is not a fault, and it is left where it is.");
             }
         }
 
-        foreach ($bills->notes() as $note) {
+        foreach ($check->bills->notes() as $note) {
             $this->line("NOTE (carried_in_differs): {$note} It is not a fault.");
         }
 
         return $whole ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** @return array{string, string} what a part checked, and what is so when it finds no fault */
+    private function words(CheckedPart $part, StoredCheck $check): array
+    {
+        $counted = static fn (string $of, string $one, string $many): string => $part->counts[$of].' '.($part->counts[$of] === 1 ? $one : $many);
+
+        return match ($part->name) {
+            StoredCheck::DOCUMENTS => [
+                $counted('invoices', 'invoice', 'invoices').' and '.$counted('credit_notes', 'credit note', 'credit notes'),
+                "every stored PDF is there and matches its SHA-256, and every invoice's and credit note's totals match its lines.",
+            ],
+            StoredCheck::RECEIPTS => [
+                $counted('receipts', 'receipt', 'receipts'),
+                'every stored file is there and matches its SHA-256.',
+            ],
+            StoredCheck::BILLS => [
+                $counted('bills', 'bill, bill payment, vendor credit or refund', 'bills, bill payments, vendor credits and refunds'),
+                'every total matches its lines, nothing is applied twice over, and payables by vendor match them.',
+            ],
+            StoredCheck::SCHEDULES => [
+                $counted('schedules', 'schedule', 'schedules').' and '.$counted('answers', 'answered date', 'answered dates'),
+                'every answer names a document that is there, or a draft that was discarded, and no date and no document is answered twice over.',
+            ],
+            StoredCheck::ESTIMATES => [
+                $counted('estimates', 'estimate', 'estimates'),
+                'every total matches its lines, every number follows the one before, every stored PDF is there and matches its SHA-256, and every estimate has the draft it was issued from.'
+                    .($check->estimates->followed() ? ' Every answer and every replacement fits its estimate.' : '')
+                    .($check->estimates->invoiced() ? ' Every line copied to an invoice is an estimate\'s, and is on no more invoices than it was copied times.' : ''),
+            ],
+        };
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Recurring;
 use App\History\Action;
 use App\Journal\JournalDrafts;
 use App\Ledger\Dates;
+use App\Ledger\FaultPlace;
 use App\Ledger\LedgerFault;
 use App\Models\Expense;
 use App\Models\Schedule;
@@ -74,16 +75,18 @@ final class SchedulesCheck
         $stands = $this->answers->stand($rows);
         $there = self::there();
         $named = [];
+        $answers = [];
         $dates = [];
 
         foreach ($rows as $row) {
             $schedule = $schedules->get($row->schedule_id);
             $due = Dates::plain((string) $row->due_date);
             $what = sprintf('%s of %s, attempt %d', $due, $schedule->name ?? "schedule {$row->schedule_id}", $row->attempt);
-            $dates["{$row->schedule_id}|{$due}"][] = [$row, $what];
+            $about = new FaultPlace('schedule', $row->schedule_id, $schedule?->name, date: $due);
+            $dates["{$row->schedule_id}|{$due}"][] = [$row, $what, $about];
 
             if ($schedule === null || ! self::namesWhatItCan($row, $schedule->kind)) {
-                $faults[] = new LedgerFault(self::ANSWER_DIFFERS, sprintf('%s is answered "%s" and names %s, which does not go together.', $what, $row->answer, $row->document_type ?? 'no document'));
+                $faults[] = new LedgerFault(self::ANSWER_DIFFERS, sprintf('%s is answered "%s" and names %s, which does not go together.', $what, $row->answer, $row->document_type ?? 'no document'), $about);
 
                 continue;
             }
@@ -97,29 +100,30 @@ final class SchedulesCheck
             if (! isset($there[$row->document_type][$row->document_id])) {
                 $faults[] = new LedgerFault(self::DOCUMENT_MISSING, self::DOCUMENTS[$row->document_type]['discarded'] === null
                     ? "{$what} names {$label}, which is not there."
-                    : "{$what} names {$label}, which is not there, and the history does not say that it was discarded.");
+                    : "{$what} names {$label}, which is not there, and the history does not say that it was discarded.", $about);
             } elseif ($stands[$row->id]) {
                 $named[$label][] = $what;
+                $answers[$label] = new FaultPlace($row->document_type, $row->document_id, $label);
             }
         }
 
         foreach ($dates as $attempts) {
-            foreach ($attempts as $index => [$row, $what]) {
+            foreach ($attempts as $index => [$row, $what, $about]) {
                 if ($row->attempt !== $index + 1) {
-                    $faults[] = new LedgerFault(self::ATTEMPTS_DIFFER, "{$what} is not the next one: the attempts of a date are counted from 1 with none left out.");
+                    $faults[] = new LedgerFault(self::ATTEMPTS_DIFFER, "{$what} is not the next one: the attempts of a date are counted from 1 with none left out.", $about);
 
                     break;
                 }
 
                 if ($stands[$row->id] && $index < count($attempts) - 1) {
-                    $faults[] = new LedgerFault(self::ATTEMPTS_DIFFER, "{$what} still stands, and there is an answer after it.");
+                    $faults[] = new LedgerFault(self::ATTEMPTS_DIFFER, "{$what} still stands, and there is an answer after it.", $about);
                 }
             }
         }
 
-        foreach ($named as $label => $answers) {
-            if (count($answers) > 1) {
-                $faults[] = new LedgerFault(self::ANSWERED_TWICE, sprintf('%s answers more than one date: %s.', $label, implode('; ', $answers)));
+        foreach ($named as $label => $dated) {
+            if (count($dated) > 1) {
+                $faults[] = new LedgerFault(self::ANSWERED_TWICE, sprintf('%s answers more than one date: %s.', $label, implode('; ', $dated)), $answers[$label]);
             }
         }
 

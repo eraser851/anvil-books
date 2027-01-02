@@ -79,6 +79,11 @@ final class Action
 
     public const LEDGER_CHECKED = 'ledger.checked';
 
+    /** The stored documents and files were checked from Settings › About. No subject; the values hold the result (App\Checks\StoredCheckRecord). */
+    public const SUBJECT_DOCUMENTS = 'documents';
+
+    public const DOCUMENTS_CHECKED = 'documents.checked';
+
     // Invoicing's lists and settings (the invoicing plan's order step 6).
 
     /** A customer's terms, or any contact's exemption or exemption note, changed. The subject is the contact, who need not be a customer; the values hold only what changed. */

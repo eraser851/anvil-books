@@ -43,7 +43,7 @@ class ServerHelpTest extends TestCase
                 'php artisan migrate', 'php artisan anvil:backup:verify', 'php artisan anvil:backup:restore', '--key-file=', '--passphrase-file=',
             ]],
             'Updates' => ['/settings/updates', ['launcher.ps1 -Update', 'anvil-books-run --update', 'anvil:update FILE --check']],
-            'About' => ['/settings/about', ['php artisan anvil:ledger:check']],
+            'About' => ['/settings/about', ['php artisan anvil:ledger:check', 'php artisan anvil:documents:check']],
         ];
     }
 

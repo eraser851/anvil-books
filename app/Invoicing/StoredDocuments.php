@@ -83,4 +83,10 @@ final class StoredDocuments
 
         return $store->matches($hash) ? null : StoredDocumentFault::CHANGED;
     }
+
+    /** Whether a stored file that is there can be read to its end: one that can't is not known to have changed. */
+    public static function readable(FileStore $store, string $hash): bool
+    {
+        return @hash_file('sha256', $store->path($hash)) !== false;
+    }
 }

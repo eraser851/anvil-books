@@ -4,6 +4,7 @@ namespace App\Bills;
 
 use Anvil\Core\Money;
 use App\Ledger\Dates;
+use App\Ledger\FaultPlace;
 use App\Ledger\LedgerFault;
 use App\Models\BillApplication;
 use App\Models\BillPayment;
@@ -87,7 +88,7 @@ final class BillsCheck
     /** @var list<string> */
     private array $notes = [];
 
-    /** @var array<string, array<int, array{label: string, contact: int, date: string, amount: int, carried_in: bool, entry: int|null, void: string|null, bill: int|null}>> document type => id => what it says */
+    /** @var array<string, array<int, array{label: string, at: FaultPlace, contact: int, date: string, amount: int, carried_in: bool, entry: int|null, void: string|null, bill: int|null}>> document type => id => what it says */
     private array $documents = [];
 
     /** @var array<int, string> contact id => name */
@@ -157,6 +158,7 @@ final class BillsCheck
                 $void = $voided[$row->id] ?? null;
                 $this->documents[$type][(int) $row->id] = [
                     'label' => "{$of['label']} {$row->id}",
+                    'at' => new FaultPlace($type, (int) $row->id, "{$of['label']} {$row->id}"),
                     'contact' => (int) $row->contact_id,
                     'date' => Dates::plain((string) $row->{$of['date']}),
                     'amount' => (int) $row->{$of['amount']},
@@ -183,9 +185,9 @@ final class BillsCheck
 
             foreach ($this->documents[$type] as $id => $document) {
                 if ($document['carried_in'] && isset($sums[$id])) {
-                    $faults[] = new LedgerFault(self::TOTALS_DIFFER, "{$document['label']}: it is carried in, so it has no lines, but there are some.");
+                    $faults[] = new LedgerFault(self::TOTALS_DIFFER, "{$document['label']}: it is carried in, so it has no lines, but there are some.", $document['at']);
                 } elseif (! $document['carried_in'] && ($sums[$id] ?? 0) !== $document['amount']) {
-                    $faults[] = new LedgerFault(self::TOTALS_DIFFER, sprintf('%s: its total is %s, but its lines add up to %s.', $document['label'], self::money($document['amount']), self::money($sums[$id] ?? 0)));
+                    $faults[] = new LedgerFault(self::TOTALS_DIFFER, sprintf('%s: its total is %s, but its lines add up to %s.', $document['label'], self::money($document['amount']), self::money($sums[$id] ?? 0)), $document['at']);
                 }
             }
         }
@@ -206,7 +208,7 @@ final class BillsCheck
             foreach ($documents as $id => $document) {
                 if ($document['carried_in']) {
                     if ($document['entry'] !== null) {
-                        $faults[] = new LedgerFault(self::ENTRY_DIFFERS, "{$document['label']}: it is carried in, so nothing posts, but it names an entry.");
+                        $faults[] = new LedgerFault(self::ENTRY_DIFFERS, "{$document['label']}: it is carried in, so nothing posts, but it names an entry.", $document['at']);
                     }
 
                     continue;
@@ -215,19 +217,19 @@ final class BillsCheck
                 $entry = $document['entry'] === null ? null : $entries->get($document['entry']);
 
                 if ($entry === null || [$entry->source_type, (int) $entry->source_id, $entry->source_event] !== [$type, $id, self::DOCUMENTS[$type]['event']]) {
-                    $faults[] = new LedgerFault(self::ENTRY_DIFFERS, "{$document['label']}: it has no entry of its own.");
+                    $faults[] = new LedgerFault(self::ENTRY_DIFFERS, "{$document['label']}: it has no entry of its own.", $document['at']);
 
                     continue;
                 }
 
                 if (Dates::plain((string) $entry->entry_date) !== $document['date']) {
-                    $faults[] = new LedgerFault(self::ENTRY_DIFFERS, sprintf('%s: it is dated %s, but its entry %s is dated %s.', $document['label'], Dates::words($document['date']), $entry->number, Dates::words(Dates::plain((string) $entry->entry_date))));
+                    $faults[] = new LedgerFault(self::ENTRY_DIFFERS, sprintf('%s: it is dated %s, but its entry %s is dated %s.', $document['label'], Dates::words($document['date']), $entry->number, Dates::words(Dates::plain((string) $entry->entry_date))), $document['at']);
                 }
 
                 $should = self::DOCUMENTS[$type]['moves'] * $document['amount'];
 
                 if (($moves[$document['entry']] ?? []) !== [$document['contact'] => $should]) {
-                    $faults[] = new LedgerFault(self::ENTRY_DIFFERS, sprintf('%s: its entry %s does not move payables by its %s for %s alone.', $document['label'], $entry->number, self::money($document['amount']), $this->name($document['contact'])));
+                    $faults[] = new LedgerFault(self::ENTRY_DIFFERS, sprintf('%s: its entry %s does not move payables by its %s for %s alone.', $document['label'], $entry->number, self::money($document['amount']), $this->name($document['contact'])), $document['at']);
                 }
             }
         }
@@ -250,16 +252,16 @@ final class BillsCheck
 
                 if ($document['void'] === null) {
                     if ($reversal !== null) {
-                        $faults[] = new LedgerFault(self::VOID_DIFFERS, "{$document['label']}: its entry is turned around by {$reversal->number}, but it is not void.");
+                        $faults[] = new LedgerFault(self::VOID_DIFFERS, "{$document['label']}: its entry is turned around by {$reversal->number}, but it is not void.", $document['at']);
                     }
 
                     continue;
                 }
 
                 if ($reversal === null || (int) $named->get("{$type} {$id}")->reversal_entry_id !== (int) $reversal->id) {
-                    $faults[] = new LedgerFault(self::VOID_DIFFERS, "{$document['label']}: it is void, but the entry its void names does not turn its own around.");
+                    $faults[] = new LedgerFault(self::VOID_DIFFERS, "{$document['label']}: it is void, but the entry its void names does not turn its own around.", $document['at']);
                 } elseif (Dates::plain((string) $reversal->entry_date) !== $document['void']) {
-                    $faults[] = new LedgerFault(self::VOID_DIFFERS, sprintf('%s: it is void from %s, but its reversal %s is dated %s.', $document['label'], Dates::words($document['void']), $reversal->number, Dates::words(Dates::plain((string) $reversal->entry_date))));
+                    $faults[] = new LedgerFault(self::VOID_DIFFERS, sprintf('%s: it is void from %s, but its reversal %s is dated %s.', $document['label'], Dates::words($document['void']), $reversal->number, Dates::words(Dates::plain((string) $reversal->entry_date))), $document['at']);
                 }
             }
         }
@@ -282,13 +284,13 @@ final class BillsCheck
             $amount = (int) $row->amount_minor;
 
             if ($bill === null || $source === null) {
-                $faults[] = new LedgerFault(self::APPLICATION_DIFFERS, sprintf('Application %d: %s it names is not there.', $id, $bill === null ? 'the bill' : 'the payment or credit'));
+                $faults[] = new LedgerFault(self::APPLICATION_DIFFERS, sprintf('Application %d: %s it names is not there.', $id, $bill === null ? 'the bill' : 'the payment or credit'), $bill['at'] ?? $source['at'] ?? new FaultPlace);
 
                 continue;
             }
 
             if ($bill['contact'] !== $source['contact']) {
-                $faults[] = new LedgerFault(self::APPLICATION_DIFFERS, sprintf('Application %d: %s is of %s, but %s is of %s.', $id, $source['label'], $this->name($source['contact']), $bill['label'], $this->name($bill['contact'])));
+                $faults[] = new LedgerFault(self::APPLICATION_DIFFERS, sprintf('Application %d: %s is of %s, but %s is of %s.', $id, $source['label'], $this->name($source['contact']), $bill['label'], $this->name($bill['contact'])), $bill['at']);
             }
 
             $released = $row->releases_application_id === null ? null : $rows->get($row->releases_application_id);
@@ -297,14 +299,14 @@ final class BillsCheck
                 || [$row->vendor_bill_id, $row->from_type, $row->from_id] != [$released->vendor_bill_id, $released->from_type, $released->from_id])) {
                 $faults[] = new LedgerFault(self::APPLICATION_DIFFERS, $row->releases_application_id === null
                     ? sprintf('Application %d: it applies %s to %s, not above $0.00.', $id, self::money($amount), $bill['label'])
-                    : sprintf('Application %d: it does not turn around application %d, which it releases.', $id, $row->releases_application_id));
+                    : sprintf('Application %d: it does not turn around application %d, which it releases.', $id, $row->releases_application_id), $bill['at']);
             }
 
             $on = Dates::plain((string) $row->applied_date);
             $from = max($bill['date'], $source['date'], $released === null ? '' : Dates::plain((string) $released->applied_date));
 
             if ($on < $from) {
-                $faults[] = new LedgerFault(self::APPLICATION_DIFFERS, sprintf('Application %d: it is dated %s, but what it names is dated %s.', $id, Dates::words($on), Dates::words($from)));
+                $faults[] = new LedgerFault(self::APPLICATION_DIFFERS, sprintf('Application %d: it is dated %s, but what it names is dated %s.', $id, Dates::words($on), Dates::words($from)), $bill['at']);
             }
 
             $days[VendorBill::DOCUMENT_TYPE][(int) $row->vendor_bill_id][$on] = ($days[VendorBill::DOCUMENT_TYPE][(int) $row->vendor_bill_id][$on] ?? 0) + $amount;
@@ -346,7 +348,7 @@ final class BillsCheck
     /**
      * The first day more is applied than there is, or less than nothing.
      *
-     * @param  array{label: string, contact: int, date: string, amount: int, carried_in: bool, entry: int|null, void: string|null, bill: int|null}  $document
+     * @param  array{label: string, at: FaultPlace, contact: int, date: string, amount: int, carried_in: bool, entry: int|null, void: string|null, bill: int|null}  $document
      * @param  array<string, int>  $days
      */
     private function tooMuch(array $document, array $days, bool $isBill): ?LedgerFault
@@ -362,13 +364,13 @@ final class BillsCheck
                 return new LedgerFault($isBill ? self::APPLIED_OVER_BILL : self::APPLIED_OVER_SOURCE, sprintf(
                     $isBill ? '%s: on %s, %s is applied to it, but it is of %s.' : '%s: on %s, %s of it is used, but it is of %s.',
                     $document['label'], Dates::words((string) $on), self::money($sum), $most === 0 ? self::money(0).', being void' : self::money($most),
-                ));
+                ), $document['at']);
             }
         }
 
         // A void with nothing dated on or after it: what stood the day before stands still.
         return $document['void'] !== null && $sum !== 0
-            ? new LedgerFault($isBill ? self::APPLIED_OVER_BILL : self::APPLIED_OVER_SOURCE, sprintf('%s: it is void, but %s is still %s.', $document['label'], self::money($sum), $isBill ? 'applied to it' : 'used'))
+            ? new LedgerFault($isBill ? self::APPLIED_OVER_BILL : self::APPLIED_OVER_SOURCE, sprintf('%s: it is void, but %s is still %s.', $document['label'], self::money($sum), $isBill ? 'applied to it' : 'used'), $document['at'])
             : null;
     }
 
@@ -385,15 +387,15 @@ final class BillsCheck
             $sums[(int) $draw->refund_id] = ($sums[(int) $draw->refund_id] ?? 0) + (int) $draw->amount_minor;
 
             if ($refund === null || $source === null || $refund['contact'] !== $source['contact'] || (int) $draw->amount_minor <= 0) {
-                $faults[] = new LedgerFault(self::DRAWS_DIFFER, sprintf('%s: a draw of %s is not from a credit or a payment of its own vendor.', $refund['label'] ?? "Credit refund {$draw->refund_id}", self::money((int) $draw->amount_minor)));
+                $faults[] = new LedgerFault(self::DRAWS_DIFFER, sprintf('%s: a draw of %s is not from a credit or a payment of its own vendor.', $refund['label'] ?? "Credit refund {$draw->refund_id}", self::money((int) $draw->amount_minor)), $refund['at'] ?? new FaultPlace(VendorCreditRefund::DOCUMENT_TYPE));
             } elseif ($refund['date'] < $source['date']) {
-                $faults[] = new LedgerFault(self::DRAWS_DIFFER, sprintf('%s: it is dated %s, but it draws from %s, dated %s.', $refund['label'], Dates::words($refund['date']), $source['label'], Dates::words($source['date'])));
+                $faults[] = new LedgerFault(self::DRAWS_DIFFER, sprintf('%s: it is dated %s, but it draws from %s, dated %s.', $refund['label'], Dates::words($refund['date']), $source['label'], Dates::words($source['date'])), $refund['at']);
             }
         }
 
         foreach ($this->documents[VendorCreditRefund::DOCUMENT_TYPE] as $id => $refund) {
             if (($sums[$id] ?? 0) !== $refund['amount']) {
-                $faults[] = new LedgerFault(self::DRAWS_DIFFER, sprintf('%s: it is of %s, but it draws %s from credits.', $refund['label'], self::money($refund['amount']), self::money($sums[$id] ?? 0)));
+                $faults[] = new LedgerFault(self::DRAWS_DIFFER, sprintf('%s: it is of %s, but it draws %s from credits.', $refund['label'], self::money($refund['amount']), self::money($sums[$id] ?? 0)), $refund['at']);
             }
         }
 
@@ -414,7 +416,7 @@ final class BillsCheck
             }
 
             if ($bill['contact'] !== $credit['contact']) {
-                $faults[] = new LedgerFault(self::CREDITS_OVER_BILL, sprintf('%s: it is for %s, a bill of %s, but it is of %s.', $credit['label'], $bill['label'], $this->name($bill['contact']), $this->name($credit['contact'])));
+                $faults[] = new LedgerFault(self::CREDITS_OVER_BILL, sprintf('%s: it is for %s, a bill of %s, but it is of %s.', $credit['label'], $bill['label'], $this->name($bill['contact']), $this->name($credit['contact'])), $credit['at']);
             }
 
             if ($credit['void'] === null) {
@@ -426,7 +428,7 @@ final class BillsCheck
             $bill = $this->documents[VendorBill::DOCUMENT_TYPE][$id];
 
             if ($sum > $bill['amount']) {
-                $faults[] = new LedgerFault(self::CREDITS_OVER_BILL, sprintf('%s: it is of %s, but the credits for it come to %s.', $bill['label'], self::money($bill['amount']), self::money($sum)));
+                $faults[] = new LedgerFault(self::CREDITS_OVER_BILL, sprintf('%s: it is of %s, but the credits for it come to %s.', $bill['label'], self::money($bill['amount']), self::money($sum)), $bill['at']);
             }
         }
 
@@ -463,7 +465,7 @@ final class BillsCheck
             [$ledger, $documents] = [-($since[$contact] ?? 0), -($recorded[$contact] ?? 0)];
 
             if ($ledger !== $documents) {
-                $faults[] = new LedgerFault(self::PAYABLES_DIFFER, sprintf('%s: %s, payables moved by %s, but the bills, payments and credits come to %s.', $this->name($contact), $from, self::money($ledger), self::money($documents)));
+                $faults[] = new LedgerFault(self::PAYABLES_DIFFER, sprintf('%s: %s, payables moved by %s, but the bills, payments and credits come to %s.', $this->name($contact), $from, self::money($ledger), self::money($documents)), new FaultPlace('contact', $contact === 0 ? null : $contact, $this->names[$contact] ?? null));
             }
         }
 

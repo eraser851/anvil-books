@@ -46,6 +46,8 @@ What is built now: the ledger, invoicing, expenses, the bank, vendor bills, sche
 
 ### Added
 
+- **A button that checks stored documents and files (January 1, 2027).** Settings › About has one panel for both checks of the books. "Check stored documents and files" checks what `php artisan anvil:documents:check` does, says what is wrong in plain words with a link to the document, and keeps the result in the history. It repairs nothing. The command is as it was. `docs/backup-restore.md` says when to use the command, and how to put back one file from a backup. Tested on SQLite only.
+- **A contact's lines in pages (January 1, 2027).** A contact's page shows all the lines that name it, 50 to a page. Before, it showed the newest 200 and did not say there were more. Tested on SQLite only.
 - **The history page (January 1, 2027).** Settings › History shows what was recorded and changed in the books, when and by whom. The record was kept from the start; until now no page showed it. See [history](docs/history.md).
   - One line for each thing that was done, in a plain sentence, the newest first and 25 to a page. It can be narrowed to one of nine kinds and to days; both days count, in the time zone of the settings. What the app recorded in the same step, such as the entry of an invoice, stands under that line and is not counted again.
   - A line opens to its own page: when, who, a link to what it is about, and what was there before and after, or what was recorded.

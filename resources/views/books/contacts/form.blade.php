@@ -9,7 +9,8 @@
       today     the balances' date
       owes      what the contact owes you today (Money), or null
       owed      what you owe the contact today (Money), or null
-      lines     the newest lines that name the contact (with number, entry_memo, account)
+      lines     a page of the lines that name the contact, newest first (with number, entry_memo,
+                account); lineCount, all of them; page, pages and perPage (mockups/books-0.14, BM404)
       account   a vendor's default account as chosen ('' is none), or null when it is not marked a
                 vendor; with accounts, the groups offered, and accountNotOffered, the chosen one when
                 it is not among them (mockups/books-0.8, BM180)
@@ -124,12 +125,12 @@
             @endif
 
             <section class="panel" aria-labelledby="ct-lines">
-                <div class="panel-heading"><div><p class="eyebrow">Newest first</p><h2 id="ct-lines">Lines that name {{ $contact->name }}</h2></div></div>
+                <div class="panel-heading"><div><h2 id="ct-lines">Lines that name {{ $contact->name }}</h2>@if ($lineCount > 0)<p class="muted small">{{ Figures::count($lineCount, 'line', 'lines') }}{{ $pages > 1 ? ", {$perPage} to a page" : ($lineCount > 1 ? ', newest first' : '') }}</p>@endif</div></div>
                 @if ($lines->isEmpty())
                     <p>No line names {{ $contact->name }} yet.</p>
                 @else
                     <table class="amount-table rtable dense">
-                        <caption class="visually-hidden">Lines that name {{ $contact->name }}</caption>
+                        <caption class="visually-hidden">Lines that name {{ $contact->name }}{{ $pages > 1 ? ", page {$page} of {$pages}" : '' }}</caption>
                         <thead><tr><th scope="col">Number</th><th scope="col">Date</th><th scope="col">Account</th><th scope="col">Memo</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th></tr></thead>
                         <tbody>
                             @foreach ($lines as $line)
@@ -145,6 +146,20 @@
                             @endforeach
                         </tbody>
                     </table>
+                    @if ($pages > 1)
+                        @php($from = ($page - 1) * $perPage + 1)
+                        <nav class="pager" aria-label="Pages of lines">
+                            <p>Lines {{ number_format($from) }} to {{ number_format($from + $lines->count() - 1) }} of {{ number_format($lineCount) }}, newest first.</p>
+                            <div class="cluster">
+                                @if ($page > 1)
+                                    <a class="button secondary small" href="{{ route('contacts.show', $page === 2 ? $contact : ['contact' => $contact, 'page' => $page - 1]) }}#ct-lines">Page {{ $page - 1 }}</a>
+                                @endif
+                                @if ($page < $pages)
+                                    <a class="button secondary small" href="{{ route('contacts.show', ['contact' => $contact, 'page' => $page + 1]) }}#ct-lines">Page {{ $page + 1 }}</a>
+                                @endif
+                            </div>
+                        </nav>
+                    @endif
                 @endif
             </section>
 

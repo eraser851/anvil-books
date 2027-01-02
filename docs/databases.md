@@ -653,7 +653,7 @@ The posting engine is services and one command; the ledger's pages (below, and [
 
 The fingerprint is a SHA-256 over the entry and its lines written by field name, with empty fields left out and a format version inside, chained to the previous entry's. A column a later version adds changes no earlier fingerprint. The chain is evidence, not a lock: it finds a row changed outside the app, but someone who changes an entry and then writes every later fingerprint again, in order, is not detected by it.
 
-**The pages** (unreleased): the journal, accounts, contacts, opening balances, reports and close the books, described in [accounting](accounting.md). "Check the ledger now" in Settings › About runs the same check and keeps its result in the activity history (`ledger.checked`); the command itself still only reads. When the chart is empty, the Accounts page offers the standard chart (`App\Ledger\StarterChart`, which setup also uses) or a CSV import.
+**The pages** (unreleased): the journal, accounts, contacts, opening balances, reports and close the books, described in [accounting](accounting.md). "Check the ledger now" in Settings › About runs the same check and keeps its result in the activity history (`ledger.checked`); the command itself still only reads. "Check stored documents and files" does the same for `anvil:documents:check` (`documents.checked`, by `App\Checks\StoredCheckRecord`): whether it passed, the counts, and at most 50 of the faults by code and plain facts, with no checksum and no path. When the chart is empty, the Accounts page offers the standard chart (`App\Ledger\StarterChart`, which setup also uses) or a CSV import.
 
 ## The chart, contacts, opening balances and reports
 

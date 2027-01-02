@@ -2,6 +2,8 @@
 
 namespace App\Expenses;
 
+use App\Invoicing\StoredDocuments;
+use App\Ledger\FaultPlace;
 use App\Ledger\LedgerFault;
 use App\Models\Expense;
 use App\Models\Receipt;
@@ -40,9 +42,11 @@ final class ReceiptsCheck
                 };
                 $what = "Receipt {$receipt->id}, {$receipt->name}, of ".($document?->label() ?? "{$receipt->document_type} {$receipt->document_id}");
 
-                $faults[] = new LedgerFault($fault, $fault === ReceiptFault::MISSING
-                    ? "{$what}: its stored file is missing from the receipts store."
-                    : "{$what}: its stored file no longer matches the SHA-256 the receipt keeps.");
+                $about = new FaultPlace($receipt->document_type, $receipt->document_id, $document?->label(), file: $receipt->name, unreadable: $fault === ReceiptFault::CHANGED && ! StoredDocuments::readable(ReceiptStore::store(), $receipt->sha256));
+
+                $faults[] = $fault === ReceiptFault::MISSING
+                    ? new LedgerFault(ReceiptFault::MISSING, "{$what}: its stored file is missing from the receipts store.", $about)
+                    : new LedgerFault(ReceiptFault::CHANGED, "{$what}: its stored file no longer matches the SHA-256 the receipt keeps.", $about);
             }
         }
 

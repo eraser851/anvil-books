@@ -202,9 +202,9 @@ Each issued invoice and credit note has its PDF made once, when it is issued, an
 
 **Your phone and email** are printed under the address on invoices, credit notes, [estimates](estimates.md) and statements, the phone first, each only if you gave one in Settings › Branding. An invoice, a credit note or an estimate keeps what there was on the day it was issued; those issued before the two existed have neither. A receipt for a payment has the name and the address only. The message to copy does not name them.
 
-**"Missing or changed."** If the stored file is gone, or its bytes no longer match the SHA-256 kept at issue (after a restore from an incomplete backup, or a file changed outside Anvil Books), the document's page says "The stored PDF of INV-1045 is missing or has changed." and Download and Print are off. Anvil Books does not make a new one, because a new one would not be the document you sent. Put the file back from a backup (see [backup and restore](backup-restore.md#checking-the-documents-after-a-restore)).
+**"Missing or changed."** If the stored file is gone, or its bytes no longer match the SHA-256 kept at issue (after a restore from an incomplete backup, or a file changed outside Anvil Books), the document's page says "The stored PDF of INV-1045 is missing or has changed." and Download and Print are off. Anvil Books does not make a new one, because a new one would not be the document you sent. Put the file back from a backup (see [backup and restore](backup-restore.md#putting-back-one-file-from-a-backup)).
 
-**Checking every document.** On the command line, from the install's folder:
+**Checking every document.** Choose **Check stored documents and files** in Settings › About, which says what it found in plain words and keeps the result in the [history](history.md). Or, on the command line, from the install's folder:
 
 ```
 php artisan anvil:documents:check
@@ -281,7 +281,7 @@ Every refusal writes nothing, keeps what you typed, names every reason at once, 
 - **No CSV import of open items**: carried-in items are entered one by one.
 - **No withdrawing a carried-in item**, and no editing of anything issued.
 - **Sales tax** is minimal; see [what Anvil Books does not do about sales tax](sales-tax.md#what-anvil-books-does-not-do).
-- Settings › About does not show the last run of `anvil:documents:check`; run the command.
+- Settings › About shows the last run of its own button, "Check stored documents and files", and not of the command `anvil:documents:check`, which keeps nothing.
 
 ## For whoever runs the install
 

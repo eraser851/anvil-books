@@ -3,6 +3,8 @@
 namespace App\History\Kinds;
 
 use Anvil\Platform\Password\SetPassword;
+use App\Checks\FaultWords;
+use App\Checks\StoredCheckRecord;
 use App\History\Action;
 use App\History\Group;
 use App\History\Kind;
@@ -176,6 +178,35 @@ final class SettingsKinds
                 ],
                 static fn (Record $r): ?Row => $r->link('The check', 'About this app', 'about.show'),
             ),
+
+            Action::DOCUMENTS_CHECKED => new Kind(
+                Group::Checks,
+                static function (Record $r): string {
+                    $found = (int) $r->is->whole('found');
+                    $ended = $r->is->each('unfinished') === [];
+
+                    return 'Stored documents and files checked: '.match (true) {
+                        $r->is->yes('passed') === 'Yes' => 'nothing wrong',
+                        $found === 0 => $ended ? 'something is wrong' : 'not finished',
+                        default => Words::counted($found, 'problem', 'problems').' found'.($ended ? '' : ', and not finished'),
+                    };
+                },
+                static fn (Record $r): array => [
+                    new Row('Nothing wrong', $r->is->yesOrNo('passed')),
+                    new Row('Invoices', self::number($r->is, 'invoices')),
+                    new Row('Credit notes', self::number($r->is, 'credit_notes')),
+                    new Row('Estimates', self::number($r->is, 'estimates')),
+                    new Row('Attached files', self::number($r->is, 'receipts')),
+                    new Row('Bills, their payments and vendor credits', self::number($r->is, 'bills')),
+                    new Row('Schedules', self::number($r->is, 'schedules')),
+                    new Row('Dates of schedules answered', self::number($r->is, 'answers')),
+                    new Row('Not checked to the end', $r->is->joined('unfinished', static fn (Values $of): string => $of->oneOf('part', StoredCheckRecord::PARTS))),
+                    new Row('Folders that could not be opened', $r->is->joined('folders', static fn (Values $of): string => $of->oneOf('of', StoredCheckRecord::FOLDERS))),
+                    new Row('What was found', $r->is->joined('faults', FaultWords::sentence(...), "\n")),
+                    new Row('Found and not listed', self::unlisted($r->is)),
+                ],
+                static fn (Record $r): ?Row => $r->link('The check', 'About this app', 'about.show'),
+            ),
         ];
     }
 
@@ -187,6 +218,14 @@ final class SettingsKinds
             new Row('How', $r->is->oneOf('how', [SetPassword::FROM_THE_MENU => "From this computer's menu", SetPassword::ON_THE_SERVER => 'By a command on the server'])),
             new Row('Browsers signed out', $r->is->oneOf('signed_out', ['all' => 'All of them', 'others' => 'All but the one it was changed in'])),
         ];
+    }
+
+    /** How many problems a check found beyond those it kept. */
+    private static function unlisted(Values $of): string
+    {
+        $more = (int) $of->whole('found') - count($of->each('faults'));
+
+        return $more > 0 ? number_format($more) : '';
     }
 
     private static function number(Values $of, string $key): string

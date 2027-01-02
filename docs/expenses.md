@@ -265,7 +265,7 @@ Two permissions cover expenses. **Reading the books** opens the lists, every doc
 ## For whoever runs the install
 
 - Expenses, refunds, sales tax payments, transfers, their lines, receipts and voids are kept in tables that are never updated or deleted (see [databases](databases.md#expenses-tables)).
-- `php artisan anvil:documents:check` checks every receipt's stored file, and `php artisan anvil:ledger:check` the ledger. Both only read. Run them after a restore or an import.
+- `php artisan anvil:documents:check` checks every receipt's stored file, and `php artisan anvil:ledger:check` the ledger. Both only read. Settings › About has a button for each. Run them after a restore or an import.
 
 ## See also
 
